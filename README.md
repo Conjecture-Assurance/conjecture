@@ -90,12 +90,13 @@ A **multi-turn agentic conversation** against our in-repo mini control plane
 | 2 | `make the volume 10k` | `continue` | still `cost_out` · same pin · `blocks_resolve` |
 
 ```text
-  User messages ──► MiniChatApp.handle() ──► ledger observation
+  seeds / author ──► Conjecture Script (this E2E golden)
+                            │
+                            ▼  CP runner (run_script)
+              Driver: MiniChatApp.handle() ──► observation
                             │
                             ▼
-               Conjecture IR + runner + verifier
-                            │
-               PASS only if expected state holds
+                       VERIFIER ──► PASS/FAIL
 ```
 
 ### Run it
@@ -267,21 +268,29 @@ path-faithful: `conjecture path-faithful --prove-bugs`.
 ## How a run works
 
 ```text
-  ConjectureScript (turns · pins · expected contracts)
+  seeds (specs · sim · agent · human)
               │
               ▼
+  Conjecture Scenario  (optional rich description)
+              │  or author Script directly
+              ▼
+  Conjecture Script    (turns · pins · expected contracts)
+              │
+              ▼  who runs it: CP runner today
         run_script(...)
     CognitionProvider: stub | freeze | record
               │
-              ▼
-     Host adapter (Driver + Observer)
-    apply_effect (arrange) · observe_turn (Act→Observe)
+              ▼  Driver plugin
+     Host adapter (observe_turn / handle / graph.invoke / …)
+    apply_effect (arrange) · Act → Observe → TurnObservation
               │
               ▼
-     Verifier: step + outcome + trajectory invariants
+     VERIFIER (step + outcome + trajectory invariants)
               │
               ▼
-     RunResult · JSON/JUnit · CI exit code
+     observed trajectory (RunResult) · JSON/JUnit
+              │
+       pytest / CI only *hosts* the run
 ```
 
 Adapters map **your** host (ledger, graph state, workflow status) into `TurnObservation`.
