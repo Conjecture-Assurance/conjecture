@@ -50,32 +50,23 @@ That demo is the value prop. Ontology and vision live in the [spec](docs/SPEC.md
 
 ---
 
-## What this is (claim hierarchy)
+## What this is (plain, then precise)
 
-### 1. Face — sell this
+### In one breath
 
-> **Freeze-safe regression gates for control-plane state law**  
-> (turn ownership · entity pins · mid-flight / terminal boundaries).  
-> Goldens go red when state breaks — even when the reply looks fine.  
-> Cognition is **pinned or frozen** so CI is cheap and repeatable (no live LLM on every PR).
+You write a short multi-turn story (“start a cost-out, then continue”) and list **what must
+still be true** after each step (same owner, same workflow id, no illegal restart).  
+Conjecture **runs that story** against your app (or our mini demo), **freezes** the fuzzy AI
+labels for the test, and **fails the build** if the machine state is wrong — not if the
+sentence wording changed.
 
-### 2. Technical definition — sticky mechanism (under the face)
+### Claim layers (for docs / agents — do not invert)
 
-> **Contract testing for the conversational control plane** —  
-> **behavioral envelopes** (allowed outcomes + invariants) over **authoritative state**,  
-> under **pinned or replayed cognition**.  
->  
-> Not “one golden sentence.” Not a new universal testing paradigm.
-
-This is how green is defined. It does **not** replace the face claim or imply a full
-multi-surface behaviour platform.
-
-### 3. Architecture gloss — scoped, not the pitch
-
-> Authoritative control-plane conformance under probabilistic cognition —  
-> **when** the host is [CCP](https://github.com/walidnegm/conversation-control-plane)-shaped
-> (or isomorphic) and Act is under a real Driver.  
-> Not “every LangGraph app / free live discovery today.”
+| Layer | Plain English | Precise wording |
+|-------|---------------|-----------------|
+| **1. Face** | Catch silent multi-turn state bugs in CI | Freeze-safe regression gates for control-plane state law |
+| **2. Technical** | Test the conversation **rules**, not the essay quality, with fixed AI labels | Contract testing: behavioral envelopes over authoritative state under pin/freeze |
+| **3. Architecture** | For apps built like a [control plane](https://github.com/walidnegm/conversation-control-plane) (one owner, locked records, clear start/finish) | Conformance under probabilistic cognition — CCP-shaped + real Act only |
 
 Normative hierarchy: [CBR-SPEC §0](docs/SPEC.md#0-finalized-product-claim-normative).
 
@@ -151,6 +142,41 @@ that already (or will) model **turn ownership, entity pins, and terminal states*
 LangGraph / Crew / Temporal hosts fit **when** they project that shape into
 `TurnObservation` — the orchestrator is a **Driver surface**, not a free pass to use
 the vocabulary without modeling ownership and pins.
+
+---
+
+## Why we build this (not another eval platform)
+
+**2026 landscape (honest):** the big tools dominate *eval everything* — multi-turn
+traces, LLM-as-judge, tool-order scores, red-team sims, observability
+(LangSmith, DeepEval, Phoenix, Braintrust, Promptfoo, Galileo, Confident AI, …).
+Execution shells (Playwright, Cucumber) and general property testing (Hypothesis)
+exist. Searches for *conversation control-plane testing*, *ownership invariants*,
+*pin stability regression*, *freeze-safe terminal compliance* do **not** turn up a
+product in this lane.
+
+**Nobody owns this pain:** *the reply sounded fine, but we silently lost the locked
+workflow / dual-wrote / restarted completed work.*
+
+| Aspect | Typical eval / obs stack | Conjecture |
+|--------|--------------------------|------------|
+| Multi-turn trajectories | Full traces, goal scores | Evidence only — not the green bar |
+| LLM-as-judge / prose quality | Core product | **Out of scope** |
+| Deterministic CI | Often live model + flake | **Pin / freeze** → cheap, identical every PR |
+| State law (owner, pin, terminal) | Custom one-offs if at all | **Core** portable kinds |
+| “Looks fine but broken” | Rare primary claim | **Hero** |
+
+**Redundancy check:**
+
+- Happy with LangSmith + a few judges for “did it mostly do the right thing?” →
+  Conjecture is **alongside**, not a replacement: the **cheap CI gate** for state law.
+- Ever shipped a bug where the **chat log looked perfect** and the **ledger was wrong** →
+  that is the tool. Quality platforms catch quality; Conjecture gates **scaffolding law**.
+
+**Worth it?** For high-stakes / transactional agents with authoritative mid-flight state —
+**yes**. For pure creative chat, simple RAG, or “grade the essay” — **no** (use eval stacks).
+
+We refuse to become “yet another eval platform.” Related work detail: [CBR-SPEC](docs/SPEC.md).
 
 ---
 
