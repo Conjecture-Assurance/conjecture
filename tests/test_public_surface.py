@@ -46,7 +46,9 @@ class PublicSurfaceTests(unittest.TestCase):
                 DialogueTurn(
                     user_text="x",
                     pin=CognitionPin(),
-                    invariants=[InvariantSpec(kind="exclusive_owner", expected="cost_out")],
+                    invariants=[
+                        InvariantSpec(kind="exclusive_owner", expected="estimate_stream")
+                    ],
                 ),
             ],
         )

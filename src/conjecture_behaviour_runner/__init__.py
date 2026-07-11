@@ -1,9 +1,8 @@
 """Conjecture Behaviour Runner — public package surface.
 
-Deep Bot0 implementation lives in the monorepo
-(``regression_suite/conjecture.py``). This package is the portable
-extract: script model, cognition modes, adapter protocol, and
-scenario/trajectory contracts.
+Portable multi-turn behaviour eval: script model, cognition modes,
+adapter protocol, and scenario/trajectory contracts. Hosts bind a
+``ControlPlaneAdapter`` to their control plane or ledger.
 """
 from __future__ import annotations
 

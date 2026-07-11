@@ -44,7 +44,7 @@ def run_script(
             passed=False,
             failures=[
                 f"llm_mode={llm_mode.value} requires host-supplied pins "
-                "(or monorepo Bot0 driver); portable core is pin-driven"
+                "(portable core is pin-driven; host drivers may resolve live cognition)"
             ],
             llm_mode=llm_mode.value,
         )

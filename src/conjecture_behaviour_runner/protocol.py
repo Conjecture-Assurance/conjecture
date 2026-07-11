@@ -1,8 +1,7 @@
 """Host adapter protocol — bind Conjecture to a control plane.
 
-Deep Bot0 wiring (``select_exclusive_turn_owner``, task pins, etc.) lives in
-the monorepo adapter. Public consumers implement this protocol against
-``conversation-control-plane`` or their own ledger.
+Public consumers implement this protocol against the Conversation Control
+Plane package or their own turn-ownership ledger.
 """
 from __future__ import annotations
 

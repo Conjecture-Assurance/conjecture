@@ -25,19 +25,22 @@ modules:
   - regression_suite/scenario_runner/trajectory.py
   - regression_suite/scenario_runner/schema.json
 
-docs:
-  - docs/epics/conjecture-behaviour-runner.md
+# Public docs are HAND-MAINTAINED under extract/.../docs/ (sanitized).
+# Do NOT auto-copy monorepo epics — they name internal modules, goldens, and paths.
+docs: []
 
-# Monorepo-only depth (not copied as-is; referenced for maintainers):
+# Monorepo-only depth (never shipped to the public clone):
+#   docs/epics/conjecture-behaviour-runner.md  (full internal epic)
 #   regression_suite/conjecture.py
 #   regression_suite/test_conjecture_harness.py
-#   docs/epics/conversation-control-plane-sdk.md  (runtime contract)
-#   docs/epics/chat-complete-multi-turn-task-contract.md
+#   product goldens / factory / admin UI
 
 public_bundle:
   readme: README.md
   package_root: src/conjecture_behaviour_runner
   package_import: conjecture_behaviour_runner
+  # Never ship MANIFEST.yaml to public — lists monorepo paths.
+  ship_manifest: false
 
 examples:
   - extract/conjecture-behaviour-runner/examples/minimal_script.py

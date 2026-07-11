@@ -13,7 +13,7 @@ Reference implementation by [Bot0.ai](https://bot0.ai) · companion to the [Conv
 
 > **Pairing:** control plane = *who owns the turn*; Conjecture = *prove it across turns*.
 
-### Quickstart (when published)
+### Quickstart
 
 ```bash
 git clone https://github.com/walidnegm/conjecture-behaviour-runner.git
@@ -21,6 +21,7 @@ cd conjecture-behaviour-runner
 pip install -e ".[dev]"
 pytest tests/ -q
 python examples/minimal_script.py
+# or: python -m conjecture_behaviour_runner.cli --demo
 ```
 
 ```python
@@ -43,7 +44,9 @@ script = ConjectureScript(
             user_text="continue with the estimate",
             pin=CognitionPin(task_intent="continue", reason="stub"),
             invariants=[
-                InvariantSpec(kind="exclusive_owner", expected="cost_out"),
+                # Use always_true with NullControlPlaneAdapter.
+                # Real hosts check exclusive_owner / pins via ControlPlaneAdapter.
+                InvariantSpec(kind="always_true"),
             ],
         ),
     ],
@@ -52,13 +55,15 @@ result = run_script(script, adapter=NullControlPlaneAdapter(), llm_mode=LlmMode.
 assert result.passed, result.failures
 ```
 
+Contract notes: [docs/conjecture-behaviour-runner.md](docs/conjecture-behaviour-runner.md)
+
 ---
 
 ## Why this exists
 
 LLM and agentic evals fail when they pin **prose**. Real failures live in **behaviour**:
 
-- Wrong turn owner (glossary steals a cost-out continue)
+- Wrong turn owner (a detour steals an in-flight multi-turn task)
 - Lost entity pin across turns
 - Detour vs continue vs capability vs adversarial probe
 
@@ -66,12 +71,9 @@ Conjecture pins **required invariants** + **allowed outcomes** (and later, distr
 
 ### First cut (Slice 0)
 
-Multi-turn **control-plane** invariant testing — stub/freeze cognition by default (CI-safe); optional local private LLM for enum parity.
+Multi-turn **control-plane** invariant testing — stub/freeze cognition by default (CI-safe). Hosts bind a `ControlPlaneAdapter` to their ledger or to the [Conversation Control Plane](https://github.com/walidnegm/conversation-control-plane) package.
 
-Later slices: path-faithful chat drivers, optional UI/Playwright, corpus generation (code seed / user styles / detours / OOD), distribution monitoring.
-
-Full epic (monorepo): `docs/epics/conjecture-behaviour-runner.md`  
-Synced public copy: [docs/conjecture-behaviour-runner.md](docs/conjecture-behaviour-runner.md)
+Later slices: path-faithful chat drivers, optional UI surface, corpus generation, distribution monitoring.
 
 ---
 
@@ -83,52 +85,38 @@ Synced public copy: [docs/conjecture-behaviour-runner.md](docs/conjecture-behavi
                  │
      ┌───────────┼───────────┐
      ▼           ▼           ▼
-  stub/freeze  local LLM   later: chat/SSE / UI
+  stub/freeze  host LLM    later: chat/SSE / UI
      │
      ▼
   ControlPlaneAdapter  ──►  conversation-control-plane
                             (or your host’s ledger)
 ```
 
-**Internal depth (Bot0 monorepo):** full goldens against live contracts  
-(`regression_suite/conjecture.py`, sole-continue kinds, private cognition).  
-**Public package:** portable script model + adapter protocol + scenario contract skeleton.
-
 ---
 
-## Monorepo extraction pathway
+## Public API (0.1)
 
-| Step | Where |
+| Symbol | Role |
 |---|---|
-| Deep implementation | Bot0Platform `regression_suite/conjecture*` |
-| Staging extract | `extract/conjecture-behaviour-runner/` |
-| Sync | `./scripts/sync_conjecture_behaviour_runner_extract.sh` |
-| Publish to clone | `./scripts/publish_conjecture_behaviour_runner_public_repo.sh --repo ~/src/conjecture-behaviour-runner` |
+| `LlmMode` | `stub` / `freeze` / `record` / `local` / `cloud` |
+| `CognitionPin` | Structured router/classifier labels for a turn |
+| `ConjectureScript` / `DialogueTurn` / `InvariantSpec` | Multi-turn script model |
+| `ControlPlaneAdapter` | Protocol hosts implement |
+| `NullControlPlaneAdapter` | Packaging smoke only |
+| `run_script` | Portable pin-driven loop |
 
-Create the empty public repo once:
-
-```bash
-# On GitHub: new repo under walidnegm named exactly:
-#   conjecture-behaviour-runner
-git clone https://github.com/walidnegm/conjecture-behaviour-runner.git ~/src/conjecture-behaviour-runner
-# From Bot0 monorepo:
-./scripts/sync_conjecture_behaviour_runner_extract.sh
-./scripts/publish_conjecture_behaviour_runner_public_repo.sh --repo ~/src/conjecture-behaviour-runner
-# Then commit + push from the public clone.
-```
+See `examples/` and `adapters/README.md`.
 
 ---
 
 ## Companion runtime
 
-Install / use the control plane for real ownership semantics:
+- [conversation-control-plane](https://github.com/walidnegm/conversation-control-plane) — turn ownership, sole-continue, multi-turn stream contract
 
-- [conversation-control-plane](https://github.com/walidnegm/conversation-control-plane)
-
-Optional extra: `pip install conjecture-behaviour-runner[control-plane]` (when both are on PyPI).
+Optional extra (when both are on PyPI): `pip install conjecture-behaviour-runner[control-plane]`
 
 ---
 
 ## Status
 
-**Alpha.** Public surface is intentional and small. Bot0 product scripts and factory routing remain monorepo-depth until adapter extraction gates clear (epic §8). MIT license.
+**Alpha.** MIT. Portable surface is intentional and small. Product-specific goldens and host adapters are not part of this package until published as portable examples.
