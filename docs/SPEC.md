@@ -6,8 +6,8 @@
 | **Document ID** | `CBR-SPEC` |
 | **Canonical path** | [`docs/SPEC.md`](./SPEC.md) |
 | **Title** | Conjecture Behaviour Runner Specification |
-| **Version** | **0.1.2** (alpha) — positioning finalized |
-| **Status** | **Active** — authoritative for IR, pipeline, verifier, scope; foundations ship |
+| **Version** | **0.1.2** (alpha) — claim + implementation surface aligned with code |
+| **Status** | **Active** — authoritative for IR, runner, verifier, scope; foundations ship |
 | **Audience** | Integrators, contributors, agent authors of goldens |
 | **Companion face** | [README](../README.md) — wedge, quickstart, plain-English script language |
 | **One-liner (locked)** | Contract testing for the conversational control plane — behavioral envelopes over authoritative state under pinned or replayed cognition |
