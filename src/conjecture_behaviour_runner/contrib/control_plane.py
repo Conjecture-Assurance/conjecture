@@ -158,7 +158,7 @@ class ControlPlaneStreamAdapter(BaseControlPlaneAdapter):
         )
 
 
-# ── Reusable golden scripts (generic control-plane contract, not product-private) ──
+# ── Reusable golden scripts (generic control-plane contract, not host-private) ──
 
 
 def control_plane_golden_scripts() -> list[ConjectureScript]:

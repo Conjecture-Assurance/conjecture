@@ -3,7 +3,7 @@
 Entity *identity* (which workflow / project / run is in flight) is **not** a
 field on this pin. Hosts project entity ids via ``TurnObservation.pins`` after
 ledger apply — pin keys are host/control-plane defined (e.g. CCP uses
-``workflow_id``). Product-specific router flags belong in ``extras``.
+``workflow_id``). Host-specific router flags belong in ``extras``.
 """
 from __future__ import annotations
 
