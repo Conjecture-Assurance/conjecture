@@ -1,10 +1,18 @@
 # Conjecture Behaviour Runner
 
-**Freeze-safe regression gates for control-plane state law.**
+**Catch the agent bugs that still look fine in chat.**
 
-We do **not** care if your agent uses a different adjective today.  
-We care that it did **not** violate core legal state, drop session pins, or rewrite
-ledger identity mid-flight — even when the reply still looks fine.
+| | In plain English |
+|--|------------------|
+| **Why** | Multi-turn agents often fail *quietly*: the reply still sounds helpful, but the system dropped which task owns the turn, lost the workflow/invoice it was working on, or restarted a finished job. LLM “was the answer good?” checks miss that. |
+| **What** | Small **regression tests** (goldens) that check the **rules of the conversation machine** after each turn — who owns the turn, which record is locked, whether mid-flight work can be hijacked. |
+| **So** | When those rules break, **CI goes red** — even if the wording still looks polished. You freeze the AI’s decision labels for the test so runs are **cheap, fast, and the same every PR** (no paying for a live model on every check). |
+
+We do **not** care if the agent uses a different adjective today.  
+We care that it did **not** drop the locked record, hand the turn to two owners, or rewrite
+history mid-flight.
+
+*Short technical name (for the spec):* **freeze-safe regression gates for control-plane state law.**
 
 Built by [Bot0.ai](https://bot0.ai). MIT · Alpha **0.1.3**
 
@@ -20,11 +28,8 @@ Built by [Bot0.ai](https://bot0.ai). MIT · Alpha **0.1.3**
 
 ## Watch the bar turn red (start here)
 
-In multi-turn agents, **silent failure** is the failure mode: the text still looks fine
-to a human or an LLM evaluator while **owner / pin / terminal law** is broken.
-
-This repo ships a tiny real Act surface (`MiniChatApp.handle()`) and three planted bugs.
-Replies can still look fine. **Conjecture goes red.**
+This is the point in one demo: a tiny real chat app, three planted bugs.  
+The replies can still look fine. **Conjecture goes red.**
 
 ```bash
 git clone https://github.com/walidnegm/conjecture-behaviour-runner.git
