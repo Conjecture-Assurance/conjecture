@@ -11,7 +11,7 @@
 | **Audience** | Integrators, contributors, agent authors of goldens |
 | **Companion face** | [README](../README.md) — project face (green bar, E2E, script language) |
 | **Agent coder guide** | [AGENTS.md](../AGENTS.md) — integrate host + author goldens |
-| **Prompt seed** | [prompts/conjecture_script_author.seed.md](../prompts/conjecture_script_author.seed.md) |
+| **Prompt seed** | [prompts/conjecture_script_author.seed.md](../prompts/conjecture_script_author.seed.md) — trajectory + ODD → Script |
 | **Implementation package** | `src/conjecture_behaviour_runner/` · version **0.1.2** |
 | **One-liner (locked)** | Contract testing for the conversational control plane — behavioral envelopes over authoritative state under pinned or replayed cognition |
 | **Package** | `conjecture-behaviour-runner` · import `conjecture_behaviour_runner` · **MIT** |
@@ -424,38 +424,36 @@ Without a **generalized description language**, you only have a one-off driver A
 | **Observed trajectory** | Evidence of one run | `RunResult`; `experimental/trajectory.py` |
 
 ```text
-  seeds (specs · sim · agent · human)
+  seeds (specs · Collinear/other multi-turn tools · agent · human)
+              │  curate + attach expected envelopes
+              ▼
+  authored TRAJECTORY of twists
               │
-              ▼
-  Conjecture Scenario   (description: twists → envelopes)
-              │  author Script, or compile Scenario → Script
-              ▼
-  Conjecture Script     (play-back form for a runner)
+  Conjecture Scenario  and/or  Conjecture Script
               │  who runs it? (explicit)
      ┌────────┴────────┐
      ▼                 ▼
-  CP runner      other runners (roadmap)
-  (run_script)
+  control-plane    other runners
+  runner           (roadmap)
      └────────┬────────┘
-              │ Driver plugin (HTTP · Playwright · LangGraph ·
-              │               Temporal · Crew · in-process · …)
+              │ Driver plugin …
               ▼
        Real application
               │
-     observed trajectory → VERIFIER → pass/fail
+     OBSERVED TRAJECTORY → VERIFIER → pass/fail
               │
        pytest / CI only *hosts* the run
 ```
 
-**Who runs the trajectory?** Explicit choice of runner + Driver — not implied by Scenario/Script alone.
+**Who runs the trajectory?** Explicit choice of runner + Driver — not implied by the file alone.
 
 | Piece | Role |
 |---|---|
-| Specs, agents, humans, path seeds | Author **Conjecture Scenario** and/or **Script** (+ expected envelopes) |
-| CP runner / future UI runners | **Who runs** the Script |
+| Specs, Collinear/other tools, agents, humans | **Seeds** for authored trajectories (+ expected envelopes) |
+| Control-plane runner / future runners | **Who runs** the Script |
 | Playwright / HTTP / LangGraph / Temporal | **Driver** under a runner |
 | pytest / CI | Process host only |
-| Verifier | Shared judge — independent of which runner drove Act |
+| Verifier | Shared judge on **observed trajectory** |
 
 ### Four extension points (product boundary)
 
