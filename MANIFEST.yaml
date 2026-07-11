@@ -11,8 +11,11 @@
 # Public package surface: src/conjecture_behaviour_runner/
 # (NOT regression_suite/, NOT api/)
 
-sdk_version: "0.1.0"
+sdk_version: "0.1.1"
+# Monorepo epic (internal). Public normative doc type = Specification.
 contract_doc: docs/epics/conjecture-behaviour-runner.md
+public_spec: docs/SPEC.md
+public_spec_id: CBR-SPEC
 public_repo: https://github.com/walidnegm/conjecture-behaviour-runner
 companion_runtime: https://github.com/walidnegm/conversation-control-plane
 license: MIT
