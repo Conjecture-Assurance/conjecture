@@ -49,21 +49,30 @@ We differentiate by **what we assert** (the green bar), not by vendor bake-offs.
 Normative: **[CBR-SPEC §0](docs/SPEC.md#0-finalized-product-claim-normative)**.
 
 ```text
-  Conjecture Scenario  (twists → allowed outcomes + invariants)
+  seeds (specs · sim · agent · human)
+              │
+              ▼
+  Conjecture Scenario   (description: twists → envelopes)
               │  author Script, or compile Scenario → Script
               ▼
-  Conjecture Script    (play-back form)
+  Conjecture Script     (play-back form for a runner)
               │  who runs it? (explicit)
      ┌────────┴────────┐
      ▼                 ▼
-  CP runner      other runners
-  (run_script)   (roadmap)
+  CP runner      other runners (roadmap)
+  (run_script)
      └────────┬────────┘
+              │ Driver plugin (HTTP · Playwright · LangGraph ·
+              │               Temporal · Crew · in-process · …)
               ▼
-         Driver → app → observed trajectory → VERIFIER → CI
+       Real application
+              │
+     observed trajectory → VERIFIER → pass/fail
+              │
+       pytest / CI only *hosts* the run
 ```
 
-**Always core:** Scenario/Script envelopes + at least one runner + verifier.  
+**Always core:** Scenario + Script envelopes + at least one runner + verifier.  
 **Never core:** user-sim worlds, quality scoreboards, “the file runs itself.”
 
 ---
@@ -156,11 +165,12 @@ a novel of every chat line.
 
 Path without invariants = a tour. **Twists with invariants = a test.**
 
-Full flexible language (actors, waits, nondeterminism, profiles): `experimental/Scenario`.  
-CP play-back form for today’s runner: `ConjectureScript` (below). Same mental model.
+**Conjecture Scenario** = full flexible language (`experimental/Scenario` + `schema.json`).  
+**Conjecture Script** = CP play-back form for today’s runner (`ConjectureScript` below).  
+Same twists→invariants idea; Script is what most goldens are today.
 
-A **script** is multi-turn steps + optional pins + **expected contracts**. The **runner**
-you choose plays it; the host **adapter** observes; the **verifier** judges.
+A **Script** is multi-turn steps + pins + **expected contracts**. The **runner** you choose
+plays it; the host **adapter** observes; the **verifier** judges.
 
 ### Building blocks
 

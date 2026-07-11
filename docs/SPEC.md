@@ -63,17 +63,27 @@ Two product nouns — do not collapse them:
 | **Verifier** | Judges envelopes vs observation | `invariants.py`, `temporal.py` |
 
 ```text
-  Conjecture Scenario  (description of twists → envelopes)
-         │
-         ├── author Script directly, or compile Scenario → Script
-         ▼
-  Conjecture Script   (play-back form for a runner)
-         │
-         ▼  WHO RUNS IT (explicit)
-  Runner + Driver ──► app / graph / browser / workflow
-         │
-         ▼
-  Observed trajectory ──► Verifier ──► pass/fail
+  seeds (specs · sim · agent · human)
+              │
+              ▼
+  Conjecture Scenario   (description: twists → envelopes)
+              │  author Script, or compile Scenario → Script
+              ▼
+  Conjecture Script     (play-back form for a runner)
+              │  who runs it? (explicit)
+     ┌────────┴────────┐
+     ▼                 ▼
+  CP runner      other runners (roadmap)
+  (run_script)
+     └────────┬────────┘
+              │ Driver plugin (HTTP · Playwright · LangGraph ·
+              │               Temporal · Crew · in-process · …)
+              ▼
+       Real application
+              │
+     observed trajectory → VERIFIER → pass/fail
+              │
+       pytest / CI only *hosts* the run
 ```
 
 | | **Conjecture Scenario** | **Conjecture Script** |
