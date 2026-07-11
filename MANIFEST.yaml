@@ -44,6 +44,7 @@ public_bundle:
 
 examples:
   - extract/conjecture-behaviour-runner/examples/minimal_script.py
+  - extract/conjecture-behaviour-runner/examples/control_plane_goldens.py
   - extract/conjecture-behaviour-runner/examples/README.md
 
 regression_pins:
