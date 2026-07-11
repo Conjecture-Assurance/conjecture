@@ -50,15 +50,44 @@ Not “one golden sentence.” Not a new universal testing paradigm.
 The *shape* (IR + runner + verifier over projected state) can host more, but we do not
 market “test the whole agent” until domain ground truth is first-class.
 
-### Product = three cores (locked)
+### Product = language + who runs it + who judges (locked)
+
+**Do not collapse these.** Recent docs over-narrowed “IR” to `ConjectureScript` (the
+control-plane *driver form*). The original design is wider:
+
+| Layer | What it is | Not the same as |
+|---|---|---|
+| **Trajectory / scenario description language** | Generalized **input**: actors, steps, scope/ODD, nondeterminism, **allowed_outcomes**, **required_invariants**, waits, evidence, execution profiles | A single Python harness or Playwright |
+| **Who runs the trajectory** | A **runner** + **Driver**: control-plane adapter, HTTP/SSE, Playwright, LangGraph, Temporal, … | The description file itself |
+| **Observed trajectory** | Evidence of **one** run under one profile (`Trajectory` / `RunResult`) | The authored scenario |
+| **Verifier** | Judges envelopes vs observation (portable kinds) | The driver / orchestrator |
+
+```text
+  Scenario / trajectory DESCRIPTION (flexible language)
+       │  actors · steps · scope · allowed_outcomes · required_invariants · waits
+       │
+       ▼  compile / bind for a runner
+  Execution form (e.g. ConjectureScript for CP runner, or UI plan for Playwright)
+       │
+       ▼  WHO RUNS IT (pluggable)
+  Runner + Driver ──► app / graph / browser / workflow
+       │
+       ▼  observed trajectory (evidence)
+  Verifier ──► pass/fail on expected envelopes
+```
 
 | Core | Name | Role |
 |---|---|---|
-| **IR** | `ConjectureScript` | Portable contract language (path + **expected** state) |
-| **Runner** | `run_script` / CLI | Execute under pin/freeze; drive Act/Observe |
-| **Verifier** | invariants + temporal | Judge pass/fail (not “Oracle Corp”; not commercial **Verdict**) |
+| **Description IR** | `Scenario` (+ related models) · portable envelopes | Flexible trajectory *language* — **input** |
+| **Play-back form** | `ConjectureScript` (Slice 0 stable) | Thin compile target for the **control-plane runner** today |
+| **Runner** | `run_script` / CLI / future UI runners | **Who executes** steps (one of several possible runners) |
+| **Verifier** | invariants + temporal | Judge pass/fail (not Oracle Corp; not commercial **Verdict**) |
 
-Without runner + verifier in-tree, Conjecture is only a scenario **format**. That is rejected.
+**Without a runner + verifier**, description files alone are inert YAML.  
+**Without a generalized description language**, you only have an ad-hoc driver API.
+
+`ConjectureScript` is the **first sealable play-back form** for control-plane mid-flight
+law — **not** a replacement for the full scenario/trajectory language.
 
 ### Orchestration engines (LangGraph, Crew, Temporal, …)
 
@@ -739,18 +768,29 @@ detour / completion. Most production bugs live mid-flight — author there.
 `system`. Slice 0 `DialogueTurn.actor` defaults to `user`. Same invariant language applies
 when the stimulus is not a human chat line.
 
-### Script vs experimental `Scenario`
+### Description language vs play-back form vs who runs it
 
-| | **ConjectureScript** (Slice 0) | **Scenario** (experimental / later) |
-|--|-------------------------------|-------------------------------------|
-| Purpose | CI-safe multi-turn **play back** | Rich route: scope/ODD, profiles, waits, evidence |
-| Step unit | `DialogueTurn` | `Step` (actor, control_point, maneuver, wait, …) |
-| Cognition | Pin + modes | Nondeterminism + execution profiles |
-| Status | **Stable enough for goldens** | Quarantined; not 0.1 public API |
+| | **Scenario** (description language) | **ConjectureScript** (play-back form) | **Runner** (who executes) |
+|--|-------------------------------------|----------------------------------------|---------------------------|
+| Job | Flexible trajectory **description** | Thin form for CP mid-flight play-back | Applies steps via a Driver |
+| Contains | actors, steps, scope, nondeterminism envelopes, waits, evidence, profiles | turns, pins, effects, expected kinds | cognition + adapter loop |
+| Status | `experimental/` + `schema.json` | **Stable 0.1.x** | `run_script` + CLI today; other runners later |
+| Who writes it | Humans, agents, path seeds | Author directly **or** compile from Scenario | Host/CI invokes |
 
-Scripts do not go away when Scenario lands: scripts remain the thin multi-turn
-**control-plane** vertical; Scenario adds ODD metadata, UI/async waits, and trajectory
-evidence for broader surfaces.
+**Observed trajectory** (`experimental.trajectory.Trajectory` or `RunResult`) is **output**
+of a run — not the input description.
+
+`compile_scenario_to_script` is the bridge: description → CP play-back form →
+**Conjecture CP runner**. Other runners may consume Scenario without going through
+`ConjectureScript` (e.g. future Playwright plan).
+
+**Original load-bearing ideas (keep):**
+
+- `nondeterminism.allowed_outcomes` + `required_invariants` on steps  
+- Three terminal buckets: expected / tolerated_degraded / failure+graceful  
+- Scope: in_scope / out_of_scope / expected_refusal  
+- Trajectory-as-evidence across N runs under a profile  
+- Separation of **description** from **who runs it**
 
 ### Run loop (harness contract)
 
