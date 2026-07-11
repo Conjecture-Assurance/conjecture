@@ -80,15 +80,20 @@ Without runner + verifier in-tree, Conjecture is only a scenario **format**. Tha
 
 Shipping first-party packages for each engine is **roadmap**; the **extension contract** is finalized.
 
-### Peers and plugins (locked)
+### How we sit in the stack (locked — differentiate by job, not brand tables)
 
-| Kind | Examples | Relationship |
+We do **not** define Conjecture as “unlike Product X.” We define it by **job and green bar**.
+
+| Layer | Examples | Relationship to Conjecture |
 |---|---|---|
-| **Peer (sim / data)** | Collinear-class | They explore / score paths; we bind **ground truth on state** and CI-gate |
-| **Plugin (driver)** | Playwright, HTTP, SSE, LangGraph, Temporal | Called *by* our runner |
-| **Host (process)** | pytest, CI, JUnit | Invokes `conjecture run` — not the verifier |
-| **Parallel (eval)** | LangSmith, Braintrust, … | Trajectory **scores**; not a substitute for state contracts |
-| **Commercial (optional)** | **Verdict** | Hosted/faster/different product surface; may use or reimplement cores |
+| **Orchestration** | LangGraph, Crew, Temporal, custom FSMs | **Hosts** — they run work; we gate state law via Driver/Observer |
+| **UI / transport drivers** | Playwright, HTTP, SSE, WebSocket | **Plugins** called by *our* runner |
+| **Process host** | pytest, CI, JUnit | Invokes `conjecture run` — not the verifier |
+| **Exploration / sim / eval (optional)** | Multi-turn sim labs, trajectory scorers | May **seed** paths or score in parallel; **do not set our green bar** |
+| **Commercial (optional)** | **Verdict** | Hosted/faster/different surface; may use or reimplement cores |
+
+**Our green bar (differentiation):** declared control-plane (and projected) contracts hold
+under pinned/frozen cognition. That is the product. Everything else is input or plugin.
 
 ### Ground truth (required for helpful goldens)
 
@@ -330,7 +335,7 @@ scenario schema — useful YAML, not a product. **The project is three co-equal 
 |---|---|---|
 | **IR** | Portable contract language (`ConjectureScript`, scope, pins) | `script.py`, JSON/YAML load, schema surface for agents |
 | **Runner** | Execute a script under pinned/frozen cognition; drive Act/Observe | `run_script`, `CognitionProvider` + freeze store, CLI `conjecture run` |
-| **Verifier** | Verdict on authoritative state (not reply quality) | `invariants.py`, `temporal.py`, outcome-specific sets, fail-closed kinds |
+| **Verifier** | Pass/fail on authoritative state (not reply quality) | `invariants.py`, `temporal.py`, outcome-specific sets, fail-closed kinds |
 
 ```text
                     ┌──────────────────────────────────────────┐
@@ -367,7 +372,7 @@ If someone only publishes the schema and runs checks in ad-hoc pytest, they have
 
 | Extension | Responsibility | Examples |
 |---|---|---|
-| **Driver** | Act on the actual system (**plugin**; runner owns the loop) | HTTP, SSE, WebSocket, Playwright, in-process, Temporal, LangGraph |
+| **Driver** | Act on the actual system (**plugin**; runner owns the loop) | HTTP, SSE, WebSocket, Playwright, in-process, **LangGraph**, **Crew**, **Temporal**, … |
 | **Observer** | Authoritative evidence | messages, routing, tool I/O, ledger, ownership, terminals, DB, events |
 | **Cognition provider** | Probabilistic interpretation (**ours**: stub/freeze/record; host: local/cloud) | freeze store, record artifacts, host classifiers |
 | **Verifier** | Evaluate envelopes (**ours**, not optional glue) | step asserts, trajectory/temporal invariants, allowed outcomes |
@@ -393,8 +398,8 @@ where applicable, raw + parsed output, validation evidence. **Mode labels alone 
 |---|---|---|
 | **0** | Script model, pin-driven harness, standard invariants, optional CCP goldens | ✅ |
 | **0.1.1 foundations** | `CognitionProvider` + freeze/record disk store; trajectory + outcome-specific verifiers; `compile_scenario_to_script` + `run_result_to_trajectory`; CLI `run` / `path-faithful` / JSON+JUnit; **MiniChatApp** path-faithful Act + three planted bugs | ✅ landed (thin but real) |
-| **1 next** | Host HTTP/SSE/Playwright drivers; live freeze from real classifiers; agent **script synthesizer** (spec→JSON golden) | open |
-| **2** | Richer temporal ops; generation + shrink; production runner (shards, retries, timeouts) | open |
+| **1 next** | Host HTTP/SSE/Playwright drivers; **LangGraph / Temporal / Crew adapters**; agent **script synthesizer** (spec→JSON with required expected); fail closed if golden has no expected | open |
+| **2** | Richer temporal ops; observation/domain ground truth; generation + shrink; production runner (shards, retries) | open |
 | **3** | ODD-driven corpus / explorer / N-run **contract hold-rate** distributions | open |
 
 ### 0.1.1 module map

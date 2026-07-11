@@ -18,13 +18,14 @@ Built by [Bot0.ai](https://bot0.ai). MIT open source.
 
 ### Finalized claim (short)
 
+We differentiate by **what we assert**, not by racing sim/eval brands feature-for-feature.
+
 | | |
 |--|--|
-| **Product** | **IR + runner + verifier** (not a scenario schema alone) |
-| **What scenarios assert** | Control-plane **ground truth**: owner, pins, legal landings, mid-flight law — under freeze |
-| **What they are not** | Model quality tests, Collinear-style sim worlds, “hypothesis with no expected result” |
-| **Orchestrators** | **LangGraph · Crew · Temporal · …** orchestrate; Conjecture is a **Driver/Observer** peer that **gates state law** (adapters roadmap; contract finalized) |
-| **Collinear-class** | Peer for exploration/data; we bind expected state and CI-gate |
+| **Product** | **IR + runner + verifier** — multi-turn **control-plane contracts** under pin/freeze |
+| **Green bar** | Owner, pins, legal landings, mid-flight law held (expected state declared) |
+| **Works with** | LangGraph · Crew · Temporal · HTTP · Playwright as **hosts/drivers** (they orchestrate; we gate law) |
+| **Not our product** | Model quality scores, preference data, built-in user sim worlds, hypothesis scripts with no expected result |
 | **Commercial** | Optional **Verdict** (hosted / faster / different) — separate from OSS |
 
 Normative detail: **[CBR-SPEC §0](docs/SPEC.md#0-finalized-product-claim-normative)**.
@@ -139,7 +140,7 @@ We verify **authoritative-state contracts** under pinned/frozen cognition.
 
 | Point | Role (0.1.1) |
 |-------|----------------|
-| **Driver** | Act on the system (mini-app + CCP adapter; HTTP/Playwright open) |
+| **Driver** | Act on the system (mini-app + CCP; HTTP/Playwright/LangGraph/Temporal adapters open) |
 | **Observer** | `TurnObservation` (owner, pins, extras, outcome) |
 | **Cognition** | Stub + FreezeStore record/replay; local/cloud host-supplied |
 | **Verifier** | Step + outcome-specific + trajectory kinds |
@@ -385,8 +386,8 @@ More: [docs/SPEC.md](docs/SPEC.md) ·
 | Horizon | Intent |
 |---------|--------|
 | **Defensible wedge** | Control-plane conformance under pinned/replayed cognition |
-| **0.1.1 foundations** | CognitionProvider + freeze/record store · temporal + outcome-specific verifiers · Scenario→script→Trajectory bridge · CLI `run` / JSON+JUnit · **path-faithful mini-app** + planted-bug proof |
-| **Still open** | Host HTTP/SSE/Playwright drivers · full CognitionProvider for local/cloud models · richer temporal ops · generation/shrink · agent script-synthesizer · production-scale CLI (shards/retries) |
+| **0.1.2** | Positioning **finalized** ([CBR-SPEC §0](docs/SPEC.md#0-finalized-product-claim-normative)) · 0.1.1 foundations ship |
+| **Still open** | LangGraph/Crew/Temporal adapters · HTTP/Playwright drivers · agent synthesizer with **required expected** · domain ground truth · shrink · production CLI |
 
 ### Quick: path-faithful credibility demo
 
