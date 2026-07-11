@@ -14,6 +14,8 @@ rule-set breaks (wrong exclusive owner, dropped pin, illegal restart / steal),
 not when wording changes. Pin/freeze the classification so checks are repeatable;
 pair with separate classifier tests for cognition drift. Ledger store is
 interchangeable (DB, LangGraph, Temporal, …) if Observation projects the rule-set.
+**Owner/kind/pin strings are host vocabulary** — demos use `cost_out` /
+`workflow_id` as stand-ins; assert whatever types your ledger defines.
 
 **Inspiration / apt hosts:** [Conversation Control Plane](https://github.com/walidnegm/conversation-control-plane)
 and apps with single-writer ownership + entity pins. Not pure creative chat.
@@ -146,6 +148,25 @@ control plane, then bind **invariants / allowed outcomes** at those landings.
 6. Prove the golden fails if law breaks (plant opposite bug once).  
 
 Path without invariants = a tour. Twists **with** invariants = a test.
+
+### Live bugs → incident library (learn + regress)
+
+When a host agent **writes the wrong kind into the ledger** or **fails to perform
+according to the ledger contract** (and the SDK already defines the law), treat it as
+**Conjecture-class** if the failure is state law under pinned cognition — not prose
+quality. Full playbook:
+
+| Step | Action |
+|------|--------|
+| 1 Classify | [`incidents/README.md`](incidents/README.md) checklist |
+| 2 Capture | `INCIDENT.md` + optional `scenario.yaml` |
+| 3 Executable | `script.json` (or compile Scenario → Script) |
+| 4 Red/green | FAIL on bug path; PASS after host fix |
+| 5 Catalog | `incidents/CATALOG.md` + `incidents/patterns/<slug>/` |
+
+If the **ledger SDK** is incomplete, fix the SDK first. If the SDK is complete,
+implementation bugs accumulate as patterns so future runs of Conjecture teach the
+failure class.
 
 ### Minimal Conjecture Script shape
 
