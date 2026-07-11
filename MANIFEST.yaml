@@ -17,9 +17,9 @@ public_repo: https://github.com/walidnegm/conjecture-behaviour-runner
 companion_runtime: https://github.com/walidnegm/conversation-control-plane
 license: MIT
 
-# Portable modules copied from monorepo then rewritten into the public package.
-# Harness core (modes/pins/script/protocol/harness) is hand-maintained public surface
-# until Bot0 adapters are fully decoupled — see adapters/README.md.
+# Experimental-only modules (synced into src/.../experimental/, NOT package root).
+# Stable 0.1 surface is hand-maintained: modes/pins/script/protocol/harness/
+# invariants/cli/contrib. See adapters/README.md.
 modules:
   - regression_suite/scenario_runner/models.py
   - regression_suite/scenario_runner/trajectory.py
