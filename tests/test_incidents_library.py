@@ -36,9 +36,11 @@ class IncidentLibraryTests(unittest.TestCase):
         catalog = (INCIDENTS / "CATALOG.md").read_text(encoding="utf-8")
         # Must not pretend four seeds are the only known classes.
         self.assertIn("Broader failure modes", catalog)
-        self.assertIn("packaging_too_wide", catalog)
-        self.assertIn("missing_state_leaf", catalog)
-        self.assertIn("inventory soft token", catalog.lower())
+        # Plain failure modes (not only snake_case slugs as “the mode”)
+        self.assertIn("Packaging steal", catalog)
+        self.assertIn("Missing session leaf", catalog)
+        self.assertIn("Hollow open", catalog)
+        self.assertIn("packaging_too_wide", catalog)  # slug still listed as id
 
     def test_catalog_lists_every_pattern_folder(self) -> None:
         catalog = (INCIDENTS / "CATALOG.md").read_text(encoding="utf-8")
