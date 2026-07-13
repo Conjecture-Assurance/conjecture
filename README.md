@@ -277,9 +277,23 @@ When an agent submits the wrong type into the ledger or skips the ledger contrac
 and the **SDK is already complete**, that is often a **Conjecture-class** bug.
 Classify → Scenario → Script → catalog:
 
+- **Patterns inventory (list + describe):** [`incidents/CATALOG.md`](incidents/CATALOG.md)  
 - Playbook: [`incidents/README.md`](incidents/README.md)  
-- Catalog: [`incidents/CATALOG.md`](incidents/CATALOG.md)  
-- Template: [`incidents/_template/`](incidents/_template/)
+- Template: [`incidents/_template/`](incidents/_template/)  
+- Patterns: [`incidents/patterns/`](incidents/patterns/)
+
+### Where to go (docs map)
+
+| Need | Path |
+|------|------|
+| Hero demo / planted bugs | this README (above) |
+| **Failure-class inventory** | [`incidents/CATALOG.md`](incidents/CATALOG.md) |
+| How to land a pattern | [`incidents/README.md`](incidents/README.md) |
+| Package unit tests | [`tests/`](tests/) — **not** the inventory |
+| Demos / E2E scripts | [`examples/`](examples/) |
+| Script shapes (any host kind) | [`templates/README.md`](templates/README.md) |
+| Normative spec | [`docs/SPEC.md`](docs/SPEC.md) |
+| Agent coder files-first | [`AGENTS.md`](AGENTS.md) §7 |
 
 ---
 

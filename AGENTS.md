@@ -264,6 +264,8 @@ Modes: `stub` (default) · `freeze` / `record` need `--freeze-dir`.
 
 ## 7. Files to open first
 
+### Package architecture (how Conjecture works)
+
 | Path | Why |
 |------|-----|
 | [docs/SPEC.md](docs/SPEC.md) | Normative CBR-SPEC |
@@ -272,6 +274,16 @@ Modes: `stub` (default) · `freeze` / `record` need `--freeze-dir`.
 | [src/conjecture_behaviour_runner/protocol.py](src/conjecture_behaviour_runner/protocol.py) | Adapter + observation contract |
 | [src/conjecture_behaviour_runner/path_faithful.py](src/conjecture_behaviour_runner/path_faithful.py) | Mini-app Act + planted bugs |
 | [src/conjecture_behaviour_runner/invariants.py](src/conjecture_behaviour_runner/invariants.py) | Portable verifier kinds |
+
+### Patterns inventory (what failure classes we track)
+
+| Path | Why |
+|------|-----|
+| [incidents/CATALOG.md](incidents/CATALOG.md) | **Listed + described** failure-class slugs |
+| [incidents/README.md](incidents/README.md) | Classify → capture → land a pattern |
+| [incidents/patterns/](incidents/patterns/) | One folder per slug (`INCIDENT.md` + `script.json`) |
+
+**Not the inventory:** `tests/` (package unit tests only).
 
 ---
 
