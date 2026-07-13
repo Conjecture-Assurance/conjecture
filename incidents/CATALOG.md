@@ -1,22 +1,22 @@
 # Conjecture patterns inventory (incident catalog)
 
-**This file is the public registry of portable failure-class patterns.**  
+**This file is the public registry of portable failure-mode patterns.**  
 It is **not** the full history of every host product bug.
 
 | Layer | What lives here |
 |-------|-----------------|
 | **Portable seeds** (`patterns/<slug>/` + runnable `script.json` on mini-app) | Adopters can FAIL/PASS without a product host |
-| **Documented classes** (table below, seed pending) | Named laws we track; host may already seal them |
+| **Documented failure modes** (table below, seed pending) | Named laws we track; host may already seal them |
 | **Host product inventory** | Stays in the host application (STEAL table, chat-path scripts, path seals) — **many more rows** than this file |
 
 Playbook: [`README.md`](README.md).  
-Vocabulary: seal · slug · pin · open leaf · ratchet (see host lexicon when dogfooding Bot0).
+Vocabulary: **failure mode = class** · **slug = id of that mode** · seal · pin · open leaf · ratchet.
 
 ---
 
 ## Portable seeds (runnable mini-app)
 
-| Slug | Class | Law broken | Demo kind / pin | Status | Notes |
+| Slug (id) | Failure mode (class) | Law broken | Demo kind / pin | Status | Notes |
 |------|-------|------------|-----------------|--------|-------|
 | `owner_steal_mid_continue` | owner steal | exclusive_owner must stay mid-flight kind on continue | `cost_out` | portable seed | Mini-app bug `owner_steal` |
 | `drop_pin_mid_continue` | pin drop | pin_equals / pin_present on continue | `workflow_id` | portable seed | Mini-app bug `drop_pin` |
