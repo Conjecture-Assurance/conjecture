@@ -18,6 +18,7 @@ PORTABLE_SEEDS: tuple[tuple[str, str | None], ...] = (
     ("drop_pin_mid_continue", "drop_pin"),
     ("illegal_restart_mid_continue", "illegal_restart"),
     ("pin_without_open", "pin_without_open"),
+    ("cold_system_suggest_miss", "cold_system_suggest_miss"),
 )
 
 
@@ -70,7 +71,10 @@ class IncidentLibraryTests(unittest.TestCase):
             if (PATTERNS / slug).is_dir():
                 continue
             # Allow non-folder backticks only if not in index section — require folder
-            if slug.endswith("_continue") or slug == "pin_without_open":
+            if (
+                slug.endswith("_continue")
+                or slug in ("pin_without_open", "cold_system_suggest_miss")
+            ):
                 self.fail(f"CATALOG lists `{slug}` but patterns/{slug}/ missing")
 
     def test_portable_seeds_pass_on_healthy_app(self) -> None:

@@ -31,6 +31,7 @@ Playbook: [`README.md`](README.md).
 | Pin drop | `drop_pin_mid_continue` | pin must stay on continue | pin `workflow_id` | portable seed |
 | Illegal restart | `illegal_restart_mid_continue` | continue must not wipe active task | kind `cost_out` | portable seed |
 | Hollow open | `pin_without_open` | pin is not the product answer; open surface (`blocks_resolve`) | pin `scenario_id` | portable seed |
+| Cold system-suggest miss | `cold_system_suggest_miss` | cold system-suggest open → authoring sketch + domain sticky on short re-ask | kind `authoring`, pin `domain_label`, extra `sketch_produced` | portable seed |
 
 Prove: healthy mini-app **PASS**; planted bug **FAIL**. See `tests/test_incidents_library.py`.
 
@@ -53,9 +54,10 @@ Runnable public seeds exist only where Status says “portable seed.” Host dog
 | Inventory soft name | *(often under wrong delivery leaf)* | Partial name → tenant inventory, not platform glossary | seed pending |
 | Context-pin hijack | *(often under wrong delivery leaf)* | Ambient pin must not steal wrong activity | seed pending |
 | Fall-through trap | — | Code-owned turn must not fall into freestyle LLM | seed pending |
+| Cold system-suggest miss | `cold_system_suggest_miss` | Cold system-suggest open enters authoring + produces first sketch; short re-ask binds prior domain — not thin-structure refuse / amnesia | `cold_system_suggest_miss` |
 | Intentional glossary detour | `true_glossary_detour` | Definitional answer when packaging *should* run (OK) | n/a |
 
-**Honest count:** 4 runnable public seeds · **dozen+** plain failure modes · host tables often **10–20+** sealed incident rows.
+**Honest count:** 5 runnable public seeds · **dozen+** plain failure modes · host tables often **10–20+** sealed incident rows.
 
 ---
 
