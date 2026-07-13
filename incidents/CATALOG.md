@@ -27,11 +27,11 @@ Prove: healthy mini-app **PASS**; planted bug **FAIL**. See `tests/test_incident
 
 ---
 
-## Broader failure classes (tracked laws — not only four)
+## Broader failure modes (tracked laws — not only four)
 
-These are **real classes** in multi-turn hosts (control plane + delivery). Public **runnable** seeds exist only where Status says “portable seed.” The rest are **named laws** adopters should seal in the host; Bot0 dogfood seals many of them with product path tests (not published here).
+These are **real failure modes** in multi-turn hosts (control plane + delivery). Public **runnable** seeds exist only where Status says “portable seed.” The rest are **named laws** adopters should seal in the host; Bot0 dogfood seals many of them with product path tests (not published here).
 
-| Class / slug | Law (one line) | Portable seed | Typical host proof |
+| Failure mode (class) · slug if any | Law (one line) | Portable seed | Typical host proof |
 |--------------|----------------|---------------|--------------------|
 | **owner steal** | Mid-flight continue keeps exclusive owner | `owner_steal_mid_continue` | sole-continue matrix / chat-path |
 | **pin drop** | Mid-flight continue keeps identity pin | `drop_pin_mid_continue` | pin-hold scripts |
