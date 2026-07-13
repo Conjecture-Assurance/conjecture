@@ -24,6 +24,13 @@ into Observation. Demos below use **`cost_out` + `workflow_id` only as a concret
 stand-in** from the path-faithful mini-app (Conversation Control Plane dogfood). Swap
 the strings for your ledger; the invariants stay the same shape.
 
+**Parameterized templates** (shareable shapes, not product goldens):  
+`sole_continue_script(...)` · `reorient_keeps_owner_script(...)` · docs in
+[`templates/README.md`](templates/README.md). Example:
+`python examples/parameterized_templates.py`.  
+CCP host law (reorient ≠ COMPLETE, every result names a transition):
+[Host transition discipline](https://github.com/walidnegm/conversation-control-plane/blob/main/docs/host-transition-discipline.md).
+
 CI needs a **fixed classification** (pin or freeze), not a live model roll every
 run—so the same golden fails for the same state break on every PR. That is deliberate:
 this package does **not** prove the classifier was right. Pair it with separate
