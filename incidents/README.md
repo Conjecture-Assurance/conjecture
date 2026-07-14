@@ -54,8 +54,9 @@ live bug (chat / logs / ledger row)     OR     planned law (finite expand)
   + long-tail utterances for script variety (never product routing)
 ```
 
-Host monorepo: `docs/epics/conjecture-finite-expansion.md` and
-`python -m regression_suite.conjecture_expansion` (gap queue of `seed_pending` cells).
+Host monorepo keeps a private finite-expansion matrix + gap queue
+(`seed_pending` cells). Public portable author:
+`conjecture candidates author --example` · `templates/candidate_author/`.
 
 ## 1. Classify: is this a Conjecture-type bug?
 
