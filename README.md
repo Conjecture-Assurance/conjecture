@@ -2,25 +2,37 @@
 
 **Catch state-law breaks that still look fine in chat.**
 
-Regression for multi-turn **state law** (owner · pin · handoff) under **pinned
-cognition** — *looks fine in chat, broken underneath* — against **LLM proposes · code
-enforces**.
+Applies to agentic / LLM products with **durable workflows, real records, and real
+handoffs**—claims, tickets, cases, multi-step ops. Free-form Q&A often does not need
+this. **LLM proposes · policy validates · code commits** (shorthand: code enforces).
 
-**Why this exists (category thesis):**  
-[**Conversational Authority Quality (CAQ-FM)**](docs/conversational-authority-quality.md)  
-https://github.com/walidnegm/conjecture-behaviour-runner/blob/main/docs/conversational-authority-quality.md
+What conversational authority regression must provide:
 
-That doc is the conceptual home: state-law breaks, **LLM proposes · code enforces**,
-how Conjecture checks owner · pin · handoff, plus a short note on who owns laws vs grind
-(AI/SI may implement; buyer accepts). Readiness and seed battery:
-[**MATURITY.md**](docs/MATURITY.md). This README is install, demos, and drivers.
+- shared multi-turn script shape  
+- portable post-turn Observation (owner · active record)  
+- fixed labels so enforcement CI is deterministic  
+- separate router vs enforcement evaluation  
+- healthy-PASS / planted-FAIL discipline  
+- named taxonomy of authority failures  
+- discoverability + trajectory invention for edge paths humans under-sample  
+
+We are not inventing exclusive owner / active record / yield rules — we **assert them
+after every turn** under LLM routing. Relinquishing the build (SI / runtime) does not
+relinquish that governance.
+
+**Conceptual home:** [**CAQ-FM**](docs/conversational-authority-quality.md) ·
+[MATURITY](docs/MATURITY.md) · This README: install and demos.
+
+**Working taxonomy** (not FMEA): **failure mode slug** = unique registry `id` (class) →
+many **incidents** / **candidate scenarios** (trajectories) → **sealed pattern** →
+**execution evidence**. Console Help has the full map; list rows are scenarios, not modes.
 
 | Doc | What it is |
 |-----|------------|
-| [**CAQ-FM**](docs/conversational-authority-quality.md) | Problem + doctrine + mechanics (one conceptual home) |
-| [**MATURITY**](docs/MATURITY.md) | Readiness, battery size, gaps |
-| [**Mode catalog**](incidents/CATALOG.md) | Full list of modes (runnable / pending / host_only) |
-| [**Registry**](incidents/registry.yaml) | Machine SoT (`id` ↔ `portable_seed`) |
+| [**CAQ-FM**](docs/conversational-authority-quality.md) | Problem + doctrine + taxonomy + loop |
+| [**MATURITY**](docs/MATURITY.md) | Stage, battery size, gaps |
+| [**Mode catalog**](incidents/CATALOG.md) | Full list of mode **slugs** (runnable / pending / host_only) |
+| [**Registry**](incidents/registry.yaml) | Machine SoT (`id` slug ↔ `portable_seed`) |
 | [**Land playbook**](incidents/README.md) | Classify → capture → patterns/ |
 
 **Owners and kinds are yours, not Conjecture’s.** The package does not ship a fixed

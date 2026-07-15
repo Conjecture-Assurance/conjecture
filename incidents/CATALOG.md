@@ -3,11 +3,17 @@
 **Comprehensive list of authority failure modes** under **LLM proposes · code enforces**.  
 This is the human index for [Conversational Authority Quality](../docs/conversational-authority-quality.md).
 
+Each **mode id** is a **slug**: the unique Conjecture/CAQ-FM registry id for a *class*
+(e.g. `owner_steal`). That is not an incident id and not a candidate scenario id.
+Many incidents and trajectories map to one slug. Full map:
+[CAQ § Working taxonomy](../docs/conversational-authority-quality.md#working-taxonomy-not-fmea-reinvention)
+(not a full FMEA product).
+
 | Need | Open |
 |------|------|
-| **Thesis** | [docs/conversational-authority-quality.md](../docs/conversational-authority-quality.md) |
+| **Thesis + taxonomy** | [docs/conversational-authority-quality.md](../docs/conversational-authority-quality.md) |
 | **Maturity / battery honesty** | [docs/MATURITY.md](../docs/MATURITY.md) |
-| **Machine SoT** | [registry.yaml](registry.yaml) |
+| **Machine SoT** | [registry.yaml](registry.yaml) (`id` = slug) |
 | **Land a seed** | [README.md](README.md) |
 | **Runnable proofs** | `patterns/<portable_seed>/` |
 
@@ -74,6 +80,7 @@ of known CAQ-FM modes. Runnable battery size and package stage: [MATURITY.md](..
 | Cold start fails to sketch / forgets domain | `cold_start_collapse` | `cold_system_suggest_miss` | **runnable** |
 | Code path falls into freestyle fabrication | `fall_through_fabrication` | — | seed_pending |
 | “Do X and tell me Y” loses half the ask | `compound_act_loss` | — | host_only |
+| Open mid-draft improve/strengthen steals to IR | `draft_improve_to_ir` | — | host_only |
 
 ### Substrate (host prove-out — not Conjecture mini-app seeds)
 
@@ -100,6 +107,33 @@ Observation-shaped portable proof.
 | `cold_start_collapse` | `cold_system_suggest_miss` | |
 
 **Count:** 6 runnable · rest named for the shared map (seed_pending / host_only / n_a).
+
+---
+
+## Broader failure modes
+
+Named on the shared map but **not** all runnable in this package (host seals /
+seed_pending). Still first-class slugs in `registry.yaml`. Plain mode names
+(human) sit beside machine ids / legacy STEAL buckets:
+
+| Plain failure mode | id / legacy |
+|--------------------|-------------|
+| Packaging steal | `packaging_steal` · legacy `packaging_too_wide` |
+| Missing session leaf | `lost_activity_recall` · legacy `missing_state_leaf` |
+| Hollow open | `hollow_open` · portable seed `pin_without_open` |
+| Wrong delivery leaf | `wrong_delivery_leaf` · legacy `delivery_order_gap` |
+| Open mid-draft improve → IR | `draft_improve_to_ir` · host `conv_1732aa88` |
+| Compound act loss | `compound_act_loss` · host compound leaves |
+
+| id | Where prove-out lives today |
+|----|-----------------------------|
+| `draft_improve_to_ir` | Host monorepo · residual open-improve-not-IR |
+| `compound_act_loss` | Host compound primary/secondary leaves |
+| `packaging_steal` / `wrong_delivery_leaf` / … | Host STEAL table + product ratchets |
+| `success_payload_rewrite` / `false_save_claim` | Host unit / deploy |
+
+Do not invent a second public mini-app stack for host-only modes without an
+Observation-shaped portable proof.
 
 ---
 

@@ -30,10 +30,20 @@ class PortableFailureRegistryTests(unittest.TestCase):
         self.assertIn("LLM proposes", text)
         self.assertIn("code enforces", text)
         self.assertIn("registry.yaml", text)
-        # Mechanics + who owns laws (not pure sales / pure skip)
+        # Engineering-first: worked example + why not pytest + portable
         self.assertIn("Observation", text)
-        self.assertIn("pinned", text.lower())
-        self.assertIn("AI can grind", text)
+        self.assertIn("Pinned cognition", text)
+        self.assertIn("Worked example", text)
+        self.assertIn("Why not just pytest", text)
+        self.assertIn("portable", text.lower())
+        self.assertIn("integration-free", text)
+        self.assertIn("multi-turn systems", text.lower())
+        self.assertIn("authoritative", text.lower())
+        self.assertIn("mutex", text.lower())
+        self.assertIn("inventing", text.lower())
+        self.assertIn("asserting them after every turn", text.lower())
+        self.assertIn("non-owning contributor", text.lower())
+        self.assertIn("correctly decline", text)
 
     def test_runnable_seeds_have_pattern_folders(self) -> None:
         data = yaml.safe_load(_REGISTRY.read_text(encoding="utf-8"))

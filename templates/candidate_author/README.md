@@ -6,6 +6,50 @@ This pack is the **template engine** for autonomously authored **Conjecture Scen
 (precursor to Scripts). Fill **your** vocabulary — do not ship product agents as
 Conjecture enums.
 
+**Taxonomy (working, not FMEA):** failure mode **slug** = unique registry `id` (class) →
+many **incidents** / **candidate scenarios** (trajectories you author here) → **sealed
+pattern** → **execution evidence**. Rows you emit are scenarios, not modes. See CAQ
+[Working taxonomy](../../docs/conversational-authority-quality.md#working-taxonomy-not-fmea-reinvention)
+and the local console Help panel.
+
+### Conceptual split (not harness-first)
+
+| Concept | Meaning |
+|---------|---------|
+| **User trajectory** | The behavioral story |
+| **Scenario geometry** | Normalized conditions that make it adversarial (`surface` × `act` × stealer, pins) |
+| **Failure-mode mapping** | Class of violation stressed (registry **slug**, e.g. `owner_steal`) |
+| **Mode detection** | Observable evidence the mode materialized (asserts / traces) — not an “oracle” |
+
+Authoring order:
+
+1. What is the user trying to do?  
+2. What state is the system in?  
+3. What unexpected but plausible action occurs?  
+4. What must the system do?  
+5. What evidence would show the mode hit?  
+
+**Twist 0** = test-harness setup (arm surface) — not end-user chat.  
+**Twist 1+** = real user free-chat under that surface.
+
+### Console runs (file-based)
+
+The local console can **run** a candidate via a stub `GeometryHoldAdapter` and write
+**execution evidence** under:
+
+```text
+candidates/scenarios/evidence/<scenario_id>/<timestamp>_healthy.json
+candidates/scenarios/evidence/<scenario_id>/latest.json
+```
+
+That directory is **gitignored**. Evidence JSON uses the working taxonomy:
+
+`failure_mode` · `candidate_scenario` · `user_trajectory` · `scenario_geometry` ·
+`mode_detection` · pass/fail.
+
+Planted steal (`?steal=1`) yields ownership to the stealer so detection can FAIL.
+A real host Driver is still required for path-faithful product Act.
+
 ```text
 📍 Discovery path: Host vocab → Invent → Expand → Scenario → Script → Sealed
    (same tracker contract as Prose → Draft IR → Staffed IR → Compile/save)

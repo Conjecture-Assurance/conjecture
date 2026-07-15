@@ -129,6 +129,31 @@ entries:
   - exclusive_owner
   notes: Fine modes below are first-class; do not count only this bucket.
   legacy_id: delivery_order_gap
+- id: draft_improve_to_ir
+  failure_mode: Open mid-draft improve steals to IR
+  portable_seed: null
+  law: >
+    With active prose draft + steps, open improve/strengthen (including compound
+    agentic process goals) must stay on drafting refine — never
+    classify_drafting_turn interpret → workflow_builder IR unless finite
+    interpret grammar (proceed / interpret chip).
+  plane: delivery
+  family: delivery_ownership
+  parent_id: wrong_delivery_leaf
+  portability: host
+  seed_status: host_only
+  law_shape:
+  - exclusive_owner
+  - active_kind
+  host_proof:
+  - conv_1732aa88
+  - residual.drafting.open_improve_not_ir
+  - test_draft_open_improve_not_ir
+  notes: >
+    Related sealed siblings: compound_primary_secondary (deictic apply + report),
+    missing_sole_continue (draft refine vs foreign surface). This mode is the
+    open-NL improve → IR leaf steal (whole improve leaf skipped).
+  legacy_id: draft_improve_to_ir
 - id: named_item_misresolve
   failure_mode: Named-item misresolution
   portable_seed: null
