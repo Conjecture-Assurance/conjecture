@@ -41,7 +41,7 @@ The ledger can live anywhere (session DB, LangGraph, Temporal, Vercel AI session
 If you can project **your** owner/kind/pins after Act, you can import a Driver and get
 a **verdict**.
 
-MIT · **0.1.5** · [Bot0.ai](https://bot0.ai)
+MIT · **0.1.6** · [Bot0.ai](https://bot0.ai)
 
 ---
 
@@ -252,6 +252,50 @@ Everything else (Scenario, ODD, multi-runner, Verdict) is advanced — [`docs/SP
 
 Local browser UI (`conjecture ui`) is a **demo viewer**, not a second product.
 
+### Candidate discovery (expander · inventor · optional LLM propose)
+
+Autonomously author **candidate Scenarios** from **your** host vocabulary — not a
+fixed product catalog. Normative detail: [`docs/SPEC.md` §2.2](docs/SPEC.md).
+
+Same **progress tracker** idea as product authoring
+(Prose → Draft IR → Staffed IR → Compile/save) — one ordered ladder, current stage
+highlighted, completed stages struck. Reusable contract:
+`conjecture_behaviour_runner.pipeline_tracker`.
+
+![Candidate discovery path](docs/images/discovery-pipeline.svg)
+
+```text
+📍 Discovery path: Host vocab → Invent → Expand → Scenario → Script → Sealed
+```
+
+| Stage | What happens |
+|-------|----------------|
+| **Host vocab** | Your kinds · exclusive surfaces · pre-decide stealers · typed acts |
+| **Invent** | Geometry: surface × typed act × stealer (prefer first) |
+| **Expand** | Cross-product: kind × foreign leaf · matrix / residual seeds |
+| **Scenario** | Candidate YAML (console review — not CI yet) |
+| **Script** | Executable golden (pins · invariants · freeze) |
+| **Sealed** | Pattern catalog / host ratchet — forever regression |
+
+| Engine | Role |
+|--------|------|
+| **Inventor** (prefer first) | Code geometry: exclusive surface × typed act × pre-decide stealer |
+| **Expander** | kind × foreign leaf; matrix / residual / incident seeds |
+| **Propose** (opt-in) | LLM suggests new surfaces/stealers; **code** law + physics backcheck |
+
+```bash
+conjecture candidates author --example --out /tmp/cbr_candidates
+# Optional invent LLM (no product model hardcode — set your endpoint):
+#   CONJECTURE_INVENT_LLM_BASE_URL / _MODEL / _API_KEY
+conjecture candidates author --example --invent-llm --out /tmp/cbr_candidates
+CONJECTURE_CANDIDATES_DIR=/tmp/cbr_candidates conjecture ui
+```
+
+Defaults: **4** LLM proposals and **4** inventive scenarios per author turn
+(`CONJECTURE_INVENT_MAX_*`). Prompt is a file, not inline product prompts:
+`candidate_author/prompts/geometry_propose.md`. Full env table and vocabulary
+fields: [`templates/candidate_author/README.md`](templates/candidate_author/README.md).
+
 ---
 
 ## Planted-bug table (machinery)
@@ -292,6 +336,7 @@ Classify → Scenario → Script → catalog:
 | Package unit tests | [`tests/`](tests/) — **not** the inventory |
 | Demos / E2E scripts | [`examples/`](examples/) |
 | Script shapes (any host kind) | [`templates/README.md`](templates/README.md) |
+| Candidate discovery (expand + invent) | [`templates/candidate_author/README.md`](templates/candidate_author/README.md) · SPEC §2.2 |
 | Normative spec | [`docs/SPEC.md`](docs/SPEC.md) |
 | Agent coder files-first | [`AGENTS.md`](AGENTS.md) §7 |
 
