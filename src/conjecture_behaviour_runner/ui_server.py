@@ -182,31 +182,218 @@ def _html_page() -> bytes:
     .bl-prose { white-space: pre-wrap; font-size: .88rem; line-height: 1.45; margin: .25rem 0; }
     .bl-meta-grid { display: grid; gap: .35rem .75rem; grid-template-columns: 1fr; }
     @media (min-width: 720px) { .bl-meta-grid { grid-template-columns: 1fr 1fr; } }
+    .mode-table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+    .mode-table th { text-align: left; padding: .35rem .4rem; color: #71717a; font-weight: 600;
+      border-bottom: 1px solid #e4e4e7; position: sticky; top: 0; background: #fff; }
+    .mode-table td { padding: .35rem .4rem; border-top: 1px solid #f4f4f5; vertical-align: top; }
+    .mode-table tr:hover td { background: #fafafa; }
+    .mode-table tr.selected td { background: #eff6ff; }
+    .stat-cards { display: grid; gap: .55rem; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+      margin: 0 0 1rem; }
+    .stat-card { border: 1px solid #e4e4e7; border-radius: .55rem; padding: .55rem .65rem; background: #fafafa; }
+    .stat-card .n { font-size: 1.25rem; font-weight: 700; font-family: ui-monospace, monospace; }
+    .stat-card .l { font-size: .72rem; color: #71717a; margin-top: .1rem; }
+    .stack-box { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .72rem;
+      background: #18181b; color: #e4e4e7; padding: .85rem 1rem; border-radius: .55rem;
+      white-space: pre-wrap; line-height: 1.45; overflow: auto; }
+    .chrome-bar { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .72rem;
+      color: #52525b; margin: .35rem 0 .55rem; padding: .3rem .45rem; background: #f4f4f5;
+      border-radius: .35rem; }
+    .layer-pill { display: inline-block; font-size: .68rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .02em; padding: .1rem .4rem; border-radius: .3rem; background: #f4f4f5; color: #3f3f46; }
+    .check-row { border: 1px solid #e4e4e7; border-radius: .45rem; padding: .5rem .65rem; margin: .35rem 0; font-size: .85rem; }
+    .check-row.fail, .check-row.error { border-color: #fecaca; background: #fef2f2; }
+    .check-row.pass { border-color: #a7f3d0; background: #f0fdf4; }
+    .check-row.skip { opacity: .75; }
+    .filter-row { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; margin: 0 0 .75rem; }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <h1><img class="brand-mark" src="/static/favicon.svg" width="24" height="24" alt="" />Conjecture console</h1>
+      <h1><img class="brand-mark" src="/static/favicon.svg" width="24" height="24" alt="" />Quality Console</h1>
       <p class="tagline">
-        <strong>Candidates</strong> → <strong>Runner</strong> → <strong>Verdict</strong>
-        (backlog in practice). LLM proposes · code enforces.
+        <strong>Laws</strong> · <strong>Seek</strong> · <strong>Candidates</strong> →
+        <strong>Runner</strong> → <strong>Verdict</strong>.
+        Doctrine names · ratchets seal · Conjecture proves · law_seek crawls.
       </p>
       <nav class="app-nav" id="appNav" aria-label="Console sections">
-        <button type="button" class="active" data-view="candidates">Candidates</button>
+        <button type="button" class="active" data-view="home">Home</button>
+        <button type="button" data-view="laws">Laws</button>
+        <button type="button" data-view="seek">Seek</button>
+        <button type="button" data-view="candidates">Candidates</button>
         <button type="button" data-view="run">Runner</button>
         <button type="button" data-view="backlog">Verdict</button>
-        <button type="button" data-view="admin">Admin</button>
         <button type="button" data-view="demo">Demo</button>
+        <button type="button" data-view="admin">Admin</button>
         <button type="button" data-view="help">Help</button>
         <span class="status-pill" id="status" title="Status"></span>
       </nav>
+      <div class="chrome-bar" id="seekChrome" title="Last law_seek summary">last law_seek: loading…</div>
     </div>
   </header>
 <main>
 
+  <!-- ========== HOME / MAP ========== -->
+  <section class="app-view active" id="view-home" data-view="home">
+  <div class="card">
+    <div class="view-title">Home · Quality map</div>
+    <p class="view-lead">
+      One place for <strong>named laws</strong>, <strong>law_seek coverage</strong>, and
+      multi-turn prove-out. MD exports remain for CI; this tab is the cockpit.
+    </p>
+    <div class="stat-cards" id="homeStats"></div>
+    <div class="row" style="margin:0 0 .75rem">
+      <button type="button" id="btnHomeRefresh">Refresh snapshot</button>
+      <button type="button" class="secondary" id="btnHomeRunSeek">Run Seek (quick)</button>
+      <button type="button" class="secondary" data-goto="laws">Open Laws</button>
+      <button type="button" class="secondary" data-goto="seek">Open Seek</button>
+      <button type="button" class="secondary" data-goto="candidates">Candidates</button>
+    </div>
+    <p class="muted mono" id="homeMeta" style="margin:0 0 .75rem;font-size:.8rem"></p>
+    <div class="stack-box" id="homeStack">Loading stack…</div>
+  </div>
+  <div class="card">
+    <strong>Open work (from last Seek)</strong>
+    <div id="homeOpenWork" class="muted" style="margin-top:.5rem">—</div>
+  </div>
+  </section>
+
+  <!-- ========== LAWS ========== -->
+  <section class="app-view" id="view-laws" data-view="laws">
+  <div class="card">
+    <div class="view-title">Laws · CAQ mode board</div>
+    <p class="view-lead">
+      Failure-mode registry rows with matrix join, seek edges, and ratchet health.
+      Click a row for detail · deep-link to Seek checks.
+    </p>
+    <div class="filter-row">
+      <input type="search" id="lawsQ" placeholder="filter registry_id / name…" style="min-width:12rem" />
+      <select id="lawsLife">
+        <option value="">all lifecycle</option>
+        <option value="sealed">sealed</option>
+        <option value="partial">partial</option>
+        <option value="open">open</option>
+      </select>
+      <select id="lawsHealth">
+        <option value="">all health</option>
+        <option value="fail">fail</option>
+        <option value="gap">gap</option>
+        <option value="pass">pass</option>
+        <option value="ok">ok</option>
+      </select>
+      <label style="font-size:.85rem"><input type="checkbox" id="lawsSoakOnly" /> needs soak</label>
+      <button type="button" class="secondary" id="btnLawsReload">Reload</button>
+      <span class="muted mono" id="lawsMeta"></span>
+    </div>
+    <div style="overflow:auto;max-height:28rem">
+      <table class="mode-table" id="lawsTable">
+        <thead>
+          <tr>
+            <th>registry_id</th>
+            <th>lifecycle</th>
+            <th>health</th>
+            <th>soak</th>
+            <th>matrix</th>
+            <th>seek</th>
+            <th>ratchets</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="lawsBody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" id="lawDetailCard" style="display:none">
+    <div class="row" style="justify-content:space-between">
+      <strong id="lawDetailTitle">Mode</strong>
+      <a class="deep-link" id="lawDetailSeekLink" href="#/seek">Seek</a>
+    </div>
+    <div id="lawDetailBody" class="muted" style="margin-top:.5rem"></div>
+  </div>
+  </section>
+
+  <!-- ========== SEEK (law_seek battery) ========== -->
+  <section class="app-view" id="view-seek" data-view="seek">
+  <div class="card">
+    <div class="view-title">Seek · law_seek battery</div>
+    <p class="view-lead">
+      Coverage execution: join integrity · registry ratchets · transition edges ·
+      Conjecture scripts · optional live ledger. Artifacts still write under
+      <span class="mono">regression_suite/artifacts/law_seek/</span>.
+    </p>
+    <div class="run-bar">
+      <div class="row">
+        <button type="button" id="btnSeekRunQuick">Run quick</button>
+        <button type="button" class="secondary" id="btnSeekRunFull">Run full</button>
+        <button type="button" class="secondary" id="btnSeekRunLive">Run quick + live</button>
+        <button type="button" class="secondary" id="btnSeekReload">Load latest</button>
+        <label style="font-size:.85rem"><input type="checkbox" id="seekSkipScripts" /> skip scripts</label>
+        <span class="muted mono" id="seekRunStatus"></span>
+      </div>
+    </div>
+    <div class="stat-cards" id="seekStats"></div>
+    <p class="muted mono" id="seekMeta" style="font-size:.8rem;margin:0 0 .75rem"></p>
+  </div>
+  <div class="card">
+    <strong>Mode board</strong>
+    <p class="muted" style="font-size:.82rem;margin:.25rem 0 .5rem">
+      Same table as <span class="mono">latest.md</span> — click registry_id → Laws.
+    </p>
+    <div style="overflow:auto;max-height:16rem">
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>registry_id</th>
+            <th>lifecycle</th>
+            <th>soak</th>
+            <th>matrix</th>
+            <th>edges</th>
+            <th>ratchets</th>
+          </tr>
+        </thead>
+        <tbody id="seekModeBody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="filter-row">
+      <strong>Checks by layer</strong>
+      <select id="seekLayer">
+        <option value="">all layers</option>
+        <option value="join">join</option>
+        <option value="ratchet">ratchet</option>
+        <option value="seek">seek</option>
+        <option value="script">script</option>
+        <option value="live">live</option>
+      </select>
+      <select id="seekStatus">
+        <option value="">all status</option>
+        <option value="fail">fail</option>
+        <option value="error">error</option>
+        <option value="pass">pass</option>
+        <option value="skip">skip</option>
+      </select>
+      <input type="search" id="seekQ" placeholder="filter check_id / registry…" style="min-width:10rem" />
+    </div>
+    <div id="seekChecks"></div>
+  </div>
+  <div class="card">
+    <strong>Open work queue</strong>
+    <div id="seekOpenWork" class="muted" style="margin-top:.5rem">—</div>
+  </div>
+  <div class="card" id="seekLiveCard" style="display:none">
+    <strong>Live ledger hits</strong>
+    <div id="seekLiveHits" class="muted" style="margin-top:.5rem">—</div>
+  </div>
+  <details class="help-block">
+    <summary style="cursor:pointer;font-weight:600">Markdown export (latest.md)</summary>
+    <pre id="seekMarkdown" style="max-height:14rem"></pre>
+  </details>
+  </section>
+
   <!-- ========== CANDIDATES ========== -->
-  <section class="app-view active" id="view-candidates" data-view="candidates">
+  <section class="app-view" id="view-candidates" data-view="candidates">
   <div class="card" id="candidatesCard">
     <div class="row" style="justify-content:space-between">
       <div>
@@ -554,8 +741,39 @@ def _html_page() -> bytes:
     </p>
   </div>
 
-  <!-- 1. Taxonomy -->
   <details class="help-block" open>
+    <summary style="cursor:pointer; font-weight:700; font-size:.95rem">
+      0 · Quality Console map (laws × seek × prove-out)
+    </summary>
+    <p class="muted" style="margin:.5rem 0">
+      Epic: <span class="mono">docs/epics/conjecture-control-plane-quality-console.md</span>.
+      This app is the single cockpit — do not hunt markdown silos for morning coverage.
+    </p>
+    <div class="stack-box" style="margin:.5rem 0">Doctrine names · registry freezes the id · purity tracks seal grade
+· ratchets enforce in code · Conjecture proves multi-turn
+· law_seek crawls joins and live SoR · the Console navigates all of it.
+
+Tabs:
+  Home   — orientation + last Seek summary + stack diagram
+  Laws   — CAQ failure-mode registry mode board
+  Seek   — law_seek battery (join / ratchet / seek / script / live)
+  Candidates → Runner → Verdict — multi-turn prove-out pipeline
+  Demo / Admin / Help — portable proof + env + doctrine
+
+CLI:
+  python -m regression_suite.conjecture_expansion law_seek --quick
+  python -m regression_suite.conjecture_expansion console_snapshot
+  conjecture ui   # http://127.0.0.1:8765</div>
+    <p class="muted" style="margin:.5rem 0 0; font-size:.85rem">
+      Deep-links: <span class="mono">#/laws/owner_steal</span> ·
+      <span class="mono">#/seek?registry=finite_chip_rerun</span> ·
+      <span class="mono">#/candidates?mode=owner_steal</span>.
+      Purity v2–v4 stay scoreboards (Help links only — not a duplicate tab).
+    </p>
+  </details>
+
+  <!-- 1. Taxonomy -->
+  <details class="help-block">
     <summary style="cursor:pointer; font-weight:700; font-size:.95rem">
       1 · Working taxonomy (not FMEA reinvention)
     </summary>
@@ -867,7 +1085,7 @@ assert result.passed</pre>
 <script>
 /* ---- App shell: top-level views ---- */
 function showAppView(view) {
-  const v = view || 'candidates';
+  const v = view || 'home';
   document.querySelectorAll('.app-view').forEach(el => {
     el.classList.toggle('active', el.getAttribute('data-view') === v);
   });
@@ -878,6 +1096,356 @@ function showAppView(view) {
   if (v === 'run') updateRunSelectedHint();
   if (v === 'backlog') loadBacklog();
   if (v === 'admin') loadAdminStatus();
+  if (v === 'home') loadHome();
+  if (v === 'laws') loadLaws();
+  if (v === 'seek') loadSeek();
+}
+function healthBadge(h) {
+  const m = { fail: 'fail', error: 'fail', gap: 'open', pass: 'pass', ok: 'pass', mixed: 'partial' };
+  const cls = m[h] || 'reg';
+  return '<span class="badge ' + cls + '">' + escapeHtml(h || '—') + '</span>';
+}
+function setSeekChrome(text, passed) {
+  const el = document.getElementById('seekChrome');
+  if (!el) return;
+  el.textContent = text || 'last law_seek: —';
+  el.style.color = passed === true ? '#047857' : (passed === false ? '#b91c1c' : '#52525b');
+}
+async function loadQualitySnapshot(opts) {
+  opts = opts || {};
+  const qs = new URLSearchParams();
+  if (opts.rebuild) qs.set('rebuild', '1');
+  if (opts.run_seek) qs.set('run_seek', '1');
+  if (opts.live) qs.set('live', '1');
+  if (opts.quick === false) qs.set('quick', '0');
+  else qs.set('quick', '1');
+  const r = await fetch('/api/quality-snapshot?' + qs.toString());
+  const data = await r.json();
+  if (data && data.snapshot) {
+    window._qcSnapshot = data.snapshot;
+    const chrome = (data.snapshot.nav || {}).chrome;
+    const passed = (data.snapshot.summary || {}).law_seek_passed;
+    if (chrome) setSeekChrome(chrome, passed);
+  }
+  return data;
+}
+async function loadHome() {
+  const st = document.getElementById('status');
+  const stats = document.getElementById('homeStats');
+  const meta = document.getElementById('homeMeta');
+  const stack = document.getElementById('homeStack');
+  const ow = document.getElementById('homeOpenWork');
+  try {
+    const data = await loadQualitySnapshot({ rebuild: false });
+    if (!data.ok && !data.available) {
+      stats.innerHTML = '<p class="muted">' + escapeHtml(data.error || 'unavailable') + '</p>';
+      stack.textContent = data.hint || 'Host monorepo required for Laws / Seek.';
+      return;
+    }
+    const snap = data.snapshot || {};
+    const s = snap.summary || {};
+    const cards = [
+      ['modes', s.modes_total, 'registry modes'],
+      ['sealed', s.modes_sealed, 'lifecycle sealed'],
+      ['gaps', s.modes_gap, 'health fail/gap'],
+      ['seek', s.law_seek_passed === true ? 'PASS' : (s.law_seek_passed === false ? 'FAIL' : '—'), 'last law_seek'],
+      ['critical', s.open_critical_count || 0, 'open critical checks'],
+      ['live', s.live_hits || 0, 'live ledger hits'],
+      ['candidates', s.candidates_count || 0, 'scenarios'],
+      ['backlog', s.backlog_open || 0, 'verdict open'],
+    ];
+    stats.innerHTML = cards.map(c =>
+      '<div class="stat-card"><div class="n">' + escapeHtml(String(c[1])) + '</div>'
+      + '<div class="l">' + escapeHtml(c[2]) + '</div></div>'
+    ).join('');
+    meta.textContent = (snap.generated_at || '') + ' · ' + ((snap.sources || {}).epic || '');
+    const stck = snap.stack || {};
+    let stackText = (stck.sentence || '') + '\n\n';
+    (stck.jobs || []).forEach(j => {
+      stackText += '• ' + (j.id || '') + ' — ' + (j.owner || '') + '\n  ' + (j.question || '') + '\n';
+    });
+    stack.textContent = stackText || 'No stack data';
+    const open = ((snap.seek || {}).open_work) || [];
+    if (!open.length) {
+      ow.innerHTML = '<p class="bl-empty">No open work in last Seek report.</p>';
+    } else {
+      ow.innerHTML = '<ul style="margin:0;padding-left:1.1rem">' + open.slice(0, 20).map(w => {
+        const rid = w.registry_id || w.check_id || '';
+        const link = rid
+          ? ' <a class="deep-link" href="#/laws/' + encodeURIComponent(rid) + '">' + escapeHtml(rid) + '</a>'
+          : '';
+        return '<li><span class="mono">' + escapeHtml(w.kind || '') + '</span>'
+          + link + ' ' + escapeHtml(JSON.stringify(w).slice(0, 120)) + '</li>';
+      }).join('') + '</ul>';
+    }
+    st.textContent = (s.law_seek_passed === true ? 'seek PASS' : (s.law_seek_passed === false ? 'seek FAIL' : 'snapshot ok'));
+  } catch (e) {
+    st.textContent = String(e);
+    stats.innerHTML = '<p class="muted">' + escapeHtml(String(e)) + '</p>';
+  }
+}
+async function loadLaws(focusId) {
+  const st = document.getElementById('status');
+  try {
+    let snap = window._qcSnapshot;
+    if (!snap) {
+      const data = await loadQualitySnapshot({});
+      snap = (data && data.snapshot) || null;
+    }
+    if (!snap) {
+      document.getElementById('lawsBody').innerHTML =
+        '<tr><td colspan="8" class="muted">Snapshot unavailable — run from monorepo.</td></tr>';
+      return;
+    }
+    window._lawsAll = snap.laws || [];
+    renderLawsTable(focusId || window._lawFocusId);
+    document.getElementById('lawsMeta').textContent =
+      (window._lawsAll.length) + ' modes · ' + ((snap.summary || {}).modes_sealed || 0) + ' sealed';
+    st.textContent = 'laws ' + window._lawsAll.length;
+  } catch (e) {
+    st.textContent = String(e);
+  }
+}
+function renderLawsTable(focusId) {
+  const q = (document.getElementById('lawsQ').value || '').toLowerCase();
+  const life = document.getElementById('lawsLife').value;
+  const health = document.getElementById('lawsHealth').value;
+  const soakOnly = document.getElementById('lawsSoakOnly').checked;
+  const rows = (window._lawsAll || []).filter(r => {
+    if (life && String(r.lifecycle || '') !== life) return false;
+    if (health && String(r.seek_health || '') !== health) return false;
+    if (soakOnly && !r.needs_generative_soak) return false;
+    if (q) {
+      const hay = ((r.registry_id || '') + ' ' + (r.failure_mode || '') + ' ' + (r.plane || '')).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  const body = document.getElementById('lawsBody');
+  body.innerHTML = rows.map(r => {
+    const rid = r.registry_id || '';
+    const miss = (r.ratchets_missing || []).length;
+    const sel = focusId && focusId === rid ? ' selected' : '';
+    return '<tr class="' + sel + '" data-rid="' + escapeHtml(rid) + '">'
+      + '<td class="mono"><a href="#/laws/' + encodeURIComponent(rid) + '">' + escapeHtml(rid) + '</a></td>'
+      + '<td>' + escapeHtml(r.lifecycle || '') + '</td>'
+      + '<td>' + healthBadge(r.seek_health) + '</td>'
+      + '<td>' + (r.needs_generative_soak ? 'yes' : 'no') + '</td>'
+      + '<td class="mono">' + (r.matrix_modes || []).length + '</td>'
+      + '<td class="mono">' + (r.seek_edges || []).length + '</td>'
+      + '<td class="mono">' + (r.ratchet_count || 0)
+      + (miss ? ' <span class="badge open">⚠' + miss + '</span>' : '') + '</td>'
+      + '<td><a class="deep-link" href="#/seek?registry=' + encodeURIComponent(rid) + '">Seek</a></td>'
+      + '</tr>';
+  }).join('') || '<tr><td colspan="8" class="muted">No modes match filters.</td></tr>';
+  body.querySelectorAll('tr[data-rid]').forEach(tr => {
+    tr.onclick = (e) => {
+      if (e.target.tagName === 'A') return;
+      const rid = tr.getAttribute('data-rid');
+      location.hash = '#/laws/' + encodeURIComponent(rid);
+    };
+  });
+  if (focusId) showLawDetail(focusId);
+}
+function showLawDetail(rid) {
+  window._lawFocusId = rid;
+  const row = (window._lawsAll || []).find(r => r.registry_id === rid);
+  const card = document.getElementById('lawDetailCard');
+  if (!row) {
+    card.style.display = 'none';
+    return;
+  }
+  card.style.display = 'block';
+  document.getElementById('lawDetailTitle').textContent = rid + ' — ' + (row.failure_mode || '');
+  document.getElementById('lawDetailSeekLink').href = '#/seek?registry=' + encodeURIComponent(rid);
+  let html = '<table class="kv">';
+  const fields = [
+    ['plane', row.plane],
+    ['lifecycle', row.lifecycle],
+    ['seek_health', row.seek_health],
+    ['needs_generative_soak', row.needs_generative_soak ? 'yes' : 'no'],
+    ['matrix_modes', (row.matrix_modes || []).join(', ') || '—'],
+    ['seek_edges', (row.seek_edges || []).join(', ') || '—'],
+    ['ratchets_missing', (row.ratchets_missing || []).join(', ') || '—'],
+    ['incidents', (row.incidents || []).join(', ') || '—'],
+  ];
+  fields.forEach(f => {
+    html += '<tr><th>' + escapeHtml(f[0]) + '</th><td class="mono">' + escapeHtml(String(f[1])) + '</td></tr>';
+  });
+  html += '</table>';
+  const rel = row.related_checks || [];
+  if (rel.length) {
+    html += '<p style="margin:.65rem 0 .35rem"><strong>Related Seek checks</strong></p><ul>';
+    rel.forEach(c => {
+      html += '<li><span class="badge ' + (c.status === 'pass' ? 'pass' : (c.status === 'fail' || c.status === 'error' ? 'fail' : 'reg')) + '">'
+        + escapeHtml(c.status) + '</span> <span class="layer-pill">' + escapeHtml(c.layer || '') + '</span> '
+        + '<span class="mono">' + escapeHtml(c.check_id || '') + '</span> — ' + escapeHtml(c.title || '') + '</li>';
+    });
+    html += '</ul>';
+  }
+  html += '<p class="muted" style="margin:.5rem 0 0;font-size:.82rem">'
+    + '<a class="deep-link" href="#/candidates?mode=' + encodeURIComponent(rid) + '">Candidates filter</a> · '
+    + '<a class="deep-link" href="#/seek?registry=' + encodeURIComponent(rid) + '">Seek filter</a></p>';
+  document.getElementById('lawDetailBody').innerHTML = html;
+}
+async function loadSeek(filterReg) {
+  const st = document.getElementById('status');
+  try {
+    const r = await fetch('/api/law-seek');
+    const data = await r.json();
+    window._seekData = data;
+    renderSeek(data, filterReg || window._seekFilterReg);
+    if (data.passed === true) setSeekChrome('last law_seek: PASS', true);
+    else if (data.passed === false) setSeekChrome('last law_seek: FAIL', false);
+    st.textContent = data.ran ? 'seek ran' : (data.ok ? 'seek loaded' : (data.error || 'seek empty'));
+  } catch (e) {
+    st.textContent = String(e);
+  }
+}
+function renderSeek(data, filterReg) {
+  const report = (data && data.report) || {};
+  const sum = report.summary || {};
+  const stats = document.getElementById('seekStats');
+  const passed = data && data.passed;
+  const cards = [
+    ['result', passed === true ? 'PASS' : (passed === false ? 'FAIL' : '—'), 'overall'],
+    ['pass', sum.pass || 0, 'checks pass'],
+    ['fail', sum.fail || 0, 'checks fail'],
+    ['error', sum.error || 0, 'errors'],
+    ['skip', sum.skip || 0, 'skipped'],
+    ['ms', report.duration_ms || '—', 'duration ms'],
+    ['modes', (report.mode_board || []).length, 'mode board'],
+    ['open', (report.open_work || []).length, 'open work'],
+  ];
+  stats.innerHTML = cards.map(c =>
+    '<div class="stat-card"><div class="n">' + escapeHtml(String(c[1])) + '</div>'
+    + '<div class="l">' + escapeHtml(c[2]) + '</div></div>'
+  ).join('');
+  document.getElementById('seekMeta').textContent =
+    (report.started_at || '') + ' → ' + (report.finished_at || '')
+    + (data.artifact_dir ? ' · ' + data.artifact_dir : '');
+  // Mode board
+  const mb = report.mode_board || [];
+  document.getElementById('seekModeBody').innerHTML = mb.map(r => {
+    const rid = r.registry_id || '';
+    const miss = (r.ratchets_missing || []).length;
+    return '<tr><td class="mono"><a href="#/laws/' + encodeURIComponent(rid) + '">'
+      + escapeHtml(rid) + '</a></td>'
+      + '<td>' + escapeHtml(r.lifecycle || '') + '</td>'
+      + '<td>' + (r.needs_generative_soak ? 'yes' : 'no') + '</td>'
+      + '<td class="mono">' + (r.matrix_modes || []).length + '</td>'
+      + '<td class="mono">' + (r.seek_edges || []).length + '</td>'
+      + '<td class="mono">' + (r.ratchet_count || 0) + (miss ? ' ⚠' : '') + '</td></tr>';
+  }).join('') || '<tr><td colspan="6" class="muted">No mode board — run Seek.</td></tr>';
+  // Checks
+  window._seekChecks = report.checks || [];
+  window._seekFilterReg = filterReg || '';
+  if (filterReg) {
+    const sq = document.getElementById('seekQ');
+    if (sq && !sq.value) sq.value = filterReg;
+  }
+  renderSeekChecks();
+  // Open work
+  const open = report.open_work || [];
+  const ow = document.getElementById('seekOpenWork');
+  if (!open.length) ow.innerHTML = '<p class="bl-empty">Empty queue.</p>';
+  else {
+    ow.innerHTML = '<ul style="margin:0;padding-left:1.1rem">' + open.slice(0, 40).map(w => {
+      const rid = w.registry_id || '';
+      return '<li><span class="mono">' + escapeHtml(w.kind || '') + '</span> '
+        + (rid ? '<a class="deep-link" href="#/laws/' + encodeURIComponent(rid) + '">' + escapeHtml(rid) + '</a> ' : '')
+        + escapeHtml(JSON.stringify(w).slice(0, 140)) + '</li>';
+    }).join('') + '</ul>';
+  }
+  // Live
+  const hits = (report.live_hits || []).filter(h =>
+    h && h.probe_id !== 'audit_unavailable' && h.probe_id !== 'audit_error'
+    && h.conversation_id && h.conversation_id !== '—');
+  const liveCard = document.getElementById('seekLiveCard');
+  if (hits.length) {
+    liveCard.style.display = 'block';
+    document.getElementById('seekLiveHits').innerHTML = '<ul style="margin:0;padding-left:1.1rem">'
+      + hits.slice(0, 25).map(h =>
+        '<li class="mono">' + escapeHtml(h.conversation_id || '') + ' · '
+        + escapeHtml(h.probe_id || '') + ' · ' + escapeHtml(String(h.detail || '').slice(0, 100)) + '</li>'
+      ).join('') + '</ul>';
+  } else {
+    liveCard.style.display = 'none';
+  }
+  document.getElementById('seekMarkdown').textContent = (data && data.markdown) || '(no markdown)';
+}
+function renderSeekChecks() {
+  const layer = document.getElementById('seekLayer').value;
+  const status = document.getElementById('seekStatus').value;
+  const q = (document.getElementById('seekQ').value || '').toLowerCase();
+  const rows = (window._seekChecks || []).filter(c => {
+    if (layer && c.layer !== layer) return false;
+    if (status && c.status !== status) return false;
+    if (q) {
+      const hay = ((c.check_id || '') + ' ' + (c.title || '') + ' ' + (c.registry_id || '') + ' ' + (c.detail || '')).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  const box = document.getElementById('seekChecks');
+  if (!rows.length) {
+    box.innerHTML = '<p class="bl-empty">No checks match (load latest or run battery).</p>';
+    return;
+  }
+  box.innerHTML = rows.map(c => {
+    const st = c.status || '';
+    const rid = c.registry_id || '';
+    return '<div class="check-row ' + escapeHtml(st) + '">'
+      + '<span class="badge ' + (st === 'pass' ? 'pass' : (st === 'fail' || st === 'error' ? 'fail' : 'reg')) + '">'
+      + escapeHtml(st) + '</span> '
+      + '<span class="layer-pill">' + escapeHtml(c.layer || '') + '</span> '
+      + '<span class="mono">' + escapeHtml(c.check_id || '') + '</span> — '
+      + escapeHtml(c.title || '')
+      + (rid ? ' · <a href="#/laws/' + encodeURIComponent(rid) + '">' + escapeHtml(rid) + '</a>' : '')
+      + (c.detail ? '<div class="muted" style="margin-top:.25rem;font-size:.8rem">' + escapeHtml(String(c.detail).slice(0, 280)) + '</div>' : '')
+      + '</div>';
+  }).join('');
+}
+async function runSeekBattery(opts) {
+  opts = opts || {};
+  const st = document.getElementById('status');
+  const rs = document.getElementById('seekRunStatus');
+  const skip = document.getElementById('seekSkipScripts').checked;
+  rs.textContent = 'running… (may take 30s–minutes)';
+  st.textContent = 'seek running…';
+  ['btnSeekRunQuick','btnSeekRunFull','btnSeekRunLive'].forEach(id => {
+    const b = document.getElementById(id); if (b) b.disabled = true;
+  });
+  try {
+    const r = await fetch('/api/law-seek/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        quick: opts.quick !== false,
+        live: !!opts.live,
+        skip_scripts: skip,
+      }),
+    });
+    const data = await r.json();
+    window._seekData = data;
+    renderSeek(data, window._seekFilterReg);
+    // Refresh snapshot so Laws/Home stay current
+    await loadQualitySnapshot({ rebuild: true });
+    rs.textContent = data.passed ? 'PASS' : (data.ok === false ? (data.error || 'fail') : 'FAIL');
+    st.textContent = 'seek ' + (data.passed ? 'PASS' : 'FAIL');
+    setSeekChrome(
+      'last law_seek: ' + (data.passed ? 'PASS' : 'FAIL')
+      + ' · just now',
+      !!data.passed,
+    );
+  } catch (e) {
+    rs.textContent = String(e);
+    st.textContent = String(e);
+  } finally {
+    ['btnSeekRunQuick','btnSeekRunFull','btnSeekRunLive'].forEach(id => {
+      const b = document.getElementById(id); if (b) b.disabled = false;
+    });
+  }
 }
 function blEmpty(msg) {
   return '<p class="bl-empty">' + escapeHtml(msg || '— not filled yet') + '</p>';
@@ -1275,7 +1843,10 @@ function updateRunSelectedHint() {
 document.querySelectorAll('#appNav button[data-view]').forEach(btn => {
   btn.onclick = () => {
     const v = btn.getAttribute('data-view');
-    if (v === 'candidates') location.hash = '#/candidates';
+    if (v === 'home') location.hash = '#/home';
+    else if (v === 'laws') location.hash = '#/laws';
+    else if (v === 'seek') location.hash = '#/seek';
+    else if (v === 'candidates') location.hash = '#/candidates';
     else if (v === 'run') location.hash = '#/run';
     else if (v === 'backlog') location.hash = '#/verdict';
     else if (v === 'admin' || v === 'cleanup') location.hash = '#/admin';
@@ -1615,27 +2186,61 @@ function escapeHtml(s) {
   return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 function parseHash() {
+  // #/home | #/laws[/<registry_id>] | #/seek[?registry=]
   // #/candidates | #/run | #/verdict|#/backlog | #/admin | #/demo | #/help
   // #/candidate/<id>[/trajectory|scenario|script|evidence]
   // #/cleanup → admin (alias)
   const h = (location.hash || '').replace(/^#/, '');
-  const parts = h.split('/').filter(Boolean);
+  const qIdx = h.indexOf('?');
+  const pathPart = qIdx >= 0 ? h.slice(0, qIdx) : h;
+  const queryPart = qIdx >= 0 ? h.slice(qIdx + 1) : '';
+  const params = {};
+  if (queryPart) {
+    queryPart.split('&').forEach(pair => {
+      const [k, v] = pair.split('=');
+      if (k) params[decodeURIComponent(k)] = decodeURIComponent(v || '');
+    });
+  }
+  const parts = pathPart.split('/').filter(Boolean);
   if (parts[0] === 'candidate' && parts[1]) {
     return {
       view: 'candidates',
       id: decodeURIComponent(parts[1]),
       tab: parts[2] || 'trajectory',
+      params,
     };
   }
-  const views = ['candidates', 'run', 'runner', 'backlog', 'verdict', 'admin', 'cleanup', 'demo', 'help'];
+  if (parts[0] === 'laws') {
+    return {
+      view: 'laws',
+      id: null,
+      tab: 'trajectory',
+      lawId: parts[1] ? decodeURIComponent(parts[1]) : null,
+      params,
+    };
+  }
+  if (parts[0] === 'seek') {
+    return {
+      view: 'seek',
+      id: null,
+      tab: 'trajectory',
+      registry: params.registry || null,
+      params,
+    };
+  }
+  const views = [
+    'home', 'laws', 'seek', 'candidates', 'run', 'runner',
+    'backlog', 'verdict', 'admin', 'cleanup', 'demo', 'help',
+  ];
   if (parts[0] && views.includes(parts[0])) {
     let v = parts[0];
     if (v === 'cleanup') v = 'admin';
     if (v === 'verdict') v = 'backlog';  // Verdict tab = backlog store
     if (v === 'runner') v = 'run';      // Runner tab id remains "run"
-    return { view: v, id: null, tab: 'trajectory' };
+    return { view: v, id: null, tab: 'trajectory', params, mode: params.mode || null };
   }
-  return { view: 'candidates', id: null, tab: 'trajectory' };
+  // Empty hash → Home (Quality Console map)
+  return { view: 'home', id: null, tab: 'trajectory', params };
 }
 function setHash(id, tab) {
   const t = tab || 'trajectory';
@@ -2630,21 +3235,36 @@ document.getElementById('candAdapter').onchange = () => {
   if (lab) lab.style.display = isGeo ? 'inline-flex' : 'none';
 };
 function routeFromHash() {
-  const { view, id, tab } = parseHash();
+  const parsed = parseHash();
+  const { view, id, tab, lawId, registry, mode, params } = parsed;
   if (id) {
     openCandidate(id, tab);
     return;
   }
-  showAppView(view || 'candidates');
-  if ((view || 'candidates') === 'candidates') {
+  showAppView(view || 'home');
+  if ((view || 'home') === 'candidates') {
     document.getElementById('candDetail').style.display = 'none';
     document.getElementById('candList').style.display = 'block';
+    // Deep-link: #/candidates?mode=<registry_id>
+    if (mode || (params && params.mode)) {
+      const m = mode || params.mode;
+      const q = document.getElementById('candQ');
+      if (q && m) q.value = m;
+    }
     loadCandidates();
   }
   if (view === 'run') updateRunSelectedHint();
   if (view === 'backlog') loadBacklog();
   if (view === 'admin') loadAdminStatus();
   if (view === 'demo') loadStory();
+  if (view === 'laws') {
+    loadLaws(lawId || null);
+    if (lawId) showLawDetail(lawId);
+  }
+  if (view === 'seek') {
+    loadSeek(registry || (params && params.registry) || null);
+  }
+  if (view === 'home') loadHome();
 }
 document.getElementById('btnCandReload').onclick = () => loadCandidates();
 document.getElementById('btnAdminRefresh').onclick = () => loadAdminStatus();
@@ -2689,10 +3309,54 @@ document.getElementById('candQ').oninput = () => {
   clearTimeout(window._candT);
   window._candT = setTimeout(loadCandidates, 200);
 };
+// Quality Console: Home / Laws / Seek controls
+document.querySelectorAll('[data-goto]').forEach(btn => {
+  btn.onclick = () => { location.hash = '#/' + btn.getAttribute('data-goto'); };
+});
+const btnHomeRefresh = document.getElementById('btnHomeRefresh');
+if (btnHomeRefresh) btnHomeRefresh.onclick = () => loadQualitySnapshot({ rebuild: true }).then(() => loadHome());
+const btnHomeRunSeek = document.getElementById('btnHomeRunSeek');
+if (btnHomeRunSeek) btnHomeRunSeek.onclick = async () => {
+  location.hash = '#/seek';
+  await runSeekBattery({ quick: true, live: false });
+};
+const btnLawsReload = document.getElementById('btnLawsReload');
+if (btnLawsReload) btnLawsReload.onclick = async () => {
+  await loadQualitySnapshot({ rebuild: true });
+  loadLaws(window._lawFocusId);
+};
+['lawsQ','lawsLife','lawsHealth','lawsSoakOnly'].forEach(id => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.onchange = () => renderLawsTable(window._lawFocusId);
+  el.oninput = () => {
+    clearTimeout(window._lawsT);
+    window._lawsT = setTimeout(() => renderLawsTable(window._lawFocusId), 150);
+  };
+});
+const btnSeekReload = document.getElementById('btnSeekReload');
+if (btnSeekReload) btnSeekReload.onclick = () => loadSeek(window._seekFilterReg);
+const btnSeekRunQuick = document.getElementById('btnSeekRunQuick');
+if (btnSeekRunQuick) btnSeekRunQuick.onclick = () => runSeekBattery({ quick: true, live: false });
+const btnSeekRunFull = document.getElementById('btnSeekRunFull');
+if (btnSeekRunFull) btnSeekRunFull.onclick = () => runSeekBattery({ quick: false, live: false });
+const btnSeekRunLive = document.getElementById('btnSeekRunLive');
+if (btnSeekRunLive) btnSeekRunLive.onclick = () => runSeekBattery({ quick: true, live: true });
+['seekLayer','seekStatus'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.onchange = () => renderSeekChecks();
+});
+const seekQ = document.getElementById('seekQ');
+if (seekQ) seekQ.oninput = () => {
+  clearTimeout(window._seekQT);
+  window._seekQT = setTimeout(renderSeekChecks, 150);
+};
 window.addEventListener('hashchange', routeFromHash);
 loadHostRunnerStatus();
+// Warm chrome from snapshot (non-blocking)
+loadQualitySnapshot({}).catch(() => {});
 routeFromHash();
-if ((parseHash().view || 'candidates') === 'demo') loadStory();
+if ((parseHash().view || 'home') === 'demo') loadStory();
 </script>
 </body>
 </html>
@@ -2828,6 +3492,76 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
 
                 _json_response(self, 200, host_runner_status())
                 return
+            # Quality Console: law_seek + snapshot + laws board
+            if path == "/api/law-seek":
+                from conjecture_behaviour_runner.quality_console_api import get_law_seek
+
+                def _one_ls(key: str) -> Optional[str]:
+                    vals = qs.get(key) or []
+                    return vals[0] if vals else None
+
+                run = (_one_ls("run") or "") in ("1", "true", "yes")
+                live = (_one_ls("live") or "") in ("1", "true", "yes")
+                quick_raw = (_one_ls("quick") or "1").lower()
+                quick = quick_raw not in ("0", "false", "no")
+                try:
+                    payload = get_law_seek(run=run, live=live, quick=quick)
+                    code = 200 if payload.get("ok") or payload.get("available") else 503
+                    _json_response(self, code, payload)
+                except Exception as exc:  # noqa: BLE001
+                    _json_response(self, 500, {"ok": False, "error": str(exc)})
+                return
+            if path == "/api/quality-snapshot":
+                from conjecture_behaviour_runner.quality_console_api import (
+                    get_quality_snapshot,
+                )
+
+                def _one_qs(key: str) -> Optional[str]:
+                    vals = qs.get(key) or []
+                    return vals[0] if vals else None
+
+                rebuild = (_one_qs("rebuild") or "") in ("1", "true", "yes")
+                run_seek = (_one_qs("run_seek") or "") in ("1", "true", "yes")
+                live = (_one_qs("live") or "") in ("1", "true", "yes")
+                quick_raw = (_one_qs("quick") or "1").lower()
+                quick = quick_raw not in ("0", "false", "no")
+                try:
+                    payload = get_quality_snapshot(
+                        rebuild=rebuild,
+                        run_seek=run_seek,
+                        live=live,
+                        quick=quick,
+                    )
+                    code = 200 if payload.get("ok") or payload.get("available") else 503
+                    _json_response(self, code, payload)
+                except Exception as exc:  # noqa: BLE001
+                    _json_response(self, 500, {"ok": False, "error": str(exc)})
+                return
+            if path == "/api/laws":
+                from conjecture_behaviour_runner.quality_console_api import get_laws
+
+                def _one_law(key: str) -> Optional[str]:
+                    vals = qs.get(key) or []
+                    return vals[0] if vals else None
+
+                try:
+                    payload = get_laws(registry_id=_one_law("id") or _one_law("registry_id"))
+                    code = 200 if payload.get("ok") else 404
+                    _json_response(self, code, payload)
+                except Exception as exc:  # noqa: BLE001
+                    _json_response(self, 500, {"ok": False, "error": str(exc)})
+                return
+            if path.startswith("/api/laws/"):
+                from conjecture_behaviour_runner.quality_console_api import get_laws
+
+                rid = unquote(path[len("/api/laws/") :].strip("/"))
+                try:
+                    payload = get_laws(registry_id=rid)
+                    code = 200 if payload.get("ok") else 404
+                    _json_response(self, code, payload)
+                except Exception as exc:  # noqa: BLE001
+                    _json_response(self, 500, {"ok": False, "error": str(exc)})
+                return
             if path in ("/api/admin/status", "/api/admin/env"):
                 from conjecture_behaviour_runner.console_admin import (
                     console_admin_status,
@@ -2911,6 +3645,52 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             path = parsed.path
             qs = parse_qs(parsed.query or "")
             try:
+                if path in ("/api/law-seek/run", "/api/law-seek"):
+                    from conjecture_behaviour_runner.quality_console_api import (
+                        get_law_seek,
+                    )
+
+                    body = _read_json_body(self)
+                    live = bool(body.get("live"))
+                    if "live" not in body:
+                        live = (qs.get("live") or [""])[0] in ("1", "true", "yes")
+                    quick = body.get("quick")
+                    if quick is None:
+                        quick_raw = (qs.get("quick") or ["1"])[0].lower()
+                        quick = quick_raw not in ("0", "false", "no")
+                    else:
+                        quick = bool(quick)
+                    skip_scripts = bool(body.get("skip_scripts"))
+                    try:
+                        payload = get_law_seek(
+                            run=True,
+                            live=live,
+                            quick=bool(quick),
+                            skip_scripts=skip_scripts,
+                        )
+                        code = 200 if payload.get("ok") else 500
+                        _json_response(self, code, payload)
+                    except Exception as exc:  # noqa: BLE001
+                        _json_response(self, 500, {"ok": False, "error": str(exc)})
+                    return
+                if path == "/api/quality-snapshot":
+                    from conjecture_behaviour_runner.quality_console_api import (
+                        get_quality_snapshot,
+                    )
+
+                    body = _read_json_body(self)
+                    try:
+                        payload = get_quality_snapshot(
+                            rebuild=bool(body.get("rebuild", True)),
+                            run_seek=bool(body.get("run_seek")),
+                            live=bool(body.get("live")),
+                            quick=bool(body.get("quick", True)),
+                        )
+                        code = 200 if payload.get("ok") else 503
+                        _json_response(self, code, payload)
+                    except Exception as exc:  # noqa: BLE001
+                        _json_response(self, 500, {"ok": False, "error": str(exc)})
+                    return
                 if path == "/api/run-healthy":
                     from conjecture_behaviour_runner.path_faithful import (
                         run_path_faithful_demo,
@@ -3208,26 +3988,92 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
+def _default_ui_host() -> str:
+    """Bind host for local console.
+
+    Default **0.0.0.0** so WSL2 / Docker / LAN browsers can reach the port
+    (127.0.0.1-only is invisible from Windows host when forwarding fails).
+    Override: ``CONJECTURE_UI_HOST=127.0.0.1``.
+    """
+    env = (os.environ.get("CONJECTURE_UI_HOST") or "").strip()
+    if env:
+        return env
+    return "0.0.0.0"
+
+
+def _guess_lan_ips() -> list[str]:
+    """Best-effort non-loopback IPv4s for WSL/Windows open hints."""
+    ips: list[str] = []
+    try:
+        import socket
+
+        hostname = socket.gethostname()
+        for info in socket.getaddrinfo(hostname, None, socket.AF_INET):
+            ip = info[4][0]
+            if ip and not ip.startswith("127.") and ip not in ips:
+                ips.append(ip)
+    except Exception:  # noqa: BLE001
+        pass
+    # /proc net route heuristic (WSL eth0)
+    try:
+        import subprocess
+
+        out = subprocess.check_output(
+            ["hostname", "-I"], text=True, stderr=subprocess.DEVNULL, timeout=2,
+        )
+        for tok in out.split():
+            if tok and not tok.startswith("127.") and tok not in ips:
+                ips.append(tok)
+    except Exception:  # noqa: BLE001
+        pass
+    return ips[:4]
+
+
 def serve_ui(
     *,
-    host: str = "127.0.0.1",
+    host: str | None = None,
     port: int = 8765,
     open_browser: bool = True,
 ) -> None:
-    """Block and serve the local Conjecture UI."""
+    """Block and serve the local Quality Console (Conjecture UI)."""
+    bind_host = (host or _default_ui_host()).strip() or "0.0.0.0"
     handler = _make_handler()
-    httpd = ThreadingHTTPServer((host, port), handler)
-    url = f"http://{host}:{port}/"
-    print(f"Conjecture local console → {url}")
-    print("  Candidate Scenarios · batch run (all / selected) · report card")
-    print("  Host HTTP Driver when CONJECTURE_HOST_RUNNER or monorepo Bot0 driver is importable")
-    print("Ctrl+C to stop.")
+
+    class _ReuseHTTPServer(ThreadingHTTPServer):
+        allow_reuse_address = True
+
+    try:
+        httpd = _ReuseHTTPServer((bind_host, port), handler)
+    except OSError as exc:
+        print(
+            f"ERROR: cannot bind {bind_host}:{port} ({exc}).\n"
+            f"  Is another console already running?\n"
+            f"  Check: ss -ltnp | grep {port}\n"
+            f"  Stop:  scripts/quality-console.sh stop",
+            flush=True,
+        )
+        raise SystemExit(1) from exc
+
+    open_url = f"http://127.0.0.1:{port}/"
+    print(f"Quality Console (Conjecture) listening on {bind_host}:{port}", flush=True)
+    print(f"  Open → {open_url}", flush=True)
+    print(f"         {open_url}#/home  ·  #/laws  ·  #/seek", flush=True)
+    if bind_host in ("0.0.0.0", "::", "[::]"):
+        for ip in _guess_lan_ips():
+            print(
+                f"  WSL/LAN (if localhost fails from Windows) → "
+                f"http://{ip}:{port}/",
+                flush=True,
+            )
+    print("  Tabs: Home · Laws · Seek · Candidates · Runner · Verdict", flush=True)
+    print("  APIs: /api/quality-snapshot · /api/law-seek · /api/laws", flush=True)
+    print("Ctrl+C to stop.", flush=True)
     if open_browser:
-        threading.Timer(0.4, lambda: webbrowser.open(url)).start()
+        threading.Timer(0.4, lambda: webbrowser.open(open_url)).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print("\nStopped.")
+        print("\nStopped.", flush=True)
     finally:
         httpd.server_close()
 
@@ -3236,7 +4082,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     import argparse
 
     p = argparse.ArgumentParser(prog="conjecture ui")
-    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument(
+        "--host",
+        default=None,
+        help="Bind address (default: CONJECTURE_UI_HOST or 0.0.0.0)",
+    )
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--no-browser", action="store_true")
     args = p.parse_args(argv)
