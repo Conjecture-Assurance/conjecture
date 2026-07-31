@@ -19,9 +19,14 @@ for full coverage.
 | Harness + drivers + planted-bug demos | Drop-in coverage for arbitrary free-form agents |
 | ~**6 runnable** portable seeds | Most production long-tail sealed in public CI |
 | Full **catalog map** with status honesty | Every row `runnable` |
+| **Quality Console** (`conjecture ui`) — programs, All modes, How we run, Author→Runner→Verdict | Host-dense laundry multi-lens board / full surface×law matrix without a host snapshot join |
+| Candidate discovery (invent · expand · optional LLM propose) | Fully autonomous “find every burn in my product” |
 
 Catalog statuses: **runnable** · **seed_pending** · **host_only**. Hosts (product
-codebases) still own most seals.
+codebases) still own most seals. The **Quality Console** is first-class navigation
+for Conversational Agentic Quality; dense inventories and the laundry **multi-lens
+gap board** (static · LLM/vector · behaviour) are richest when the host provides
+the quality snapshot APIs.
 
 ---
 

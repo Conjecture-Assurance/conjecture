@@ -54,7 +54,7 @@ def _html_page() -> bytes:
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Conjecture — local console</title>
+  <title>Conjecture · Conversational Agentic Quality</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="alternate icon" href="/favicon.ico" />
   <link rel="apple-touch-icon" href="/static/bot0-logo.png" />
@@ -68,8 +68,17 @@ def _html_page() -> bytes:
     .topbar { background: #fff; border-bottom: 1px solid #e4e4e7;
       position: sticky; top: 0; z-index: 20; }
     .topbar-inner { max-width: 64rem; margin: 0 auto; padding: .85rem 1.25rem .55rem; }
-    h1 { font-size: 1.25rem; margin: 0 0 .15rem; }
-    .tagline { color: #71717a; font-size: .82rem; margin: 0 0 .65rem; line-height: 1.4; }
+    h1 { font-size: 1.2rem; margin: 0 0 .1rem; line-height: 1.25; letter-spacing: -0.01em; }
+    .brand-sub {
+      display: flex; flex-wrap: wrap; gap: .35rem .55rem; align-items: center;
+      margin: 0 0 .55rem;
+    }
+    .brand-badge {
+      font-size: .68rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: .05em; color: #3730a3; background: #eef2ff;
+      border: 1px solid #c7d2fe; border-radius: .35rem; padding: .15rem .45rem;
+    }
+    .tagline { color: #52525b; font-size: .8rem; margin: 0; line-height: 1.4; flex: 1 1 14rem; }
     .app-nav { display: flex; flex-wrap: wrap; gap: .35rem; }
     .app-nav button { background: transparent; color: #3f3f46; border: 1px solid transparent;
       border-radius: .45rem; padding: .45rem .85rem; font-size: .875rem; cursor: pointer;
@@ -206,66 +215,299 @@ def _html_page() -> bytes:
     .check-row.pass { border-color: #a7f3d0; background: #f0fdf4; }
     .check-row.skip { opacity: .75; }
     .filter-row { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; margin: 0 0 .75rem; }
+    /* Approach-aligned Quality Console */
+    .patch-banner {
+      border: 1px solid #fecaca; background: #fef2f2; color: #7f1d1d;
+      border-radius: .55rem; padding: .65rem .85rem; margin: 0 0 .85rem;
+      font-size: .78rem; line-height: 1.45;
+    }
+    .patch-banner strong { color: #991b1b; }
+    .patch-banner .mono { color: #7f1d1d; font-size: .72rem; }
+    .spine {
+      display: flex; flex-wrap: wrap; gap: .35rem; align-items: stretch;
+      margin: 0 0 1rem;
+    }
+    .spine-node {
+      flex: 1 1 5.5rem; min-width: 5.2rem; border: 1px solid #e4e4e7;
+      border-radius: .5rem; padding: .45rem .5rem; background: #fafafa;
+      font-size: .72rem; line-height: 1.3;
+    }
+    .spine-node .k { font-weight: 800; font-size: .78rem; color: #18181b; display: block; }
+    .spine-node .q { color: #71717a; margin-top: .15rem; display: block; }
+    .spine-node.on { border-color: #a5b4fc; background: #eef2ff; }
+    .spine-arrow { align-self: center; color: #a1a1aa; font-size: .85rem; flex: 0 0 auto; }
+    .cat-grid {
+      display: grid; gap: .55rem;
+      grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+      margin: 0 0 .25rem;
+    }
+    .cat-card {
+      border: 1px solid #e4e4e7; border-radius: .55rem; padding: .65rem .7rem;
+      background: #fff; font-size: .8rem; line-height: 1.4;
+    }
+    .cat-card .cat-id {
+      font-size: .65rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: .04em; color: #6366f1; margin: 0 0 .2rem;
+    }
+    .cat-card .cat-name { font-weight: 700; font-size: .88rem; margin: 0 0 .35rem; }
+    .cat-card .cat-q { color: #52525b; margin: 0 0 .4rem; }
+    .cat-card .cat-meta { color: #71717a; font-size: .72rem; }
+    .ladder {
+      display: flex; flex-wrap: wrap; gap: .35rem; align-items: center;
+      font-size: .78rem; margin: .35rem 0 .75rem;
+    }
+    .ladder-step {
+      border: 1px solid #d4d4d8; border-radius: .4rem; padding: .3rem .5rem;
+      background: #fff; font-weight: 600;
+    }
+    .ladder-step em { font-style: normal; color: #71717a; font-weight: 500; font-size: .72rem; }
+    .nav-group {
+      display: inline-flex; flex-wrap: wrap; gap: .3rem; align-items: center;
+      margin-right: .55rem; padding-right: .55rem; border-right: 1px solid #e4e4e7;
+    }
+    .nav-group:last-of-type { border-right: 0; margin-right: 0; padding-right: 0; }
+    .nav-group-label {
+      font-size: .62rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: .06em; color: #a1a1aa; padding: 0 .15rem;
+    }
+    .cov-bar {
+      height: .55rem; border-radius: 999px; background: #e4e4e7; overflow: hidden;
+      margin: .35rem 0 .15rem;
+    }
+    .cov-bar > i { display: block; height: 100%; background: #059669; }
+    .cov-bar.warn > i { background: #d97706; }
+    .cov-bar.bad > i { background: #dc2626; }
+    .do-dont {
+      display: grid; gap: .55rem; grid-template-columns: 1fr;
+      margin: .5rem 0 0;
+    }
+    @media (min-width: 720px) { .do-dont { grid-template-columns: 1fr 1fr; } }
+    .do-dont .col {
+      border-radius: .5rem; padding: .55rem .7rem; font-size: .78rem; line-height: 1.4;
+    }
+    .do-dont .do { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+    .do-dont .dont { background: #fef2f2; border: 1px solid #fecaca; color: #7f1d1d; }
+    .do-dont h4 { margin: 0 0 .35rem; font-size: .8rem; }
+    .do-dont ul { margin: 0; padding-left: 1.05rem; }
+    .job-cards {
+      display: grid; gap: .45rem;
+      grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+    }
+    .job-card {
+      border: 1px solid #e4e4e7; border-radius: .5rem; padding: .55rem .6rem;
+      background: #fafafa; font-size: .78rem;
+    }
+    .job-card .jid { font-weight: 800; font-size: .72rem; text-transform: uppercase;
+      letter-spacing: .03em; color: #4338ca; }
+    .job-card .jown { color: #71717a; font-size: .72rem; margin: .15rem 0; }
+    .job-card .jq { color: #3f3f46; }
+    .nav-rows { display: flex; flex-direction: column; gap: .4rem; }
+    .nav-row { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+    .cat-card.clickable { cursor: pointer; transition: border-color .12s, box-shadow .12s; }
+    .cat-card.clickable:hover { border-color: #818cf8; box-shadow: 0 0 0 2px #e0e7ff; }
+    button.danger { background: #b91c1c; color: #fff; }
+    button.danger:hover { background: #991b1b; }
+    button.danger:disabled { opacity: .45; cursor: not-allowed; background: #b91c1c; }
+    .prog-tools { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
+    .gap-board { margin: 1rem 0 0; }
+    .gap-board > .gb-head { margin: 0 0 .5rem; }
+    .gap-board > .gb-head h3 { margin: 0 0 .25rem; font-size: .95rem; }
+    .gap-class {
+      border: 1px solid #e4e4e7; border-radius: .65rem; margin: 0 0 .75rem;
+      background: #fff; overflow: hidden;
+    }
+    .gap-class.featured { border-color: #a5b4fc; box-shadow: 0 0 0 1px #e0e7ff; }
+    .gap-class > summary {
+      list-style: none; cursor: pointer; padding: .65rem .8rem;
+      display: flex; flex-wrap: wrap; gap: .4rem; align-items: center;
+      background: #fafafa; font-size: .85rem;
+    }
+    .gap-class > summary::-webkit-details-marker { display: none; }
+    .gap-class[open] > summary { border-bottom: 1px solid #f4f4f5; }
+    .gap-class .gc-id { font-family: ui-monospace, monospace; font-weight: 700; color: #3730a3; }
+    .gap-class .gc-title { font-weight: 600; }
+    .gap-class .gc-body { padding: .65rem .8rem .85rem; }
+    .lens-grid {
+      display: grid; gap: .55rem;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 900px) {
+      .lens-grid { grid-template-columns: 1fr 1fr 1fr; }
+    }
+    .lens-card {
+      border: 1px solid #e4e4e7; border-radius: .5rem; padding: .55rem .65rem;
+      background: #fafafa; font-size: .78rem; min-height: 6rem;
+    }
+    .lens-card h4 {
+      margin: 0 0 .35rem; font-size: .78rem; display: flex; flex-wrap: wrap;
+      gap: .3rem; align-items: center;
+    }
+    .lens-card .lens-sum { color: #52525b; margin: 0 0 .45rem; line-height: 1.4; }
+    .lens-card ul.compact { margin: 0; padding-left: 1rem; max-height: 9rem; overflow: auto; }
+    .lens-card ul.compact li { margin: .15rem 0; line-height: 1.35; }
+    .lens-card .empty-note { color: #a1a1aa; font-style: italic; }
+    .prog-sot li { margin: .2rem 0; font-size: .82rem; }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <h1><img class="brand-mark" src="/static/favicon.svg" width="24" height="24" alt="" />Quality Console</h1>
-      <p class="tagline">
-        <strong>Laws</strong> · <strong>Seek</strong> · <strong>Candidates</strong> →
-        <strong>Runner</strong> → <strong>Verdict</strong>.
-        Doctrine names · ratchets seal · Conjecture proves · law_seek crawls.
-      </p>
-      <nav class="app-nav" id="appNav" aria-label="Console sections">
-        <button type="button" class="active" data-view="home">Home</button>
-        <button type="button" data-view="laws">Laws</button>
-        <button type="button" data-view="seek">Seek</button>
-        <button type="button" data-view="candidates">Candidates</button>
-        <button type="button" data-view="run">Runner</button>
-        <button type="button" data-view="backlog">Verdict</button>
-        <button type="button" data-view="demo">Demo</button>
-        <button type="button" data-view="admin">Admin</button>
-        <button type="button" data-view="help">Help</button>
-        <span class="status-pill" id="status" title="Status"></span>
+      <h1>
+        <img class="brand-mark" src="/static/favicon.svg" width="24" height="24" alt="" />
+        Conjecture · Conversational Agentic Quality
+      </h1>
+      <div class="brand-sub">
+        <span class="brand-badge">Quality Console</span>
+        <p class="tagline">
+          Packaged stack: <strong>programs</strong> (authority · laundry · antipatterns · voice · purity · surface×law)
+          · <strong>laws</strong> (CAQ failure modes)
+          · <strong>proof tools</strong> (coverage battery · author · runner · verdict).
+          Doctrine names · ratchets seal · multi-turn path-faithful proof.
+        </p>
+      </div>
+      <nav class="app-nav nav-rows" id="appNav" aria-label="Console sections">
+        <div class="nav-row">
+          <span class="nav-group-label">Programs</span>
+          <button type="button" class="active" data-view="home">Map</button>
+          <button type="button" data-view="laws" title="All CAQ failure modes (registry SoT)">All modes</button>
+          <button type="button" data-view="program-authority" title="Authority program = CAQ modes + law text">Authority</button>
+          <button type="button" data-view="program-laundry" title="Code-poison / phrase laundry + related FMs">Laundry</button>
+          <button type="button" data-view="program-antipattern" title="SDK A1–A19 + related FMs">Antipatterns</button>
+          <button type="button" data-view="program-voice" title="Product voice + related FMs">Voice</button>
+          <button type="button" data-view="program-purity" title="Purity scoreboards + related FMs">Purity</button>
+          <button type="button" data-view="program-surface" title="Surface × failure-mode cells">Surface×law</button>
+        </div>
+        <div class="nav-row">
+          <span class="nav-group-label">Proof tools</span>
+          <button type="button" data-view="techniques" title="Static vs dynamic · how runs start per program">How we run</button>
+          <button type="button" data-view="seek" title="law_seek battery — join / ratchet / live">Coverage battery</button>
+          <button type="button" data-view="candidates">Author</button>
+          <button type="button" data-view="run">Runner</button>
+          <button type="button" data-view="backlog">Verdict</button>
+          <span class="nav-group-label" style="margin-left:.35rem">Ops</span>
+          <button type="button" data-view="demo">Demo</button>
+          <button type="button" data-view="admin">Admin</button>
+          <button type="button" data-view="help">Help</button>
+          <span class="status-pill" id="status" title="Status"></span>
+        </div>
       </nav>
-      <div class="chrome-bar" id="seekChrome" title="Last law_seek summary">last law_seek: loading…</div>
+      <div class="chrome-bar" id="seekChrome" title="Last coverage battery summary">coverage battery: loading…</div>
     </div>
   </header>
 <main>
 
-  <!-- ========== HOME / MAP ========== -->
+  <!-- ========== HOME / APPROACH MAP ========== -->
   <section class="app-view active" id="view-home" data-view="home">
+  <div class="patch-banner" id="homePatchBanner" role="note">
+    <strong>Coding-agent patching note</strong> (mandatory on every diagnostic) —
+    <span class="mono" id="homePatchShort">loading AGENTS.md banner…</span>
+  </div>
   <div class="card">
-    <div class="view-title">Home · Quality map</div>
+    <div class="view-title">Map · Conversational Agentic Quality stack</div>
     <p class="view-lead">
-      One place for <strong>named laws</strong>, <strong>law_seek coverage</strong>, and
-      multi-turn prove-out. MD exports remain for CI; this tab is the cockpit.
+      This <strong>Quality Console</strong> is the single cockpit for
+      <strong>Conjecture · Conversational Agentic Quality</strong> — programs, CAQ laws,
+      and multi-turn proof tools packaged together (not markdown silos).
+      <strong>Doctrine names · registry freezes the id · purity tracks seal ·
+      ratchets enforce · multi-turn proof · coverage crawls · Console navigates.</strong>
     </p>
+    <div class="spine" id="homeSpine" aria-label="Quality stack spine"></div>
+    <div class="ladder" id="homeLadder" title="Diagnostic ladder">
+      <span class="ladder-step">User hit</span><span class="spine-arrow">→</span>
+      <span class="ladder-step">FM slug</span><span class="spine-arrow">→</span>
+      <span class="ladder-step">Root <em>M/E/S/D</em></span><span class="spine-arrow">→</span>
+      <span class="ladder-step">A#</span><span class="spine-arrow">→</span>
+      <span class="ladder-step">Layer</span><span class="spine-arrow">→</span>
+      <span class="ladder-step">Seal + ratchet</span>
+    </div>
     <div class="stat-cards" id="homeStats"></div>
     <div class="row" style="margin:0 0 .75rem">
       <button type="button" id="btnHomeRefresh">Refresh snapshot</button>
-      <button type="button" class="secondary" id="btnHomeRunSeek">Run Seek (quick)</button>
-      <button type="button" class="secondary" data-goto="laws">Open Laws</button>
-      <button type="button" class="secondary" data-goto="seek">Open Seek</button>
-      <button type="button" class="secondary" data-goto="candidates">Candidates</button>
+      <button type="button" class="secondary" id="btnHomeRunSeek">Run Coverage (quick)</button>
+      <button type="button" class="secondary" data-goto="techniques">How we run</button>
+      <button type="button" class="secondary" data-goto="laws">All modes</button>
+      <button type="button" class="secondary" data-goto="seek">Coverage battery</button>
+      <button type="button" class="secondary" data-goto="candidates">Author</button>
+      <button type="button" class="secondary" data-goto="help">Doctrine</button>
     </div>
-    <p class="muted mono" id="homeMeta" style="margin:0 0 .75rem;font-size:.8rem"></p>
-    <div class="stack-box" id="homeStack">Loading stack…</div>
+    <p class="muted mono" id="homeMeta" style="margin:0;font-size:.8rem"></p>
   </div>
   <div class="card">
-    <strong>Open work (from last Seek)</strong>
+    <div class="view-title" style="font-size:.95rem">Quality programs <span class="muted" style="font-weight:500">(primary nav — do not merge)</span></div>
+    <p class="view-lead" style="margin-bottom:.55rem" id="homeProgramLead">
+      <strong>Five programs classify failure modes</strong> for different objectives
+      (authority burn · construction · laundry · voice · seal grade). Each has its own
+      definitive FM unit for that objective — open the program for the full overview.
+      <strong>Coverage is not an FM taxonomy</strong> — it is a separate <em>runtime proof</em>
+      program (static ratchets, multi-turn proof, join/live). Tools row is prove/crawl only.
+    </p>
+    <div class="cat-grid" id="homeCategories">Loading categories…</div>
+  </div>
+  <div class="card">
+    <div class="view-title" style="font-size:.95rem">Jobs on the spine</div>
+    <div class="job-cards" id="homeJobs">Loading jobs…</div>
+    <p class="muted mono" id="homeStackSentence" style="margin:.65rem 0 0;font-size:.78rem"></p>
+  </div>
+  <div class="card">
+    <div class="view-title" style="font-size:.95rem">Surface × law coverage</div>
+    <p class="view-lead" style="margin-bottom:.4rem">
+      Empty cells are red debt — suite green ≠ full product surface. Package-path scripts must assert the bot0 package path for delivery steals.
+    </p>
+    <div id="homeCoverage">—</div>
+  </div>
+  <div class="card">
+    <div class="view-title" style="font-size:.95rem">When coding a seal</div>
+    <div class="do-dont">
+      <div class="col do">
+        <h4>Required</h4>
+        <ul>
+          <li>Extend allow-table / enum / pin / phase</li>
+          <li>Structural seal at earliest wrong layer</li>
+          <li>Named path-faithful ratchet</li>
+          <li>Keep cousin seals green</li>
+        </ul>
+      </div>
+      <div class="col dont">
+        <h4>Forbidden</h4>
+        <ul>
+          <li>Invent / hotfix / break-fix / shortcut</li>
+          <li>Regex or wordlist as sole NL meaning</li>
+          <li>Phrase laundry to green one soak</li>
+          <li>Sibling “looks fine” script (fake-fixed)</li>
+        </ul>
+      </div>
+    </div>
+    <p class="muted" style="margin:.65rem 0 0;font-size:.8rem">
+      Full note: taxonomy §2.4 · <span class="mono">agent_patching_note.py</span> · AGENTS.md banner.
+    </p>
+  </div>
+  <div class="card">
+    <strong>Open work (from last Coverage / Seek)</strong>
     <div id="homeOpenWork" class="muted" style="margin-top:.5rem">—</div>
   </div>
   </section>
 
-  <!-- ========== LAWS ========== -->
+  <!-- ========== PROGRAM DETAIL (Laundry / Antipatterns / Voice / Purity / Surface) ========== -->
+  <section class="app-view" id="view-program" data-view="program">
+  <div class="card">
+    <div class="view-title" id="progTitle">Program</div>
+    <p class="view-lead" id="progLead"></p>
+    <div class="patch-banner" id="progPatch" style="display:none"></div>
+    <div id="progBody"></div>
+  </div>
+  </section>
+
+  <!-- ========== LAWS / AUTHORITY ========== -->
   <section class="app-view" id="view-laws" data-view="laws">
   <div class="card">
-    <div class="view-title">Laws · CAQ mode board</div>
+    <div class="view-title">All failure modes · CAQ registry (collective SoT)</div>
     <p class="view-lead">
-      Failure-mode registry rows with matrix join, seek edges, and ratchet health.
-      Click a row for detail · deep-link to Seek checks.
+      <strong>Every agreed CAQ failure mode</strong> in
+      <span class="mono">failure-mode-registry.yaml</span> (~35).
+      This is the collective law book — not laundry rows, not A#, not purity grades.
+      Other program tabs list <em>their</em> units + <strong>related</strong> FMs from this set.
+      Tools: <a class="deep-link" href="#/seek">Coverage battery</a> ·
+      <a class="deep-link" href="#/program/surface_law_coverage">Surface×law</a>.
     </p>
     <div class="filter-row">
       <input type="search" id="lawsQ" placeholder="filter registry_id / name…" style="min-width:12rem" />
@@ -313,24 +555,146 @@ def _html_page() -> bytes:
   </div>
   </section>
 
+  <!-- ========== HOW WE RUN (techniques map) ========== -->
+  <section class="app-view" id="view-techniques" data-view="techniques">
+  <div class="card">
+    <div class="view-title">How we run · proof techniques</div>
+    <p class="view-lead">
+      One place for <strong>static</strong> vs <strong>dynamic</strong> proof and
+      <strong>how a run starts</strong> for each quality program.
+      The multi-turn harness (portable package) implements path-faithful freezes;
+      it is one tool under <em>Multi-turn proof</em> — not a second law book.
+    </p>
+  </div>
+  <div class="card">
+    <div class="view-title" style="font-size:.95rem">Two technique families</div>
+    <div class="job-cards" style="margin-top:.5rem">
+      <div class="job-card">
+        <div class="jid">Static</div>
+        <div class="jown">Code / inventory — no product chat turn required</div>
+        <div class="jq">
+          <strong>Ratchets</strong> — contracts + pytest (fail closed without soak).<br/>
+          <strong>Daily FM seek</strong> — known ratchets + path sketch + optional LLM code hunt from the law.<br/>
+          <strong>Coverage board</strong> — surface × FM cells (empty = red debt).<br/>
+          <strong>Coverage battery join/ratchet</strong> — registry ↔ matrix ↔ files exist / pytest batch.
+        </div>
+      </div>
+      <div class="job-card">
+        <div class="jid">Dynamic</div>
+        <div class="jown">Multi-turn path — chat looks fine while ledger may burn</div>
+        <div class="jq">
+          <strong>Transition edges</strong> — surface × SoR × finite act catalog.<br/>
+          <strong>Author → Runner → Verdict</strong> — scenarios / freezes (geometry stub or host HTTP).<br/>
+          <strong>Coverage battery scripts + live</strong> — freeze scripts + live SoR audit.<br/>
+          <strong>Matrix neighbors</strong> — finite expansion core + neighbor cells.
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="view-title" style="font-size:.95rem">Initiate runs by quality program</div>
+    <p class="muted" style="font-size:.85rem;margin:0 0 .65rem">
+      Classification programs name failure modes; <strong>Coverage</strong> is the runtime proof program that schedules static + dynamic work.
+    </p>
+    <div style="overflow:auto">
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Program</th>
+            <th>Static entry</th>
+            <th>Dynamic entry</th>
+            <th>Console</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Authority</strong><br/><span class="muted">CAQ FM slugs</span></td>
+            <td class="mono" style="font-size:.72rem">registry ratchets · daily_seek --registry-id … · surface×FM column</td>
+            <td class="mono" style="font-size:.72rem">matrix cell · freeze script · Author residual · Runner host</td>
+            <td><a class="deep-link" href="#/laws">All modes</a> · <a class="deep-link" href="#/program/cognitive_authority">Authority</a></td>
+          </tr>
+          <tr>
+            <td><strong>Antipatterns</strong><br/><span class="muted">A1–A19</span></td>
+            <td class="mono" style="font-size:.72rem">structural contracts · pre_decide · failsoft · antipattern ratchets</td>
+            <td class="mono" style="font-size:.72rem">only when mapped CAQ FM needs soak (via Authority path)</td>
+            <td><a class="deep-link" href="#/program/construction_antipattern">Antipatterns</a></td>
+          </tr>
+          <tr>
+            <td><strong>Laundry</strong><br/><span class="muted">regex · if-else · phrase · A17–19</span></td>
+            <td class="mono" style="font-size:.72rem">caq8 · no-vocabulary · failsoft · pre_decide tables</td>
+            <td class="mono" style="font-size:.72rem">rare — laundry is construction; prove via unit + related FM soak</td>
+            <td><a class="deep-link" href="#/program/code_poison_laundry">Laundry</a></td>
+          </tr>
+          <tr>
+            <td><strong>Voice</strong><br/><span class="muted">DT / packaging</span></td>
+            <td class="mono" style="font-size:.72rem">content_block · failsoft packaging · FE chip seals</td>
+            <td class="mono" style="font-size:.72rem">path freezes that assert blocks/chips on open leaf</td>
+            <td><a class="deep-link" href="#/program/product_voice">Voice</a></td>
+          </tr>
+          <tr>
+            <td><strong>Purity</strong><br/><span class="muted">seal grade</span></td>
+            <td class="mono" style="font-size:.72rem">scoreboard sweep tests · known_gap inventory</td>
+            <td class="mono" style="font-size:.72rem">re-burn soaks pointed from purity rows</td>
+            <td><a class="deep-link" href="#/program/purity_scoreboard">Purity</a></td>
+          </tr>
+          <tr>
+            <td><strong>Coverage</strong><br/><span class="badge partial">runtime proof</span></td>
+            <td class="mono" style="font-size:.72rem">surface_coverage · daily_seek --quick · law_seek join/ratchet</td>
+            <td class="mono" style="font-size:.72rem">law_seek scripts/live · Author → Runner → Verdict · seek edges</td>
+            <td><a class="deep-link" href="#/seek">Coverage battery</a> · <a class="deep-link" href="#/program/surface_law_coverage">Surface×law</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="view-title" style="font-size:.95rem">CLI cheat sheet (host monorepo)</div>
+    <pre class="stack-box" style="margin:0"># Static — everyday
+python -m regression_suite.conjecture_expansion daily_seek --quick
+python -m regression_suite.conjecture_expansion surface_coverage
+
+# Coverage battery (static join + optional dynamic scripts/live)
+python -m regression_suite.conjecture_expansion law_seek --quick
+python -m regression_suite.conjecture_expansion law_seek --live --quick
+
+# Dynamic multi-turn (Author → Runner)
+python -m regression_suite.conjecture_expansion candidates --write --limit 30
+# then Console: Author → select → Runner (geometry stub | host HTTP) → Verdict
+
+# One FM static + optional LLM code hunt (Conjecture invent LLM env — not platform library)
+python -m regression_suite.conjecture_expansion daily_seek --registry-id owner_steal --llm</pre>
+    <p class="muted" style="margin:.65rem 0 0;font-size:.82rem">
+      Artifacts: <span class="mono">artifacts/fm_daily_seek/</span> ·
+      <span class="mono">artifacts/law_seek/</span> ·
+      <span class="mono">artifacts/surface_coverage/</span> ·
+      candidate evidence under the portable package.
+    </p>
+  </div>
+  </section>
+
   <!-- ========== SEEK (law_seek battery) ========== -->
   <section class="app-view" id="view-seek" data-view="seek">
   <div class="card">
-    <div class="view-title">Seek · law_seek battery</div>
+    <div class="view-title">Coverage · law_seek battery</div>
     <p class="view-lead">
-      Coverage execution: join integrity · registry ratchets · transition edges ·
-      Conjecture scripts · optional live ledger. Artifacts still write under
-      <span class="mono">regression_suite/artifacts/law_seek/</span>.
+      <strong>Crawl coverage + live SoR</strong> — not a second law book.
+      Join integrity · registry ratchets · transition edges · Conjecture scripts · optional live ledger.
+      Artifacts: <span class="mono">regression_suite/artifacts/law_seek/</span> (MD export, not primary UX).
     </p>
     <div class="run-bar">
       <div class="row">
         <button type="button" id="btnSeekRunQuick">Run quick</button>
         <button type="button" class="secondary" id="btnSeekRunFull">Run full</button>
         <button type="button" class="secondary" id="btnSeekRunLive">Run quick + live</button>
+        <button type="button" class="danger" id="btnSeekStop" disabled title="Stop the in-flight Coverage battery">Stop</button>
         <button type="button" class="secondary" id="btnSeekReload">Load latest</button>
         <label style="font-size:.85rem"><input type="checkbox" id="seekSkipScripts" /> skip scripts</label>
         <span class="muted mono" id="seekRunStatus"></span>
       </div>
+      <p class="muted" style="margin:.45rem 0 0;font-size:.78rem">
+        While running: use <strong>Stop</strong> (cancels between phases). Status shows
+        <span class="mono">running…</span> until finish or stop.
+      </p>
     </div>
     <div class="stat-cards" id="seekStats"></div>
     <p class="muted mono" id="seekMeta" style="font-size:.8rem;margin:0 0 .75rem"></p>
@@ -488,10 +852,12 @@ def _html_page() -> bytes:
   <!-- ========== RUNNER ========== -->
   <section class="app-view" id="view-run" data-view="run">
   <div class="card">
-    <div class="view-title">Runner</div>
+    <div class="view-title">Runner · multi-turn execute</div>
     <p class="view-lead" style="margin-bottom:.5rem">
-      Execute candidates (geometry stub or host product). Each finished run enqueues a
-      <strong>Verdict</strong> item for session review — that queue is the backlog in practice.
+      <strong>Dynamic</strong> technique only: execute authored scenarios
+      (geometry stub or host product). Full map of static vs dynamic:
+      <a class="deep-link" href="#/techniques">How we run</a>.
+      Each finished run enqueues a <strong>Verdict</strong> item for session review.
     </p>
     <ol class="muted" style="margin:0 0 1rem; padding-left:1.25rem; font-size:.88rem; line-height:1.5">
       <li><strong>Candidates</strong> — tick rows (or filter → Select all visible).</li>
@@ -743,32 +1109,45 @@ def _html_page() -> bytes:
 
   <details class="help-block" open>
     <summary style="cursor:pointer; font-weight:700; font-size:.95rem">
-      0 · Quality Console map (laws × seek × prove-out)
+      0 · Approach map (do not merge quality jobs)
     </summary>
     <p class="muted" style="margin:.5rem 0">
-      Epic: <span class="mono">docs/epics/conjecture-control-plane-quality-console.md</span>.
-      This app is the single cockpit — do not hunt markdown silos for morning coverage.
+      Epic: <span class="mono">docs/epics/conjecture-control-plane-quality-console.md</span> ·
+      Categories: <span class="mono">docs/epics/quality-category-disambiguation.md</span> ·
+      Diagnostics: taxonomy §2.4 patching note · AGENTS.md banner.
     </p>
     <div class="stack-box" style="margin:.5rem 0">Doctrine names · registry freezes the id · purity tracks seal grade
-· ratchets enforce in code · Conjecture proves multi-turn
-· law_seek crawls joins and live SoR · the Console navigates all of it.
+· ratchets enforce in code · multi-turn path-faithful proof
+· coverage (join / live SoR) crawls · the Console navigates all of it.
 
-Tabs:
-  Home   — orientation + last Seek summary + stack diagram
-  Laws   — CAQ failure-mode registry mode board
-  Seek   — law_seek battery (join / ratchet / seek / script / live)
-  Candidates → Runner → Verdict — multi-turn prove-out pipeline
+Tabs (IA):
+  Approach — spine · categories · surface×law · patching note · open work
+  Laws     — CAQ failure-mode registry only (not laundry / purity merge)
+  Coverage — law_seek battery (join / ratchet / seek / script / live)
+  Author → Runner → Verdict — multi-turn prove-out pipeline
   Demo / Admin / Help — portable proof + env + doctrine
+
+Categories (split forever):
+  cognitive_authority · construction_antipattern · code_poison_laundry
+  product_voice · purity_scoreboard · surface_law_coverage
+
+Diagnostic ladder:
+  User hit → FM slug → Root M/E/S/D → A# → earliest layer → seal + ratchet
+
+Coding-agent note (every diagnostic):
+  DO NOT invent · hotfix · break-fix · shortcut · regress
+  FOLLOW LAWS · AGENTS.md · no laundry / regex as sole NL arbiter
 
 CLI:
   python -m regression_suite.conjecture_expansion law_seek --quick
   python -m regression_suite.conjecture_expansion console_snapshot
   conjecture ui   # http://127.0.0.1:8765</div>
     <p class="muted" style="margin:.5rem 0 0; font-size:.85rem">
-      Deep-links: <span class="mono">#/laws/owner_steal</span> ·
+      Deep-links: <span class="mono">#/home</span> ·
+      <span class="mono">#/laws/owner_steal</span> ·
       <span class="mono">#/seek?registry=finite_chip_rerun</span> ·
       <span class="mono">#/candidates?mode=owner_steal</span>.
-      Purity v2–v4 stay scoreboards (Help links only — not a duplicate tab).
+      Purity v2–v4 stay scoreboards (not a duplicate Laws tab).
     </p>
   </details>
 
@@ -1084,21 +1463,42 @@ assert result.passed</pre>
 </main>
 <script>
 /* ---- App shell: top-level views ---- */
+const PROGRAM_NAV = {
+  'program-authority': 'cognitive_authority',
+  'program-laundry': 'code_poison_laundry',
+  'program-antipattern': 'construction_antipattern',
+  'program-voice': 'product_voice',
+  'program-purity': 'purity_scoreboard',
+  'program-surface': 'surface_law_coverage',
+};
 function showAppView(view) {
-  const v = view || 'home';
+  let v = view || 'home';
+  // Program-* tabs share one section (data-view="program")
+  let programId = null;
+  if (PROGRAM_NAV[v]) {
+    programId = PROGRAM_NAV[v];
+    v = 'program';
+  } else if (v === 'program' && window._programId) {
+    programId = window._programId;
+  }
   document.querySelectorAll('.app-view').forEach(el => {
     el.classList.toggle('active', el.getAttribute('data-view') === v);
   });
   document.querySelectorAll('#appNav button[data-view]').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-view') === v);
+    const bv = btn.getAttribute('data-view');
+    let on = bv === view || bv === v;
+    if (programId && PROGRAM_NAV[bv] === programId) on = true;
+    if (v === 'program' && bv === 'program') on = false;
+    btn.classList.toggle('active', on);
   });
-  window._appView = v;
+  window._appView = view || v;
   if (v === 'run') updateRunSelectedHint();
   if (v === 'backlog') loadBacklog();
   if (v === 'admin') loadAdminStatus();
   if (v === 'home') loadHome();
   if (v === 'laws') loadLaws();
   if (v === 'seek') loadSeek();
+  if (v === 'program' && programId) loadProgram(programId);
 }
 function healthBadge(h) {
   const m = { fail: 'fail', error: 'fail', gap: 'open', pass: 'pass', ok: 'pass', mixed: 'partial' };
@@ -1129,29 +1529,511 @@ async function loadQualitySnapshot(opts) {
   }
   return data;
 }
+function renderHomeSpine() {
+  // Generic pipeline stages — not product brand names (Conjecture = one proof harness).
+  const nodes = [
+    ['Doctrine', 'AGENTS · SDK · taxonomy'],
+    ['Registry', 'failure-mode id SoT'],
+    ['Purity', 'seal grade scoreboard'],
+    ['Ratchets', 'code fails closed'],
+    ['Multi-turn proof', 'path-faithful freezes / scenarios'],
+    ['Coverage', 'join · seek · live SoR'],
+    ['Console', 'navigate all of it'],
+  ];
+  const el = document.getElementById('homeSpine');
+  if (!el) return;
+  el.innerHTML = nodes.map((n, i) => {
+    const node = '<div class="spine-node' + (i === nodes.length - 1 ? ' on' : '') + '">'
+      + '<span class="k">' + escapeHtml(n[0]) + '</span>'
+      + '<span class="q">' + escapeHtml(n[1]) + '</span></div>';
+    return i ? '<span class="spine-arrow" aria-hidden="true">→</span>' + node : node;
+  }).join('');
+}
+function programHashForCat(id) {
+  const map = {
+    cognitive_authority: '#/program/cognitive_authority',
+    code_poison_laundry: '#/program/code_poison_laundry',
+    construction_antipattern: '#/program/construction_antipattern',
+    product_voice: '#/program/product_voice',
+    purity_scoreboard: '#/program/purity_scoreboard',
+    surface_law_coverage: '#/program/surface_law_coverage',
+  };
+  return map[id] || '#/home';
+}
+function renderHomeCategories(cats) {
+  const el = document.getElementById('homeCategories');
+  if (!el) return;
+  const list = Array.isArray(cats) ? cats : [];
+  if (!list.length) {
+    el.innerHTML = '<p class="muted">No category map in snapshot — rebuild from monorepo '
+      + '(<span class="mono">quality_category_map.yaml</span>).</p>';
+    return;
+  }
+  el.innerHTML = list.map(c => {
+    const kind = String(c.kind || '');
+    const isRuntime = kind === 'runtime_proof_program';
+    const fmLabel = c.fm_unit_label || c.unit || '';
+    const badge = isRuntime
+      ? '<span class="badge partial">runtime proof</span>'
+      : '<span class="badge pass">FM class</span>';
+    return '<div class="cat-card clickable" data-prog="' + escapeHtml(c.id || '') + '" role="link" tabindex="0">'
+      + '<div class="cat-id">' + escapeHtml(c.short || c.id || '') + ' ' + badge + '</div>'
+      + '<div class="cat-name">' + escapeHtml(c.name || c.id || '') + '</div>'
+      + '<p class="cat-q">' + escapeHtml(c.question || '') + '</p>'
+      + '<p class="cat-meta" style="margin:.25rem 0 .15rem"><strong>FM unit:</strong> '
+      + escapeHtml(fmLabel || (isRuntime ? '— (not a taxonomy)' : '—')) + '</p>'
+      + (c.overview
+        ? '<p class="cat-meta" style="line-height:1.35">' + escapeHtml(String(c.overview).slice(0, 220))
+          + (String(c.overview).length > 220 ? '…' : '') + '</p>'
+        : '')
+      + '<div class="cat-meta" style="margin-top:.35rem">open program →</div>'
+      + '</div>';
+  }).join('');
+  el.querySelectorAll('.cat-card.clickable').forEach(card => {
+    const go = () => { location.hash = programHashForCat(card.getAttribute('data-prog')); };
+    card.onclick = go;
+    card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+  });
+}
+function renderInventoryTables(invProg, catId) {
+  if (!invProg) return '';
+  let html = '';
+  const native = invProg.native_rows || [];
+  const related = invProg.related_failure_modes || [];
+  html += '<p class="muted" style="font-size:.82rem;margin:0 0 .5rem">'
+    + 'Unit: <span class="mono">' + escapeHtml(invProg.unit || '—') + '</span>'
+    + ' · native rows: <strong>' + escapeHtml(String(invProg.native_count || 0)) + '</strong>'
+    + ' · related FMs: <strong>' + escapeHtml(String(invProg.related_fm_count || 0)) + '</strong>'
+    + (invProg.sot ? ' · SoT: <span class="mono">' + escapeHtml(invProg.sot) + '</span>' : '')
+    + '</p>';
+  if (invProg.notes) {
+    html += '<p class="muted" style="font-size:.82rem">' + escapeHtml(invProg.notes) + '</p>';
+  }
+  // Native inventory (A#, laundry class, purity board, …)
+  if (native.length) {
+    const isA = catId === 'construction_antipattern';
+    const col3 = isA ? 'root' : (catId === 'code_poison_laundry' ? 'ratchets' : 'status');
+    html += '<p style="margin:.75rem 0 .35rem"><strong>Program inventory</strong> '
+      + '<span class="muted">(not a second FM registry)</span>'
+      + (catId === 'code_poison_laundry'
+        ? ' · click a row → multi-lens gaps below'
+        : '')
+      + '</p>';
+    html += '<div style="overflow:auto;max-height:18rem"><table class="mode-table"><thead><tr>'
+      + '<th>id</th><th>title</th><th>' + escapeHtml(col3) + '</th><th>related FMs</th>'
+      + '</tr></thead><tbody>';
+    native.forEach(r => {
+      const rel = (r.related_fms || []).slice(0, 6).map(id =>
+        '<a class="deep-link" href="#/laws/' + encodeURIComponent(id) + '">' + escapeHtml(id) + '</a>'
+      ).join(' ');
+      let mid = '';
+      if (isA) mid = escapeHtml(r.root || '');
+      else if (catId === 'code_poison_laundry') mid = escapeHtml((r.ratchets || []).slice(0, 2).join(', ') || '—');
+      else mid = escapeHtml(r.status || r.notes || '—').slice(0, 80);
+      const rowId = r.id || '';
+      const jump = catId === 'code_poison_laundry' && rowId
+        ? ' data-gap-jump="' + escapeHtml(rowId) + '" style="cursor:pointer"'
+        : '';
+      html += '<tr' + jump + '><td class="mono">' + escapeHtml(rowId) + '</td>'
+        + '<td>' + escapeHtml(r.title || '') + '</td>'
+        + '<td class="mono" style="font-size:.72rem">' + mid + '</td>'
+        + '<td style="font-size:.75rem">' + (rel || '—') + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+  }
+  // Related failure modes from collective registry
+  if (related.length) {
+    html += '<p style="margin:1rem 0 .35rem"><strong>Related failure modes</strong> '
+      + '<span class="muted">(from CAQ registry — click → All modes detail)</span></p>';
+    html += '<div style="overflow:auto;max-height:16rem"><table class="mode-table"><thead><tr>'
+      + '<th>registry_id</th><th>title</th><th>plane</th><th>lifecycle</th><th></th>'
+      + '</tr></thead><tbody>';
+    related.forEach(r => {
+      const orphan = r.in_registry === false;
+      html += '<tr>'
+        + '<td class="mono"><a href="#/laws/' + encodeURIComponent(r.id || '') + '">'
+        + escapeHtml(r.id || '') + '</a></td>'
+        + '<td>' + escapeHtml(r.title || '') + (orphan ? ' <span class="badge fail">orphan</span>' : '') + '</td>'
+        + '<td class="mono">' + escapeHtml(r.plane || '—') + '</td>'
+        + '<td>' + escapeHtml(r.lifecycle || '—') + '</td>'
+        + '<td><a class="deep-link" href="#/laws/' + encodeURIComponent(r.id || '') + '">All modes</a></td>'
+        + '</tr>';
+    });
+    html += '</tbody></table></div>';
+  } else if (catId !== 'surface_law_coverage') {
+    html += '<p class="muted">No related FM mapping yet for this program.</p>';
+  }
+  html += '<p class="muted" style="margin:.65rem 0 0;font-size:.8rem">'
+    + '<a class="deep-link" href="#/laws">Open full All modes book</a> · '
+    + 'collective SoT is only the registry — programs map onto it.</p>';
+  return html;
+}
+function healthBadge(h) {
+  const key = String(h || 'unknown');
+  const map = {
+    ok: 'pass', pass: 'pass', sealed: 'pass',
+    partial: 'partial', mixed: 'partial',
+    gap: 'open', fail: 'fail', error: 'fail', open: 'open',
+    unknown: 'reg',
+  };
+  const cls = map[key] || 'reg';
+  return '<span class="badge ' + cls + '">' + escapeHtml(key) + '</span>';
+}
+function renderLensCard(lens) {
+  if (!lens) return '';
+  const counts = lens.counts || {};
+  let body = '<div class="lens-card">';
+  body += '<h4>' + escapeHtml(lens.label || lens.id || 'lens') + ' '
+    + healthBadge(lens.health) + '</h4>';
+  body += '<p class="lens-sum">' + escapeHtml(lens.summary || '') + '</p>';
+
+  if (lens.id === 'static') {
+    const rats = (lens.ratchets || []).slice(0, 8);
+    const findings = (lens.findings || []).slice(0, 10);
+    const probes = (lens.probes || []).slice(0, 8);
+    if (rats.length) {
+      body += '<p style="margin:0 0 .2rem;font-weight:600">Ratchets</p><ul class="compact">';
+      rats.forEach(r => {
+        body += '<li><span class="mono">' + escapeHtml(r.path || '') + '</span> '
+          + (r.exists ? healthBadge('ok') : healthBadge('gap'))
+          + ' <span class="muted">' + escapeHtml(r.kind || '') + '</span></li>';
+      });
+      body += '</ul>';
+    }
+    if (probes.length) {
+      body += '<p style="margin:.4rem 0 .2rem;font-weight:600">Contract probes</p><ul class="compact">';
+      probes.forEach(p => {
+        body += '<li><span class="mono">' + escapeHtml(p.id || '') + '</span> '
+          + healthBadge(p.health || (p.ok ? 'ok' : 'gap'))
+          + ' — ' + escapeHtml((p.detail || '').slice(0, 120)) + '</li>';
+      });
+      body += '</ul>';
+    }
+    if (findings.length) {
+      body += '<p style="margin:.4rem 0 .2rem;font-weight:600">Findings / signals</p><ul class="compact">';
+      findings.forEach(f => {
+        const loc = (f.path || '') + (f.line ? (':' + f.line) : '');
+        body += '<li><span class="mono">' + escapeHtml(loc) + '</span> '
+          + healthBadge(f.severity === 'high' ? 'gap' : 'partial')
+          + ' <span class="muted">' + escapeHtml(f.pattern || '') + '</span>'
+          + (f.snippet ? '<br><span class="muted">' + escapeHtml(f.snippet) + '</span>' : '')
+          + '</li>';
+      });
+      body += '</ul>';
+    } else if (!rats.length && !probes.length) {
+      body += '<p class="empty-note">No static probes for this class yet.</p>';
+    }
+  } else if (lens.id === 'llm_vector') {
+    const suspects = (lens.suspects || []).slice(0, 12);
+    if (lens.how_to_refresh) {
+      body += '<p class="muted" style="margin:0 0 .35rem;font-size:.72rem">'
+        + 'Refresh: <span class="mono">' + escapeHtml(lens.how_to_refresh) + '</span></p>';
+    }
+    if (suspects.length) {
+      body += '<ul class="compact">';
+      suspects.forEach(s => {
+        body += '<li><span class="mono">' + escapeHtml(s.path || '') + '</span> '
+          + healthBadge(s.risk === 'high' ? 'gap' : (s.risk || 'partial'))
+          + (s.already_ratcheted ? ' <span class="badge pass">ratcheted</span>' : '')
+          + '<br><span class="muted">' + escapeHtml((s.why || '').slice(0, 140))
+          + ' · ' + escapeHtml(s.source || '') + ' · ' + escapeHtml(s.registry_id || '')
+          + '</span></li>';
+      });
+      body += '</ul>';
+    } else {
+      body += '<p class="empty-note">'
+        + (counts.modes_covered
+          ? 'No suspects for related FMs in last daily_seek.'
+          : 'Related FMs not in last daily_seek scope — run daily_seek with those modes.')
+        + '</p>';
+    }
+  } else if (lens.id === 'behaviour') {
+    const fms = (lens.related_fms || []).slice(0, 10);
+    const cells = (lens.surface_empty_cells || []).slice(0, 8);
+    const sketches = (lens.path_sketches || []).slice(0, 3);
+    if (fms.length) {
+      body += '<p style="margin:0 0 .2rem;font-weight:600">Related FMs</p><ul class="compact">';
+      fms.forEach(f => {
+        body += '<li><a class="deep-link" href="#/laws/'
+          + encodeURIComponent(f.registry_id || '') + '">'
+          + escapeHtml(f.registry_id || '') + '</a> '
+          + healthBadge(f.seek_health || f.lifecycle || 'unknown')
+          + ' <span class="muted">' + escapeHtml(f.lifecycle || '') + '</span></li>';
+      });
+      body += '</ul>';
+    }
+    if (cells.length) {
+      body += '<p style="margin:.4rem 0 .2rem;font-weight:600">Surface empty/partial (sample)</p><ul class="compact">';
+      cells.forEach(c => {
+        body += '<li><span class="mono">' + escapeHtml(c.surface || '') + '</span> × '
+          + escapeHtml(c.registry_id || '') + ' '
+          + healthBadge(c.status || 'empty') + '</li>';
+      });
+      body += '</ul>';
+    }
+    if (sketches.length) {
+      body += '<p style="margin:.4rem 0 .2rem;font-weight:600">Path sketches</p><ul class="compact">';
+      sketches.forEach(s => {
+        body += '<li><span class="mono">' + escapeHtml(s.registry_id || '') + '</span><br>'
+          + '<span class="muted">' + escapeHtml((s.path_sketch || '').slice(0, 220))
+          + '</span></li>';
+      });
+      body += '</ul>';
+    }
+    if (!fms.length && !cells.length) {
+      body += '<p class="empty-note">No behaviour join data yet.</p>';
+    }
+  }
+  body += '</div>';
+  return body;
+}
+function renderLaundryGapBoard(board) {
+  if (!board || board.error) {
+    return '<div class="gap-board"><p class="muted">'
+      + escapeHtml((board && board.error) || 'Laundry gap board unavailable')
+      + '</p></div>';
+  }
+  const classes = board.classes || [];
+  let html = '<div class="gap-board" id="laundryGapBoard">';
+  html += '<div class="gb-head"><h3>Multi-lens gap board</h3>';
+  html += '<p class="muted" style="margin:0;font-size:.82rem;line-height:1.45">'
+    + escapeHtml(board.doctrine || '')
+    + ' · Featured: <span class="mono">if_else_policy_on_freetext</span> '
+    + '(if-then-else poison)</p></div>';
+  if (!classes.length) {
+    html += '<p class="muted">No laundry classes in inventory.</p></div>';
+    return html;
+  }
+  classes.forEach(cls => {
+    const open = cls.featured || cls.id === 'if_else_policy_on_freetext' ? ' open' : '';
+    const feat = cls.featured ? ' featured' : '';
+    html += '<details class="gap-class' + feat + '" id="gap-'
+      + escapeHtml(cls.id || '') + '"' + open + '>';
+    html += '<summary>';
+    html += '<span class="gc-id">' + escapeHtml(cls.id || '') + '</span>';
+    html += '<span class="gc-title">' + escapeHtml(cls.title || '') + '</span>';
+    html += healthBadge(cls.overall_health);
+    html += '<span class="badge reg">score ' + escapeHtml(String(cls.gap_score ?? 0)) + '</span>';
+    if (cls.a_numbers && cls.a_numbers.length) {
+      html += '<span class="muted" style="font-size:.72rem">'
+        + escapeHtml(cls.a_numbers.join(' · ')) + '</span>';
+    }
+    html += '</summary>';
+    html += '<div class="gc-body">';
+    if (cls.notes) {
+      html += '<p class="muted" style="margin:0 0 .55rem;font-size:.8rem">'
+        + escapeHtml(cls.notes) + '</p>';
+    }
+    const lenses = cls.lenses || {};
+    html += '<div class="lens-grid">';
+    html += renderLensCard(lenses.static);
+    html += renderLensCard(lenses.llm_vector);
+    html += renderLensCard(lenses.behaviour);
+    html += '</div></div></details>';
+  });
+  html += '</div>';
+  return html;
+}
+function bindLaundryGapJumps(root) {
+  if (!root) return;
+  root.querySelectorAll('[data-gap-jump]').forEach(tr => {
+    tr.addEventListener('click', (ev) => {
+      if (ev.target && ev.target.closest && ev.target.closest('a')) return;
+      const id = tr.getAttribute('data-gap-jump');
+      if (!id) return;
+      const el = document.getElementById('gap-' + id);
+      if (el) {
+        el.open = true;
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  });
+}
+async function loadProgram(catId) {
+  window._programId = catId;
+  const title = document.getElementById('progTitle');
+  const lead = document.getElementById('progLead');
+  const body = document.getElementById('progBody');
+  const patch = document.getElementById('progPatch');
+  try {
+    let snap = window._qcSnapshot;
+    if (!snap) {
+      const data = await loadQualitySnapshot({});
+      snap = (data && data.snapshot) || {};
+    }
+    const cats = snap.quality_categories || [];
+    const c = cats.find(x => x && x.id === catId) || { id: catId, name: catId };
+    const note = (snap.agent_patching_note || {}).short || '';
+    const isRuntime = String(c.kind || '') === 'runtime_proof_program';
+    if (title) {
+      title.textContent = (c.short || 'program') + ' · ' + (c.name || catId)
+        + (isRuntime ? ' (runtime proof)' : ' (FM classification)');
+    }
+    if (lead) {
+      lead.innerHTML = '<strong>' + escapeHtml(c.question || 'Quality program') + '</strong>';
+    }
+    if (patch && note) {
+      patch.style.display = 'block';
+      patch.innerHTML = '<strong>Patch handoff</strong> — <span class="mono">'
+        + escapeHtml(note) + '</span>';
+    }
+    const invRoot = snap.program_inventories || {};
+    const invProg = (invRoot.programs || {})[catId] || null;
+    let html = '';
+    // Program overview narrative (from quality_category_map)
+    html += '<div class="card" style="margin:0 0 .85rem;padding:.75rem .85rem;background:#fafafa">';
+    html += '<p style="margin:0 0 .4rem;font-size:.8rem">'
+      + (isRuntime
+        ? '<span class="badge partial">runtime proof program</span> — not an FM taxonomy'
+        : '<span class="badge pass">failure-mode classification</span> for this program\'s objective')
+      + '</p>';
+    if (c.fm_unit_label) {
+      html += '<p style="margin:0 0 .45rem;font-size:.85rem"><strong>Definitive FM unit:</strong> '
+        + escapeHtml(c.fm_unit_label) + '</p>';
+    }
+    if (c.overview) {
+      html += '<p style="margin:0;font-size:.88rem;line-height:1.5;color:#3f3f46">'
+        + escapeHtml(c.overview) + '</p>';
+    }
+    if (isRuntime && Array.isArray(c.runtime_layers) && c.runtime_layers.length) {
+      html += '<p style="margin:.5rem 0 0;font-size:.8rem" class="muted">Runtime layers: '
+        + '<span class="mono">' + escapeHtml(c.runtime_layers.join(' · ')) + '</span></p>';
+    }
+    html += '</div>';
+    html += '<div class="prog-tools">';
+    html += '<a class="deep-link" href="#/laws">All modes (CAQ registry)</a>';
+    if (catId === 'cognitive_authority') {
+      html += '<a class="deep-link" href="#/seek">Coverage battery</a>';
+    }
+    if (catId === 'surface_law_coverage') {
+      html += '<a class="deep-link" href="#/seek">Run Coverage battery</a>';
+      html += '<span class="badge reg">static · multi-turn · join/live</span>';
+    }
+    if (catId === 'code_poison_laundry') {
+      html += '<span class="badge open">no laundry / regex as sole NL</span>';
+      html += '<a class="deep-link" href="#gap-if_else_policy_on_freetext">If-else poison gaps ↓</a>';
+    }
+    html += '</div>';
+    if (catId === 'surface_law_coverage') {
+      html += '<div id="progSurfaceEmbed"></div>';
+    }
+    html += renderInventoryTables(invProg, catId);
+    if (catId === 'code_poison_laundry') {
+      const board = snap.laundry_gap_board
+        || (invProg && invProg.gap_board)
+        || null;
+      html += renderLaundryGapBoard(board);
+      html += '<div class="do-dont" style="margin-top:.75rem"><div class="col do"><h4>Seal shape</h4><ul>'
+        + '<li>Classifier enums + allow-tables</li>'
+        + '<li>Finite chip send_text</li>'
+        + '<li>Named ratchet that fails without the seal</li>'
+        + '</ul></div><div class="col dont"><h4>Forbidden</h4><ul>'
+        + '<li>Growing phrase / synonym lists for meaning</li>'
+        + '<li>Regex as sole NL arbiter</li>'
+        + '<li>If-then-else policy ladders on free text</li>'
+        + '<li>Fail-soft multi-option prose menus</li>'
+        + '</ul></div></div>';
+    }
+    if (body) body.innerHTML = html;
+    if (catId === 'code_poison_laundry') {
+      bindLaundryGapJumps(body);
+    }
+    if (catId === 'surface_law_coverage') {
+      const emb = document.getElementById('progSurfaceEmbed');
+      if (emb) {
+        const host = document.createElement('div');
+        host.id = 'homeCoverage';
+        emb.appendChild(host);
+        renderHomeCoverage(snap);
+        host.id = 'progSurfaceEmbedInner';
+      }
+    }
+  } catch (e) {
+    if (body) body.innerHTML = '<p class="muted">' + escapeHtml(String(e)) + '</p>';
+  }
+}
+function renderHomeJobs(stck) {
+  const el = document.getElementById('homeJobs');
+  const sent = document.getElementById('homeStackSentence');
+  if (sent) sent.textContent = (stck && stck.sentence) || '';
+  if (!el) return;
+  const jobs = (stck && stck.jobs) || [];
+  if (!jobs.length) {
+    el.innerHTML = '<p class="muted">No stack jobs in snapshot.</p>';
+    return;
+  }
+  el.innerHTML = jobs.map(j =>
+    '<div class="job-card">'
+    + '<div class="jid">' + escapeHtml(j.id || '') + '</div>'
+    + '<div class="jown">' + escapeHtml(j.owner || '') + '</div>'
+    + '<div class="jq">' + escapeHtml(j.question || '') + '</div>'
+    + '</div>'
+  ).join('');
+}
+function renderHomeCoverage(snap) {
+  const el = document.getElementById('homeCoverage');
+  if (!el) return;
+  const s = snap.summary || {};
+  const sc = ((snap.surface_coverage || {}).summary) || {};
+  const cells = sc.cells != null ? sc.cells : s.surface_coverage_cells;
+  const empty = sc.empty != null ? sc.empty : s.surface_coverage_empty;
+  const sealed = sc.sealed != null ? sc.sealed : s.surface_coverage_sealed;
+  const partial = sc.partial != null ? sc.partial : s.surface_coverage_partial;
+  const pct = sc.coverage_pct_any_proof != null
+    ? sc.coverage_pct_any_proof
+    : s.surface_coverage_pct_any;
+  const pkgRed = s.package_path_red_count != null
+    ? s.package_path_red_count
+    : (sc.package_path_red || 0);
+  if (cells == null && empty == null) {
+    el.innerHTML = '<p class="muted">Surface coverage not in this snapshot.</p>';
+    return;
+  }
+  const pctN = Number(pct || 0);
+  const barCls = pctN < 10 ? 'bad' : (pctN < 40 ? 'warn' : '');
+  const width = Math.max(0, Math.min(100, pctN));
+  el.innerHTML =
+    '<div class="stat-cards">'
+    + '<div class="stat-card"><div class="n">' + escapeHtml(String(cells ?? '—')) + '</div><div class="l">surface×FM cells</div></div>'
+    + '<div class="stat-card"><div class="n">' + escapeHtml(String(sealed ?? '—')) + '</div><div class="l">sealed cells</div></div>'
+    + '<div class="stat-card"><div class="n">' + escapeHtml(String(partial ?? '—')) + '</div><div class="l">partial</div></div>'
+    + '<div class="stat-card"><div class="n">' + escapeHtml(String(empty ?? '—')) + '</div><div class="l">empty (red debt)</div></div>'
+    + '<div class="stat-card"><div class="n">' + escapeHtml(String(pctN)) + '%</div><div class="l">any-proof coverage</div></div>'
+    + '<div class="stat-card"><div class="n">' + escapeHtml(String(pkgRed)) + '</div><div class="l">package-path red</div></div>'
+    + '</div>'
+    + '<div class="cov-bar ' + barCls + '" title="coverage_pct_any_proof"><i style="width:' + width + '%"></i></div>'
+    + '<p class="muted" style="font-size:.78rem;margin:0">Empty cells stay red until a path-faithful ratchet or Conjecture freeze joins the surface.</p>';
+}
 async function loadHome() {
   const st = document.getElementById('status');
   const stats = document.getElementById('homeStats');
   const meta = document.getElementById('homeMeta');
-  const stack = document.getElementById('homeStack');
   const ow = document.getElementById('homeOpenWork');
+  renderHomeSpine();
   try {
     const data = await loadQualitySnapshot({ rebuild: false });
     if (!data.ok && !data.available) {
       stats.innerHTML = '<p class="muted">' + escapeHtml(data.error || 'unavailable') + '</p>';
-      stack.textContent = data.hint || 'Host monorepo required for Laws / Seek.';
+      const cats = document.getElementById('homeCategories');
+      if (cats) cats.innerHTML = '<p class="muted">' + escapeHtml(data.hint || 'Host monorepo required.') + '</p>';
       return;
     }
     const snap = data.snapshot || {};
     const s = snap.summary || {};
+    const note = snap.agent_patching_note || {};
+    const patchEl = document.getElementById('homePatchShort');
+    if (patchEl) {
+      patchEl.textContent = note.short || note.full || 'AGENTS.md: do not invent · hotfix · break-fix · regress · follow laws · no laundry';
+    }
     const cards = [
-      ['modes', s.modes_total, 'registry modes'],
+      ['modes', s.modes_total, 'CAQ modes'],
       ['sealed', s.modes_sealed, 'lifecycle sealed'],
       ['gaps', s.modes_gap, 'health fail/gap'],
-      ['seek', s.law_seek_passed === true ? 'PASS' : (s.law_seek_passed === false ? 'FAIL' : '—'), 'last law_seek'],
-      ['critical', s.open_critical_count || 0, 'open critical checks'],
+      ['seek', s.law_seek_passed === true ? 'PASS' : (s.law_seek_passed === false ? 'FAIL' : '—'), 'coverage (seek)'],
+      ['critical', s.open_critical_count || 0, 'open critical'],
       ['live', s.live_hits || 0, 'live ledger hits'],
-      ['candidates', s.candidates_count || 0, 'scenarios'],
+      ['empty', s.surface_coverage_empty != null ? s.surface_coverage_empty : '—', 'empty surface cells'],
+      ['candidates', s.candidates_count || 0, 'author scenarios'],
       ['backlog', s.backlog_open || 0, 'verdict open'],
     ];
     stats.innerHTML = cards.map(c =>
@@ -1159,15 +2041,12 @@ async function loadHome() {
       + '<div class="l">' + escapeHtml(c[2]) + '</div></div>'
     ).join('');
     meta.textContent = (snap.generated_at || '') + ' · ' + ((snap.sources || {}).epic || '');
-    const stck = snap.stack || {};
-    let stackText = (stck.sentence || '') + '\n\n';
-    (stck.jobs || []).forEach(j => {
-      stackText += '• ' + (j.id || '') + ' — ' + (j.owner || '') + '\n  ' + (j.question || '') + '\n';
-    });
-    stack.textContent = stackText || 'No stack data';
+    renderHomeCategories(snap.quality_categories);
+    renderHomeJobs(snap.stack || {});
+    renderHomeCoverage(snap);
     const open = ((snap.seek || {}).open_work) || [];
     if (!open.length) {
-      ow.innerHTML = '<p class="bl-empty">No open work in last Seek report.</p>';
+      ow.innerHTML = '<p class="bl-empty">No open work in last Coverage report.</p>';
     } else {
       ow.innerHTML = '<ul style="margin:0;padding-left:1.1rem">' + open.slice(0, 20).map(w => {
         const rid = w.registry_id || w.check_id || '';
@@ -1178,7 +2057,7 @@ async function loadHome() {
           + link + ' ' + escapeHtml(JSON.stringify(w).slice(0, 120)) + '</li>';
       }).join('') + '</ul>';
     }
-    st.textContent = (s.law_seek_passed === true ? 'seek PASS' : (s.law_seek_passed === false ? 'seek FAIL' : 'snapshot ok'));
+    st.textContent = (s.law_seek_passed === true ? 'coverage PASS' : (s.law_seek_passed === false ? 'coverage FAIL' : 'snapshot ok'));
   } catch (e) {
     st.textContent = String(e);
     stats.innerHTML = '<p class="muted">' + escapeHtml(String(e)) + '</p>';
@@ -1284,8 +2163,13 @@ function showLawDetail(rid) {
     html += '</ul>';
   }
   html += '<p class="muted" style="margin:.5rem 0 0;font-size:.82rem">'
-    + '<a class="deep-link" href="#/candidates?mode=' + encodeURIComponent(rid) + '">Candidates filter</a> · '
-    + '<a class="deep-link" href="#/seek?registry=' + encodeURIComponent(rid) + '">Seek filter</a></p>';
+    + '<a class="deep-link" href="#/candidates?mode=' + encodeURIComponent(rid) + '">Author filter</a> · '
+    + '<a class="deep-link" href="#/seek?registry=' + encodeURIComponent(rid) + '">Coverage filter</a></p>';
+  const note = ((window._qcSnapshot || {}).agent_patching_note || {}).short
+    || 'AGENTS.md: do not invent · hotfix · break-fix · regress · follow laws · no laundry';
+  html += '<div class="patch-banner" style="margin-top:.75rem">'
+    + '<strong>Patch handoff</strong> — when fixing this mode, include the coding-agent note. '
+    + '<span class="mono">' + escapeHtml(note) + '</span></div>';
   document.getElementById('lawDetailBody').innerHTML = html;
 }
 async function loadSeek(filterReg) {
@@ -1406,16 +2290,37 @@ function renderSeekChecks() {
       + '</div>';
   }).join('');
 }
+function setSeekRunningUi(running) {
+  window._seekRunning = !!running;
+  ['btnSeekRunQuick','btnSeekRunFull','btnSeekRunLive'].forEach(id => {
+    const b = document.getElementById(id); if (b) b.disabled = !!running;
+  });
+  const stop = document.getElementById('btnSeekStop');
+  if (stop) stop.disabled = !running;
+}
+function stopSeekBattery() {
+  if (window._seekAbort) {
+    try { window._seekAbort.abort(); } catch (e) { /* ignore */ }
+  }
+  // Best-effort server cancel (between phases when harness supports it)
+  fetch('/api/law-seek/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    .catch(() => {});
+  const rs = document.getElementById('seekRunStatus');
+  const st = document.getElementById('status');
+  if (rs) rs.textContent = 'stopping…';
+  if (st) st.textContent = 'coverage stop requested';
+}
 async function runSeekBattery(opts) {
   opts = opts || {};
+  if (window._seekRunning) return;
   const st = document.getElementById('status');
   const rs = document.getElementById('seekRunStatus');
   const skip = document.getElementById('seekSkipScripts').checked;
-  rs.textContent = 'running… (may take 30s–minutes)';
-  st.textContent = 'seek running…';
-  ['btnSeekRunQuick','btnSeekRunFull','btnSeekRunLive'].forEach(id => {
-    const b = document.getElementById(id); if (b) b.disabled = true;
-  });
+  if (rs) rs.textContent = 'running… (may take 30s–minutes) — use Stop to cancel';
+  if (st) st.textContent = 'coverage running…';
+  setSeekRunningUi(true);
+  const ac = new AbortController();
+  window._seekAbort = ac;
   try {
     const r = await fetch('/api/law-seek/run', {
       method: 'POST',
@@ -1425,26 +2330,33 @@ async function runSeekBattery(opts) {
         live: !!opts.live,
         skip_scripts: skip,
       }),
+      signal: ac.signal,
     });
     const data = await r.json();
     window._seekData = data;
     renderSeek(data, window._seekFilterReg);
-    // Refresh snapshot so Laws/Home stay current
     await loadQualitySnapshot({ rebuild: true });
-    rs.textContent = data.passed ? 'PASS' : (data.ok === false ? (data.error || 'fail') : 'FAIL');
-    st.textContent = 'seek ' + (data.passed ? 'PASS' : 'FAIL');
-    setSeekChrome(
-      'last law_seek: ' + (data.passed ? 'PASS' : 'FAIL')
-      + ' · just now',
-      !!data.passed,
-    );
+    const cancelled = !!(data.cancelled || (data.report || {}).cancelled);
+    if (cancelled) {
+      if (rs) rs.textContent = 'STOPPED';
+      if (st) st.textContent = 'coverage STOPPED';
+      setSeekChrome('coverage battery: STOPPED · just now', false);
+    } else {
+      if (rs) rs.textContent = data.passed ? 'PASS' : (data.ok === false ? (data.error || 'fail') : 'FAIL');
+      if (st) st.textContent = 'coverage ' + (data.passed ? 'PASS' : 'FAIL');
+      setSeekChrome(
+        'coverage battery: ' + (data.passed ? 'PASS' : 'FAIL') + ' · just now',
+        !!data.passed,
+      );
+    }
   } catch (e) {
-    rs.textContent = String(e);
-    st.textContent = String(e);
+    const aborted = e && (e.name === 'AbortError' || String(e).includes('abort'));
+    if (rs) rs.textContent = aborted ? 'STOPPED (client)' : String(e);
+    if (st) st.textContent = aborted ? 'coverage STOPPED' : String(e);
+    if (aborted) setSeekChrome('coverage battery: STOPPED · just now', false);
   } finally {
-    ['btnSeekRunQuick','btnSeekRunFull','btnSeekRunLive'].forEach(id => {
-      const b = document.getElementById(id); if (b) b.disabled = false;
-    });
+    window._seekAbort = null;
+    setSeekRunningUi(false);
   }
 }
 function blEmpty(msg) {
@@ -1845,6 +2757,7 @@ document.querySelectorAll('#appNav button[data-view]').forEach(btn => {
     const v = btn.getAttribute('data-view');
     if (v === 'home') location.hash = '#/home';
     else if (v === 'laws') location.hash = '#/laws';
+    else if (v === 'techniques') location.hash = '#/techniques';
     else if (v === 'seek') location.hash = '#/seek';
     else if (v === 'candidates') location.hash = '#/candidates';
     else if (v === 'run') location.hash = '#/run';
@@ -1852,6 +2765,12 @@ document.querySelectorAll('#appNav button[data-view]').forEach(btn => {
     else if (v === 'admin' || v === 'cleanup') location.hash = '#/admin';
     else if (v === 'demo') location.hash = '#/demo';
     else if (v === 'help') location.hash = '#/help';
+    else if (v === 'program-authority') location.hash = '#/program/cognitive_authority';
+    else if (v === 'program-laundry') location.hash = '#/program/code_poison_laundry';
+    else if (v === 'program-antipattern') location.hash = '#/program/construction_antipattern';
+    else if (v === 'program-voice') location.hash = '#/program/product_voice';
+    else if (v === 'program-purity') location.hash = '#/program/purity_scoreboard';
+    else if (v === 'program-surface') location.hash = '#/program/surface_law_coverage';
   };
 });
 function dot(on, warn) {
@@ -2187,6 +3106,7 @@ function escapeHtml(s) {
 }
 function parseHash() {
   // #/home | #/laws[/<registry_id>] | #/seek[?registry=]
+  // #/program/<category_id>
   // #/candidates | #/run | #/verdict|#/backlog | #/admin | #/demo | #/help
   // #/candidate/<id>[/trajectory|scenario|script|evidence]
   // #/cleanup → admin (alias)
@@ -2210,6 +3130,24 @@ function parseHash() {
       params,
     };
   }
+  if (parts[0] === 'program') {
+    const cat = parts[1] ? decodeURIComponent(parts[1]) : 'code_poison_laundry';
+    const navKey = {
+      code_poison_laundry: 'program-laundry',
+      construction_antipattern: 'program-antipattern',
+      product_voice: 'program-voice',
+      purity_scoreboard: 'program-purity',
+      surface_law_coverage: 'program-surface',
+      cognitive_authority: 'program-authority',
+    }[cat] || 'program-laundry';
+    return {
+      view: navKey,
+      id: null,
+      tab: 'trajectory',
+      programId: cat,
+      params,
+    };
+  }
   if (parts[0] === 'laws') {
     return {
       view: 'laws',
@@ -2219,7 +3157,7 @@ function parseHash() {
       params,
     };
   }
-  if (parts[0] === 'seek') {
+  if (parts[0] === 'seek' || parts[0] === 'coverage') {
     return {
       view: 'seek',
       id: null,
@@ -2228,18 +3166,33 @@ function parseHash() {
       params,
     };
   }
+  // Aliases for quality-program voice
+  if (parts[0] === 'authority') {
+    return { view: 'laws', id: null, tab: 'trajectory', params };
+  }
+  if (parts[0] === 'purity') {
+    return { view: 'program-purity', programId: 'purity_scoreboard', id: null, tab: 'trajectory', params };
+  }
+  if (parts[0] === 'laundry') {
+    return { view: 'program-laundry', programId: 'code_poison_laundry', id: null, tab: 'trajectory', params };
+  }
   const views = [
     'home', 'laws', 'seek', 'candidates', 'run', 'runner',
+    'techniques', 'how-we-run', 'proof',
     'backlog', 'verdict', 'admin', 'cleanup', 'demo', 'help',
+    'program-laundry', 'program-antipattern', 'program-voice',
+    'program-purity', 'program-surface', 'program-authority', 'map', 'approach',
   ];
   if (parts[0] && views.includes(parts[0])) {
     let v = parts[0];
     if (v === 'cleanup') v = 'admin';
     if (v === 'verdict') v = 'backlog';  // Verdict tab = backlog store
     if (v === 'runner') v = 'run';      // Runner tab id remains "run"
+    if (v === 'map' || v === 'approach') v = 'home';
+    if (v === 'how-we-run' || v === 'proof') v = 'techniques';
     return { view: v, id: null, tab: 'trajectory', params, mode: params.mode || null };
   }
-  // Empty hash → Home (Quality Console map)
+  // Empty hash → Map (quality programs)
   return { view: 'home', id: null, tab: 'trajectory', params };
 }
 function setHash(id, tab) {
@@ -3236,11 +4189,12 @@ document.getElementById('candAdapter').onchange = () => {
 };
 function routeFromHash() {
   const parsed = parseHash();
-  const { view, id, tab, lawId, registry, mode, params } = parsed;
+  const { view, id, tab, lawId, registry, mode, params, programId } = parsed;
   if (id) {
     openCandidate(id, tab);
     return;
   }
+  if (programId) window._programId = programId;
   showAppView(view || 'home');
   if ((view || 'home') === 'candidates') {
     document.getElementById('candDetail').style.display = 'none';
@@ -3265,6 +4219,9 @@ function routeFromHash() {
     loadSeek(registry || (params && params.registry) || null);
   }
   if (view === 'home') loadHome();
+  if (view && String(view).startsWith('program-') && (programId || PROGRAM_NAV[view])) {
+    loadProgram(programId || PROGRAM_NAV[view]);
+  }
 }
 document.getElementById('btnCandReload').onclick = () => loadCandidates();
 document.getElementById('btnAdminRefresh').onclick = () => loadAdminStatus();
@@ -3342,6 +4299,8 @@ const btnSeekRunFull = document.getElementById('btnSeekRunFull');
 if (btnSeekRunFull) btnSeekRunFull.onclick = () => runSeekBattery({ quick: false, live: false });
 const btnSeekRunLive = document.getElementById('btnSeekRunLive');
 if (btnSeekRunLive) btnSeekRunLive.onclick = () => runSeekBattery({ quick: true, live: true });
+const btnSeekStop = document.getElementById('btnSeekStop');
+if (btnSeekStop) btnSeekStop.onclick = () => stopSeekBattery();
 ['seekLayer','seekStatus'].forEach(id => {
   const el = document.getElementById(id);
   if (el) el.onchange = () => renderSeekChecks();
@@ -3645,6 +4604,14 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             path = parsed.path
             qs = parse_qs(parsed.query or "")
             try:
+                if path == "/api/law-seek/stop":
+                    from conjecture_behaviour_runner.quality_console_api import (
+                        request_law_seek_stop,
+                    )
+
+                    _read_json_body(self)  # consume body if any
+                    _json_response(self, 200, request_law_seek_stop())
+                    return
                 if path in ("/api/law-seek/run", "/api/law-seek"):
                     from conjecture_behaviour_runner.quality_console_api import (
                         get_law_seek,
@@ -4055,9 +5022,16 @@ def serve_ui(
         raise SystemExit(1) from exc
 
     open_url = f"http://127.0.0.1:{port}/"
-    print(f"Quality Console (Conjecture) listening on {bind_host}:{port}", flush=True)
+    print(
+        f"Conjecture · Conversational Agentic Quality  (Quality Console)",
+        flush=True,
+    )
+    print(f"  Listening on {bind_host}:{port}", flush=True)
     print(f"  Open → {open_url}", flush=True)
-    print(f"         {open_url}#/home  ·  #/laws  ·  #/seek", flush=True)
+    print(
+        f"         {open_url}#/home  ·  #/laws  ·  #/program/purity_scoreboard  ·  #/seek",
+        flush=True,
+    )
     if bind_host in ("0.0.0.0", "::", "[::]"):
         for ip in _guess_lan_ips():
             print(
@@ -4065,7 +5039,14 @@ def serve_ui(
                 f"http://{ip}:{port}/",
                 flush=True,
             )
-    print("  Tabs: Home · Laws · Seek · Candidates · Runner · Verdict", flush=True)
+    print(
+        "  Programs: Map · Authority · Laundry · Antipatterns · Voice · Purity · Surface×law",
+        flush=True,
+    )
+    print(
+        "  Proof tools: Coverage battery · Author · Runner · Verdict | Ops: Demo · Admin · Help",
+        flush=True,
+    )
     print("  APIs: /api/quality-snapshot · /api/law-seek · /api/laws", flush=True)
     print("Ctrl+C to stop.", flush=True)
     if open_browser:

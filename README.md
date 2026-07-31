@@ -6,6 +6,18 @@ Applies to agentic / LLM products with **durable workflows, real records, and re
 handoffs**—claims, tickets, cases, multi-step ops. Free-form Q&A often does not need
 this. **LLM proposes · policy validates · code commits** (shorthand: code enforces).
 
+Two faces of the same package:
+
+| Face | What it is |
+|------|------------|
+| **Enforcement harness** | Multi-turn scripts · Observation · invariants · planted-bug CI |
+| **Quality Console** | Local **Conversational Agentic Quality** cockpit — programs, CAQ laws, multi-lens gaps, coverage battery, Author → Runner → Verdict |
+
+```bash
+conjecture path-faithful --prove-bugs   # harness: PASS + planted FAILs
+conjecture ui --port 8765               # Quality Console → http://127.0.0.1:8765
+```
+
 What conversational authority regression must provide:
 
 - shared multi-turn script shape  
@@ -15,25 +27,30 @@ What conversational authority regression must provide:
 - healthy-PASS / planted-FAIL discipline  
 - named taxonomy of authority failures  
 - discoverability + trajectory invention for edge paths humans under-sample  
+- **one place to navigate** doctrine · seals · proof debt (the Quality Console)
 
 We are not inventing exclusive owner / active record / yield rules — we **assert them
 after every turn** under LLM routing. Relinquishing the build (SI / runtime) does not
-relinquish that governance.
+relinquish that governance. The console does not invent laws either — it **joins**
+registry ids, ratchets, seek artifacts, and multi-turn proof so operators and coding
+agents stop hunting markdown silos.
 
 **Conceptual home:** [**CAQ-FM**](docs/conversational-authority-quality.md) ·
-[MATURITY](docs/MATURITY.md) · This README: install and demos.
+[MATURITY](docs/MATURITY.md) · This README: install, console, demos.
 
 **Working taxonomy** (not FMEA): **failure mode slug** = unique registry `id` (class) →
 many **incidents** / **candidate scenarios** (trajectories) → **sealed pattern** →
-**execution evidence**. Console Help has the full map; list rows are scenarios, not modes.
+**execution evidence**. Console **All modes** is the law book; program tabs map units
+onto related FMs (not a second registry). List rows in Author are scenarios, not modes.
 
 | Doc | What it is |
 |-----|------------|
 | [**CAQ-FM**](docs/conversational-authority-quality.md) | Problem + doctrine + taxonomy + loop |
-| [**MATURITY**](docs/MATURITY.md) | Stage, battery size, gaps |
+| [**MATURITY**](docs/MATURITY.md) | Stage, battery size, console readiness |
 | [**Mode catalog**](incidents/CATALOG.md) | Full list of mode **slugs** (runnable / pending / host_only) |
 | [**Registry**](incidents/registry.yaml) | Machine SoT (`id` slug ↔ `portable_seed`) |
 | [**Land playbook**](incidents/README.md) | Classify → capture → patterns/ |
+| **Quality Console** (this README) | Programs · multi-lens laundry gaps · How we run · screenshots |
 
 **Owners and kinds are yours, not Conjecture’s.** The package does not ship a fixed
 catalog of agents or task types. Whatever **type** your ledger defines—
@@ -141,6 +158,89 @@ types beyond that projection.
 
 ---
 
+## Quality Console — Conversational Agentic Quality
+
+**Shipped.** `conjecture ui` is no longer a thin candidate demo viewer. It is the
+packaged **Conversational Agentic Quality** control surface: one local app for
+**programs · CAQ laws · multi-lens gap boards · coverage · multi-turn proof**.
+
+```bash
+conjecture ui --port 8765
+# → http://127.0.0.1:8765
+```
+
+### Why it exists
+
+We had several true things that felt like parallel products: CAQ registry, purity
+scoreboards, Conjecture freezes, law-seek markdown, host ratchets. After a soak or
+seal day, nobody had one place that answered:
+
+1. What **laws** apply?  
+2. Which are **sealed / partial / open**?  
+3. Did **multi-turn proof** pass?  
+4. Where is **static / LLM / behaviour** debt for laundry classes (e.g. if-else poison)?  
+5. What **ratchet / script / open work** owns the gap?
+
+The console **rationalizes that stack** without merging jobs: purity is not freezes;
+freezes do not replace allow-table ratchets; seek does not invent laws — it joins them.
+
+### What we built (acknowledge)
+
+| Capability | Status | Notes |
+|------------|--------|--------|
+| **Program taxonomy** | Live | Authority · Laundry · Antipatterns (A#) · Voice · Purity · Surface×law — each has its own FM unit; do not merge into one pile |
+| **All modes** | Live | Collective CAQ registry as the law book; programs map *related* FMs onto it |
+| **Laundry multi-lens gap board** | Live | Per laundry class: **static analysis** (ratchets + contract probes + heuristics) · **reasoned / LLM·vector hunt** (`daily_seek` suspects) · **conversational behaviour** (related FM lifecycle, path sketches, surface empty cells) — featured: **if-then-else poison** |
+| **How we run** | Live | Static vs dynamic technique families + CLI cheat sheet by program |
+| **Coverage battery** | Live | Join law_seek / surface coverage / open critical into one board |
+| **Author → Runner → Verdict** | Live | Multi-turn proof spine (candidates, path-faithful run, backlog) |
+| **Agent patching note** | Live | Mandatory banner: do not invent · hotfix · break-fix · laundry — AGENTS / taxonomy §2.4 |
+| **Quality snapshot API** | Live | `/api/quality-snapshot` · host monorepo fills dense inventories when present |
+
+**Doctrine (always on the chrome):** LLM proposes · code owns · no laundry / regex as sole NL meaning · seal with contract + ratchet, not phrase patches.
+
+### Navigation map
+
+| Nav | Kind | What you see |
+|-----|------|----------------|
+| **Map** | Home | Stack ladder, mode counts, open critical, program cards, patching note |
+| **All modes** | Law book | Registry slugs · lifecycle · seek health · ratchets |
+| **Authority** | Program | CAQ modes for ownership / pin / open / save |
+| **Laundry** | Program | Code-poison classes + **multi-lens gap board** |
+| **Antipatterns** | Program | SDK A1–A19 + related FMs |
+| **Voice** | Program | Product voice / DT patterns + related FMs |
+| **Purity** | Program | Scoreboard rows (seal grade — not a second registry) |
+| **Surface×law** | Runtime proof | Surface × FM cells; empty = red debt |
+| **How we run** | Techniques | Static entry vs dynamic multi-turn · per-program CLI |
+| **Coverage battery** | Proof tool | law_seek join · open work · live hits |
+| **Author / Runner / Verdict** | Multi-turn | Invent/expand scenarios → run → backlog |
+
+### Screenshots
+
+![Quality Console · Map](docs/images/console/01-home-programs.jpg)
+
+![Quality Console · All modes (CAQ registry)](docs/images/console/04-all-modes.png)
+
+![Quality Console · Laundry multi-lens gap board (if-else poison featured)](docs/images/console/02-laundry-gap-board.jpg)
+
+![Quality Console · If-else poison · three lenses (static · LLM/vector · behaviour)](docs/images/console/02b-laundry-if-else-lenses.png)
+
+![Quality Console · How we run](docs/images/console/03-how-we-run.jpg)
+
+![Quality Console · Surface×law coverage](docs/images/console/05-surface-law.jpg)
+
+**Portable vs host-dense:** the OSS package ships the console shell, Help, candidates,
+and path-faithful tools. **Dense program inventories, laundry gap board, and full
+snapshot stats** light up when `conjecture ui` runs against a host monorepo that
+implements the quality snapshot join (registry · inventories · daily_seek · surface
+coverage). Screenshots above are from that host join — the same chrome and routes
+you get from this package.
+
+Join keys stay honest: `registry_id` · ratchet paths · `script_id` · seek artifacts.
+Heuristics on the laundry board are **gap signals**; contracts and freezes still own seals.
+
+---
+
 ## 30-second proof (two paths)
 
 ### A. In-process mini-app (fastest)
@@ -151,8 +251,7 @@ cd conjecture-behaviour-runner
 pip install -e ".[dev]"
 
 conjecture path-faithful --prove-bugs   # PASS + 3 planted FAILs
-# optional local demo UI (not a product — just a viewer):
-conjecture ui --port 8765
+conjecture ui --port 8765               # Quality Console (see above)
 ```
 
 ### B. External HTTP app (true portability)
@@ -244,7 +343,9 @@ adapter = HttpJsonAdapter(
 
 Everything else (Scenario, ODD, multi-runner, Verdict) is advanced — [`docs/SPEC.md`](docs/SPEC.md).
 
-Local browser UI (`conjecture ui`) is a **demo viewer**, not a second product.
+**Quality Console** (`conjecture ui`) is the navigation surface for those concepts
+plus CAQ programs and gap boards — [section above](#quality-console--conversational-agentic-quality).
+It is a local cockpit, not a hosted product runtime and not a god-agent reviewer.
 
 ### Candidate discovery (expander · inventor · optional LLM propose)
 

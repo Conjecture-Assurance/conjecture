@@ -6,8 +6,30 @@ gracefully when those modules are unavailable.
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 from typing import Any, Optional
+
+# Coverage-battery cancel: Stop button sets the event; run_law_seek checks
+# between phases. One battery at a time on this process.
+_seek_cancel = threading.Event()
+_seek_lock = threading.Lock()
+_seek_active = False
+
+
+def request_law_seek_stop() -> dict[str, Any]:
+    """Signal an in-flight Coverage battery to stop after the current phase."""
+    _seek_cancel.set()
+    return {
+        "ok": True,
+        "stop_requested": True,
+        "active": _seek_active,
+        "hint": "Cancels between law_seek phases; long ratchet/script phase may finish first.",
+    }
+
+
+def law_seek_running() -> bool:
+    return _seek_active
 
 
 def _host_root() -> Optional[Path]:
@@ -74,23 +96,42 @@ def get_law_seek(
     )
 
     if run:
-        report = run_law_seek(
-            live=live,
-            quick=quick,
-            skip_scripts=skip_scripts,
-            write_artifact=True,
-        )
-        payload = report.to_dict()
-        return {
-            "ok": True,
-            "available": True,
-            "ran": True,
-            "passed": payload.get("passed"),
-            "report": payload,
-            "markdown": format_law_seek_markdown(report),
-            "artifact": "latest.json",
-            "artifact_dir": str(ARTIFACT_DIR),
-        }
+        global _seek_active
+        with _seek_lock:
+            if _seek_active:
+                return {
+                    "ok": False,
+                    "available": True,
+                    "ran": False,
+                    "error": "seek_already_running",
+                    "hint": "Use Stop, then start again.",
+                }
+            _seek_active = True
+            _seek_cancel.clear()
+        try:
+            report = run_law_seek(
+                live=live,
+                quick=quick,
+                skip_scripts=skip_scripts,
+                write_artifact=True,
+                cancel_check=_seek_cancel.is_set,
+            )
+            payload = report.to_dict()
+            return {
+                "ok": True,
+                "available": True,
+                "ran": True,
+                "passed": payload.get("passed"),
+                "cancelled": bool(payload.get("cancelled")),
+                "report": payload,
+                "markdown": format_law_seek_markdown(report),
+                "artifact": "latest.json",
+                "artifact_dir": str(ARTIFACT_DIR),
+            }
+        finally:
+            with _seek_lock:
+                _seek_active = False
+                _seek_cancel.clear()
 
     latest = ARTIFACT_DIR / "latest.json"
     if latest.is_file():
@@ -214,4 +255,6 @@ __all__ = [
     "get_law_seek",
     "get_quality_snapshot",
     "get_laws",
+    "law_seek_running",
+    "request_law_seek_stop",
 ]
