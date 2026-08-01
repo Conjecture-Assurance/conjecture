@@ -114,6 +114,45 @@ def _html_page() -> bytes:
     .deep-link { font-size: .8rem; padding: .25rem .5rem; border: 1px solid #d4d4d8;
       border-radius: .35rem; background: #fafafa; color: #1d4ed8; text-decoration: none; }
     .deep-link:hover { background: #eff6ff; }
+    /* Primary CTA to heat-map viz (same port /surface-map) — not a quiet text link */
+    a.map-cta {
+      display: inline-flex; align-items: center; gap: .35rem;
+      background: #1d4ed8; color: #fff !important; border: 0; border-radius: .4rem;
+      padding: .55rem 1rem; font-size: .875rem; font-weight: 700; text-decoration: none;
+    }
+    a.map-cta:hover { background: #1e40af; color: #fff !important; }
+    a.map-cta.secondary {
+      background: #fff; color: #1d4ed8 !important; border: 1px solid #93c5fd;
+    }
+    a.map-cta.secondary:hover { background: #eff6ff; }
+    /* Home-page embedded heat map (not a buried link) */
+    .viz-card {
+      border: 2px solid #1d4ed8;
+      background: #fff;
+    }
+    .viz-card .view-title {
+      font-size: 1.05rem !important;
+      letter-spacing: .02em;
+    }
+    .viz-badge {
+      display: inline-block; font-size: .7rem; font-weight: 800;
+      text-transform: uppercase; letter-spacing: .06em;
+      background: #1d4ed8; color: #fff; border-radius: .3rem;
+      padding: .2rem .5rem; margin-right: .4rem; vertical-align: middle;
+    }
+    .viz-frame-wrap {
+      border: 1px solid #e4e4e7; border-radius: .5rem;
+      overflow: hidden; background: #fafafa;
+      min-height: 42rem;
+    }
+    .viz-frame {
+      width: 100%; height: 48rem; border: 0; display: block;
+      background: #fff;
+    }
+    .viz-chrome {
+      display: flex; flex-wrap: wrap; gap: .45rem; align-items: center;
+      background: #eff6ff !important; border-top: 1px solid #bfdbfe;
+    }
     code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .75rem; }
     ul { margin: .35rem 0; padding-left: 1.2rem; }
     pre { background: #18181b; color: #f4f4f5; padding: .75rem; border-radius: .5rem;
@@ -359,7 +398,7 @@ def _html_page() -> bytes:
       <div class="brand-sub">
         <span class="brand-badge">Quality Console</span>
         <p class="tagline">
-          Packaged stack: <strong>programs</strong> (authority · laundry · antipatterns · voice · purity · surface×law)
+          Packaged stack: <strong>programs</strong> (authority · laundry · antipatterns · voice · purity · memory · surface×law)
           · <strong>laws</strong> (CAQ failure modes)
           · <strong>proof tools</strong> (coverage battery · author · runner · verdict).
           Doctrine names · ratchets seal · multi-turn path-faithful proof.
@@ -375,6 +414,7 @@ def _html_page() -> bytes:
           <button type="button" data-view="program-antipattern" title="SDK A1–A19 + related FMs">Antipatterns</button>
           <button type="button" data-view="program-voice" title="Product voice + related FMs">Voice</button>
           <button type="button" data-view="program-purity" title="Purity scoreboards + related FMs">Purity</button>
+          <button type="button" data-view="program-memory" title="SoR · View hydration · act continuity">Memory</button>
           <button type="button" data-view="program-surface" title="Surface × failure-mode cells">Surface×law</button>
         </div>
         <div class="nav-row">
@@ -392,12 +432,48 @@ def _html_page() -> bytes:
         </div>
       </nav>
       <div class="chrome-bar" id="seekChrome" title="Last coverage battery summary">coverage battery: loading…</div>
+      <div class="chrome-bar viz-chrome" id="vizChrome">
+        <strong style="color:#1d4ed8">VISUALIZATION</strong>
+        <span class="muted" style="font-size:.78rem">surface × FM heat map — always on Map home</span>
+        <a class="map-cta" href="#/home" id="btnJumpViz" style="margin-left:.35rem;padding:.35rem .75rem;font-size:.8rem">Show on Map ↓</a>
+        <a class="map-cta secondary" href="/surface-map" target="_blank" rel="noopener"
+           style="padding:.35rem .75rem;font-size:.8rem">Full page ↗</a>
+      </div>
     </div>
   </header>
 <main>
 
   <!-- ========== HOME / APPROACH MAP ========== -->
   <section class="app-view active" id="view-home" data-view="home">
+
+  <!-- FIRST on home — above the fold (do not bury under programs) -->
+  <div class="card viz-card" id="homeVizCard">
+    <div class="view-title">
+      <span class="viz-badge">Visualization</span>
+      Surface area map · product surfaces × failure modes
+    </div>
+    <p class="view-lead" style="margin-bottom:.5rem">
+      Coverage debt heat map (empty cells = red). Served at
+      <span class="mono">/surface-map</span> on this same port — also embedded below.
+    </p>
+    <div class="row" style="margin:0 0 .55rem">
+      <a class="map-cta" href="/surface-map" target="_blank" rel="noopener">Open full page ↗</a>
+      <a class="map-cta secondary" href="#/program/memory_management">Memory program</a>
+      <a class="map-cta secondary" href="#/program/surface_law_coverage">Surface×law program</a>
+      <button type="button" class="secondary" id="btnReloadViz"
+              title="Reload iframe">Reload visualization</button>
+    </div>
+    <div class="viz-frame-wrap">
+      <iframe
+        id="homeVizFrame"
+        class="viz-frame"
+        title="Surface area map visualization"
+        src="/surface-map"
+        loading="eager"
+      ></iframe>
+    </div>
+  </div>
+
   <div class="patch-banner" id="homePatchBanner" role="note">
     <strong>Coding-agent patching note</strong> (mandatory on every diagnostic) —
     <span class="mono" id="homePatchShort">loading AGENTS.md banner…</span>
@@ -424,6 +500,10 @@ def _html_page() -> bytes:
     <div class="row" style="margin:0 0 .75rem">
       <button type="button" id="btnHomeRefresh">Refresh snapshot</button>
       <button type="button" class="secondary" id="btnHomeRunSeek">Run Coverage (quick)</button>
+      <a class="map-cta" href="#homeVizCard"
+         title="Scroll to embedded heat map">Visualization ↑</a>
+      <button type="button" class="secondary" data-goto="program-surface"
+              title="Surface×law program board">Surface×law program</button>
       <button type="button" class="secondary" data-goto="techniques">How we run</button>
       <button type="button" class="secondary" data-goto="laws">All modes</button>
       <button type="button" class="secondary" data-goto="seek">Coverage battery</button>
@@ -432,6 +512,7 @@ def _html_page() -> bytes:
     </div>
     <p class="muted mono" id="homeMeta" style="margin:0;font-size:.8rem"></p>
   </div>
+
   <div class="card">
     <div class="view-title" style="font-size:.95rem">Quality programs <span class="muted" style="font-weight:500">(primary nav — do not merge)</span></div>
     <p class="view-lead" style="margin-bottom:.55rem" id="homeProgramLead">
@@ -448,10 +529,11 @@ def _html_page() -> bytes:
     <div class="job-cards" id="homeJobs">Loading jobs…</div>
     <p class="muted mono" id="homeStackSentence" style="margin:.65rem 0 0;font-size:.78rem"></p>
   </div>
-  <div class="card">
-    <div class="view-title" style="font-size:.95rem">Surface × law coverage</div>
+  <div class="card" id="homeSurfaceCard">
+    <div class="view-title" style="font-size:.95rem">Surface × law coverage (stats)</div>
     <p class="view-lead" style="margin-bottom:.4rem">
-      Empty cells are red debt — suite green ≠ full product surface. Package-path scripts must assert the bot0 package path for delivery steals.
+      Numbers from the latest snapshot. Full heat map is in
+      <strong>Visualization</strong> above (not the Coverage battery tab).
     </p>
     <div id="homeCoverage">—</div>
   </div>
@@ -503,17 +585,27 @@ def _html_page() -> bytes:
     <div class="view-title">All failure modes · CAQ registry (collective SoT)</div>
     <p class="view-lead">
       <strong>Every agreed CAQ failure mode</strong> in
-      <span class="mono">failure-mode-registry.yaml</span> (~35).
+      <span class="mono">failure-mode-registry.yaml</span> (reload snapshot after registry edits).
       This is the collective law book — not laundry rows, not A#, not purity grades.
       Other program tabs list <em>their</em> units + <strong>related</strong> FMs from this set.
       Tools: <a class="deep-link" href="#/seek">Coverage battery</a> ·
       <a class="deep-link" href="#/program/surface_law_coverage">Surface×law</a>.
+    </p>
+    <p class="muted" style="font-size:.82rem;line-height:1.45;margin:.35rem 0 .75rem">
+      <strong>Health ≠ surface×law %</strong> and is not “product is fine.”
+      <span class="badge pass">pass</span> = dedicated Seek checks for this mode all passed ·
+      <span class="badge reg">ok</span> = join/ratchet present, <em>no</em> per-mode Seek checks (not full proof) ·
+      <span class="badge partial">thin</span> = needs soak / no edges · still thin ·
+      <span class="badge open">gap</span> = missing ratchet/matrix ·
+      <span class="badge fail">fail</span> = a Seek check failed.
+      Empty surface×law cells live on the Surface map — they do not turn every mode red here.
     </p>
     <div class="filter-row">
       <input type="search" id="lawsQ" placeholder="filter registry_id / name…" style="min-width:12rem" />
       <select id="lawsLife">
         <option value="">all lifecycle</option>
         <option value="sealed">sealed</option>
+        <option value="named">named</option>
         <option value="partial">partial</option>
         <option value="open">open</option>
       </select>
@@ -521,8 +613,9 @@ def _html_page() -> bytes:
         <option value="">all health</option>
         <option value="fail">fail</option>
         <option value="gap">gap</option>
+        <option value="thin">thin</option>
         <option value="pass">pass</option>
-        <option value="ok">ok</option>
+        <option value="ok">ok (join only)</option>
       </select>
       <label style="font-size:.85rem"><input type="checkbox" id="lawsSoakOnly" /> needs soak</label>
       <button type="button" class="secondary" id="btnLawsReload">Reload</button>
@@ -641,7 +734,7 @@ def _html_page() -> bytes:
             <td><strong>Coverage</strong><br/><span class="badge partial">runtime proof</span></td>
             <td class="mono" style="font-size:.72rem">surface_coverage · daily_seek --quick · law_seek join/ratchet</td>
             <td class="mono" style="font-size:.72rem">law_seek scripts/live · Author → Runner → Verdict · seek edges</td>
-            <td><a class="deep-link" href="#/seek">Coverage battery</a> · <a class="deep-link" href="#/program/surface_law_coverage">Surface×law</a></td>
+            <td><a class="deep-link" href="#/seek">Coverage battery</a> · <a class="deep-link" href="#/program/surface_law_coverage">Surface×law</a> · <a class="deep-link" href="/surface-map" target="_blank" rel="noopener">Surface area map ↗</a></td>
           </tr>
         </tbody>
       </table>
@@ -1469,6 +1562,7 @@ const PROGRAM_NAV = {
   'program-antipattern': 'construction_antipattern',
   'program-voice': 'product_voice',
   'program-purity': 'purity_scoreboard',
+  'program-memory': 'memory_management',
   'program-surface': 'surface_law_coverage',
 };
 function showAppView(view) {
@@ -1501,7 +1595,13 @@ function showAppView(view) {
   if (v === 'program' && programId) loadProgram(programId);
 }
 function healthBadge(h) {
-  const m = { fail: 'fail', error: 'fail', gap: 'open', pass: 'pass', ok: 'pass', mixed: 'partial' };
+  // ok ≠ pass: ok means join/ratchet present without dedicated Seek checks.
+  // Never paint ok green-as-pass (looked like everything was proven).
+  const m = {
+    fail: 'fail', error: 'fail', gap: 'open',
+    pass: 'pass',
+    ok: 'reg', thin: 'partial', mixed: 'partial',
+  };
   const cls = m[h] || 'reg';
   return '<span class="badge ' + cls + '">' + escapeHtml(h || '—') + '</span>';
 }
@@ -1556,6 +1656,7 @@ function programHashForCat(id) {
     construction_antipattern: '#/program/construction_antipattern',
     product_voice: '#/program/product_voice',
     purity_scoreboard: '#/program/purity_scoreboard',
+    memory_management: '#/program/memory_management',
     surface_law_coverage: '#/program/surface_law_coverage',
   };
   return map[id] || '#/home';
@@ -1670,14 +1771,128 @@ function renderInventoryTables(invProg, catId) {
 }
 function healthBadge(h) {
   const key = String(h || 'unknown');
+  // ok is join-only — not full Seek pass (was mis-painted as green pass).
   const map = {
-    ok: 'pass', pass: 'pass', sealed: 'pass',
-    partial: 'partial', mixed: 'partial',
+    ok: 'reg', thin: 'partial', pass: 'pass', sealed: 'pass',
+    partial: 'partial', mixed: 'partial', n_a: 'reg',
     gap: 'open', fail: 'fail', error: 'fail', open: 'open',
     unknown: 'reg',
   };
   const cls = map[key] || 'reg';
   return '<span class="badge ' + cls + '">' + escapeHtml(key) + '</span>';
+}
+function renderVoiceProofBoard(board) {
+  if (!board || board.error) {
+    return '<div class="gap-board" id="voiceProofBoard"><p class="muted">'
+      + escapeHtml((board && board.error) || 'Voice proof board unavailable')
+      + '</p></div>';
+  }
+  const rows = board.rows || [];
+  const sum = board.summary || {};
+  let html = '<div class="gap-board" id="voiceProofBoard">';
+  html += '<div class="gb-head"><h3>Voice · product shaping + proof flip</h3>';
+  html += '<p class="muted" style="margin:0;font-size:.82rem;line-height:1.45">'
+    + escapeHtml(board.doctrine || '')
+    + '</p>';
+  html += '<p class="muted" style="margin:.4rem 0 0;font-size:.78rem">'
+    + 'Registry honesty: <span class="mono">' + escapeHtml(String(sum.registry_fm_count ?? '—'))
+    + '</span> FMs · static gaps '
+    + escapeHtml(String(sum.registry_static_gap ?? '—'))
+    + ' · dynamic (soak) gaps '
+    + escapeHtml(String(sum.registry_dynamic_gap ?? '—'))
+    + ' · needs_soak '
+    + escapeHtml(String(sum.registry_needs_soak ?? '—'))
+    + ' · daily_seek modes cached '
+    + escapeHtml(String(sum.seek_modes_cached ?? '—'))
+    + '</p></div>';
+  if (!rows.length) {
+    html += '<p class="muted">No voice inventory rows.</p></div>';
+    return html;
+  }
+  rows.forEach(row => {
+    const open = (row.id === 'sparse_ceremony' || row.id === 'passive_non_advance'
+      || (row.kind === 'product_shaping_lens' && String(row.id || '').includes('front_door')))
+      ? ' open' : '';
+    const feat = (row.id === 'sparse_ceremony' || row.id === 'passive_non_advance')
+      ? ' featured' : '';
+    html += '<details class="gap-class' + feat + '" id="voice-'
+      + escapeHtml(row.id || '') + '"' + open + '>';
+    html += '<summary>';
+    html += '<span class="gc-id">' + escapeHtml(row.id || '') + '</span>';
+    html += '<span class="gc-title">' + escapeHtml(row.title || '') + '</span>';
+    html += healthBadge(row.overall_health);
+    if (row.kind === 'product_shaping_lens') {
+      html += '<span class="badge reg">shaping lens</span>';
+    }
+    html += '</summary><div class="gc-body">';
+    if (row.notes) {
+      html += '<p class="muted" style="margin:0 0 .55rem;font-size:.8rem">'
+        + escapeHtml(row.notes) + '</p>';
+    }
+    const lenses = row.lenses || {};
+    html += '<div class="lens-grid">';
+    ['static', 'dynamic', 'llm_vector'].forEach(k => {
+      const lens = lenses[k];
+      if (!lens) return;
+      html += '<div class="lens-card"><h4>' + escapeHtml(lens.label || k) + ' '
+        + healthBadge(lens.health) + '</h4>';
+      html += '<p class="lens-sum">' + escapeHtml(lens.summary || '') + '</p></div>';
+    });
+    html += '</div>';
+    // Flip related FMs with proof
+    const fps = row.fm_proofs || [];
+    if (fps.length) {
+      html += '<p style="margin:.65rem 0 .3rem;font-weight:600;font-size:.82rem">Related FMs (flip)</p>';
+      html += '<div style="overflow:auto;max-height:12rem"><table class="mode-table"><thead><tr>'
+        + '<th>registry_id</th><th>static</th><th>dynamic</th><th>LLM seek</th><th>lifecycle</th>'
+        + '</tr></thead><tbody>';
+      fps.forEach(fp => {
+        const st = (fp.static || {});
+        const dy = (fp.dynamic || {});
+        const lv = (fp.llm_vector || {});
+        html += '<tr>'
+          + '<td class="mono"><a href="#/laws/' + encodeURIComponent(fp.registry_id || '') + '">'
+          + escapeHtml(fp.registry_id || '') + '</a></td>'
+          + '<td>' + healthBadge(st.health)
+          + ' <span class="muted mono" style="font-size:.7rem">'
+          + escapeHtml(String(st.count_ok ?? 0) + '/' + String(st.count_total ?? 0))
+          + '</span></td>'
+          + '<td>' + healthBadge(dy.health)
+          + (dy.in_matrix ? ' <span class="badge pass">matrix</span>' : '')
+          + (dy.portable_seed ? ' <span class="badge reg">seed</span>' : '')
+          + '</td>'
+          + '<td>' + healthBadge(lv.in_last_seek ? 'ok' : 'gap')
+          + (lv.suspect_count ? ' <span class="muted">' + escapeHtml(String(lv.suspect_count)) + ' suspects</span>' : '')
+          + '</td>'
+          + '<td class="mono">' + escapeHtml(fp.lifecycle || '—') + '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+    }
+    html += '</div></details>';
+  });
+  // Compact all-FM proof honesty table
+  const allp = board.all_failure_mode_proof || [];
+  if (allp.length) {
+    html += '<p style="margin:1rem 0 .35rem"><strong>All CAQ modes — static vs dynamic proof</strong> '
+      + '<span class="muted">(honest: not every FM has a multi-turn soak)</span></p>';
+    html += '<div style="overflow:auto;max-height:16rem"><table class="mode-table"><thead><tr>'
+      + '<th>registry_id</th><th>static</th><th>dynamic</th><th>soak?</th><th>plane</th>'
+      + '</tr></thead><tbody>';
+    allp.forEach(fp => {
+      html += '<tr><td class="mono"><a href="#/laws/' + encodeURIComponent(fp.registry_id || '') + '">'
+        + escapeHtml(fp.registry_id || '') + '</a></td>'
+        + '<td>' + healthBadge((fp.static || {}).health) + '</td>'
+        + '<td>' + healthBadge((fp.dynamic || {}).health) + '</td>'
+        + '<td class="mono">' + (fp.needs_generative_soak ? 'yes' : 'no') + '</td>'
+        + '<td class="mono">' + escapeHtml(fp.plane || '—') + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+  }
+  html += '<p class="muted" style="margin:.5rem 0 0;font-size:.78rem">'
+    + 'LLM vector: <span class="mono">python -m regression_suite.conjecture_expansion daily_seek --llm --limit 8</span> '
+    + '· Multi-turn: matrix.yaml + Conjecture freezes · Static: registry coverage.ratchets</p>';
+  html += '</div>';
+  return html;
 }
 function renderLensCard(lens) {
   if (!lens) return '';
@@ -1907,17 +2122,28 @@ async function loadProgram(catId) {
     }
     if (catId === 'surface_law_coverage') {
       html += '<a class="deep-link" href="#/seek">Run Coverage battery</a>';
+      html += '<a class="deep-link" href="/surface-map" target="_blank" rel="noopener">Surface area map ↗</a>';
       html += '<span class="badge reg">static · multi-turn · join/live</span>';
     }
     if (catId === 'code_poison_laundry') {
       html += '<span class="badge open">no laundry / regex as sole NL</span>';
       html += '<a class="deep-link" href="#gap-if_else_policy_on_freetext">If-else poison gaps ↓</a>';
     }
+    if (catId === 'product_voice') {
+      html += '<span class="badge partial">product shaping · voice FMs</span>';
+      html += '<a class="deep-link" href="#voiceProofBoard">Proof board ↓</a>';
+    }
     html += '</div>';
     if (catId === 'surface_law_coverage') {
       html += '<div id="progSurfaceEmbed"></div>';
     }
     html += renderInventoryTables(invProg, catId);
+    if (catId === 'product_voice') {
+      const vboard = snap.voice_proof_board
+        || (invProg && invProg.proof_board)
+        || null;
+      html += renderVoiceProofBoard(vboard);
+    }
     if (catId === 'code_poison_laundry') {
       const board = snap.laundry_gap_board
         || (invProg && invProg.gap_board)
@@ -2002,7 +2228,11 @@ function renderHomeCoverage(snap) {
     + '<div class="stat-card"><div class="n">' + escapeHtml(String(pkgRed)) + '</div><div class="l">package-path red</div></div>'
     + '</div>'
     + '<div class="cov-bar ' + barCls + '" title="coverage_pct_any_proof"><i style="width:' + width + '%"></i></div>'
-    + '<p class="muted" style="font-size:.78rem;margin:0">Empty cells stay red until a path-faithful ratchet or Conjecture freeze joins the surface.</p>';
+    + '<p class="muted" style="font-size:.78rem;margin:.5rem 0 0">'
+    + 'Empty cells stay red until a path-faithful ratchet or Conjecture freeze joins the surface. '
+    + '<a class="deep-link" href="/surface-map" target="_blank" rel="noopener">Heat map visualization ↗</a>'
+    + ' · <a class="deep-link" href="#/program/surface_law_coverage">Program board</a>'
+    + '</p>';
 }
 async function loadHome() {
   const st = document.getElementById('status');
@@ -2770,6 +3000,7 @@ document.querySelectorAll('#appNav button[data-view]').forEach(btn => {
     else if (v === 'program-antipattern') location.hash = '#/program/construction_antipattern';
     else if (v === 'program-voice') location.hash = '#/program/product_voice';
     else if (v === 'program-purity') location.hash = '#/program/purity_scoreboard';
+    else if (v === 'program-memory') location.hash = '#/program/memory_management';
     else if (v === 'program-surface') location.hash = '#/program/surface_law_coverage';
   };
 });
@@ -3137,6 +3368,7 @@ function parseHash() {
       construction_antipattern: 'program-antipattern',
       product_voice: 'program-voice',
       purity_scoreboard: 'program-purity',
+      memory_management: 'program-memory',
       surface_law_coverage: 'program-surface',
       cognitive_authority: 'program-authority',
     }[cat] || 'program-laundry';
@@ -3181,7 +3413,8 @@ function parseHash() {
     'techniques', 'how-we-run', 'proof',
     'backlog', 'verdict', 'admin', 'cleanup', 'demo', 'help',
     'program-laundry', 'program-antipattern', 'program-voice',
-    'program-purity', 'program-surface', 'program-authority', 'map', 'approach',
+    'program-purity', 'program-memory', 'program-surface', 'program-authority',
+    'map', 'approach',
   ];
   if (parts[0] && views.includes(parts[0])) {
     let v = parts[0];
@@ -4272,6 +4505,23 @@ document.querySelectorAll('[data-goto]').forEach(btn => {
 });
 const btnHomeRefresh = document.getElementById('btnHomeRefresh');
 if (btnHomeRefresh) btnHomeRefresh.onclick = () => loadQualitySnapshot({ rebuild: true }).then(() => loadHome());
+const btnReloadViz = document.getElementById('btnReloadViz');
+if (btnReloadViz) {
+  btnReloadViz.onclick = () => {
+    const fr = document.getElementById('homeVizFrame');
+    if (fr) fr.src = '/surface-map?t=' + Date.now();
+  };
+}
+const btnJumpViz = document.getElementById('btnJumpViz');
+if (btnJumpViz) {
+  btnJumpViz.onclick = (e) => {
+    e.preventDefault();
+    location.hash = '#/home';
+    showAppView('home');
+    const el = document.getElementById('homeVizCard');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+}
 const btnHomeRunSeek = document.getElementById('btnHomeRunSeek');
 if (btnHomeRunSeek) btnHomeRunSeek.onclick = async () => {
   location.hash = '#/seek';
@@ -4388,6 +4638,46 @@ def _serve_static_file(
     return True
 
 
+def _surface_map_path() -> Path | None:
+    """Host monorepo surface×agent×FM heat map (artifact), if present."""
+    candidates = (
+        Path.cwd()
+        / "regression_suite"
+        / "artifacts"
+        / "surface_map"
+        / "surface_area_map.html",
+        Path(__file__).resolve().parents[4]
+        / "regression_suite"
+        / "artifacts"
+        / "surface_map"
+        / "surface_area_map.html",
+    )
+    for p in candidates:
+        try:
+            if p.is_file():
+                return p
+        except OSError:
+            continue
+    return None
+
+
+def _serve_surface_map(handler: BaseHTTPRequestHandler) -> bool:
+    path = _surface_map_path()
+    if path is None:
+        return False
+    try:
+        body = path.read_bytes()
+    except OSError:
+        return False
+    handler.send_response(200)
+    handler.send_header("Content-Type", "text/html; charset=utf-8")
+    handler.send_header("Content-Length", str(len(body)))
+    handler.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+    handler.end_headers()
+    handler.wfile.write(body)
+    return True
+
+
 def _make_handler() -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt: str, *args: Any) -> None:  # quieter default
@@ -4417,6 +4707,27 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
                 self.end_headers()
                 self.wfile.write(body)
+                return
+            # Host surface area heat map (same port as console — no :8766 required)
+            if path in (
+                "/surface-map",
+                "/surface-map.html",
+                "/surface_area_map.html",
+                "/docs/surface-map",
+            ):
+                if _serve_surface_map(self):
+                    return
+                _json_response(
+                    self,
+                    404,
+                    {
+                        "error": "surface_map_missing",
+                        "hint": (
+                            "Generate host artifact: "
+                            "regression_suite/artifacts/surface_map/surface_area_map.html"
+                        ),
+                    },
+                )
                 return
             if path == "/api/logs":
                 from conjecture_behaviour_runner.runner_log import recent_logs
@@ -5026,10 +5337,14 @@ def serve_ui(
         f"Conjecture · Conversational Agentic Quality  (Quality Console)",
         flush=True,
     )
-    print(f"  Listening on {bind_host}:{port}", flush=True)
+    print(f"  Listening on {bind_host}:{port}  ·  single port for all quality UI", flush=True)
     print(f"  Open → {open_url}", flush=True)
     print(
         f"         {open_url}#/home  ·  #/laws  ·  #/program/purity_scoreboard  ·  #/seek",
+        flush=True,
+    )
+    print(
+        f"  Surface map (same port, no http.server) → {open_url}surface-map",
         flush=True,
     )
     if bind_host in ("0.0.0.0", "::", "[::]"):
@@ -5048,6 +5363,11 @@ def serve_ui(
         flush=True,
     )
     print("  APIs: /api/quality-snapshot · /api/law-seek · /api/laws", flush=True)
+    print(
+        "  Port policy: do not spin extra ports for quality artifacts "
+        f"(no python -m http.server). Use this :{port} only.",
+        flush=True,
+    )
     print("Ctrl+C to stop.", flush=True)
     if open_browser:
         threading.Timer(0.4, lambda: webbrowser.open(open_url)).start()
