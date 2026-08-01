@@ -153,6 +153,10 @@ def _html_page() -> bytes:
       display: flex; flex-wrap: wrap; gap: .45rem; align-items: center;
       background: #eff6ff !important; border-top: 1px solid #bfdbfe;
     }
+    .laws-plane-pill.active-pill,
+    button.laws-plane-pill.active-pill {
+      background: #18181b !important; color: #fff !important; border-color: #18181b !important;
+    }
     code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .75rem; }
     ul { margin: .35rem 0; padding-left: 1.2rem; }
     pre { background: #18181b; color: #f4f4f5; padding: .75rem; border-radius: .5rem;
@@ -584,24 +588,35 @@ def _html_page() -> bytes:
   <div class="card">
     <div class="view-title">All failure modes · CAQ registry (collective SoT)</div>
     <p class="view-lead">
-      <strong>Every agreed CAQ failure mode</strong> in
-      <span class="mono">failure-mode-registry.yaml</span> (reload snapshot after registry edits).
-      This is the collective law book — not laundry rows, not A#, not purity grades.
-      Other program tabs list <em>their</em> units + <strong>related</strong> FMs from this set.
+      <strong>Full registry book</strong> from
+      <span class="mono">docs/epics/failure-mode-registry.yaml</span>
+      — every plane including <strong>memory</strong> (SoR seed · View · act continuity).
+      Not laundry rows, not A#, not purity grades alone.
       Tools: <a class="deep-link" href="#/seek">Coverage battery</a> ·
-      <a class="deep-link" href="#/program/surface_law_coverage">Surface×law</a>.
+      <a class="deep-link" href="#/program/memory_management">Memory program</a> ·
+      <a class="deep-link" href="/surface-map" target="_blank" rel="noopener">Visualization</a>.
     </p>
-    <p class="muted" style="font-size:.82rem;line-height:1.45;margin:.35rem 0 .75rem">
-      <strong>Health ≠ surface×law %</strong> and is not “product is fine.”
-      <span class="badge pass">pass</span> = dedicated Seek checks for this mode all passed ·
-      <span class="badge reg">ok</span> = join/ratchet present, <em>no</em> per-mode Seek checks (not full proof) ·
-      <span class="badge partial">thin</span> = needs soak / no edges · still thin ·
-      <span class="badge open">gap</span> = missing ratchet/matrix ·
-      <span class="badge fail">fail</span> = a Seek check failed.
-      Empty surface×law cells live on the Surface map — they do not turn every mode red here.
+    <p class="muted" style="font-size:.82rem;line-height:1.45;margin:.35rem 0 .5rem">
+      <strong>Three scores — do not conflate them.</strong>
+      <strong>lifecycle</strong> = registry doctrine/unit claim only ·
+      <span class="badge fail">overclaim / unit-only</span> = lifecycle said sealed but surface board still open ·
+      <span class="badge pass">seek✓</span> = Seek battery only ·
+      <strong>surface any% / empty</strong> = path-proof on product surfaces (red debt).
+      <em>lifecycle sealed ≠ surface proven. That gap is open seal work.</em>
     </p>
+    <div id="lawsPlanePills" class="row" style="margin:0 0 .55rem;gap:.35rem"></div>
     <div class="filter-row">
-      <input type="search" id="lawsQ" placeholder="filter registry_id / name…" style="min-width:12rem" />
+      <input type="search" id="lawsQ" placeholder="search id / name / plane…" style="min-width:12rem" />
+      <select id="lawsPlane">
+        <option value="">all planes</option>
+        <option value="memory">memory</option>
+        <option value="ownership">ownership</option>
+        <option value="delivery">delivery</option>
+        <option value="packaging">packaging</option>
+        <option value="cognition">cognition</option>
+        <option value="substrate">substrate</option>
+        <option value="authoring">authoring</option>
+      </select>
       <select id="lawsLife">
         <option value="">all lifecycle</option>
         <option value="sealed">sealed</option>
@@ -610,27 +625,33 @@ def _html_page() -> bytes:
         <option value="open">open</option>
       </select>
       <select id="lawsHealth">
-        <option value="">all health</option>
-        <option value="fail">fail</option>
+        <option value="">all seek battery</option>
+        <option value="fail">seek fail</option>
         <option value="gap">gap</option>
         <option value="thin">thin</option>
-        <option value="pass">pass</option>
-        <option value="ok">ok (join only)</option>
+        <option value="pass">seek✓ battery</option>
+        <option value="ok">join only</option>
       </select>
       <label style="font-size:.85rem"><input type="checkbox" id="lawsSoakOnly" /> needs soak</label>
+      <label style="font-size:.85rem"><input type="checkbox" id="lawsSurfaceRed" /> surface debt only</label>
+      <button type="button" class="secondary" id="btnLawsShowAll">Show all</button>
       <button type="button" class="secondary" id="btnLawsReload">Reload</button>
       <span class="muted mono" id="lawsMeta"></span>
     </div>
-    <div style="overflow:auto;max-height:28rem">
+    <div style="overflow:auto;max-height:min(70vh, 40rem)">
       <table class="mode-table" id="lawsTable">
         <thead>
           <tr>
             <th>registry_id</th>
-            <th>lifecycle</th>
-            <th>health</th>
+            <th>plane</th>
+            <th title="Doctrine/unit claim in failure-mode-registry — not surface board">lifecycle</th>
+            <th title="Honest inventory: unit_only / partial / surface_proven / overclaim">inventory</th>
+            <th title="Seek battery only — not surface coverage">seek battery</th>
+            <th title="% of surfaces with sealed or partial proof for this FM">surface any%</th>
+            <th title="Surfaces with no path-faithful proof">surface empty</th>
             <th>soak</th>
             <th>matrix</th>
-            <th>seek</th>
+            <th>seek edges</th>
             <th>ratchets</th>
             <th></th>
           </tr>
@@ -1595,15 +1616,78 @@ function showAppView(view) {
   if (v === 'program' && programId) loadProgram(programId);
 }
 function healthBadge(h) {
-  // ok ≠ pass: ok means join/ratchet present without dedicated Seek checks.
-  // Never paint ok green-as-pass (looked like everything was proven).
+  // Seek battery label only — never implies surface×law proof.
+  // Display names avoid "pass" looking like "proven everywhere".
+  const key = String(h || '');
   const m = {
     fail: 'fail', error: 'fail', gap: 'open',
     pass: 'pass',
     ok: 'reg', thin: 'partial', mixed: 'partial',
   };
-  const cls = m[h] || 'reg';
-  return '<span class="badge ' + cls + '">' + escapeHtml(h || '—') + '</span>';
+  const labels = {
+    pass: 'seek✓',
+    ok: 'join',
+    thin: 'thin',
+    gap: 'gap',
+    fail: 'seek✗',
+    error: 'error',
+    mixed: 'mixed',
+  };
+  const cls = m[key] || 'reg';
+  const label = labels[key] || key || '—';
+  const title = key === 'pass'
+    ? 'Seek battery checks for this FM passed — not surface-wide proof'
+    : (key === 'ok'
+      ? 'Join/ratchet present; no per-mode Seek battery rows'
+      : (key === 'thin'
+        ? 'Needs generative soak / thin proof'
+        : ''));
+  return '<span class="badge ' + cls + '" title="' + escapeHtml(title) + '">'
+    + escapeHtml(label) + '</span>';
+}
+function surfaceProofBadge(r) {
+  const empty = r.surface_empty;
+  const pct = r.surface_any_pct;
+  if (empty == null && pct == null) {
+    return '<span class="muted">—</span>';
+  }
+  const pctN = Number(pct || 0);
+  const emptyN = Number(empty || 0);
+  let cls = 'reg';
+  if (emptyN > 0) cls = emptyN >= 20 ? 'fail' : 'open';
+  if (pctN >= 40) cls = 'pass';
+  else if (pctN >= 15) cls = 'partial';
+  return '<span class="badge ' + cls + '" title="Surfaces with any sealed/partial proof for this FM">'
+    + escapeHtml(String(pctN)) + '%</span>';
+}
+function inventoryBadge(r) {
+  // Honest open-debt grade — never treat lifecycle:sealed as board-complete.
+  const inv = String(r.inventory_status || '');
+  const over = !!r.lifecycle_overclaim;
+  const m = {
+    open: 'fail',
+    unit_only: 'fail',
+    partial: 'partial',
+    surface_proven: 'pass',
+  };
+  const labels = {
+    open: 'open',
+    unit_only: 'unit-only',
+    partial: 'partial',
+    surface_proven: 'surf✓',
+  };
+  let cls = m[inv] || 'reg';
+  let label = labels[inv] || (inv || '—');
+  if (over) {
+    cls = 'fail';
+    label = 'overclaim';
+  }
+  const title = over
+    ? ('registry lifecycle=sealed but 0 surface-sealed cells — open debt'
+      + (r.inventory_note ? (': ' + r.inventory_note) : ''))
+    : (r.inventory_note || 'inventory_status from surface×law board');
+  return '<span class="badge ' + cls + '" title="' + escapeHtml(title) + '">'
+    + escapeHtml(label) + '</span>';
 }
 function setSeekChrome(text, passed) {
   const el = document.getElementById('seekChrome');
@@ -2255,16 +2339,18 @@ async function loadHome() {
     if (patchEl) {
       patchEl.textContent = note.short || note.full || 'AGENTS.md: do not invent · hotfix · break-fix · regress · follow laws · no laundry';
     }
+    // lifecycle sealed ≠ surface proven — never collapse those grades
     const cards = [
       ['modes', s.modes_total, 'CAQ modes'],
-      ['sealed', s.modes_sealed, 'lifecycle sealed'],
-      ['gaps', s.modes_gap, 'health fail/gap'],
-      ['seek', s.law_seek_passed === true ? 'PASS' : (s.law_seek_passed === false ? 'FAIL' : '—'), 'coverage (seek)'],
+      ['life', s.modes_lifecycle_sealed != null ? s.modes_lifecycle_sealed : s.modes_sealed, 'lifecycle sealed (unit/doctrine)'],
+      ['surf', s.modes_surface_proven != null ? s.modes_surface_proven : '—', 'surface-proven FMs'],
+      ['over', s.modes_lifecycle_overclaim != null ? s.modes_lifecycle_overclaim : '—', 'lifecycle overclaim (0 surface-sealed)'],
+      ['unit', s.modes_unit_only != null ? s.modes_unit_only : '—', 'unit-only inventory'],
+      ['gaps', s.modes_gap, 'open inventory / thin'],
+      ['seek', s.law_seek_passed === true ? 'PASS' : (s.law_seek_passed === false ? 'FAIL' : '—'), 'seek battery'],
       ['critical', s.open_critical_count || 0, 'open critical'],
-      ['live', s.live_hits || 0, 'live ledger hits'],
       ['empty', s.surface_coverage_empty != null ? s.surface_coverage_empty : '—', 'empty surface cells'],
       ['candidates', s.candidates_count || 0, 'author scenarios'],
-      ['backlog', s.backlog_open || 0, 'verdict open'],
     ];
     stats.innerHTML = cards.map(c =>
       '<div class="stat-card"><div class="n">' + escapeHtml(String(c[1])) + '</div>'
@@ -2308,37 +2394,98 @@ async function loadLaws(focusId) {
     }
     window._lawsAll = snap.laws || [];
     renderLawsTable(focusId || window._lawFocusId);
-    document.getElementById('lawsMeta').textContent =
-      (window._lawsAll.length) + ' modes · ' + ((snap.summary || {}).modes_sealed || 0) + ' sealed';
-    st.textContent = 'laws ' + window._lawsAll.length;
+    st.textContent = 'laws registry ' + window._lawsAll.length
+      + ' · lifecycle-sealed ' + ((snap.summary || {}).modes_lifecycle_sealed
+        != null ? (snap.summary || {}).modes_lifecycle_sealed : (snap.summary || {}).modes_sealed || 0)
+      + ' · surface-proven ' + ((snap.summary || {}).modes_surface_proven != null
+        ? (snap.summary || {}).modes_surface_proven : '—')
+      + ' · overclaim ' + ((snap.summary || {}).modes_lifecycle_overclaim != null
+        ? (snap.summary || {}).modes_lifecycle_overclaim : '—');
   } catch (e) {
     st.textContent = String(e);
   }
 }
+function renderLawsPlanePills() {
+  const el = document.getElementById('lawsPlanePills');
+  if (!el) return;
+  const all = window._lawsAll || [];
+  const counts = {};
+  all.forEach(r => {
+    const p = String(r.plane || '—');
+    counts[p] = (counts[p] || 0) + 1;
+  });
+  const planeSel = document.getElementById('lawsPlane');
+  const cur = planeSel ? planeSel.value : '';
+  const planes = Object.keys(counts).sort();
+  let html = '<button type="button" class="secondary laws-plane-pill' + (!cur ? ' active-pill' : '')
+    + '" data-plane="" style="font-size:.78rem">all (' + all.length + ')</button>';
+  planes.forEach(p => {
+    const on = cur === p ? ' active-pill' : '';
+    html += '<button type="button" class="secondary laws-plane-pill' + on
+      + '" data-plane="' + escapeHtml(p) + '" style="font-size:.78rem">'
+      + escapeHtml(p) + ' (' + counts[p] + ')</button>';
+  });
+  el.innerHTML = html;
+  el.querySelectorAll('.laws-plane-pill').forEach(btn => {
+    btn.onclick = () => {
+      if (planeSel) planeSel.value = btn.getAttribute('data-plane') || '';
+      renderLawsTable(window._lawFocusId);
+    };
+  });
+}
 function renderLawsTable(focusId) {
   const q = (document.getElementById('lawsQ').value || '').toLowerCase();
   const life = document.getElementById('lawsLife').value;
+  const plane = (document.getElementById('lawsPlane') || {}).value || '';
   const health = document.getElementById('lawsHealth').value;
   const soakOnly = document.getElementById('lawsSoakOnly').checked;
-  const rows = (window._lawsAll || []).filter(r => {
+  const surfaceRed = !!(document.getElementById('lawsSurfaceRed') || {}).checked;
+  const all = window._lawsAll || [];
+  const rows = all.filter(r => {
+    if (plane && String(r.plane || '') !== plane) return false;
     if (life && String(r.lifecycle || '') !== life) return false;
     if (health && String(r.seek_health || '') !== health) return false;
     if (soakOnly && !r.needs_generative_soak) return false;
+    if (surfaceRed && !r.surface_red && !(Number(r.surface_empty || 0) > 0)) return false;
     if (q) {
-      const hay = ((r.registry_id || '') + ' ' + (r.failure_mode || '') + ' ' + (r.plane || '')).toLowerCase();
+      const hay = (
+        (r.registry_id || '') + ' ' + (r.failure_mode || '') + ' ' + (r.plane || '')
+        + ' ' + (r.family || '')
+      ).toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
+  // Stable sort: plane then id so memory FMs cluster together
+  rows.sort((a, b) => {
+    const pa = String(a.plane || ''), pb = String(b.plane || '');
+    if (pa !== pb) return pa.localeCompare(pb);
+    return String(a.registry_id || '').localeCompare(String(b.registry_id || ''));
+  });
+  const meta = document.getElementById('lawsMeta');
+  if (meta) {
+    meta.textContent = 'showing ' + rows.length + ' of ' + all.length
+      + ' FMs · registry SoT'
+      + (plane ? ' · plane=' + plane : '');
+  }
+  renderLawsPlanePills();
   const body = document.getElementById('lawsBody');
   body.innerHTML = rows.map(r => {
     const rid = r.registry_id || '';
     const miss = (r.ratchets_missing || []).length;
     const sel = focusId && focusId === rid ? ' selected' : '';
+    const emptyN = r.surface_empty != null ? String(r.surface_empty) : '—';
+    const planeBadge = r.plane === 'memory'
+      ? '<span class="badge partial">' + escapeHtml(r.plane) + '</span>'
+      : '<span class="mono">' + escapeHtml(r.plane || '—') + '</span>';
     return '<tr class="' + sel + '" data-rid="' + escapeHtml(rid) + '">'
       + '<td class="mono"><a href="#/laws/' + encodeURIComponent(rid) + '">' + escapeHtml(rid) + '</a></td>'
-      + '<td>' + escapeHtml(r.lifecycle || '') + '</td>'
+      + '<td>' + planeBadge + '</td>'
+      + '<td title="Doctrine/unit claim only — not surface board">' + escapeHtml(r.lifecycle || '') + '</td>'
+      + '<td>' + inventoryBadge(r) + '</td>'
       + '<td>' + healthBadge(r.seek_health) + '</td>'
+      + '<td>' + surfaceProofBadge(r) + '</td>'
+      + '<td class="mono" title="Surfaces with no proof for this FM">' + escapeHtml(emptyN) + '</td>'
       + '<td>' + (r.needs_generative_soak ? 'yes' : 'no') + '</td>'
       + '<td class="mono">' + (r.matrix_modes || []).length + '</td>'
       + '<td class="mono">' + (r.seek_edges || []).length + '</td>'
@@ -2346,7 +2493,7 @@ function renderLawsTable(focusId) {
       + (miss ? ' <span class="badge open">⚠' + miss + '</span>' : '') + '</td>'
       + '<td><a class="deep-link" href="#/seek?registry=' + encodeURIComponent(rid) + '">Seek</a></td>'
       + '</tr>';
-  }).join('') || '<tr><td colspan="8" class="muted">No modes match filters.</td></tr>';
+  }).join('') || '<tr><td colspan="12" class="muted">No modes match filters — click <strong>Show all</strong> or clear plane filter.</td></tr>';
   body.querySelectorAll('tr[data-rid]').forEach(tr => {
     tr.onclick = (e) => {
       if (e.target.tagName === 'A') return;
@@ -2370,8 +2517,15 @@ function showLawDetail(rid) {
   let html = '<table class="kv">';
   const fields = [
     ['plane', row.plane],
-    ['lifecycle', row.lifecycle],
-    ['seek_health', row.seek_health],
+    ['lifecycle (doctrine/unit claim only)', row.lifecycle],
+    ['inventory_status (honest open debt)', row.inventory_status || '—'],
+    ['lifecycle_overclaim', row.lifecycle_overclaim ? 'YES — sealed lifecycle, 0 surface-sealed' : 'no'],
+    ['inventory_note', row.inventory_note || '—'],
+    ['seek_battery (not surface-wide)', row.seek_health],
+    ['seek_health_note', row.seek_health_note || '—'],
+    ['surface any% (proof on N surfaces)', row.surface_any_pct != null ? row.surface_any_pct + '%' : '—'],
+    ['surface empty cells (red debt)', row.surface_empty != null ? row.surface_empty : '—'],
+    ['surface sealed / partial', (row.surface_sealed != null ? row.surface_sealed : '—') + ' / ' + (row.surface_partial != null ? row.surface_partial : '—')],
     ['needs_generative_soak', row.needs_generative_soak ? 'yes' : 'no'],
     ['matrix_modes', (row.matrix_modes || []).join(', ') || '—'],
     ['seek_edges', (row.seek_edges || []).join(', ') || '—'],
@@ -4532,7 +4686,21 @@ if (btnLawsReload) btnLawsReload.onclick = async () => {
   await loadQualitySnapshot({ rebuild: true });
   loadLaws(window._lawFocusId);
 };
-['lawsQ','lawsLife','lawsHealth','lawsSoakOnly'].forEach(id => {
+const btnLawsShowAll = document.getElementById('btnLawsShowAll');
+if (btnLawsShowAll) {
+  btnLawsShowAll.onclick = () => {
+    ['lawsQ','lawsLife','lawsPlane','lawsHealth'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    ['lawsSoakOnly','lawsSurfaceRed'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.checked = false;
+    });
+    renderLawsTable(window._lawFocusId);
+  };
+}
+['lawsQ','lawsLife','lawsPlane','lawsHealth','lawsSoakOnly','lawsSurfaceRed'].forEach(id => {
   const el = document.getElementById(id);
   if (!el) return;
   el.onchange = () => renderLawsTable(window._lawFocusId);
