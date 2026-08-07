@@ -260,6 +260,33 @@ entries:
   seed_status: host_only
   law_shape: []
   notes: Host armed-pick exclusivity; promote when portable seed exists
+- id: id_slot_thin_verify
+  failure_mode: ID slot thin-verify failure
+  portable_seed: null
+  law: >-
+    Closed-set identity slots (pattern_id / enum ids) resolve to membership or
+    empty — never raw free text, never default-on-garbage, contains-match only
+    under chip grammar; tool args re-checked in code; no exception detail leak.
+  plane: substrate
+  family: substrate
+  parent_id: null
+  portability: host
+  seed_status: host_only
+  law_shape: []
+  notes: >-
+    Host monorepo · purity L42 · id_slot_thin_verify_contract · conv_828ad8d5
+- id: utterance_to_slot_leakage
+  failure_mode: Utterance-to-slot leakage
+  portable_seed: null
+  law: >-
+    Short product name slots receive the value, never the naming speech act.
+  plane: substrate
+  family: substrate
+  parent_id: null
+  portability: host
+  seed_status: host_only
+  law_shape: []
+  notes: Host monorepo · utterance_to_slot_contract · L41 cousin
 out_of_scope:
 - id: success_payload_rewrite
   reason: Host unit + prompt/worker deploy — not mini-app Observation seed
@@ -269,3 +296,7 @@ out_of_scope:
   reason: Host cognition delivery; promote when Observation-shaped seed exists
 - id: domain_pick_misbound
   reason: Host armed-pick exclusivity; promote when portable seed exists
+- id: id_slot_thin_verify
+  reason: Host unit ratchets · pattern_id normalize + create_scenario thin-verify
+- id: utterance_to_slot_leakage
+  reason: Host unit ratchets · name-slot peel + speech-act reject

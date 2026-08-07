@@ -127,6 +127,8 @@ seed_pending). Still first-class slugs in `registry.yaml`. Plain mode names
 | Wrong delivery leaf | `wrong_delivery_leaf` · legacy `delivery_order_gap` |
 | Open mid-draft improve → IR | `draft_improve_to_ir` · host `conv_1732aa88` |
 | Compound act loss | `compound_act_loss` · host compound leaves |
+| ID slot thin-verify | `id_slot_thin_verify` · host `conv_828ad8d5` · purity L42 |
+| Utterance-to-slot leakage | `utterance_to_slot_leakage` · host name pins · L41 cousin |
 
 | id | Where prove-out lives today |
 |----|-----------------------------|
@@ -134,6 +136,8 @@ seed_pending). Still first-class slugs in `registry.yaml`. Plain mode names
 | `compound_act_loss` | Host compound primary/secondary leaves |
 | `packaging_steal` / `wrong_delivery_leaf` / … | Host STEAL table + product ratchets |
 | `success_payload_rewrite` / `false_save_claim` | Host unit / deploy |
+| `id_slot_thin_verify` | Host · `test_id_slot_thin_verify_seal` · pattern_id / create_scenario |
+| `utterance_to_slot_leakage` | Host · `test_utterance_to_slot_seal` |
 
 Do not invent a second public mini-app stack for host-only modes without an
 Observation-shaped portable proof.
