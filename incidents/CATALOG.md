@@ -136,8 +136,32 @@ seed_pending). Still first-class slugs in `registry.yaml`. Plain mode names
 | `compound_act_loss` | Host compound primary/secondary leaves |
 | `packaging_steal` / `wrong_delivery_leaf` / … | Host STEAL table + product ratchets |
 | `success_payload_rewrite` / `false_save_claim` | Host unit / deploy |
-| `id_slot_thin_verify` | Host · `test_id_slot_thin_verify_seal` · pattern_id / create_scenario |
+| `id_slot_thin_verify` | Host · `test_id_slot_thin_verify_seal` · pattern_id / create_scenario / risk_id |
 | `utterance_to_slot_leakage` | Host · `test_utterance_to_slot_seal` |
+
+### Fix approach — `id_slot_thin_verify` (practice, not one-offs)
+
+When this mode burns (free text as closed id; identity-fallback normalize; raw
+slot in chat errors), **do not** invent a side normalizer or phrase laundry.
+Follow the host law (AGENTS §2 *ID-slot thin-verify* · purity L42):
+
+| # | Practice | Detail |
+|---|----------|--------|
+| **1. Law** | LLM proposes · code thin-verifies | Membership in allow-table / catalog only. No identity fallback on ids. |
+| **2. Normalize** | Chip/alias → id · Unknown → empty · Omitted → optional default · Invalid present → **refuse** | Never default freestyle NL to a real pattern id. Contains-match only under short chip grammar. |
+| **3. Error** | Product refuse | Never put unresolved raw slot values in user-facing `detail` / `summary.error`. |
+| **4. Crawl** | Bounded ratchet | Grep `normalize_*_id` for miss without closed-set check — start pattern, scenario, risk, domain, role_id, profile_id tool args. Metadata return-raw helpers often OK (not enum SoR). |
+| **5. Separate backlog** | Wrong leaf under sticky midflight | Impact-score → `create_scenario` is **routing** (tool allow-table / pre-decide yield) — not another normalizer tweak. Neighbor: fall-through / owner steal. |
+
+**Cousins (do not collapse):**
+
+| Mode | Layer |
+|------|--------|
+| `utterance_to_slot_leakage` | Short **name** value vs naming speech act |
+| `soft_existence_claim` | Name pin ≠ registry **existence** (A19) |
+| `id_slot_thin_verify` | Closed **identity** membership after LLM tool args |
+
+Host contract: monorepo `id_slot_thin_verify_contract` · registry law on this slug.
 
 Do not invent a second public mini-app stack for host-only modes without an
 Observation-shaped portable proof.
