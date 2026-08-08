@@ -402,32 +402,33 @@ def _html_page() -> bytes:
       <div class="brand-sub">
         <span class="brand-badge">Quality Console</span>
         <p class="tagline">
-          Packaged stack: <strong>programs</strong> (authority · laundry · antipatterns · voice · purity · memory · surface×law)
-          · <strong>laws</strong> (CAQ failure modes)
-          · <strong>proof tools</strong> (coverage battery · author · runner · verdict).
-          Doctrine names · ratchets seal · multi-turn path-faithful proof.
+          Simple loop:
+          <strong>categories</strong> → <strong>failure modes</strong> → <strong>incidents</strong>
+          → <strong>mitigations in code</strong> → <strong>observation</strong>
+          (when evidence still shows the burn).
+          Doctrine unchanged — this console only navigates it.
         </p>
       </div>
       <nav class="app-nav nav-rows" id="appNav" aria-label="Console sections">
         <div class="nav-row">
-          <span class="nav-group-label">Programs</span>
+          <span class="nav-group-label">Browse</span>
           <button type="button" class="active" data-view="home">Map</button>
-          <button type="button" data-view="laws" title="All CAQ failure modes (registry SoT)">All modes</button>
-          <button type="button" data-view="program-authority" title="Authority program = CAQ modes + law text">Authority</button>
-          <button type="button" data-view="program-laundry" title="Code-poison / phrase laundry + related FMs">Laundry</button>
-          <button type="button" data-view="program-antipattern" title="SDK A1–A19 + related FMs">Antipatterns</button>
-          <button type="button" data-view="program-voice" title="Product voice + related FMs">Voice</button>
-          <button type="button" data-view="program-purity" title="Purity scoreboards + related FMs">Purity</button>
-          <button type="button" data-view="program-memory" title="SoR · View hydration · act continuity">Memory</button>
-          <button type="button" data-view="program-surface" title="Surface × failure-mode cells">Surface×law</button>
+          <button type="button" data-view="laws" title="All named failure modes (registry)">Failure modes</button>
+          <button type="button" data-view="program-authority" title="Category: who may own the turn / pin / open">Authority</button>
+          <button type="button" data-view="program-laundry" title="Category: free-text meaning / policy as laundry">Laundry</button>
+          <button type="button" data-view="program-antipattern" title="Category: SDK construction anti-patterns A1–A19">Antipatterns</button>
+          <button type="button" data-view="program-voice" title="Category: product voice / delivery feel">Voice</button>
+          <button type="button" data-view="program-purity" title="Category: seal grade scoreboards">Purity</button>
+          <button type="button" data-view="program-memory" title="Category: SoR · View · continuity">Memory</button>
+          <button type="button" data-view="program-surface" title="Where each mode is still unproven on product surfaces">Where unproven</button>
         </div>
         <div class="nav-row">
-          <span class="nav-group-label">Proof tools</span>
-          <button type="button" data-view="techniques" title="Static vs dynamic · how runs start per program">How we run</button>
-          <button type="button" data-view="seek" title="law_seek battery — join / ratchet / live">Coverage battery</button>
-          <button type="button" data-view="candidates">Author</button>
-          <button type="button" data-view="run">Runner</button>
-          <button type="button" data-view="backlog">Verdict</button>
+          <span class="nav-group-label">Observe &amp; prove</span>
+          <button type="button" data-view="techniques" title="How static vs multi-turn proof runs">How we run</button>
+          <button type="button" data-view="seek" title="Observation battery — join / ratchets / live evidence">Observe</button>
+          <button type="button" data-view="candidates" title="Author multi-turn scenarios from incidents">Author</button>
+          <button type="button" data-view="run" title="Run multi-turn proof">Runner</button>
+          <button type="button" data-view="backlog" title="Verdict / backlog from runs">Verdict</button>
           <span class="nav-group-label" style="margin-left:.35rem">Ops</span>
           <button type="button" data-view="demo">Demo</button>
           <button type="button" data-view="admin">Admin</button>
@@ -435,10 +436,10 @@ def _html_page() -> bytes:
           <span class="status-pill" id="status" title="Status"></span>
         </div>
       </nav>
-      <div class="chrome-bar" id="seekChrome" title="Last coverage battery summary">coverage battery: loading…</div>
+      <div class="chrome-bar" id="seekChrome" title="Last observation battery summary">observation: loading…</div>
       <div class="chrome-bar viz-chrome" id="vizChrome">
-        <strong style="color:#1d4ed8">VISUALIZATION</strong>
-        <span class="muted" style="font-size:.78rem">surface × FM heat map — always on Map home</span>
+        <strong style="color:#1d4ed8">WHERE UNPROVEN</strong>
+        <span class="muted" style="font-size:.78rem">surfaces × failure modes — empty = still open</span>
         <a class="map-cta" href="#/home" id="btnJumpViz" style="margin-left:.35rem;padding:.35rem .75rem;font-size:.8rem">Show on Map ↓</a>
         <a class="map-cta secondary" href="/surface-map" target="_blank" rel="noopener"
            style="padding:.35rem .75rem;font-size:.8rem">Full page ↗</a>
@@ -483,48 +484,47 @@ def _html_page() -> bytes:
     <span class="mono" id="homePatchShort">loading AGENTS.md banner…</span>
   </div>
   <div class="card">
-    <div class="view-title">Map · Conversational Agentic Quality stack</div>
+    <div class="view-title">Map · what this console is for</div>
     <p class="view-lead">
-      This <strong>Quality Console</strong> is the single cockpit for
-      <strong>Conjecture · Conversational Agentic Quality</strong> — programs, CAQ laws,
-      and multi-turn proof tools packaged together (not markdown silos).
-      <strong>Doctrine names · registry freezes the id · purity tracks seal ·
-      ratchets enforce · multi-turn proof · coverage crawls · Console navigates.</strong>
+      We name <strong>failure modes</strong> under a few <strong>categories</strong>
+      (authority, laundry, antipatterns, voice, purity, memory).
+      Each mode shows up as real <strong>incidents</strong> (<span class="mono">conv_*</span>).
+      We put <strong>mitigations in code</strong> (contracts + ratchets), then
+      <strong>observe</strong> whether evidence still shows the burn.
+      This UI only makes that loop easy to follow — it does not invent new law.
     </p>
-    <div class="spine" id="homeSpine" aria-label="Quality stack spine"></div>
-    <div class="ladder" id="homeLadder" title="Diagnostic ladder">
-      <span class="ladder-step">User hit</span><span class="spine-arrow">→</span>
-      <span class="ladder-step">FM slug</span><span class="spine-arrow">→</span>
-      <span class="ladder-step">Root <em>M/E/S/D</em></span><span class="spine-arrow">→</span>
-      <span class="ladder-step">A#</span><span class="spine-arrow">→</span>
-      <span class="ladder-step">Layer</span><span class="spine-arrow">→</span>
-      <span class="ladder-step">Seal + ratchet</span>
+    <div class="spine" id="homeSpine" aria-label="Simple quality loop"></div>
+    <div class="ladder" id="homeLadder" title="From live burn to seal">
+      <span class="ladder-step">Incident</span><span class="spine-arrow">→</span>
+      <span class="ladder-step">Failure mode</span><span class="spine-arrow">→</span>
+      <span class="ladder-step">Category</span><span class="spine-arrow">→</span>
+      <span class="ladder-step">Mitigation</span><span class="spine-arrow">→</span>
+      <span class="ladder-step">Observe</span>
     </div>
     <div class="stat-cards" id="homeStats"></div>
     <div class="row" style="margin:0 0 .75rem">
       <button type="button" id="btnHomeRefresh">Refresh snapshot</button>
-      <button type="button" class="secondary" id="btnHomeRunSeek">Run Coverage (quick)</button>
+      <button type="button" class="secondary" id="btnHomeRunSeek">Observe (quick)</button>
       <a class="map-cta" href="#homeVizCard"
-         title="Scroll to embedded heat map">Visualization ↑</a>
+         title="Scroll to where-unproven map">Where unproven ↑</a>
       <button type="button" class="secondary" data-goto="program-surface"
-              title="Surface×law program board">Surface×law program</button>
+              title="Where each mode is still unproven">Where unproven</button>
       <button type="button" class="secondary" data-goto="techniques">How we run</button>
-      <button type="button" class="secondary" data-goto="laws">All modes</button>
-      <button type="button" class="secondary" data-goto="seek">Coverage battery</button>
+      <button type="button" class="secondary" data-goto="laws">Failure modes</button>
+      <button type="button" class="secondary" data-goto="seek">Observe</button>
       <button type="button" class="secondary" data-goto="candidates">Author</button>
-      <button type="button" class="secondary" data-goto="help">Doctrine</button>
+      <button type="button" class="secondary" data-goto="help">Help</button>
     </div>
     <p class="muted mono" id="homeMeta" style="margin:0;font-size:.8rem"></p>
   </div>
 
   <div class="card">
-    <div class="view-title" style="font-size:.95rem">Quality programs <span class="muted" style="font-weight:500">(primary nav — do not merge)</span></div>
+    <div class="view-title" style="font-size:.95rem">Categories <span class="muted" style="font-weight:500">(pick one objective — do not merge)</span></div>
     <p class="view-lead" style="margin-bottom:.55rem" id="homeProgramLead">
-      <strong>Five programs classify failure modes</strong> for different objectives
-      (authority burn · construction · laundry · voice · seal grade). Each has its own
-      definitive FM unit for that objective — open the program for the full overview.
-      <strong>Coverage is not an FM taxonomy</strong> — it is a separate <em>runtime proof</em>
-      program (static ratchets, multi-turn proof, join/live). Tools row is prove/crawl only.
+      Start here when you know <em>what kind</em> of problem you are looking at.
+      Each category groups related failure modes (and may point at the shared
+      registry book). <strong>Where unproven</strong> is not a category of law —
+      it is the map of mitigation/proof still missing on product surfaces.
     </p>
     <div class="cat-grid" id="homeCategories">Loading categories…</div>
   </div>
@@ -536,8 +536,8 @@ def _html_page() -> bytes:
   <div class="card" id="homeSurfaceCard">
     <div class="view-title" style="font-size:.95rem">Surface × law coverage (stats)</div>
     <p class="view-lead" style="margin-bottom:.4rem">
-      Numbers from the latest snapshot. Full heat map is in
-      <strong>Visualization</strong> above (not the Coverage battery tab).
+      Numbers from the latest snapshot. Full heat map is
+      <strong>Where unproven</strong> above (not the Observe tab).
     </p>
     <div id="homeCoverage">—</div>
   </div>
@@ -583,32 +583,46 @@ def _html_page() -> bytes:
   </div>
   </section>
 
-  <!-- ========== LAWS / AUTHORITY ========== -->
+  <!-- ========== FAILURE MODES ========== -->
   <section class="app-view" id="view-laws" data-view="laws">
   <div class="card">
-    <div class="view-title">All failure modes · CAQ registry (collective SoT)</div>
+    <div class="view-title">Failure modes · named burns we track</div>
     <p class="view-lead">
-      <strong>Full registry book</strong> from
-      <span class="mono">docs/epics/failure-mode-registry.yaml</span>
-      — every plane including <strong>memory</strong> (SoR seed · View · act continuity).
-      Not laundry rows, not A#, not purity grades alone.
-      Tools: <a class="deep-link" href="#/seek">Coverage battery</a> ·
-      <a class="deep-link" href="#/program/memory_management">Memory program</a> ·
-      <a class="deep-link" href="/surface-map" target="_blank" rel="noopener">Visualization</a>.
+      One row = one <strong>failure mode</strong> (shared registry id).
+      Categories (Authority, Voice, …) are how you <em>enter</em> the problem;
+      this table is the full book of modes. Each mode links to
+      <strong>incidents</strong>, <strong>mitigations</strong> (ratchets), and
+      <strong>observation</strong> (still red on surfaces?).
+      Source: <span class="mono">failure-mode-registry.yaml</span>.
     </p>
     <p class="muted" style="font-size:.82rem;line-height:1.45;margin:.35rem 0 .5rem">
-      <strong>Three scores — do not conflate them.</strong>
-      <strong>lifecycle</strong> = registry doctrine/unit claim only ·
-      <span class="badge fail">overclaim / unit-only</span> = lifecycle said sealed but surface board still open ·
-      <span class="badge pass">seek✓</span> = Seek battery only ·
-      <strong>surface any% / empty</strong> = path-proof on product surfaces (red debt).
-      <em>lifecycle sealed ≠ surface proven. That gap is open seal work.</em>
+      <strong>How to read a row (simple):</strong>
+      <em>named?</em> = mode is in the book ·
+      <em>mitigations</em> = code ratchets ·
+      <em>observe</em> = battery on that law ·
+      <em>proven on surfaces / still open</em> = how widely the mitigation is path-proven
+      (not “product broken %”).
+      Named/sealed in the book does <strong>not</strong> mean every product surface is proven.
     </p>
+    <p class="muted" style="font-size:.8rem;margin:0 0 .35rem">
+      <strong>Category</strong> = how you enter the problem (authority, laundry, antipattern, voice, purity, memory).
+      A mode can have several. <strong>Slice</strong> = where it breaks in the control plane (ownership, delivery, …).
+    </p>
+    <div id="lawsCategoryPills" class="row" style="margin:0 0 .4rem;gap:.35rem"></div>
     <div id="lawsPlanePills" class="row" style="margin:0 0 .55rem;gap:.35rem"></div>
     <div class="filter-row">
-      <input type="search" id="lawsQ" placeholder="search id / name / plane…" style="min-width:12rem" />
-      <select id="lawsPlane">
-        <option value="">all planes</option>
+      <input type="search" id="lawsQ" placeholder="search mode id / name / category / incident…" style="min-width:12rem" />
+      <select id="lawsCategory" title="Quality category (authority / laundry / …)">
+        <option value="">all categories</option>
+        <option value="authority">authority</option>
+        <option value="laundry">laundry</option>
+        <option value="antipattern">antipattern</option>
+        <option value="voice">voice</option>
+        <option value="purity">purity</option>
+        <option value="memory">memory</option>
+      </select>
+      <select id="lawsPlane" title="Control-plane slice — not category">
+        <option value="">all slices</option>
         <option value="memory">memory</option>
         <option value="ownership">ownership</option>
         <option value="delivery">delivery</option>
@@ -617,23 +631,23 @@ def _html_page() -> bytes:
         <option value="substrate">substrate</option>
         <option value="authoring">authoring</option>
       </select>
-      <select id="lawsLife">
-        <option value="">all lifecycle</option>
-        <option value="sealed">sealed</option>
+      <select id="lawsLife" title="Is the mode named/sealed in the registry book?">
+        <option value="">all named states</option>
+        <option value="sealed">named+unit sealed</option>
         <option value="named">named</option>
         <option value="partial">partial</option>
         <option value="open">open</option>
       </select>
-      <select id="lawsHealth">
-        <option value="">all seek battery</option>
-        <option value="fail">seek fail</option>
+      <select id="lawsHealth" title="Observation battery for this mode">
+        <option value="">all observe status</option>
+        <option value="fail">observe fail</option>
         <option value="gap">gap</option>
         <option value="thin">thin</option>
-        <option value="pass">seek✓ battery</option>
+        <option value="pass">observe✓</option>
         <option value="ok">join only</option>
       </select>
       <label style="font-size:.85rem"><input type="checkbox" id="lawsSoakOnly" /> needs soak</label>
-      <label style="font-size:.85rem"><input type="checkbox" id="lawsSurfaceRed" /> surface debt only</label>
+      <label style="font-size:.85rem"><input type="checkbox" id="lawsSurfaceRed" /> still open on surfaces</label>
       <button type="button" class="secondary" id="btnLawsShowAll">Show all</button>
       <button type="button" class="secondary" id="btnLawsReload">Reload</button>
       <span class="muted mono" id="lawsMeta"></span>
@@ -642,17 +656,18 @@ def _html_page() -> bytes:
       <table class="mode-table" id="lawsTable">
         <thead>
           <tr>
-            <th>registry_id</th>
-            <th>plane</th>
-            <th title="Doctrine/unit claim in failure-mode-registry — not surface board">lifecycle</th>
-            <th title="Honest inventory: unit_only / partial / surface_proven / overclaim">inventory</th>
-            <th title="Seek battery only — not surface coverage">seek battery</th>
-            <th title="% of surfaces with sealed or partial proof for this FM">surface any%</th>
-            <th title="Surfaces with no path-faithful proof">surface empty</th>
-            <th>soak</th>
-            <th>matrix</th>
-            <th>seek edges</th>
-            <th>ratchets</th>
+            <th title="Failure mode id (registry)">failure mode</th>
+            <th title="Quality categories: authority · laundry · antipattern · voice · purity · memory">categories</th>
+            <th title="Where in the control plane it breaks — not category">slice</th>
+            <th title="In the book: named / unit sealed — not surface-wide proven">named?</th>
+            <th title="Honest: unit-only / surface_proven / overclaim">honest status</th>
+            <th title="Observation battery for this mode">observe</th>
+            <th title="% of product surfaces with any proof for this mode">proven on surfaces</th>
+            <th title="Surfaces still without path-faithful proof">still open</th>
+            <th title="Multi-turn soak still wanted">soak</th>
+            <th title="Matrix cells for this mode">matrix</th>
+            <th title="Seek transition edges">edges</th>
+            <th title="Code mitigations (ratchets)">mitigations</th>
             <th></th>
           </tr>
         </thead>
@@ -725,7 +740,7 @@ def _html_page() -> bytes:
             <td><strong>Authority</strong><br/><span class="muted">CAQ FM slugs</span></td>
             <td class="mono" style="font-size:.72rem">registry ratchets · daily_seek --registry-id … · surface×FM column</td>
             <td class="mono" style="font-size:.72rem">matrix cell · freeze script · Author residual · Runner host</td>
-            <td><a class="deep-link" href="#/laws">All modes</a> · <a class="deep-link" href="#/program/cognitive_authority">Authority</a></td>
+            <td><a class="deep-link" href="#/laws">Failure modes</a> · <a class="deep-link" href="#/program/cognitive_authority">Authority</a></td>
           </tr>
           <tr>
             <td><strong>Antipatterns</strong><br/><span class="muted">A1–A19</span></td>
@@ -755,7 +770,7 @@ def _html_page() -> bytes:
             <td><strong>Coverage</strong><br/><span class="badge partial">runtime proof</span></td>
             <td class="mono" style="font-size:.72rem">surface_coverage · daily_seek --quick · law_seek join/ratchet</td>
             <td class="mono" style="font-size:.72rem">law_seek scripts/live · Author → Runner → Verdict · seek edges</td>
-            <td><a class="deep-link" href="#/seek">Coverage battery</a> · <a class="deep-link" href="#/program/surface_law_coverage">Surface×law</a> · <a class="deep-link" href="/surface-map" target="_blank" rel="noopener">Surface area map ↗</a></td>
+            <td><a class="deep-link" href="#/seek">Observe</a> · <a class="deep-link" href="#/program/surface_law_coverage">Where unproven</a> · <a class="deep-link" href="/surface-map" target="_blank" rel="noopener">Heat map ↗</a></td>
           </tr>
         </tbody>
       </table>
@@ -789,7 +804,11 @@ python -m regression_suite.conjecture_expansion daily_seek --registry-id owner_s
   <!-- ========== SEEK (law_seek battery) ========== -->
   <section class="app-view" id="view-seek" data-view="seek">
   <div class="card">
-    <div class="view-title">Coverage · law_seek battery</div>
+    <div class="view-title">Observe · evidence battery (law_seek)</div>
+    <p class="view-lead" style="margin:0 0 .5rem;font-size:.88rem">
+      After mitigations are in code, run observation here: joins, ratchets, multi-turn scripts,
+      and live SoR. Failures mean “still seeing the burn,” not a new failure-mode taxonomy.
+    </p>
     <p class="view-lead">
       <strong>Crawl coverage + live SoR</strong> — not a second law book.
       Join integrity · registry ratchets · transition edges · Conjecture scripts · optional live ledger.
@@ -1692,7 +1711,7 @@ function inventoryBadge(r) {
 function setSeekChrome(text, passed) {
   const el = document.getElementById('seekChrome');
   if (!el) return;
-  el.textContent = text || 'last law_seek: —';
+  el.textContent = text || 'observation: —';
   el.style.color = passed === true ? '#047857' : (passed === false ? '#b91c1c' : '#52525b');
 }
 async function loadQualitySnapshot(opts) {
@@ -1714,15 +1733,13 @@ async function loadQualitySnapshot(opts) {
   return data;
 }
 function renderHomeSpine() {
-  // Generic pipeline stages — not product brand names (Conjecture = one proof harness).
+  // Operator-facing loop (doctrine unchanged — console only navigates).
   const nodes = [
-    ['Doctrine', 'AGENTS · SDK · taxonomy'],
-    ['Registry', 'failure-mode id SoT'],
-    ['Purity', 'seal grade scoreboard'],
-    ['Ratchets', 'code fails closed'],
-    ['Multi-turn proof', 'path-faithful freezes / scenarios'],
-    ['Coverage', 'join · seek · live SoR'],
-    ['Console', 'navigate all of it'],
+    ['Categories', 'authority · laundry · voice · …'],
+    ['Failure modes', 'named burns (registry id)'],
+    ['Incidents', 'conv_* soaks we track'],
+    ['Mitigations', 'contracts · ratchets in code'],
+    ['Observe', 'evidence · surfaces still red'],
   ];
   const el = document.getElementById('homeSpine');
   if (!el) return;
@@ -1829,7 +1846,7 @@ function renderInventoryTables(invProg, catId) {
   // Related failure modes from collective registry
   if (related.length) {
     html += '<p style="margin:1rem 0 .35rem"><strong>Related failure modes</strong> '
-      + '<span class="muted">(from CAQ registry — click → All modes detail)</span></p>';
+      + '<span class="muted">(failure modes — click for detail)</span></p>';
     html += '<div style="overflow:auto;max-height:16rem"><table class="mode-table"><thead><tr>'
       + '<th>registry_id</th><th>title</th><th>plane</th><th>lifecycle</th><th></th>'
       + '</tr></thead><tbody>';
@@ -1841,7 +1858,7 @@ function renderInventoryTables(invProg, catId) {
         + '<td>' + escapeHtml(r.title || '') + (orphan ? ' <span class="badge fail">orphan</span>' : '') + '</td>'
         + '<td class="mono">' + escapeHtml(r.plane || '—') + '</td>'
         + '<td>' + escapeHtml(r.lifecycle || '—') + '</td>'
-        + '<td><a class="deep-link" href="#/laws/' + encodeURIComponent(r.id || '') + '">All modes</a></td>'
+        + '<td><a class="deep-link" href="#/laws/' + encodeURIComponent(r.id || '') + '">Mode</a></td>'
         + '</tr>';
     });
     html += '</tbody></table></div>';
@@ -1849,7 +1866,7 @@ function renderInventoryTables(invProg, catId) {
     html += '<p class="muted">No related FM mapping yet for this program.</p>';
   }
   html += '<p class="muted" style="margin:.65rem 0 0;font-size:.8rem">'
-    + '<a class="deep-link" href="#/laws">Open full All modes book</a> · '
+    + '<a class="deep-link" href="#/laws">All failure modes</a> · '
     + 'collective SoT is only the registry — programs map onto it.</p>';
   return html;
 }
@@ -2200,9 +2217,9 @@ async function loadProgram(catId) {
     }
     html += '</div>';
     html += '<div class="prog-tools">';
-    html += '<a class="deep-link" href="#/laws">All modes (CAQ registry)</a>';
+    html += '<a class="deep-link" href="#/laws">All failure modes</a>';
     if (catId === 'cognitive_authority') {
-      html += '<a class="deep-link" href="#/seek">Coverage battery</a>';
+      html += '<a class="deep-link" href="#/seek">Observe</a>';
     }
     if (catId === 'surface_law_coverage') {
       html += '<a class="deep-link" href="#/seek">Run Coverage battery</a>';
@@ -2405,6 +2422,48 @@ async function loadLaws(focusId) {
     st.textContent = String(e);
   }
 }
+function _lawCategories(r) {
+  if (Array.isArray(r.categories) && r.categories.length) {
+    return r.categories.map(String);
+  }
+  if (r.category) return [String(r.category)];
+  return ['authority'];
+}
+function renderLawsCategoryPills() {
+  const el = document.getElementById('lawsCategoryPills');
+  if (!el) return;
+  const all = window._lawsAll || [];
+  const order = ['authority', 'laundry', 'antipattern', 'voice', 'purity', 'memory'];
+  const counts = {};
+  order.forEach(c => { counts[c] = 0; });
+  all.forEach(r => {
+    _lawCategories(r).forEach(c => {
+      counts[c] = (counts[c] || 0) + 1;
+    });
+  });
+  const catSel = document.getElementById('lawsCategory');
+  const cur = catSel ? catSel.value : '';
+  let html = '<span class="muted" style="font-size:.75rem;margin-right:.25rem">Category:</span>'
+    + '<button type="button" class="secondary laws-cat-pill' + (!cur ? ' active-pill' : '')
+    + '" data-cat="" style="font-size:.78rem" title="All failure modes">all ('
+    + all.length + ')</button>';
+  order.forEach(c => {
+    const n = counts[c] || 0;
+    if (!n && c !== 'authority') return;
+    const on = cur === c ? ' active-pill' : '';
+    html += '<button type="button" class="secondary laws-cat-pill' + on
+      + '" data-cat="' + escapeHtml(c) + '" style="font-size:.78rem" title="Filter by category '
+      + escapeHtml(c) + '">'
+      + escapeHtml(c) + ' (' + n + ')</button>';
+  });
+  el.innerHTML = html;
+  el.querySelectorAll('.laws-cat-pill').forEach(btn => {
+    btn.onclick = () => {
+      if (catSel) catSel.value = btn.getAttribute('data-cat') || '';
+      renderLawsTable(window._lawFocusId);
+    };
+  });
+}
 function renderLawsPlanePills() {
   const el = document.getElementById('lawsPlanePills');
   if (!el) return;
@@ -2417,13 +2476,15 @@ function renderLawsPlanePills() {
   const planeSel = document.getElementById('lawsPlane');
   const cur = planeSel ? planeSel.value : '';
   const planes = Object.keys(counts).sort();
-  let html = '<button type="button" class="secondary laws-plane-pill' + (!cur ? ' active-pill' : '')
-    + '" data-plane="" style="font-size:.78rem">all (' + all.length + ')</button>';
+  let html = '<span class="muted" style="font-size:.75rem;margin-right:.25rem">Slice:</span>'
+    + '<button type="button" class="secondary laws-plane-pill' + (!cur ? ' active-pill' : '')
+    + '" data-plane="" style="font-size:.78rem" title="All slices">any slice</button>';
   planes.forEach(p => {
     const on = cur === p ? ' active-pill' : '';
     html += '<button type="button" class="secondary laws-plane-pill' + on
-      + '" data-plane="' + escapeHtml(p) + '" style="font-size:.78rem">'
-      + escapeHtml(p) + ' (' + counts[p] + ')</button>';
+      + '" data-plane="' + escapeHtml(p) + '" style="font-size:.78rem" title="Control-plane slice: '
+      + escapeHtml(p) + ' (not a quality category)">'
+      + 'slice:' + escapeHtml(p) + ' (' + counts[p] + ')</button>';
   });
   el.innerHTML = html;
   el.querySelectorAll('.laws-plane-pill').forEach(btn => {
@@ -2436,12 +2497,15 @@ function renderLawsPlanePills() {
 function renderLawsTable(focusId) {
   const q = (document.getElementById('lawsQ').value || '').toLowerCase();
   const life = document.getElementById('lawsLife').value;
+  const cat = (document.getElementById('lawsCategory') || {}).value || '';
   const plane = (document.getElementById('lawsPlane') || {}).value || '';
   const health = document.getElementById('lawsHealth').value;
   const soakOnly = document.getElementById('lawsSoakOnly').checked;
   const surfaceRed = !!(document.getElementById('lawsSurfaceRed') || {}).checked;
   const all = window._lawsAll || [];
   const rows = all.filter(r => {
+    const cats = _lawCategories(r);
+    if (cat && cats.indexOf(cat) < 0) return false;
     if (plane && String(r.plane || '') !== plane) return false;
     if (life && String(r.lifecycle || '') !== life) return false;
     if (health && String(r.seek_health || '') !== health) return false;
@@ -2450,14 +2514,18 @@ function renderLawsTable(focusId) {
     if (q) {
       const hay = (
         (r.registry_id || '') + ' ' + (r.failure_mode || '') + ' ' + (r.plane || '')
-        + ' ' + (r.family || '')
+        + ' ' + (r.family || '') + ' ' + cats.join(' ')
+        + ' ' + ((r.incidents || []).join(' '))
       ).toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
-  // Stable sort: plane then id so memory FMs cluster together
+  // Prefer category then id when filtering; else slice then id
   rows.sort((a, b) => {
+    if (cat) {
+      return String(a.registry_id || '').localeCompare(String(b.registry_id || ''));
+    }
     const pa = String(a.plane || ''), pb = String(b.plane || '');
     if (pa !== pb) return pa.localeCompare(pb);
     return String(a.registry_id || '').localeCompare(String(b.registry_id || ''));
@@ -2465,9 +2533,11 @@ function renderLawsTable(focusId) {
   const meta = document.getElementById('lawsMeta');
   if (meta) {
     meta.textContent = 'showing ' + rows.length + ' of ' + all.length
-      + ' FMs · registry SoT'
-      + (plane ? ' · plane=' + plane : '');
+      + ' failure modes'
+      + (cat ? ' · category=' + cat : '')
+      + (plane ? ' · slice=' + plane : '');
   }
+  renderLawsCategoryPills();
   renderLawsPlanePills();
   const body = document.getElementById('lawsBody');
   body.innerHTML = rows.map(r => {
@@ -2475,11 +2545,18 @@ function renderLawsTable(focusId) {
     const miss = (r.ratchets_missing || []).length;
     const sel = focusId && focusId === rid ? ' selected' : '';
     const emptyN = r.surface_empty != null ? String(r.surface_empty) : '—';
+    const cats = _lawCategories(r);
+    const catBadges = cats.map(c => {
+      const cls = (c === 'laundry' || c === 'antipattern') ? 'open'
+        : (c === 'memory' ? 'partial' : (c === 'voice' ? 'reg' : 'pass'));
+      return '<span class="badge ' + cls + '" style="margin:0 2px 2px 0">' + escapeHtml(c) + '</span>';
+    }).join('');
     const planeBadge = r.plane === 'memory'
       ? '<span class="badge partial">' + escapeHtml(r.plane) + '</span>'
       : '<span class="mono">' + escapeHtml(r.plane || '—') + '</span>';
     return '<tr class="' + sel + '" data-rid="' + escapeHtml(rid) + '">'
       + '<td class="mono"><a href="#/laws/' + encodeURIComponent(rid) + '">' + escapeHtml(rid) + '</a></td>'
+      + '<td>' + (catBadges || '—') + '</td>'
       + '<td>' + planeBadge + '</td>'
       + '<td title="Doctrine/unit claim only — not surface board">' + escapeHtml(r.lifecycle || '') + '</td>'
       + '<td>' + inventoryBadge(r) + '</td>'
@@ -2491,9 +2568,9 @@ function renderLawsTable(focusId) {
       + '<td class="mono">' + (r.seek_edges || []).length + '</td>'
       + '<td class="mono">' + (r.ratchet_count || 0)
       + (miss ? ' <span class="badge open">⚠' + miss + '</span>' : '') + '</td>'
-      + '<td><a class="deep-link" href="#/seek?registry=' + encodeURIComponent(rid) + '">Seek</a></td>'
+      + '<td><a class="deep-link" href="#/seek?registry=' + encodeURIComponent(rid) + '">Observe</a></td>'
       + '</tr>';
-  }).join('') || '<tr><td colspan="12" class="muted">No modes match filters — click <strong>Show all</strong> or clear plane filter.</td></tr>';
+  }).join('') || '<tr><td colspan="13" class="muted">No modes match filters — click <strong>Show all</strong> or clear category/slice.</td></tr>';
   body.querySelectorAll('tr[data-rid]').forEach(tr => {
     tr.onclick = (e) => {
       if (e.target.tagName === 'A') return;
@@ -2516,21 +2593,28 @@ function showLawDetail(rid) {
   document.getElementById('lawDetailSeekLink').href = '#/seek?registry=' + encodeURIComponent(rid);
   let html = '<table class="kv">';
   const fields = [
-    ['plane', row.plane],
-    ['lifecycle (doctrine/unit claim only)', row.lifecycle],
-    ['inventory_status (honest open debt)', row.inventory_status || '—'],
-    ['lifecycle_overclaim', row.lifecycle_overclaim ? 'YES — sealed lifecycle, 0 surface-sealed' : 'no'],
-    ['inventory_note', row.inventory_note || '—'],
-    ['seek_battery (not surface-wide)', row.seek_health],
-    ['seek_health_note', row.seek_health_note || '—'],
-    ['surface any% (proof on N surfaces)', row.surface_any_pct != null ? row.surface_any_pct + '%' : '—'],
-    ['surface empty cells (red debt)', row.surface_empty != null ? row.surface_empty : '—'],
-    ['surface sealed / partial', (row.surface_sealed != null ? row.surface_sealed : '—') + ' / ' + (row.surface_partial != null ? row.surface_partial : '—')],
-    ['needs_generative_soak', row.needs_generative_soak ? 'yes' : 'no'],
-    ['matrix_modes', (row.matrix_modes || []).join(', ') || '—'],
-    ['seek_edges', (row.seek_edges || []).join(', ') || '—'],
-    ['ratchets_missing', (row.ratchets_missing || []).join(', ') || '—'],
-    ['incidents', (row.incidents || []).join(', ') || '—'],
+    ['1. Failure mode', rid + ' — ' + (row.failure_mode || '')],
+    ['2. Categories (browse)', (_lawCategories(row).join(', ') || 'authority')],
+    ['3. Control-plane slice', row.plane || '—'],
+    ['4. Incidents we track', (row.incidents || []).join(', ') || '—'],
+    ['5. Mitigations in code (ratchets)', (row.ratchet_count != null ? row.ratchet_count : '—')
+      + ((row.ratchets_missing || []).length
+        ? ' · missing: ' + (row.ratchets_missing || []).join(', ')
+        : '')],
+    ['6. Named in book?', row.lifecycle || '—'],
+    ['7. Honest status (after observation)', row.inventory_status || '—'],
+    ['   overclaim?', row.lifecycle_overclaim
+      ? 'YES — book says sealed but 0 surfaces proven'
+      : 'no'],
+    ['8. Observe battery', row.seek_health || '—'],
+    ['   observe note', row.seek_health_note || '—'],
+    ['9. Proven on product surfaces', row.surface_any_pct != null ? row.surface_any_pct + '%' : '—'],
+    ['   still open (surfaces)', row.surface_empty != null ? row.surface_empty : '—'],
+    ['   sealed / partial cells', (row.surface_sealed != null ? row.surface_sealed : '—')
+      + ' / ' + (row.surface_partial != null ? row.surface_partial : '—')],
+    ['Needs multi-turn soak?', row.needs_generative_soak ? 'yes' : 'no'],
+    ['Matrix / edges', ((row.matrix_modes || []).join(', ') || '—')
+      + ' · edges: ' + ((row.seek_edges || []).join(', ') || '—')],
   ];
   fields.forEach(f => {
     html += '<tr><th>' + escapeHtml(f[0]) + '</th><td class="mono">' + escapeHtml(String(f[1])) + '</td></tr>';
@@ -2538,7 +2622,7 @@ function showLawDetail(rid) {
   html += '</table>';
   const rel = row.related_checks || [];
   if (rel.length) {
-    html += '<p style="margin:.65rem 0 .35rem"><strong>Related Seek checks</strong></p><ul>';
+    html += '<p style="margin:.65rem 0 .35rem"><strong>Observation checks</strong></p><ul>';
     rel.forEach(c => {
       html += '<li><span class="badge ' + (c.status === 'pass' ? 'pass' : (c.status === 'fail' || c.status === 'error' ? 'fail' : 'reg')) + '">'
         + escapeHtml(c.status) + '</span> <span class="layer-pill">' + escapeHtml(c.layer || '') + '</span> '
@@ -2547,12 +2631,12 @@ function showLawDetail(rid) {
     html += '</ul>';
   }
   html += '<p class="muted" style="margin:.5rem 0 0;font-size:.82rem">'
-    + '<a class="deep-link" href="#/candidates?mode=' + encodeURIComponent(rid) + '">Author filter</a> · '
-    + '<a class="deep-link" href="#/seek?registry=' + encodeURIComponent(rid) + '">Coverage filter</a></p>';
+    + '<a class="deep-link" href="#/candidates?mode=' + encodeURIComponent(rid) + '">Author from this mode</a> · '
+    + '<a class="deep-link" href="#/seek?registry=' + encodeURIComponent(rid) + '">Observe this mode</a></p>';
   const note = ((window._qcSnapshot || {}).agent_patching_note || {}).short
     || 'AGENTS.md: do not invent · hotfix · break-fix · regress · follow laws · no laundry';
   html += '<div class="patch-banner" style="margin-top:.75rem">'
-    + '<strong>Patch handoff</strong> — when fixing this mode, include the coding-agent note. '
+    + '<strong>When mitigating</strong> — contract + ratchet + path-faithful proof; coding-agent note: '
     + '<span class="mono">' + escapeHtml(note) + '</span></div>';
   document.getElementById('lawDetailBody').innerHTML = html;
 }
@@ -2563,8 +2647,8 @@ async function loadSeek(filterReg) {
     const data = await r.json();
     window._seekData = data;
     renderSeek(data, filterReg || window._seekFilterReg);
-    if (data.passed === true) setSeekChrome('last law_seek: PASS', true);
-    else if (data.passed === false) setSeekChrome('last law_seek: FAIL', false);
+    if (data.passed === true) setSeekChrome('observation: PASS', true);
+    else if (data.passed === false) setSeekChrome('observation: FAIL', false);
     st.textContent = data.ran ? 'seek ran' : (data.ok ? 'seek loaded' : (data.error || 'seek empty'));
   } catch (e) {
     st.textContent = String(e);
@@ -4689,7 +4773,7 @@ if (btnLawsReload) btnLawsReload.onclick = async () => {
 const btnLawsShowAll = document.getElementById('btnLawsShowAll');
 if (btnLawsShowAll) {
   btnLawsShowAll.onclick = () => {
-    ['lawsQ','lawsLife','lawsPlane','lawsHealth'].forEach(id => {
+    ['lawsQ','lawsLife','lawsCategory','lawsPlane','lawsHealth'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.value = '';
     });
@@ -4700,7 +4784,7 @@ if (btnLawsShowAll) {
     renderLawsTable(window._lawFocusId);
   };
 }
-['lawsQ','lawsLife','lawsPlane','lawsHealth','lawsSoakOnly','lawsSurfaceRed'].forEach(id => {
+['lawsQ','lawsLife','lawsCategory','lawsPlane','lawsHealth','lawsSoakOnly','lawsSurfaceRed'].forEach(id => {
   const el = document.getElementById(id);
   if (!el) return;
   el.onchange = () => renderLawsTable(window._lawFocusId);
