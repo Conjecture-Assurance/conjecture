@@ -3,7 +3,7 @@
 | Document | Type | Path |
 |----------|------|------|
 | **Conjecture Behaviour Runner Specification** | **Specification** (`CBR-SPEC`) | [SPEC.md](./SPEC.md) |
-| Project face (harness + **Quality Console**) | README | [../README.md](../README.md) · [Quality Console section](../README.md#quality-console--conversational-agentic-quality) |
+| Project face (harness + **Quality Console**) | README | [../README.md](../README.md) · [Quality Console](../README.md#quality-console--conversational-agentic-quality) · [SDK sibling pair](../README.md#sibling-of-the-control-plane-sdk-adopt--prove) |
 | **Quality Console screenshots** | Gallery | [images/console/](./images/console/) |
 | **Candidate discovery** (expand + invent) | Templates + env | [../templates/candidate_author/README.md](../templates/candidate_author/README.md) · SPEC §2.2 |
 | **Discovery path diagram** | SVG ladder | [images/discovery-pipeline.svg](./images/discovery-pipeline.svg) |

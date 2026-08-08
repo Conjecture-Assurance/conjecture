@@ -4,62 +4,104 @@
 
 Applies to agentic / LLM products with **durable workflows, real records, and real
 handoffs**—claims, tickets, cases, multi-step ops. Free-form Q&A often does not need
-this. **LLM proposes · policy validates · code commits** (shorthand: code enforces).
-
-Two faces of the same package:
-
-| Face | What it is |
-|------|------------|
-| **Enforcement harness** | Multi-turn scripts · Observation · invariants · planted-bug CI |
-| **Quality Console** | Local **Conversational Agentic Quality** cockpit — programs, CAQ laws, multi-lens gaps, coverage battery, Author → Runner → Verdict |
+this. **LLM proposes · policy validates · code commits** (shorthand: **code enforces** /
+**code owns**).
 
 ```bash
 conjecture path-faithful --prove-bugs   # harness: PASS + planted FAILs
 conjecture ui --port 8765               # Quality Console → http://127.0.0.1:8765
 ```
 
-What conversational authority regression must provide:
+---
+
+## Sibling of the Control Plane SDK (adopt + prove)
+
+This package is the **proof and quality face** of the same stack as
+[**Conversation Control Plane**](https://github.com/walidnegm/conversation-control-plane)
+(the **ownership ledger**). They are deliberately split — value-added **together**.
+
+| | **Control Plane SDK** | **This package (Conjecture)** |
+|--|----------------------|-------------------------------|
+| **Face** | Wire multi-turn **authority** into your host | Catch when chat **looks fine** and **state law is wrong** |
+| **Delivers** | Ledger · `decide_turn` · sole writer · multi-turn stream · A1–A19 · cognitive seat | Mode registry · freezes · planted FAIL · **Quality Console** |
+| **Answers** | *Who owns the turn, and how do we enforce it?* | *Did we name the law, seal it, and prove it multi-turn?* |
+
+```text
+  SDK (ledger + decide)          Conjecture (this package)
+  who owns · what is admissible  →  prove that under pinned cognition
+  hydrate SoR · adjudicate shape →  registry + freezes + Quality Console
+              ── together: adopt the plane + prove the plane ──
+```
+
+**SDK seat (cognitive pipeline)** — full tables in the
+[CCP README](https://github.com/walidnegm/conversation-control-plane#contract-at-a-glance) /
+[SDK §0.0.2](https://github.com/walidnegm/conversation-control-plane/blob/main/docs/conversation-control-plane-sdk.md#authority-adjudication-pipeline-sdk-seat):
+
+| Essay layer | SDK implements | App fills |
+|-------------|----------------|-----------|
+| **0 Hydration** | Ledger / KindSpec / pins = View SoR | Brief, `allowed_operations`, surface map |
+| **1 Semantic** | Closed enums into the plane (not free-text authority) | Classifier *values*, schemas |
+| **2 Adjudication** | `decide_turn`, sole writer, exclusive owner, A18 shape | Leaves / EXTRA rows |
+| **3 Policy** | Gates, stickiness, foreign deny as tables + lifecycle | Continuum edges, family inventories |
+| **4 Execute** | `TaskTransition` only | LangGraph / tools / workers |
+| **5 Delivery** | Finite grammar when armed; open-leaf arming | Product voice, chips, continuum pin |
+
+> **SDK** = who owns the turn + admissible transitions + durable ownership SoR.  
+> **App** = ops / kinds / surfaces / continuum **values** + product voice.  
+> **Conjecture** = assert owner · pin · open-leaf · continuum laws **after Act**, and
+> navigate seals in the **Quality Console**.
+
+We are not inventing exclusive owner / pin / yield rules — we **assert them after every
+turn** under pinned cognition (and join the same mode ids the SDK anti-patterns / CAQ
+map describe). The console does not invent laws either — it **joins** registry ·
+ratchets · seek · multi-turn proof so operators and coding agents stop hunting silos.
+
+---
+
+## Two faces of this package
+
+| Face | What it is |
+|------|------------|
+| **Enforcement harness** | Multi-turn scripts · Observation · invariants · planted-bug CI |
+| **Quality Console** | Local **Conversational Agentic Quality** cockpit — programs, CAQ laws, multi-lens gaps, coverage battery, Author → Runner → Verdict |
+
+What authority regression must provide:
 
 - shared multi-turn script shape  
 - portable post-turn Observation (owner · active record)  
 - fixed labels so enforcement CI is deterministic  
 - separate router vs enforcement evaluation  
 - healthy-PASS / planted-FAIL discipline  
-- named taxonomy of authority failures  
-- discoverability + trajectory invention for edge paths humans under-sample  
-- **one place to navigate** doctrine · seals · proof debt (the Quality Console)
-
-We are not inventing exclusive owner / active record / yield rules — we **assert them
-after every turn** under LLM routing. Relinquishing the build (SI / runtime) does not
-relinquish that governance. The console does not invent laws either — it **joins**
-registry ids, ratchets, seek artifacts, and multi-turn proof so operators and coding
-agents stop hunting markdown silos.
+- named taxonomy of authority failures (`registry.yaml`)  
+- discoverability + trajectory invention for edge paths  
+- **one place to navigate** doctrine · seals · proof debt (**Quality Console**)  
 
 **Conceptual home:** [**CAQ-FM**](docs/conversational-authority-quality.md) ·
-[MATURITY](docs/MATURITY.md) · This README: install, console, demos.
+[MATURITY](docs/MATURITY.md) · sibling [**Control Plane**](https://github.com/walidnegm/conversation-control-plane).
 
 **Working taxonomy** (not FMEA): **failure mode slug** = unique registry `id` (class) →
-many **incidents** / **candidate scenarios** (trajectories) → **sealed pattern** →
-**execution evidence**. Console **All modes** is the law book; program tabs map units
-onto related FMs (not a second registry). List rows in Author are scenarios, not modes.
+many **incidents** / **candidate scenarios** → **sealed pattern** → **execution evidence**.
+Console **All modes** is the law book; program tabs map units onto related FMs (not a
+second registry). Author list rows are **scenarios**, not modes.
 
 | Doc | What it is |
 |-----|------------|
 | [**CAQ-FM**](docs/conversational-authority-quality.md) | Problem + doctrine + taxonomy + loop |
 | [**MATURITY**](docs/MATURITY.md) | Stage, battery size, console readiness |
-| [**Mode catalog**](incidents/CATALOG.md) | Full list of mode **slugs** (runnable / pending / host_only) |
-| [**Registry**](incidents/registry.yaml) | Machine SoT (`id` slug ↔ `portable_seed`) |
+| [**Mode catalog**](incidents/CATALOG.md) | Mode **slugs** (runnable / seed_pending / host_only) |
+| [**Registry**](incidents/registry.yaml) | Machine SoT (`id` ↔ `portable_seed`) |
 | [**Land playbook**](incidents/README.md) | Classify → capture → patterns/ |
-| **Quality Console** (this README) | Programs · multi-lens laundry gaps · How we run · screenshots |
+| [**Control Plane SDK**](https://github.com/walidnegm/conversation-control-plane) | Ownership ledger · decide · A1–A19 · hydrate…adjudicate seat |
+| **Quality Console** (below) | Programs · multi-lens boards · How we run · screenshots |
 
 **Owners and kinds are yours, not Conjecture’s.** The package does not ship a fixed
 catalog of agents or task types. Whatever **type** your ledger defines—
 `cost_out`, `invoice_intake`, `claim_review`, `onboarding`, a Temporal activity name,
 a LangGraph node id—is what you assert as `exclusive_owner` / `active_kind`. The
 same for pins: `workflow_id`, `claim_id`, `invoice_id`, … — host vocabulary projected
-into Observation. Demos below use **`cost_out` + `workflow_id` only as a concrete
-stand-in** from the path-faithful mini-app (Conversation Control Plane dogfood). Swap
-the strings for your ledger; the invariants stay the same shape.
+into Observation. Demos use **`cost_out` + `workflow_id` only as a concrete
+stand-in** (Conversation Control Plane dogfood). Swap the strings; invariant **shape**
+stays the same.
 
 **Parameterized templates** (shareable shapes, not product goldens):  
 `sole_continue_script(...)` · `reorient_keeps_owner_script(...)` · docs in
@@ -160,14 +202,43 @@ types beyond that projection.
 
 ## Quality Console — Conversational Agentic Quality
 
-**Shipped.** `conjecture ui` is no longer a thin candidate demo viewer. It is the
-packaged **Conversational Agentic Quality** control surface: one local app for
-**programs · CAQ laws · multi-lens gap boards · coverage · multi-turn proof**.
+**Shipped and first-class.** `conjecture ui` is the packaged **control tower** for
+conversational authority quality — not a thin candidate demo viewer.
 
 ```bash
 conjecture ui --port 8765
 # → http://127.0.0.1:8765
 ```
+
+### What it is (and is not)
+
+| It **is** | It is **not** |
+|-----------|----------------|
+| One local cockpit for **laws · seals · multi-turn proof debt** | A second ledger or `decide_turn` |
+| Join of CAQ registry + purity + freezes + ratchets + surface×law | A god-agent that freestyle-reviews your monorepo |
+| Operator + coding-agent navigation after soaks / seal days | A hosted SaaS product runtime |
+| Aligned to the **Control Plane SDK** stack (owner · pin · open · continuum · A#) | A replacement for unit ratchets or the SDK itself |
+
+```text
+  Doctrine (SDK A1–A19 · CAQ · taxonomy)
+              │
+              ▼
+  failure-mode registry  (this package: incidents/registry.yaml)
+              │
+      ┌───────┼────────────┬──────────────┐
+      ▼       ▼            ▼              ▼
+  purity    matrix      unit ratchets   Conjecture scripts
+  grades    cells       contracts       freezes / candidates
+      │           │            │              │
+      └───────────┴──── law_seek / surface ───┘
+                        (coverage battery)
+                              │
+                              ▼
+                    Quality Console (this UI)
+```
+
+**Join keys (honest):** `registry_id` · ratchet paths · `script_id` · seek artifacts.
+Heuristics on laundry boards are **gap signals**; contracts and freezes still own seals.
 
 ### Why it exists
 
@@ -175,29 +246,37 @@ We had several true things that felt like parallel products: CAQ registry, purit
 scoreboards, Conjecture freezes, law-seek markdown, host ratchets. After a soak or
 seal day, nobody had one place that answered:
 
-1. What **laws** apply?  
+1. What **laws** apply? (registry / All modes)  
 2. Which are **sealed / partial / open**?  
-3. Did **multi-turn proof** pass?  
-4. Where is **static / LLM / behaviour** debt for laundry classes (e.g. if-else poison)?  
-5. What **ratchet / script / open work** owns the gap?
+3. Did **multi-turn proof** pass? (Author → Runner → Verdict)  
+4. Where is **static / LLM / behaviour** debt (e.g. if-else poison laundry)?  
+5. What **ratchet / script / open work** owns the gap?  
+6. How does this relate to the **control plane** (owner · pin · continuum · A#)?  
 
 The console **rationalizes that stack** without merging jobs: purity is not freezes;
-freezes do not replace allow-table ratchets; seek does not invent laws — it joins them.
+freezes do not replace allow-table ratchets; seek does not invent laws — it **joins**
+named ones (including continuum / open-leaf / soft-existence modes in the portable
+registry).
 
-### What we built (acknowledge)
+### Capability board (mature surface)
 
 | Capability | Status | Notes |
 |------------|--------|--------|
-| **Program taxonomy** | Live | Authority · Laundry · Antipatterns (A#) · Voice · Purity · Surface×law — each has its own FM unit; do not merge into one pile |
-| **All modes** | Live | Collective CAQ registry as the law book; programs map *related* FMs onto it |
-| **Laundry multi-lens gap board** | Live | Per laundry class: **static analysis** (ratchets + contract probes + heuristics) · **reasoned / LLM·vector hunt** (`daily_seek` suspects) · **conversational behaviour** (related FM lifecycle, path sketches, surface empty cells) — featured: **if-then-else poison** |
-| **How we run** | Live | Static vs dynamic technique families + CLI cheat sheet by program |
-| **Coverage battery** | Live | Join law_seek / surface coverage / open critical into one board |
-| **Author → Runner → Verdict** | Live | Multi-turn proof spine (candidates, path-faithful run, backlog) |
-| **Agent patching note** | Live | Mandatory banner: do not invent · hotfix · break-fix · laundry — AGENTS / taxonomy §2.4 |
-| **Quality snapshot API** | Live | `/api/quality-snapshot` · host monorepo fills dense inventories when present |
+| **Program taxonomy** | Live | Authority · Laundry · Antipatterns (**SDK A#**) · Voice · Purity · Surface×law — **split**, not one pile |
+| **All modes** | Live | CAQ registry law book; programs map *related* FMs onto it |
+| **Map / Approach home** | Live | Stack ladder, mode counts, open critical, program cards, **agent patching note** |
+| **Laundry multi-lens gap board** | Live | **static** · **LLM/vector seek** · **behaviour** — featured: if-then-else poison |
+| **How we run** | Live | Static vs dynamic techniques + per-program CLI cheat sheet |
+| **Coverage battery** | Live | law_seek / surface coverage / open critical |
+| **Surface×law** | Live | Cartesian proof debt; empty cell ≠ inflate grade |
+| **Author → Runner → Verdict** | Live | Multi-turn proof spine |
+| **Agent patching note** | Live | Do not invent · hotfix · break-fix · laundry |
+| **Quality snapshot API** | Live | `/api/quality-snapshot` · host join densifies inventories |
+| **Categories / plane chrome** | Live | Plane vs program labels (CAQ plane ≠ purity program) |
 
-**Doctrine (always on the chrome):** LLM proposes · code owns · no laundry / regex as sole NL meaning · seal with contract + ratchet, not phrase patches.
+**Doctrine (always on the chrome):** LLM proposes · **code owns** · no laundry / regex as
+sole NL meaning · seal with **contract + ratchet** · open-leaf arming and continuum pins
+when product invites a next act (SDK delivery law).
 
 ### Navigation map
 
@@ -205,9 +284,9 @@ freezes do not replace allow-table ratchets; seek does not invent laws — it jo
 |-----|------|----------------|
 | **Map** | Home | Stack ladder, mode counts, open critical, program cards, patching note |
 | **All modes** | Law book | Registry slugs · lifecycle · seek health · ratchets |
-| **Authority** | Program | CAQ modes for ownership / pin / open / save |
-| **Laundry** | Program | Code-poison classes + **multi-lens gap board** |
-| **Antipatterns** | Program | SDK A1–A19 + related FMs |
+| **Authority** | Program | Ownership / pin / open / continuum / save modes |
+| **Laundry** | Program | Code-poison classes + multi-lens gap board |
+| **Antipatterns** | Program | **SDK A1–A19** + related FMs (direct Control Plane alignment) |
 | **Voice** | Program | Product voice / DT patterns + related FMs |
 | **Purity** | Program | Scoreboard rows (seal grade — not a second registry) |
 | **Surface×law** | Runtime proof | Surface × FM cells; empty = red debt |
@@ -229,15 +308,19 @@ freezes do not replace allow-table ratchets; seek does not invent laws — it jo
 
 ![Quality Console · Surface×law coverage](docs/images/console/05-surface-law.jpg)
 
-**Portable vs host-dense:** the OSS package ships the console shell, Help, candidates,
-and path-faithful tools. **Dense program inventories, laundry gap board, and full
-snapshot stats** light up when `conjecture ui` runs against a host monorepo that
-implements the quality snapshot join (registry · inventories · daily_seek · surface
-coverage). Screenshots above are from that host join — the same chrome and routes
-you get from this package.
+### Portable vs host-dense
 
-Join keys stay honest: `registry_id` · ratchet paths · `script_id` · seek artifacts.
-Heuristics on the laundry board are **gap signals**; contracts and freezes still own seals.
+| Surface | What you get |
+|---------|----------------|
+| **OSS package alone** | Console shell · Help · candidates · path-faithful tools · portable registry / CATALOG |
+| **Host monorepo join** | Dense inventories · full laundry multi-lens · surface×law · live seek — **same chrome** |
+
+Screenshots above are from the **host join**; density lights up when snapshot inventories
+are present.
+
+**Do not bloat Conjecture** with the host’s full private D1 registry or product continuum
+edge tables. Ship **portable modes + proof spine + console** here; ship **ownership SoR**
+in the [Control Plane SDK](https://github.com/walidnegm/conversation-control-plane).
 
 ---
 

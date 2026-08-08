@@ -63,6 +63,8 @@ of known CAQ-FM modes. Runnable battery size and package stage: [MATURITY.md](..
 |--------------------|-----|---------------|--------|
 | “Pinned…” but nothing useful opens | `hollow_open` | `pin_without_open` | **runnable** |
 | Continue/advance “succeeds” with empty UI | `hollow_advance` | `hollow_async_advance` | **runnable** |
+| Asks for a name/pick but next free-text is greenfield | `open_leaf_unarmed_return` | — | seed_pending |
+| “Next: Goal Seek?” then “yes please” → list/workflows | `continuum_invite_unarmed_affirm` | — | seed_pending |
 | Wrong code path wins the turn (coarse bucket) | `wrong_delivery_leaf` | — | partial |
 | Known name dumps a stream instead of open/pick | `named_item_misresolve` | — | seed_pending |
 | Fuzzy name hits glossary, not tenant inventory | `soft_name_misresolve` | — | seed_pending |
@@ -85,12 +87,22 @@ of known CAQ-FM modes. Runnable battery size and package stage: [MATURITY.md](..
 | “Do X and tell me Y” loses half the ask | `compound_act_loss` | — | host_only |
 | Open mid-draft improve/strengthen steals to IR | `draft_improve_to_ir` | — | host_only |
 
+### Open-leaf / continuum (portable law — host proofs today)
+
+| What the user hits | id | Status | Law sketch |
+|--------------------|-----|--------|------------|
+| Invite without stamp; next token re-routes cold | `open_leaf_unarmed_return` | seed_pending | Ask ⇒ arm same package |
+| Continuum chips; natural affirm misses target surface | `continuum_invite_unarmed_affirm` | seed_pending | Pin + armed-only affirm |
+| After mute/disconnect, freestyle without ledger View | `resume_without_rehydrate` | seed_pending | Rehydrate projection first |
+
 ### Substrate (host prove-out — not Conjecture mini-app seeds)
 
 | What the user hits | id | Status |
 |--------------------|-----|--------|
 | “Saved!” without a real durable id (tool/model rewrite) | `success_payload_rewrite` | host_only |
 | Claims saved when commit never ran | `false_save_claim` | host_only |
+| Name pin claimed as registry row without id | `soft_existence_claim` | seed_pending (portable law · A19) |
+| Closed id slot accepts freestyle garbage | `id_slot_thin_verify` | host_only |
 
 These stay on host unit/deploy seals (early-return, prompt ban, worker). Listed so the
 map is complete; do not invent a second public stack for them without an
@@ -109,7 +121,7 @@ Observation-shaped portable proof.
 | `hollow_advance` | `hollow_async_advance` | |
 | `cold_start_collapse` | `cold_system_suggest_miss` | |
 
-**Count:** 6 runnable · rest named for the shared map (seed_pending / host_only / n_a).
+**Count:** 6 runnable · 25 registry modes (incl. 2026-08 continuum / open-leaf / soft-existence promotions) · rest seed_pending / host_only / n_a.
 
 ---
 
@@ -158,7 +170,7 @@ Follow the host law (AGENTS §2 *ID-slot thin-verify* · purity L42):
 | Mode | Layer |
 |------|--------|
 | `utterance_to_slot_leakage` | Short **name** value vs naming speech act |
-| `soft_existence_claim` | Name pin ≠ registry **existence** (A19) |
+| `soft_existence_claim` | Name pin ≠ registry **existence** (A19) — **seed_pending** in `registry.yaml` |
 | `id_slot_thin_verify` | Closed **identity** membership after LLM tool args |
 
 Host contract: monorepo `id_slot_thin_verify_contract` · registry law on this slug.

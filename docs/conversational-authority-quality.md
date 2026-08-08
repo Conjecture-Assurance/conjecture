@@ -32,6 +32,13 @@ Install: [README](../README.md) · Modes: [CATALOG](../incidents/CATALOG.md) · 
 [MATURITY](./MATURITY.md). **“Authority” ≠ IAM** — who may act, which record stays
 active, when ownership may yield, whether claimed success produced the promised effect.
 
+**Sibling package:** [Conversation Control Plane](https://github.com/walidnegm/conversation-control-plane)
+implements the **ledger + decide_turn + multi-turn stream** (hydrate/adjudicate seat).
+This package owns the **mode registry + proofs**. Promote host-sealed laws here when the
+law is portable (`seed_pending` until a mini-app seed lands) — e.g.
+`continuum_invite_unarmed_affirm`, `open_leaf_unarmed_return`, `soft_existence_claim`
+(2026-08 registry refresh).
+
 ### Working taxonomy (not FMEA reinvention)
 
 We use a small layered map so discovery, classification, and validation stay consistent.
