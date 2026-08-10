@@ -713,7 +713,7 @@ def _write_handoff(bdir: Path) -> None:
         "   (summary, files, commits, tests/ratchets, closed_at)",
         "",
         "Protocol: `extract/conjecture-behaviour-runner/.../prompts/session_reviewer.md`",
-        "Process: `docs/epics/conjecture-multi-agent-pipeline.md`",
+        "Process: host multi-agent pipeline epic (not shipped)",
         "",
         f"Updated: {_iso()}",
         f"Session agent label: {label}",

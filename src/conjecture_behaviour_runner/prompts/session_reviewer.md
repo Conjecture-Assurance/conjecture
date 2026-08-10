@@ -153,4 +153,4 @@ After implementing (or confirming already-landed) seals:
 
 ## Related process doc
 
-Host monorepo: `docs/epics/conjecture-multi-agent-pipeline.md`
+Host monorepo: multi-agent pipeline epic (not shipped)
