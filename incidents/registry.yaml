@@ -343,6 +343,24 @@ entries:
   - thin_verify
   - registry_id
   notes: SDK A19 · host seals create-on-existing-name; public mini-app seed TBD.
+- id: unterminated_task_on_failure
+  failure_mode: Unterminated task on failure
+  portable_seed: null
+  law: >-
+    A handler failure must terminate its task (ABANDON) or explicitly re-arm it
+    for retry. A kind whose only terminal is the success phase leaves the task
+    ACTIVE forever after a failure, and every later turn is silently suppressed
+    by the still-open owner — the user is refused work unrelated to the thing
+    that failed.
+  plane: ownership
+  family: ownership
+  parent_id: null
+  portability: portable
+  seed_status: seed_pending
+  law_shape:
+  - active_kind
+  - terminal_phase
+  - transition
 - id: resume_without_rehydrate
   failure_mode: Resume without rehydrate
   portable_seed: null
