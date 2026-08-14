@@ -415,6 +415,39 @@ entries:
   - hydration
   - projection
   notes: Host session_staleness / mute class; portable when Observation seed exists.
+- id: cognition_override
+  failure_mode: Cognition overwritten after propose
+  portable_seed: null
+  law: >-
+    Unified-router exclusive-owner fields must survive later writers
+    (apply_* chain, gate_detour, decide) except finite grammar or a
+    declared allow-table. Retrieval / pin / armed-gate stamps are not meaning.
+  plane: cognition
+  family: cognition
+  parent_id: packaging_steal
+  portability: host
+  seed_status: seed_pending
+  law_shape:
+  - exclusive_owner
+  - pinned_cognition
+  notes: >-
+    Named C26 S0d/S2. Host: conv_cce8d110 · conv_bd44b6a2. Pin labels, assert
+    they survive apply_unified_router_authorities. Not a 30th apply_*.
+- id: staffed_free_text_advance
+  failure_mode: Staffed accept free-text re-extracts process
+  portable_seed: null
+  law: >-
+    After staffing is accepted and a compiled graph exists, compile lowers
+    confirmed IR only. Must not cold-extract a new process unless cognition
+    stamped _force_extraction / new world.
+  plane: ownership
+  family: ownership
+  parent_id: null
+  portability: host
+  seed_status: host_only
+  law_shape:
+  - exclusive_owner
+  notes: Host conv_c762dcdf · conv_bd44b6a2 · test_staffed_compiled_extract_contract
 out_of_scope:
 - id: success_payload_rewrite
   reason: Host unit + prompt/worker deploy — not mini-app Observation seed

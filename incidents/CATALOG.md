@@ -86,6 +86,8 @@ of known CAQ-FM modes. Runnable battery size and package stage: [MATURITY.md](..
 | Code path falls into freestyle fabrication | `fall_through_fabrication` | — | seed_pending |
 | “Do X and tell me Y” loses half the ask | `compound_act_loss` | — | host_only |
 | Open mid-draft improve/strengthen steals to IR | `draft_improve_to_ir` | — | host_only |
+| Cognition labels rewritten by apply_* / gate_detour / decide | `cognition_override` | — | seed_pending |
+| Staffed/compiled then cold re-extract | `staffed_free_text_advance` | — | host_only |
 
 ### Open-leaf / continuum (portable law — host proofs today)
 
@@ -134,6 +136,8 @@ seed_pending). Still first-class slugs in `registry.yaml`. Plain mode names
 | Plain failure mode | id / legacy |
 |--------------------|-------------|
 | Packaging steal | `packaging_steal` · legacy `packaging_too_wide` |
+| Cognition overwritten after propose | `cognition_override` · C26 S0d/S2 (named) |
+| Staffed then cold extract | `staffed_free_text_advance` · host |
 | Missing session leaf | `lost_activity_recall` · legacy `missing_state_leaf` |
 | Hollow open | `hollow_open` · portable seed `pin_without_open` |
 | Wrong delivery leaf | `wrong_delivery_leaf` · legacy `delivery_order_gap` |
