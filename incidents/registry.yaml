@@ -78,6 +78,26 @@ entries:
   - open_surface
   - reply_nonempty
   legacy_id: hollow_async_advance
+- id: continues_act_not_delivered
+  failure_mode: CONTINUES act never reaches its host reader
+  portable_seed: null
+  law: >-
+    A named CONTINUES act must be dispatched by the host to its declared
+    reader even when decide_turn is fresh/bot0. Tool-path plan_act is not
+    delivery if chat() never calls the tool.
+  plane: delivery
+  family: hollow_delivery
+  parent_id: hollow_open
+  portability: host
+  seed_status: host_only
+  law_shape:
+  - delivery_mode
+  - host_dispatch
+  - continues
+  notes: >-
+    Host sealed conv_5566b22c / TC-O. Public seed TBD. Cousin of
+    hollow_open (pin, no surface) and fall_through_fabrication (freestyle
+    after the host missed the reader).
 - id: cold_start_collapse
   failure_mode: Cold-start authoring collapse
   portable_seed: cold_system_suggest_miss
