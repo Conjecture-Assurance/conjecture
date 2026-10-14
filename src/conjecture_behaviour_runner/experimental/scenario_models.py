@@ -131,6 +131,9 @@ class Evidence(BaseModel):
     path: str
     assertion: Optional[str] = None
     confidence: EvidenceConfidence = EvidenceConfidence.MEDIUM
+    #: ui_component only: a locator photographed on its own (scrolled into
+    #: view), for a surface inside a scrolling panel.
+    element: Optional[str] = None
 
 
 class FailureState(BaseModel):
