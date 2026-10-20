@@ -48,6 +48,11 @@
           ],
           "default": null,
           "title": "Element"
+        },
+        "full_page": {
+          "default": false,
+          "title": "Full Page",
+          "type": "boolean"
         }
       },
       "required": [
