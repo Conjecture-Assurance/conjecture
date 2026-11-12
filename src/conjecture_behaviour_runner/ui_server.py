@@ -102,6 +102,17 @@ def _html_page() -> bytes:
     .open { background: #fff7ed; color: #c2410c; }
     .partial { background: #eff6ff; color: #1d4ed8; }
     .reg { background: #f4f4f5; color: #3f3f46; }
+    .ce-rates { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .6rem; }
+    .ce-rate { border: 1px solid #e4e4e7; border-radius: .6rem; padding: .6rem .75rem; background: #fff; }
+    .ce-rate .n { font-size: 1.35rem; font-weight: 700; }
+    .ce-rate .l { font-size: .75rem; color: #71717a; }
+    .ce-rate.bad .n { color: #b91c1c; }
+    .ce-stage { display: inline-block; font-size: .7rem; font-weight: 700; border-radius: 999px;
+                padding: .12rem .5rem; margin-right: .25rem; }
+    .ce-bar { height: .45rem; border-radius: 999px; background: #e4e4e7; overflow: hidden; }
+    .ce-bar > span { display: block; height: 100%; }
+    .ce-run { cursor: pointer; }
+    .ce-run.active { border-color: #3b82f6; background: #eff6ff; }
     .turn { border: 1px solid #e4e4e7; border-radius: .6rem; padding: .75rem; margin: .6rem 0; }
     .turn.ok { border-color: #a7f3d0; background: #f0fdf4; }
     .turn.bad { border-color: #fecaca; background: #fef2f2; }
@@ -436,6 +447,7 @@ def _html_page() -> bytes:
           <button type="button" data-view="candidates" title="Author multi-turn scenarios from incidents">Author</button>
           <button type="button" data-view="run" title="Run multi-turn proof">Runner</button>
           <button type="button" data-view="backlog" title="Verdict / backlog from runs">Verdict</button>
+          <button type="button" data-view="content" title="Content evaluation — what was said, stage by stage (DeepEval on the answer)">Content</button>
           <span class="nav-group-label" style="margin-left:.35rem">Ops</span>
           <button type="button" data-view="demo">Demo</button>
           <button type="button" data-view="admin">Admin</button>
@@ -1131,6 +1143,32 @@ python -m regression_suite.conjecture_expansion daily_seek --registry-id owner_s
   <div id="backlogDetail" style="display:none" class="card"></div>
   </section>
 
+  <!-- ========== CONTENT (content evaluation) ========== -->
+  <section class="app-view" id="view-content" data-view="content">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div>
+        <div class="view-title">Content evaluation</div>
+        <p class="view-lead" style="margin:0">
+          <strong>What was said, stage by stage.</strong> Each golden case names where its answer
+          must come from. <strong>Retrieve</strong> and <strong>select</strong> are checked by code;
+          the <strong>answer</strong> is judged by DeepEval (faithfulness, answer relevancy).
+          A failure names the stage that broke.
+        </p>
+      </div>
+      <button type="button" class="secondary" id="btnContentRefresh">Refresh</button>
+    </div>
+    <p class="muted mono" id="contentMeta" style="margin:.5rem 0 0;font-size:.78rem"></p>
+    <p class="muted" style="margin:.5rem 0 0;font-size:.82rem">
+      Runs are started from the command line with a stated model-call budget; this view only reads their reports.
+    </p>
+  </div>
+  <div class="row" style="gap:1rem;align-items:flex-start">
+    <div id="contentRuns" style="flex:0 0 19rem" class="muted">Loading reports…</div>
+    <div id="contentReport" style="flex:1;min-width:0"></div>
+  </div>
+  </section>
+
   <!-- ========== ADMIN ========== -->
   <section class="app-view" id="view-admin" data-view="admin">
   <div class="card">
@@ -1691,6 +1729,7 @@ function showAppView(view) {
   window._appView = view || v;
   if (v === 'run') updateRunSelectedHint();
   if (v === 'backlog') loadBacklog();
+  if (v === 'content') loadContentReports();
   if (v === 'admin') loadAdminStatus();
   if (v === 'home') loadHome();
   if (v === 'laws') loadLaws();
@@ -3436,6 +3475,111 @@ function renderBacklogItemDetail(it) {
 
   return html;
 }
+// ── Content evaluation (reports written by a host's content-eval runner) ──
+const CE_STAGE_COLOR = { retrieve: '#0891b2', select: '#7c3aed', answer: '#d97706' };
+function cePct(x) { return (x === null || x === undefined) ? '—' : Math.round(x * 100) + '%'; }
+function ceScoreColor(s) { return s >= 0.7 ? '#059669' : (s >= 0.5 ? '#d97706' : '#dc2626'); }
+async function loadContentReports() {
+  const box = document.getElementById('contentRuns');
+  const meta = document.getElementById('contentMeta');
+  try {
+    const d = await (await fetch('/api/content-reports')).json();
+    if (meta) meta.textContent = 'dir=' + (d.dir || '') + ' · reports=' + (d.count || 0);
+    const items = d.items || [];
+    if (!items.length) {
+      box.innerHTML = '<div class="card"><p class="muted">No content reports yet. Run a content evaluation '
+        + 'and point <span class="mono">CONJECTURE_CONTENT_REPORTS_DIR</span> at its output.</p></div>';
+      document.getElementById('contentReport').innerHTML = '';
+      return;
+    }
+    let html = '';
+    items.forEach((it, i) => {
+      const ok = it.passed === it.cases;
+      const forb = (it.rates || {}).forbidden_selection;
+      html += '<div class="card ce-run" data-file="' + escapeHtml(it.file) + '" style="padding:.6rem .75rem;margin:0 0 .5rem">'
+        + '<div class="row" style="justify-content:space-between">'
+        + '<strong>' + escapeHtml(it.suite || 'report') + '</strong>'
+        + '<span class="badge ' + (ok ? 'pass' : 'fail') + '">' + (it.passed ?? '?') + '/' + (it.cases ?? '?') + '</span></div>'
+        + '<div class="muted mono" style="font-size:.72rem">' + escapeHtml((it.ran_at || '').replace('T', ' ').slice(0, 19)) + '</div>'
+        + '<div style="font-size:.75rem;margin-top:.25rem">'
+        + (it.stages || []).map(st => '<span class="ce-stage" style="background:' + CE_STAGE_COLOR[st] + '22;color:' + CE_STAGE_COLOR[st] + '">' + escapeHtml(st) + '</span>').join('')
+        + '</div><div class="muted" style="font-size:.72rem;margin-top:.2rem">'
+        + 'model calls ' + (it.model_calls ?? '—') + (forb ? ' · <span style="color:#b91c1c">forbidden ' + cePct(forb) + '</span>' : '')
+        + '</div></div>';
+    });
+    box.innerHTML = html;
+    box.querySelectorAll('.ce-run').forEach(el => { el.onclick = () => openContentReport(el.getAttribute('data-file')); });
+    const want = window._ceFile && items.some(x => x.file === window._ceFile) ? window._ceFile : items[0].file;
+    openContentReport(want);
+  } catch (e) {
+    box.innerHTML = '<div class="card"><p class="muted">Could not load reports: ' + escapeHtml(String(e)) + '</p></div>';
+  }
+}
+async function openContentReport(file) {
+  window._ceFile = file;
+  document.querySelectorAll('#contentRuns .ce-run').forEach(el => el.classList.toggle('active', el.getAttribute('data-file') === file));
+  const out = document.getElementById('contentReport');
+  const r = await fetch('/api/content-reports/' + encodeURIComponent(file));
+  if (!r.ok) { out.innerHTML = '<div class="card"><p class="muted">Report not found.</p></div>'; return; }
+  const d = await r.json();
+  const rates = d.rates || {};
+  const card = (n, l, bad) => '<div class="ce-rate' + (bad ? ' bad' : '') + '"><div class="n">' + n + '</div><div class="l">' + l + '</div></div>';
+  let html = '<div class="card"><div class="ce-rates">'
+    + card((d.passed ?? '?') + '/' + (d.cases ?? '?'), 'cases passed', d.passed !== d.cases)
+    + card(cePct(rates.top1), 'Top-1 (expected source)')
+    + card(cePct(rates.acceptable_hit), 'acceptable hit')
+    + card(cePct(rates.forbidden_selection), 'forbidden selection', (rates.forbidden_selection || 0) > 0)
+    + card(cePct(rates.abstention_correct), 'abstained when told');
+  Object.entries(d.judged_means || {}).forEach(([m, v]) => { html += card(v === null ? '—' : v.toFixed(2), escapeHtml(m.replace('_', ' ')) + ' (mean)', v !== null && v < 0.7); });
+  html += card(d.model_calls ?? '—', 'model calls · ' + (d.seconds ?? '—') + 's') + '</div>';
+  const bs = d.by_stage || {};
+  html += '<div style="margin-top:.75rem;font-size:.82rem">';
+  Object.entries(bs).forEach(([st, v]) => {
+    const tot = (v.held || 0) + (v.failed || []).length;
+    html += '<div style="margin:.2rem 0"><span class="ce-stage" style="background:' + CE_STAGE_COLOR[st] + '22;color:' + CE_STAGE_COLOR[st] + '">' + escapeHtml(st) + '</span>'
+      + ' held ' + (v.held || 0) + '/' + tot
+      + ((v.failed || []).length ? ' · <span class="muted">failed ' + v.failed.map(escapeHtml).join(', ') + '</span>' : '') + '</div>';
+  });
+  html += '</div>';
+  const pins = d.pins || {};
+  html += '<p class="muted mono" style="font-size:.72rem;margin:.6rem 0 0">'
+    + Object.entries(pins).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => escapeHtml(k) + '=' + escapeHtml(String(v))).join(' · ')
+    + (d.budget && d.budget.stopped ? ' · <span style="color:#b91c1c">STOPPED: ' + escapeHtml(d.budget.stopped) + '</span>' : '')
+    + '</p></div>';
+  (d.results || []).forEach(c => {
+    const failed = new Set();
+    (c.failures || []).forEach(f => {
+      if (/retrieved_/.test(f)) failed.add('retrieve');
+      else if (/selected_|abstained/.test(f)) failed.add('select');
+      else if (/judged_at_least/.test(f)) failed.add('answer');
+    });
+    html += '<details class="scenario-result ' + (c.passed ? 'ok' : 'bad') + '"><summary>'
+      + '<span class="badge ' + (c.passed ? 'pass' : 'fail') + '">' + (c.passed ? 'PASS' : 'FAIL') + '</span> '
+      + '<strong>' + escapeHtml(c.case) + '</strong> '
+      + (d.stages || []).map(st => '<span class="ce-stage" style="background:' + (failed.has(st) ? '#fef2f2' : '#ecfdf5') + ';color:' + (failed.has(st) ? '#b91c1c' : '#047857') + '">' + (failed.has(st) ? '✗ ' : '✓ ') + escapeHtml(st) + '</span>').join('')
+      + ' <span class="muted mono" style="font-size:.75rem">→ ' + escapeHtml(c.selected || 'abstained') + (c.via ? ' · via ' + escapeHtml(c.via) : '') + '</span>'
+      + '</summary><div style="padding:.5rem .25rem">';
+    if ((c.failures || []).length) {
+      html += '<ul style="margin:.25rem 0 .6rem;font-size:.8rem;color:#b91c1c">' + c.failures.map(f => '<li>' + escapeHtml(f.replace(/^turn\[0\] /, '')) + '</li>').join('') + '</ul>';
+    }
+    const judged = c.judged || {};
+    Object.entries(judged).forEach(([m, j]) => {
+      const s = Number(j.score || 0);
+      html += '<div style="margin:.4rem 0"><div class="row" style="justify-content:space-between;font-size:.8rem"><strong>' + escapeHtml(m.replace('_', ' ')) + '</strong><span class="mono">' + s.toFixed(2) + '</span></div>'
+        + '<div class="ce-bar"><span style="width:' + Math.round(s * 100) + '%;background:' + ceScoreColor(s) + '"></span></div>'
+        + (j.reason ? '<div class="muted" style="font-size:.76rem;margin-top:.2rem">' + escapeHtml(j.reason) + '</div>' : '') + '</div>';
+    });
+    if ((c.retrieved || []).length) {
+      html += '<div style="font-size:.78rem;margin:.4rem 0"><span class="muted">candidates:</span> <span class="mono">' + c.retrieved.map(escapeHtml).join(' · ') + '</span></div>';
+    }
+    if (c.answer) {
+      html += '<div style="font-size:.8rem;margin-top:.4rem;white-space:pre-wrap;border-left:3px solid #e4e4e7;padding-left:.6rem">' + escapeHtml(c.answer) + '</div>';
+    }
+    html += '</div></details>';
+  });
+  out.innerHTML = html;
+}
+
 async function loadBacklog() {
   const list = document.getElementById('backlogList');
   const meta = document.getElementById('backlogMeta');
@@ -3526,6 +3670,7 @@ document.querySelectorAll('#appNav button[data-view]').forEach(btn => {
     else if (v === 'candidates') location.hash = '#/candidates';
     else if (v === 'run') location.hash = '#/run';
     else if (v === 'backlog') location.hash = '#/verdict';
+    else if (v === 'content') location.hash = '#/content';
     else if (v === 'admin' || v === 'cleanup') location.hash = '#/admin';
     else if (v === 'demo') location.hash = '#/demo';
     else if (v === 'help') location.hash = '#/help';
@@ -3946,7 +4091,7 @@ function parseHash() {
     'home', 'architecture-audit', 'audit',
     'laws', 'seek', 'candidates', 'run', 'runner',
     'techniques', 'how-we-run', 'proof',
-    'backlog', 'verdict', 'admin', 'cleanup', 'demo', 'help',
+    'backlog', 'verdict', 'content', 'admin', 'cleanup', 'demo', 'help',
     'program-laundry', 'program-antipattern', 'program-voice',
     'program-purity', 'program-memory', 'program-surface', 'program-authority',
     'map', 'approach',
@@ -4978,6 +5123,7 @@ function routeFromHash() {
   }
   if (view === 'run') updateRunSelectedHint();
   if (view === 'backlog') loadBacklog();
+  if (view === 'content') loadContentReports();
   if (view === 'admin') loadAdminStatus();
   if (view === 'demo') loadStory();
   if (view === 'laws') {
@@ -4997,6 +5143,7 @@ document.getElementById('btnAdminRefresh').onclick = () => loadAdminStatus();
 const btnLog = document.getElementById('btnRunnerLogRefresh');
 if (btnLog) btnLog.onclick = () => loadRunnerLog();
 document.getElementById('btnBacklogRefresh').onclick = () => loadBacklog();
+document.getElementById('btnContentRefresh').onclick = () => loadContentReports();
 document.getElementById('btnGoRunFromList').onclick = () => {
   location.hash = '#/run';
 };
@@ -5444,6 +5591,20 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     _json_response(self, 200, console_admin_status())
                 except Exception as exc:  # noqa: BLE001
                     _json_response(self, 500, {"ok": False, "error": str(exc)})
+                return
+            if path == "/api/content-reports":
+                from conjecture_behaviour_runner.content_reports import list_reports
+
+                _json_response(self, 200, list_reports())
+                return
+            if path.startswith("/api/content-reports/"):
+                from conjecture_behaviour_runner.content_reports import get_report
+
+                rep = get_report(unquote(path.rsplit("/", 1)[-1]))
+                if rep is None:
+                    _json_response(self, 404, {"error": "report not found"})
+                else:
+                    _json_response(self, 200, rep)
                 return
             if path == "/api/backlog":
                 from conjecture_behaviour_runner.review_backlog import list_backlog
