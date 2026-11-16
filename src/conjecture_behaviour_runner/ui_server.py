@@ -1871,7 +1871,7 @@ function showAppView(view) {
 /* ---- Security scan (B-884 S0) ---- */
 const SEC_SEV = {high:'#b91c1c', medium:'#b45309', low:'#52525b', info:'#71717a'};
 const SEC_CAT = {sid:'Sensitive information', ea:'Excessive agency', injection:'Injection', secret:'Secret', dependency:'Dependency', generic:'Other'};
-window._secFilter = {sev:'', cat:'', tool:'', q:''};
+window._secFilter = {sev:'', cat:'', tool:'', q:'', triaged:false};
 async function loadSecurityScans(select) {
   const list = document.getElementById('secList');
   const st = document.getElementById('secStatus');
@@ -1886,7 +1886,7 @@ async function loadSecurityScans(select) {
       const on = sc.name === pick;
       return '<button type="button" class="secondary" data-sec="' + escapeHtml(sc.name) + '" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #f4f4f5;border-radius:0;padding:.5rem .6rem;background:' + (on ? '#eff6ff' : 'transparent') + '">'
         + '<div style="font-weight:600;font-size:.82rem">' + escapeHtml((sc.created_at || sc.name).replace('T', ' ').replace('Z', ' UTC')) + '</div>'
-        + '<div class="muted" style="font-size:.78rem">' + (sc.total || 0) + ' candidates · <span style="color:' + SEC_SEV.high + '">high ' + (s.high || 0) + '</span> · medium ' + (s.medium || 0) + '</div></button>';
+        + '<div class="muted" style="font-size:.78rem">' + (s.open != null ? s.open + ' open of ' : '') + (sc.total || 0) + ' · <span style="color:' + SEC_SEV.high + '">high ' + (s.high || 0) + '</span> · medium ' + (s.medium || 0) + '</div></button>';
     }).join('');
     list.querySelectorAll('button[data-sec]').forEach(b => b.onclick = () => loadSecurityScans(b.getAttribute('data-sec')));
     window._secSelected = pick;
@@ -1911,23 +1911,28 @@ function renderSecurityScan(rep) {
     '<tr><td><a href="#" data-sectool="' + escapeHtml(name) + '" style="' + (f.tool === name ? 'font-weight:700' : '') + '">' + escapeHtml(name) + '</a></td><td>' + escapeHtml(t.status) + '</td><td style="text-align:right">' + (t.count || 0) + '</td><td class="muted">'
     + escapeHtml(t.reason || (t.baseline_medium_plus != null ? 'medium and above ' + t.medium_plus + ' · baseline ' + t.baseline_medium_plus : '')) + '</td></tr>').join('');
   const q = (f.q || '').toLowerCase();
-  const rows = rep.findings.filter(x => (!f.sev || x.severity === f.sev) && (!f.cat || x.category === f.cat) && (!f.tool || x.tool === f.tool)
+  const nTri = rep.findings.filter(x => x.triage).length;
+  const rows = rep.findings.filter(x => (f.triaged || !x.triage) && (!f.sev || x.severity === f.sev) && (!f.cat || x.category === f.cat) && (!f.tool || x.tool === f.tool)
     && (!q || (x.rule + ' ' + x.file + ' ' + x.message).toLowerCase().includes(q)));
   const body = rows.slice(0, 500).map(x =>
     '<tr style="vertical-align:top;border-top:1px solid #f4f4f5"><td style="color:' + SEC_SEV[x.severity] + ';font-weight:600">' + x.severity + '</td><td>' + escapeHtml(SEC_CAT[x.category] || x.category) + '</td>'
     + '<td><span class="muted">' + escapeHtml(x.tool) + '</span> ' + escapeHtml(x.rule) + '</td>'
     + '<td class="mono" style="font-size:.75rem;word-break:break-all">' + escapeHtml(x.file || '') + (x.line ? ':' + x.line : '') + '</td>'
-    + '<td>' + escapeHtml(x.message || '') + (x.fix ? '<div class="muted">fix: ' + escapeHtml(x.fix) + '</div>' : '') + '</td></tr>').join('');
+    + '<td>' + (x.triage ? '<span style="border:1px solid #d4d4d8;border-radius:999px;padding:0 .4rem;font-size:.72rem;margin-right:.3rem">' + escapeHtml(x.triage.verdict) + '</span>' : '')
+    + (x.triage_exceeded ? '<span style="color:#b45309;font-size:.72rem">' + escapeHtml(x.triage_exceeded) + '</span> ' : '')
+    + escapeHtml(x.message || '') + (x.fix ? '<div class="muted">fix: ' + escapeHtml(x.fix) + '</div>' : '')
+    + (x.triage ? '<div class="muted">' + escapeHtml(x.triage.reason || '') + '</div>' : '') + '</td></tr>').join('');
   el.innerHTML =
     '<div style="border:1px solid #e4e4e7;border-radius:10px;padding:.75rem 1rem;margin-bottom:.75rem">'
     + '<div style="font-weight:700">Scan · ' + escapeHtml((rep.created_at || '').replace('T', ' ').replace('Z', ' UTC')) + '</div>'
-    + '<div class="muted" style="font-size:.85rem">' + s.total + ' candidates in ' + rep.seconds + 's. ' + escapeHtml(rep.note || '') + '</div>'
+    + '<div class="muted" style="font-size:.85rem">' + s.total + ' candidates in ' + rep.seconds + 's' + (s.triaged != null ? ' · <strong>' + s.open + ' open</strong> · ' + s.triaged + ' triaged (counts below are open only)' : '') + '. ' + escapeHtml(rep.note || '') + '</div>'
     + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;margin:.6rem 0">' + sevCards + '</div>'
     + '<div style="margin-bottom:.5rem">' + cats + '</div>'
     + '<table style="width:100%;font-size:.82rem"><thead><tr class="muted"><th style="text-align:left">Scanner</th><th style="text-align:left">Status</th><th style="text-align:right">Candidates</th><th style="text-align:left">Note</th></tr></thead><tbody>' + tools + '</tbody></table></div>'
     + '<div style="border:1px solid #e4e4e7;border-radius:10px;padding:.75rem 1rem">'
     + '<div class="row" style="justify-content:space-between;align-items:center"><strong>Candidates · ' + rows.length + (rows.length !== s.total ? ' of ' + s.total : '') + '</strong>'
-    + '<input id="secQ" placeholder="Search rule, file or message" value="' + escapeHtml(f.q || '') + '" style="width:16rem"></div>'
+    + '<span><label style="font-size:.8rem;margin-right:.6rem"><input type="checkbox" id="secTri"' + (f.triaged ? ' checked' : '') + '> show triaged (' + nTri + ')</label>'
+    + '<input id="secQ" placeholder="Search rule, file or message" value="' + escapeHtml(f.q || '') + '" style="width:16rem"></span></div>'
     + '<div style="max-height:60vh;overflow:auto;margin-top:.5rem"><table style="width:100%;table-layout:fixed;font-size:.8rem">'
     + '<colgroup><col style="width:4.5rem"><col style="width:8rem"><col style="width:13rem"><col style="width:18rem"><col></colgroup>'
     + '<thead><tr class="muted"><th style="text-align:left">Severity</th><th style="text-align:left">Kind</th><th style="text-align:left">Rule</th><th style="text-align:left">Where</th><th style="text-align:left">What</th></tr></thead><tbody>' + body + '</tbody></table>'
@@ -1935,6 +1940,8 @@ function renderSecurityScan(rep) {
   el.querySelectorAll('[data-secsev]').forEach(b => b.onclick = () => { f.sev = f.sev === b.dataset.secsev ? '' : b.dataset.secsev; renderSecurityScan(rep); });
   el.querySelectorAll('[data-seccat]').forEach(b => b.onclick = () => { f.cat = f.cat === b.dataset.seccat ? '' : b.dataset.seccat; renderSecurityScan(rep); });
   el.querySelectorAll('[data-sectool]').forEach(a => a.onclick = (ev) => { ev.preventDefault(); f.tool = f.tool === a.dataset.sectool ? '' : a.dataset.sectool; renderSecurityScan(rep); });
+  const tri = document.getElementById('secTri');
+  if (tri) tri.onchange = () => { f.triaged = tri.checked; renderSecurityScan(rep); };
   const qi = document.getElementById('secQ');
   if (qi) qi.onchange = () => { f.q = qi.value; renderSecurityScan(rep); };
 }
