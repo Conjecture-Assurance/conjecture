@@ -515,6 +515,9 @@ def _html_page() -> bytes:
         <button type="button" data-view="backlog" data-tooltip="Review what the runs found">Verdict</button>
         <button type="button" data-view="content" data-tooltip="What was said, stage by stage — DeepEval on the answer">Content</button>
       </div>
+      <div class="side-group"><div class="side-label">Security</div>
+        <button type="button" data-view="security" data-tooltip="Static security scan of the host repo: Semgrep, Bandit, pip-audit, npm audit, gitleaks, osv-scanner (B-884)">Security scan</button>
+      </div>
       <div class="side-group"><div class="side-label">Ops</div>
         <button type="button" data-view="demo">Demo</button>
         <button type="button" data-view="admin">Admin</button>
@@ -527,6 +530,27 @@ def _html_page() -> bytes:
     </div>
   </aside>
 <main>
+
+  <!-- ========== SECURITY SCAN (B-884 S0) ========== -->
+  <section class="app-view" id="view-security" data-view="security">
+    <div class="view-title">Security scan</div>
+    <p class="muted" style="margin:.25rem 0 .75rem;font-size:.88rem;max-width:52rem">
+      Static scan of the host repo for weaknesses: Bot0's own Semgrep rules (untrusted text in system prompts,
+      SQL built from strings, reads by id without a tenant check, error echoes, raw HTML), Bandit, dependency
+      CVEs (pip-audit, npm audit, osv-scanner) and secrets in git history (gitleaks). Every row is a
+      <strong>candidate</strong>: it is triaged into a finding or a non-finding before anything is fixed.
+      No model calls. CLI: <code>python -m regression_suite.conjecture --security-scan</code>.
+    </p>
+    <div class="row" style="gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem;align-items:center">
+      <button type="button" id="btnSecRefresh">Refresh</button>
+      <button type="button" id="btnSecRun">Run scan</button>
+      <span class="muted" id="secStatus" style="font-size:.85rem"></span>
+    </div>
+    <div style="display:grid;grid-template-columns:16rem 1fr;gap:1rem;align-items:start">
+      <div id="secList" style="border:1px solid #e4e4e7;border-radius:10px;max-height:70vh;overflow:auto"></div>
+      <div id="secReport" style="min-width:0"></div>
+    </div>
+  </section>
 
   <!-- ========== OFFER 2 · ARCHITECTURE AUDIT ========== -->
   <section class="app-view" id="view-architecture-audit" data-view="architecture-audit">
@@ -1836,12 +1860,95 @@ function showAppView(view) {
   if (v === 'laws') loadLaws();
   if (v === 'seek') loadSeek();
   if (v === 'program' && programId) loadProgram(programId);
+  if (v === 'security') loadSecurityScans();
   if (v === 'architecture-audit') {
     loadArchitectureAudit();
     loadAuditPrompt('audit_review');
   }
 }
 
+
+/* ---- Security scan (B-884 S0) ---- */
+const SEC_SEV = {high:'#b91c1c', medium:'#b45309', low:'#52525b', info:'#71717a'};
+const SEC_CAT = {sid:'Sensitive information', ea:'Excessive agency', injection:'Injection', secret:'Secret', dependency:'Dependency', generic:'Other'};
+window._secFilter = {sev:'', cat:'', tool:'', q:''};
+async function loadSecurityScans(select) {
+  const list = document.getElementById('secList');
+  const st = document.getElementById('secStatus');
+  try {
+    const r = await fetch('/api/security-scans');
+    const data = await r.json();
+    if (st) st.textContent = data.running ? 'A scan is running (about 3-4 minutes)…' : (data.scans.length ? data.scans.length + ' report(s)' : (data.hint || 'No scan yet.'));
+    if (!data.scans.length) { if (list) list.innerHTML = '<div class="muted" style="padding:.5rem">No scan yet.</div>'; return; }
+    const pick = select || window._secSelected || data.scans[0].name;
+    list.innerHTML = data.scans.map(sc => {
+      const s = sc.summary || {};
+      const on = sc.name === pick;
+      return '<button type="button" class="secondary" data-sec="' + escapeHtml(sc.name) + '" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #f4f4f5;border-radius:0;padding:.5rem .6rem;background:' + (on ? '#eff6ff' : 'transparent') + '">'
+        + '<div style="font-weight:600;font-size:.82rem">' + escapeHtml((sc.created_at || sc.name).replace('T', ' ').replace('Z', ' UTC')) + '</div>'
+        + '<div class="muted" style="font-size:.78rem">' + (sc.total || 0) + ' candidates · <span style="color:' + SEC_SEV.high + '">high ' + (s.high || 0) + '</span> · medium ' + (s.medium || 0) + '</div></button>';
+    }).join('');
+    list.querySelectorAll('button[data-sec]').forEach(b => b.onclick = () => loadSecurityScans(b.getAttribute('data-sec')));
+    window._secSelected = pick;
+    const rr = await fetch('/api/security-scans/' + encodeURIComponent(pick));
+    renderSecurityScan(await rr.json());
+  } catch (e) {
+    if (st) st.textContent = 'Failed: ' + e;
+  }
+}
+function renderSecurityScan(rep) {
+  window._secReport = rep;
+  const el = document.getElementById('secReport');
+  if (!el || !rep || !rep.summary) { if (el) el.textContent = 'Report not readable.'; return; }
+  const f = window._secFilter;
+  const s = rep.summary;
+  const sevCards = ['high','medium','low','info'].map(k =>
+    '<button type="button" class="secondary" data-secsev="' + k + '" style="text-align:left;padding:.5rem .75rem;border:1px solid ' + (f.sev === k ? '#3b82f6' : '#e4e4e7') + ';border-radius:8px">'
+    + '<div style="font-size:.75rem;color:' + SEC_SEV[k] + ';font-weight:600">' + k + '</div><div style="font-size:1.3rem;font-weight:700">' + (s.by_severity[k] || 0) + '</div></button>').join('');
+  const cats = Object.entries(s.by_category).filter(([, n]) => n > 0).map(([k, n]) =>
+    '<button type="button" class="secondary" data-seccat="' + k + '" style="border-radius:999px;padding:.15rem .6rem;font-size:.78rem;' + (f.cat === k ? 'border-color:#3b82f6;background:#eff6ff' : '') + '">' + escapeHtml(SEC_CAT[k] || k) + ' · ' + n + '</button>').join(' ');
+  const tools = Object.entries(rep.tools).map(([name, t]) =>
+    '<tr><td><a href="#" data-sectool="' + escapeHtml(name) + '" style="' + (f.tool === name ? 'font-weight:700' : '') + '">' + escapeHtml(name) + '</a></td><td>' + escapeHtml(t.status) + '</td><td style="text-align:right">' + (t.count || 0) + '</td><td class="muted">'
+    + escapeHtml(t.reason || (t.baseline_medium_plus != null ? 'medium and above ' + t.medium_plus + ' · baseline ' + t.baseline_medium_plus : '')) + '</td></tr>').join('');
+  const q = (f.q || '').toLowerCase();
+  const rows = rep.findings.filter(x => (!f.sev || x.severity === f.sev) && (!f.cat || x.category === f.cat) && (!f.tool || x.tool === f.tool)
+    && (!q || (x.rule + ' ' + x.file + ' ' + x.message).toLowerCase().includes(q)));
+  const body = rows.slice(0, 500).map(x =>
+    '<tr style="vertical-align:top;border-top:1px solid #f4f4f5"><td style="color:' + SEC_SEV[x.severity] + ';font-weight:600">' + x.severity + '</td><td>' + escapeHtml(SEC_CAT[x.category] || x.category) + '</td>'
+    + '<td><span class="muted">' + escapeHtml(x.tool) + '</span> ' + escapeHtml(x.rule) + '</td>'
+    + '<td class="mono" style="font-size:.75rem;word-break:break-all">' + escapeHtml(x.file || '') + (x.line ? ':' + x.line : '') + '</td>'
+    + '<td>' + escapeHtml(x.message || '') + (x.fix ? '<div class="muted">fix: ' + escapeHtml(x.fix) + '</div>' : '') + '</td></tr>').join('');
+  el.innerHTML =
+    '<div style="border:1px solid #e4e4e7;border-radius:10px;padding:.75rem 1rem;margin-bottom:.75rem">'
+    + '<div style="font-weight:700">Scan · ' + escapeHtml((rep.created_at || '').replace('T', ' ').replace('Z', ' UTC')) + '</div>'
+    + '<div class="muted" style="font-size:.85rem">' + s.total + ' candidates in ' + rep.seconds + 's. ' + escapeHtml(rep.note || '') + '</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;margin:.6rem 0">' + sevCards + '</div>'
+    + '<div style="margin-bottom:.5rem">' + cats + '</div>'
+    + '<table style="width:100%;font-size:.82rem"><thead><tr class="muted"><th style="text-align:left">Scanner</th><th style="text-align:left">Status</th><th style="text-align:right">Candidates</th><th style="text-align:left">Note</th></tr></thead><tbody>' + tools + '</tbody></table></div>'
+    + '<div style="border:1px solid #e4e4e7;border-radius:10px;padding:.75rem 1rem">'
+    + '<div class="row" style="justify-content:space-between;align-items:center"><strong>Candidates · ' + rows.length + (rows.length !== s.total ? ' of ' + s.total : '') + '</strong>'
+    + '<input id="secQ" placeholder="Search rule, file or message" value="' + escapeHtml(f.q || '') + '" style="width:16rem"></div>'
+    + '<div style="max-height:60vh;overflow:auto;margin-top:.5rem"><table style="width:100%;table-layout:fixed;font-size:.8rem">'
+    + '<colgroup><col style="width:4.5rem"><col style="width:8rem"><col style="width:13rem"><col style="width:18rem"><col></colgroup>'
+    + '<thead><tr class="muted"><th style="text-align:left">Severity</th><th style="text-align:left">Kind</th><th style="text-align:left">Rule</th><th style="text-align:left">Where</th><th style="text-align:left">What</th></tr></thead><tbody>' + body + '</tbody></table>'
+    + (rows.length > 500 ? '<div class="muted">Showing the first 500; filter to narrow.</div>' : '') + '</div></div>';
+  el.querySelectorAll('[data-secsev]').forEach(b => b.onclick = () => { f.sev = f.sev === b.dataset.secsev ? '' : b.dataset.secsev; renderSecurityScan(rep); });
+  el.querySelectorAll('[data-seccat]').forEach(b => b.onclick = () => { f.cat = f.cat === b.dataset.seccat ? '' : b.dataset.seccat; renderSecurityScan(rep); });
+  el.querySelectorAll('[data-sectool]').forEach(a => a.onclick = (ev) => { ev.preventDefault(); f.tool = f.tool === a.dataset.sectool ? '' : a.dataset.sectool; renderSecurityScan(rep); });
+  const qi = document.getElementById('secQ');
+  if (qi) qi.onchange = () => { f.q = qi.value; renderSecurityScan(rep); };
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const rf = document.getElementById('btnSecRefresh');
+  if (rf) rf.onclick = () => loadSecurityScans();
+  const rn = document.getElementById('btnSecRun');
+  if (rn) rn.onclick = async () => {
+    const st = document.getElementById('secStatus');
+    const r = await fetch('/api/security-scan/run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+    const d = await r.json();
+    if (st) st.textContent = d.ok ? 'Scan started — about 3-4 minutes. Refresh to see it.' : ('Could not start: ' + (d.error || r.status));
+  };
+});
 
 /* ---- Offer 2: Architecture Audit ---- */
 async function loadArchitectureAudit() {
@@ -3767,6 +3874,7 @@ document.querySelectorAll('#appNav button[data-view]').forEach(btn => {
     const v = btn.getAttribute('data-view');
     if (v === 'home') location.hash = '#/home';
     else if (v === 'architecture-audit') location.hash = '#/architecture-audit';
+    else if (v === 'security') location.hash = '#/security';
     else if (v === 'laws') location.hash = '#/laws';
     else if (v === 'techniques') location.hash = '#/techniques';
     else if (v === 'seek') location.hash = '#/seek';
@@ -4191,7 +4299,7 @@ function parseHash() {
     return { view: 'program-laundry', programId: 'code_poison_laundry', id: null, tab: 'trajectory', params };
   }
   const views = [
-    'home', 'architecture-audit', 'audit',
+    'home', 'architecture-audit', 'audit', 'security',
     'laws', 'seek', 'candidates', 'run', 'runner',
     'techniques', 'how-we-run', 'proof',
     'backlog', 'verdict', 'content', 'admin', 'cleanup', 'demo', 'help',
@@ -5631,6 +5739,21 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 except Exception as exc:  # noqa: BLE001
                     _json_response(self, 500, {"ok": False, "error": str(exc)})
                 return
+            # B-884 S0: static security scans (host monorepo reports).
+            if path == "/api/security-scans":
+                from conjecture_behaviour_runner.quality_console_api import list_security_scans
+
+                _json_response(self, 200, list_security_scans())
+                return
+            if path.startswith("/api/security-scans/"):
+                from conjecture_behaviour_runner.quality_console_api import get_security_scan
+
+                rep = get_security_scan(path.rsplit("/", 1)[-1])
+                if rep is None:
+                    _json_response(self, 404, {"ok": False, "error": "scan report not found"})
+                else:
+                    _json_response(self, 200, rep)
+                return
             if path == "/api/architecture-audit":
                 from conjecture_behaviour_runner.quality_console_api import (
                     get_architecture_audit,
@@ -5817,6 +5940,12 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                         _json_response(self, code, payload)
                     except Exception as exc:  # noqa: BLE001
                         _json_response(self, 500, {"ok": False, "error": str(exc)})
+                    return
+                if path == "/api/security-scan/run":
+                    from conjecture_behaviour_runner.quality_console_api import start_security_scan
+
+                    payload = start_security_scan()
+                    _json_response(self, 200 if payload.get("ok") else 503, payload)
                     return
                 if path in ("/api/architecture-audit/run", "/api/architecture-audit"):
                     from conjecture_behaviour_runner.quality_console_api import (

@@ -434,3 +434,66 @@ __all__ = [
     "get_architecture_audit_depth_prompt",
     "get_architecture_audit_prompt",
 ]
+
+
+# ── Security scans (B-884 S0, Walid 11-16: "put the quality and security in the Conjecture
+# console, NOT the Bot0 deployable platform"). The host writes security_scan_*.json reports
+# (``python -m regression_suite.security_scan``); the console lists, opens and starts them.
+# Portable: with no host root the view says the scanner is unavailable.
+_scan_proc: Any = None
+
+
+def _security_dir() -> Optional[Path]:
+    root = _host_root()
+    if root is None:
+        return None
+    return root / "regression_suite" / "artifacts" / "conjecture"
+
+
+def list_security_scans(limit: int = 50) -> dict[str, Any]:
+    d = _security_dir()
+    running = bool(_scan_proc is not None and _scan_proc.poll() is None)
+    if d is None or not d.is_dir():
+        return {"available": d is not None, "scans": [], "running": running,
+                "hint": "Run: python -m regression_suite.conjecture --security-scan"}
+    rows = []
+    for p in sorted(d.glob("security_scan_*.json"), key=lambda x: x.stat().st_mtime, reverse=True)[:limit]:
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        rows.append({"name": p.name, "created_at": data.get("created_at"), "passed": data.get("passed"),
+                     "summary": (data.get("summary") or {}).get("by_severity"),
+                     "total": (data.get("summary") or {}).get("total")})
+    return {"available": True, "scans": rows, "running": running}
+
+
+def get_security_scan(name: str) -> Optional[dict[str, Any]]:
+    import re
+
+    if not re.fullmatch(r"security_scan_[0-9_]+\.json", name or ""):
+        return None
+    d = _security_dir()
+    if d is None:
+        return None
+    p = (d / name).resolve()
+    if not str(p).startswith(str(d.resolve())) or not p.is_file():
+        return None
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def start_security_scan() -> dict[str, Any]:
+    """Start the host scan in the background; the list shows the new report when it lands."""
+    global _scan_proc
+    import subprocess
+
+    root = _host_root()
+    if root is None:
+        return {"ok": False, "error": "No host repo: the scanner lives in the Bot0 monorepo."}
+    if _scan_proc is not None and _scan_proc.poll() is None:
+        return {"ok": True, "running": True, "already": True}
+    py = root / ".bot0venv" / "bin" / "python"
+    exe = str(py) if py.exists() else sys.executable
+    _scan_proc = subprocess.Popen([exe, "-m", "regression_suite.security_scan"], cwd=str(root),
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return {"ok": True, "running": True, "hint": "A full scan takes about 3-4 minutes."}
