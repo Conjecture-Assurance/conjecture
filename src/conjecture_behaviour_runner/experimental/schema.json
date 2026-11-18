@@ -400,6 +400,19 @@
           ],
           "default": null,
           "title": "Poll Interval Ms"
+        },
+        "fail_on": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A condition that ends the wait as a FAILURE the moment it holds (e.g. the product showing its error). Without it a step that failed visibly sits out its whole timeout (B-950, 11-18: seven minutes on a comparison that had failed, with its reason on screen, after ten seconds).",
+          "title": "Fail On"
         }
       },
       "required": [

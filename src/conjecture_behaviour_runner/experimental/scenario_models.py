@@ -95,6 +95,14 @@ class WaitPolicy(BaseModel):
     )
     timeout_ms: int = Field(gt=0)
     poll_interval_ms: Optional[int] = Field(default=None, gt=0)
+    fail_on: Optional[str] = Field(
+        default=None,
+        description=(
+            "A condition that ends the wait as a FAILURE the moment it holds (e.g. the product showing its "
+            "error). Without it a step that failed visibly sits out its whole timeout (B-950, 11-18: seven "
+            "minutes on a comparison that had failed, with its reason on screen, after ten seconds)."
+        ),
+    )
 
     @model_validator(mode="after")
     def _async_or_stream_should_poll(self) -> "WaitPolicy":
