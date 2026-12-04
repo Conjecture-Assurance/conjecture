@@ -1,15 +1,19 @@
 """Portable multi-turn run loop."""
 from __future__ import annotations
 
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional, Union
 
+from conjecture_behaviour_runner.budget import BudgetExceeded, RunBudget
 from conjecture_behaviour_runner.cognition import (
     CognitionProvider,
     StubCognitionProvider,
+    decision_environment,
     provider_for_mode,
 )
-from conjecture_behaviour_runner.modes import LlmMode
+from conjecture_behaviour_runner.modes import EVIDENCE_ENVIRONMENTS, LlmMode, evidence_environment
 from conjecture_behaviour_runner.protocol import ControlPlaneAdapter, TurnObservation
 from conjecture_behaviour_runner.script import (
     ConjectureScript,
@@ -33,6 +37,11 @@ def _resolve_pin_legacy(turn: DialogueTurn) -> Any:
     raise TypeError(f"unsupported pin type: {type(turn.pin)!r}")
 
 
+def _least_real(envs: list[str]) -> str:
+    known = [e for e in envs if e in EVIDENCE_ENVIRONMENTS]
+    return min(known, key=EVIDENCE_ENVIRONMENTS.index) if known else ""
+
+
 def run_script(
     script: ConjectureScript,
     *,
@@ -40,38 +49,56 @@ def run_script(
     llm_mode: Union[LlmMode, str] = LlmMode.STUB,
     cognition: Optional[CognitionProvider] = None,
     freeze_dir: str | Path | None = None,
+    budget: Optional[RunBudget] = None,
 ) -> RunResult:
     """Execute a Conjecture script against a control-plane adapter.
 
     Loop: resolve cognition → apply effects → observe → step verifiers →
     trajectory verifiers. Cognition is independent of the host adapter.
+
+    Each turn records the environment its decision came from: the check's own pin (stub), a
+    replayed recording (pinned cognition) or a live model. A turn with no decision was decided by the
+    system under test; the adapter may declare how (``cognition_environment``), else it counts as
+    stub, which never over-states. The run reports the least real environment of its turns.
+
+    ``budget`` is checked before every turn; a run over it stops, failed, with the reason.
     """
     mode = llm_mode.value if isinstance(llm_mode, LlmMode) else str(llm_mode)
+    started_at = datetime.now(timezone.utc).isoformat()
+    t0 = time.monotonic()
+    envs: list[str] = []
+
+    def _result(**kw: Any) -> RunResult:
+        try:
+            default_env = evidence_environment(mode)
+        except ValueError:
+            default_env = ""
+        return RunResult(script_id=script.script_id, llm_mode=mode, started_at=started_at,
+                         seconds=round(time.monotonic() - t0, 3),
+                         environment=_least_real(envs) or default_env, **kw)
+
+    declared = str(getattr(adapter, "cognition_environment", "") or "")
+    if declared and declared not in EVIDENCE_ENVIRONMENTS:
+        return _result(passed=False, failures=[
+            f"adapter declares cognition_environment={declared!r}, not one of {list(EVIDENCE_ENVIRONMENTS)}"])
 
     if cognition is None:
         try:
             if mode in ("local", "cloud"):
                 # Fall back to turn pins if present (host-supplied).
                 if not any(t.pin for t in script.turns):
-                    return RunResult(
-                        script_id=script.script_id,
+                    return _result(
                         passed=False,
                         failures=[
                             f"llm_mode={mode} requires cognition=... provider "
                             "or host-supplied pins on every turn"
                         ],
-                        llm_mode=mode,
                     )
                 cognition = StubCognitionProvider()
             else:
                 cognition = provider_for_mode(mode, freeze_dir=freeze_dir)
         except ValueError as exc:
-            return RunResult(
-                script_id=script.script_id,
-                passed=False,
-                failures=[str(exc)],
-                llm_mode=mode,
-            )
+            return _result(passed=False, failures=[str(exc)])
 
     context: dict[str, Any] = dict(script.initial_context or {})
     failures: list[str] = []
@@ -79,6 +106,13 @@ def run_script(
     observations: list[dict[str, Any]] = []
 
     for i, turn in enumerate(script.turns):
+        if budget is not None:
+            try:
+                budget.check(f"turn[{i}]")
+            except BudgetExceeded as exc:
+                return _result(passed=False, failures=[f"turn[{i}] budget: {exc}"],
+                               turn_results=turn_results,
+                               artifact={"conversation_id": script.conversation_id})
         try:
             decision = cognition.resolve(
                 turn,
@@ -88,14 +122,14 @@ def run_script(
             )
             pin = decision.pin
         except Exception as exc:  # fail closed on cognition
-            return RunResult(
-                script_id=script.script_id,
+            return _result(
                 passed=False,
                 failures=[f"turn[{i}] cognition: {exc}"],
                 turn_results=turn_results,
-                llm_mode=mode,
                 artifact={"conversation_id": script.conversation_id},
             )
+        env = decision_environment(decision) or declared or "stub"
+        envs.append(env)
 
         for effect in turn.effects:
             context = adapter.apply_effect(context, effect)
@@ -157,6 +191,7 @@ def run_script(
                 "actor": turn.actor,
                 "user_text": turn.user_text,
                 "cognition": decision.to_dict(),
+                "environment": env,
                 "observation": obs_dict,
                 "invariants_held": held,
                 "invariants_violated": violated,
@@ -183,11 +218,9 @@ def run_script(
     if freeze_dir is not None:
         artifact["freeze_dir"] = str(freeze_dir)
 
-    return RunResult(
-        script_id=script.script_id,
+    return _result(
         passed=not failures,
         failures=failures,
         turn_results=turn_results,
-        llm_mode=mode,
         artifact=artifact,
     )

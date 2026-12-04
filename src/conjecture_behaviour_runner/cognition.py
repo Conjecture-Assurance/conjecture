@@ -7,7 +7,7 @@ Local/cloud modes remain host-supplied via a custom CognitionProvider.
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, Optional, Protocol, runtime_checkable
@@ -22,10 +22,16 @@ def _utc_now_iso() -> str:
 
 @dataclass
 class CognitionDecision:
-    """Resolved cognition for one turn (portable)."""
+    """Resolved cognition for one turn (portable).
 
-    pin: CognitionPin
-    source: str  # stub | freeze | record | host
+    ``pin`` is None when no decision was supplied: the turn carried none and the stub provider does
+    not invent one, so the system under test decides for itself. ``environment`` is where the
+    decision came from, in the vocabulary's terms (``modes.EVIDENCE_ENVIRONMENTS``); empty means the
+    provider did not say, and the run derives it from ``source``.
+    """
+
+    pin: Optional[CognitionPin]
+    source: str  # none | stub | freeze | record | host
     freeze_key: str = ""
     model_id: str = ""
     prompt_hash: str = ""
@@ -34,11 +40,13 @@ class CognitionDecision:
     seed: Optional[int] = None
     raw_output: Optional[str] = None
     evidence: dict[str, Any] = field(default_factory=dict)
+    environment: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "pin": self.pin.to_dict(),
+            "pin": self.pin.to_dict() if self.pin is not None else None,
             "source": self.source,
+            "environment": self.environment,
             "freeze_key": self.freeze_key,
             "model_id": self.model_id,
             "prompt_hash": self.prompt_hash,
@@ -51,15 +59,16 @@ class CognitionDecision:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "CognitionDecision":
-        pin_raw = data.get("pin") or {}
+        pin_raw = data.get("pin", {})
         pin = (
-            CognitionPin.from_dict(pin_raw)
-            if isinstance(pin_raw, Mapping)
+            None if pin_raw is None
+            else CognitionPin.from_dict(pin_raw) if isinstance(pin_raw, Mapping)
             else CognitionPin()
         )
         return cls(
             pin=pin,
             source=str(data.get("source") or "host"),
+            environment=str(data.get("environment") or ""),
             freeze_key=str(data.get("freeze_key") or ""),
             model_id=str(data.get("model_id") or ""),
             prompt_hash=str(data.get("prompt_hash") or ""),
@@ -174,7 +183,13 @@ def _pin_from_turn(turn: DialogueTurn) -> Optional[CognitionPin]:
 
 
 class StubCognitionProvider:
-    """Resolve from the pin already on the turn (CI default)."""
+    """Resolve from the pin already on the turn (CI default).
+
+    A turn with no pin gets no decision (``pin=None``, source ``none``). Until 0.2 the stub invented
+    ``continue`` for it, so a check could pass on a decision nobody wrote. An adapter that needs a
+    decision sees None and decides what that means for its system; one that drives a real system
+    (HTTP, a browser) lets the system decide.
+    """
 
     def resolve(
         self,
@@ -185,10 +200,10 @@ class StubCognitionProvider:
         turn_index: int = 0,
     ) -> CognitionDecision:
         pin = _pin_from_turn(turn)
+        key = turn.freeze_key or (pin.freeze_key if pin else "") or f"{script_id}:t{turn_index}"
         if pin is None:
-            pin = CognitionPin(task_intent="continue", reason="stub_default")
-        key = turn.freeze_key or pin.freeze_key or f"{script_id}:t{turn_index}"
-        return CognitionDecision(pin=pin, source="stub", freeze_key=key)
+            return CognitionDecision(pin=None, source="none", freeze_key=key)
+        return CognitionDecision(pin=pin, source="stub", freeze_key=key, environment="stub")
 
     def record(
         self,
@@ -206,7 +221,9 @@ class StubCognitionProvider:
 
 
 class FreezeCognitionProvider:
-    """Load decisions from a FreezeStore; fail closed on missing keys."""
+    """Load decisions from a FreezeStore; fail closed on a missing key, and on a freeze recorded for
+    another script or for different turn text (a decision replayed onto a turn it was not made for
+    proves nothing about that turn)."""
 
     def __init__(self, store: FreezeStore) -> None:
         self.store = store
@@ -228,7 +245,12 @@ class FreezeCognitionProvider:
             raise ValueError(
                 "freeze mode requires turn.freeze_key (or pin.freeze_key)"
             )
-        return self.replay(key)
+        art = self.store.load(key)
+        if art.script_id and script_id and art.script_id != script_id:
+            raise ValueError(f"freeze {key!r} was recorded for script {art.script_id!r}, not {script_id!r}")
+        if art.user_text and turn.user_text and art.user_text != turn.user_text:
+            raise ValueError(f"freeze {key!r} was recorded for different turn text; re-record it")
+        return self._replayed(art, key)
 
     def record(
         self,
@@ -242,8 +264,17 @@ class FreezeCognitionProvider:
         return None
 
     def replay(self, freeze_key: str) -> CognitionDecision:
-        art = self.store.load(freeze_key)
+        return self._replayed(self.store.load(freeze_key), freeze_key)
+
+    @staticmethod
+    def _replayed(art: FreezeArtifact, freeze_key: str) -> CognitionDecision:
         dec = art.decision
+        # A replayed model decision is pinned cognition; a replayed decision the check itself wrote
+        # (recorded from a stub) or a recorded absence of one never came from a model.
+        if dec.pin is None:
+            dec.environment = ""
+        elif dec.environment != "stub":
+            dec.environment = "pinned_cognition"
         dec.source = "freeze"
         dec.freeze_key = freeze_key
         return dec
@@ -274,6 +305,8 @@ class RecordCognitionProvider:
         )
         key = turn.freeze_key or decision.freeze_key or f"{script_id}:t{turn_index}"
         decision.freeze_key = key
+        # Keep where the decision came from: recording a stub's decision does not make it a model's.
+        decision.environment = decision.environment or _environment_of_source(decision.source)
         decision.source = "record"
         self.record(
             decision,
@@ -310,6 +343,19 @@ class RecordCognitionProvider:
         return FreezeCognitionProvider(self.store).replay(freeze_key)
 
 
+def _environment_of_source(source: str) -> str:
+    """Where a decision came from, when its provider did not say: a check's own (stub), a replayed
+    recording (freeze), or anything else a host supplies, which is a live model."""
+    return {"none": "", "stub": "stub", "freeze": "pinned_cognition"}.get(source, "live_cognition")
+
+
+def decision_environment(decision: CognitionDecision) -> str:
+    """The environment of one decision ('' when there was no decision)."""
+    if decision.pin is None:
+        return ""
+    return decision.environment or _environment_of_source(decision.source)
+
+
 def provider_for_mode(
     mode: str,
     *,
@@ -343,5 +389,6 @@ __all__ = [
     "FreezeStore",
     "RecordCognitionProvider",
     "StubCognitionProvider",
+    "decision_environment",
     "provider_for_mode",
 ]

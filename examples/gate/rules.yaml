@@ -1,0 +1,6 @@
+rules:
+  - id: continue_keeps_its_owner
+    principle: Continuing the open work keeps its owner and its pinned record.
+    enforcement: required
+    enforced_by: [scripts/sole_continue.json]
+    guards: [owner_steal]

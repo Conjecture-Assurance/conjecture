@@ -17,7 +17,7 @@ from conjecture_behaviour_runner import (
     run_script,
 )
 from conjecture_behaviour_runner._version import get_version
-from conjecture_behaviour_runner.discover import discover_scripts
+from conjecture_behaviour_runner.discover import discover_scripts_with_skips
 from conjecture_behaviour_runner.report import (
     results_to_json_report,
     write_json_report,
@@ -68,12 +68,18 @@ def _cmd_path_faithful(args: argparse.Namespace) -> int:
 
 def _cmd_run(args: argparse.Namespace) -> int:
     roots = args.paths or ["."]
-    pairs = discover_scripts(
+    pairs, skipped = discover_scripts_with_skips(
         roots,
         tags=args.tag or (),
         script_id_prefix=args.script_id or "",
     )
-    if not pairs:
+    errors = [s for s in skipped if s["kind"] == "error"]
+    for s in errors:
+        print(f"[ERROR] {s['path']}: {s['reason']}", file=sys.stderr)
+    others = len(skipped) - len(errors)
+    if others:
+        print(f"({others} other file(s) under those paths are not scripts and were not run)", file=sys.stderr)
+    if not pairs and not errors:
         print("No scripts discovered.", file=sys.stderr)
         return 2
 
@@ -99,34 +105,43 @@ def _cmd_run(args: argparse.Namespace) -> int:
         print(f"Unknown adapter {adapter_name!r}", file=sys.stderr)
         return 2
 
+    from conjecture_behaviour_runner.budget import RunBudget
+
     freeze_dir = args.freeze_dir
     mode = args.mode or "stub"
+    root = Path(args.root) if args.root else Path.cwd()
     results = []
     for path, script in pairs:
+        # The providers this command builds (stub, freeze, record from pins) never call a model, so
+        # the call count is known to be zero; the time cap is the run's own.
+        budget = RunBudget(model_calls=lambda: 0, max_model_calls=0, max_seconds=args.max_seconds)
         result = run_script(
             script,
             adapter=adapter,
             llm_mode=mode,
             freeze_dir=freeze_dir,
+            budget=budget,
         )
+        result.script_path = str(path)
         results.append(result)
         status = "PASS" if result.passed else "FAIL"
-        print(f"[{status}] {script.script_id}  ({path.name})")
+        print(f"[{status}] {script.script_id}  ({path.name})  environment={result.environment or 'unknown'}")
         if not result.passed:
             for f in result.failures:
                 print(f"        {f}")
 
-    report = results_to_json_report(results)
+    report = results_to_json_report(results, skipped=skipped)
     if args.json_report:
         write_json_report(args.json_report, report)
         print(f"Wrote JSON report: {args.json_report}")
     if args.junit:
-        write_junit_report(args.junit, results)
+        write_junit_report(args.junit, results, root=root, skipped=skipped)
         print(f"Wrote JUnit report: {args.junit}")
 
     failed = sum(1 for r in results if not r.passed)
-    print(f"\n{report['total']} scripts, {report['passed']} passed, {failed} failed")
-    return 1 if failed else 0
+    tail = f", {len(errors)} did not load" if errors else ""
+    print(f"\n{report['total']} scripts, {report['passed']} passed, {failed} failed{tail}")
+    return 1 if failed or errors else 0
 
 
 def _cmd_registry(args: argparse.Namespace) -> int:
@@ -362,7 +377,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_run.add_argument("--tag", action="append", default=[], help="Require script tag")
     p_run.add_argument("--script-id", default="", help="script_id prefix filter")
     p_run.add_argument("--json-report", default=None, help="Write JSON report path")
-    p_run.add_argument("--junit", default=None, help="Write JUnit XML path")
+    p_run.add_argument("--junit", default=None, help="Write JUnit XML path (each script's file= is relative to --root)")
+    p_run.add_argument("--root", default=None,
+                       help="the project root a release gate names scripts from (default: the current directory)")
+    p_run.add_argument("--max-seconds", type=float, default=300.0,
+                       help="time budget per script, checked before every turn (default 300)")
     p_run.add_argument(
         "--bug",
         default=None,

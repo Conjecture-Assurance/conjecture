@@ -1,0 +1,5 @@
+entries:
+  - id: owner_steal
+    name: Owner steal
+    law: A turn that continues the open work stays with its owner; nothing else takes the turn.
+    verified_by: [scripts/sole_continue.json]

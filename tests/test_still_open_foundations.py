@@ -61,9 +61,11 @@ class CognitionFreezeTests(unittest.TestCase):
             self.assertTrue(r1.passed, r1.failures)
             self.assertTrue(store.exists("k1"))
 
-            # Replay without pin on turn
+            # Replay the same script with the pin removed. (0.1.x replayed it into another script,
+            # "frz2"; a freeze recorded for one script is now refused in another — see
+            # tests/test_honest_runner.py.)
             frozen = ConjectureScript(
-                script_id="frz2",
+                script_id="frz",
                 description="d",
                 conversation_id="c",
                 turns=[
@@ -84,6 +86,8 @@ class CognitionFreezeTests(unittest.TestCase):
             cog = r2.turn_results[0]["cognition"]
             self.assertEqual(cog["source"], "freeze")
             self.assertEqual(cog["pin"]["task_intent"], "continue")
+            # The recorded decision was the check's own pin, so replaying it is still stub evidence.
+            self.assertEqual(r2.turn_results[0]["environment"], "stub")
 
 
 class TemporalVerifierTests(unittest.TestCase):

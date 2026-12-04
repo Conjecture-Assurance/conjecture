@@ -1,0 +1,10 @@
+# A worked example: a behavioural script's result decides a release gate.
+# Run from this folder (it is the project root the gate names checks from):
+#   conjecture run scripts/ --adapter path-faithful --junit out/conjecture.xml
+#   conjecture gate check --gate merge --evidence out/conjecture.xml --commit <the commit you ran at>
+project: gate-example
+system: The reference chat app (path_faithful.MiniChatApp)
+registries: [failure-modes.yaml]
+release: release.yaml
+engineering_context:
+  - {path: rules.yaml, kind: constitution}

@@ -1,0 +1,5 @@
+version: 1
+gates:
+  merge:
+    description: Behaviour holds before a change merges.
+    evidence: {commit: same, max_age: 1d}

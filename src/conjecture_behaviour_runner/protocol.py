@@ -33,7 +33,13 @@ class TurnObservation:
 
 @runtime_checkable
 class ControlPlaneAdapter(Protocol):
-    """Minimal surface the harness needs from a host control plane."""
+    """Minimal surface the harness needs from a host control plane.
+
+    Optional: ``cognition_environment`` — one of ``modes.EVIDENCE_ENVIRONMENTS``, saying how the
+    system under test decides a turn the script gives no pin (an adapter over a deployed system
+    whose models decide declares ``"live_cognition"``). Undeclared, such a turn counts as ``stub``:
+    the evidence never claims to be more real than it can show. An unknown value fails the run.
+    """
 
     def apply_effect(
         self, context: dict[str, Any], effect: LedgerEffect

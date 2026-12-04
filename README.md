@@ -235,7 +235,11 @@ weakness*, *false positive*, *inconclusive* or *verified mitigation*. Verdicts a
 ## Release gates (CI/CD)
 
 A gate is a named point in your pipeline (merge, deploy) where Conjecture decides whether the
-evidence satisfies your release criteria. It runs nothing and calls no model.
+evidence satisfies your release criteria. It runs nothing and calls no model. Conjecture does ship
+one first-party evidence provider, the behavioural runner, held to the same contract as any other
+tool: its JUnit names each script's file, states when it ran and the
+environment its decisions came from, and binds a requirement that names the script. A worked
+example: [examples/gate/](examples/gate/README.md).
 
 ```yaml
 # assurance/release.yaml
@@ -378,6 +382,14 @@ pins and outcome). The ledger can live anywhere (your database, LangGraph, Tempo
 an adapter can project owner, pins and outcome after the turn. Step and trajectory invariant kinds,
 cognition modes (`stub`, `freeze`, `record`) and candidate-scenario authoring are specified in
 [docs/SPEC.md](docs/SPEC.md).
+
+**What the runner will not do for you.** A turn with no pin gets no decision; the stub does not
+invent one (your system, or your adapter, decides what that means). A freeze is replayed only into
+the script and turn text it was recorded for. A script file that does not load fails the run and
+appears in the JUnit report as an error. `conjecture run` stops a script that overruns its time
+budget (`--max-seconds`, default 300). Each result says the environment its decisions came from:
+`stub` (the check wrote them), `pinned_cognition` (a recorded model decision), `live_cognition`
+(a model decided during the run); a run is only as real as its least real turn.
 
 **Content evaluation** grades retrieval-backed answers stage by stage, so a failure names the stage
 that broke. Retrieve (was the right source among the candidates?) and select (did it pick an

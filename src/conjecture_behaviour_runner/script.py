@@ -277,6 +277,12 @@ class RunResult:
     turn_results: list[dict[str, Any]] = field(default_factory=list)
     llm_mode: str = "stub"
     artifact: dict[str, Any] = field(default_factory=dict)
+    # Where the run's decisions came from: the least real environment any turn used
+    # (modes.EVIDENCE_ENVIRONMENTS). A run is only as close to the real path as its weakest turn.
+    environment: str = ""
+    started_at: str = ""          # ISO 8601, UTC
+    seconds: float = 0.0
+    script_path: str = ""         # the file the script came from, when it came from one
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -285,5 +291,9 @@ class RunResult:
             "failures": list(self.failures),
             "turn_results": list(self.turn_results),
             "llm_mode": self.llm_mode,
+            "environment": self.environment,
+            "started_at": self.started_at,
+            "seconds": self.seconds,
+            "script_path": self.script_path,
             "artifact": dict(self.artifact),
         }
