@@ -39,7 +39,7 @@ def sync_project(s, files: Files) -> dict[str, Any]:
         fm.name, fm.definition = m["name"], m["definition"]
         fm.domain_key, fm.family_key, fm.context = m["domain"], m["family"], m["context"]
         fm.provenance, fm.overrides, fm.source = m["provenance"], m["overrides"], m["source"]
-        fm.meta, fm.synced_at = {**m["metadata"], "verified_by": m.get("verified_by") or []}, now
+        fm.meta, fm.synced_at = {**m["metadata"], "verified_by": m.get("verified_by") or [], "requires": m.get("requires") or []}, now
 
     s.execute(delete(Category).where(Category.project_id == proj.id))
     for c in files.categories:
@@ -96,7 +96,8 @@ def read_registry(s, project: str | None = None) -> dict[str, Any]:
         "failure_modes": [{"key": m.key, "name": m.name, "definition": m.definition, "domain": m.domain_key,
                            "family": m.family_key, "context": m.context, "provenance": m.provenance,
                            "overrides": m.overrides, "source": m.source,
-                           "verified_by": (m.meta or {}).get("verified_by") or []} for m in modes],
+                           "verified_by": (m.meta or {}).get("verified_by") or [],
+                           "requires": (m.meta or {}).get("requires") or []} for m in modes],
         "categories": [{"kind": c.kind, "key": c.key, "label": c.label, "parent": c.parent_key,
                         "provenance": c.provenance} for c in cats],
         "constitution": [{"key": r.key, "version": r.version, "domain": r.domain_key, "section": r.section,

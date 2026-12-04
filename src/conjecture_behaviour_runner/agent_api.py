@@ -59,19 +59,27 @@ def op_project(project: Optional[str] = None) -> dict[str, Any]:
 
 
 def op_search_failure_modes(query: str = "", domain: str = "", family: str = "", provenance: str = "",
-                            limit: int = 25, project: Optional[str] = None) -> dict[str, Any]:
+                            system_type: str = "", applies_to_system: bool = False, limit: int = 25,
+                            project: Optional[str] = None) -> dict[str, Any]:
     """Failure modes whose id, name or definition contain every word of ``query`` (a lookup over the
-    registry's own text — the agent decides what matches its situation)."""
+    registry's own text — the agent decides what matches its situation). ``system_type`` keeps the
+    modes that apply to that kind of system (capability-decided; see list_system_types);
+    ``applies_to_system`` keeps those this project's profile makes applicable."""
+    from conjecture_behaviour_runner.registry import applicability
     words = [w for w in re.split(r"\s+", query.lower().strip()) if w]
     rows = []
-    for m in _project(project).modes:
+    proj = _project(project)
+    for m in proj.modes:
+        ap = applicability(m.get("requires") or [], proj.profile)
+        if system_type and system_type not in ap["system_types"] or applies_to_system and ap["applies_to_system"] is not True:
+            continue
         if domain and m.get("domain") != domain or family and m.get("family") != family:
             continue
         if provenance and not str(m.get("provenance") or "").startswith(provenance):
             continue
         hay = " ".join(str(m.get(k) or "") for k in ("key", "name", "definition")).lower()
         if all(w in hay for w in words):
-            rows.append(_mode_row(m))
+            rows.append({**_mode_row(m), "requires": m.get("requires") or [], **ap})
     return {"count": len(rows), "items": rows[: max(1, int(limit))]}
 
 
@@ -83,6 +91,13 @@ def op_get_failure_mode(id: str, project: Optional[str] = None) -> dict[str, Any
         return {"ok": False, "error": f"no failure mode {id!r}"}
     rules = [r["key"] for r in p.rules if id in (r.get("guards") or [])]
     return {"ok": True, **_mode_row(m, full=True), "guarded_by_rules": rules}
+
+
+def op_list_system_types() -> dict[str, Any]:
+    """The library taxonomy: capabilities, and the common system types with the capabilities each
+    typically has. Types overlap; a failure mode's ``requires`` decides where it applies."""
+    from conjecture_behaviour_runner.registry import taxonomy
+    return taxonomy()
 
 
 def op_list_categories(project: Optional[str] = None) -> dict[str, Any]:
@@ -242,7 +257,9 @@ OPERATIONS: dict[str, dict[str, Any]] = {
     "project": {"fn": op_project, "params": {**_PROJ}, "required": []},
     "survey": {"fn": op_survey, "params": {"directory": _S, "max_files": _I}, "required": []},
     "search_failure_modes": {"fn": op_search_failure_modes, "required": [],
-                             "params": {"query": _S, "domain": _S, "family": _S, "provenance": _S, "limit": _I, **_PROJ}},
+                             "params": {"query": _S, "domain": _S, "family": _S, "provenance": _S,
+                                        "system_type": _S, "applies_to_system": {"type": "boolean"}, "limit": _I, **_PROJ}},
+    "list_system_types": {"fn": op_list_system_types, "params": {}, "required": []},
     "get_failure_mode": {"fn": op_get_failure_mode, "params": {"id": _S, **_PROJ}, "required": ["id"]},
     "list_categories": {"fn": op_list_categories, "params": {**_PROJ}, "required": []},
     "list_rules": {"fn": op_list_rules, "params": {"section": _S, "status": _S, **_PROJ}, "required": []},

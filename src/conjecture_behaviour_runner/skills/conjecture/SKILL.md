@@ -23,7 +23,8 @@ CLI, which prints JSON: `conjecture agent <operation> --name value …` (`conjec
 | `survey` | learn the repository: languages, test locations, agent-instruction files, whether Conjecture is set up |
 | `project` | read the project file and every source it names, with problems |
 | `list_packs` | see the knowledge packs that ship with Conjecture |
-| `search_failure_modes` / `get_failure_mode` | find what applies; read one in full, with the checks that guard it |
+| `list_system_types` | the capabilities and the common system types (they overlap; capabilities decide) |
+| `search_failure_modes` / `get_failure_mode` | find what applies (`system_type`, `applies_to_system`); read one in full, with the checks that guard it |
 | `list_categories` | the project's domains and failure families |
 | `list_rules` / `get_rule` | the engineering constitution |
 | `propose` | file a proposal (kinds: `project_file`, `failure_mode`, `rule`, `guards`, `verified_by`, `host`) |
@@ -32,15 +33,17 @@ CLI, which prints JSON: `conjecture agent <operation> --name value …` (`conjec
 ## Adopting Conjecture in a repository
 
 1. `survey` the repository. Read the code paths it points to until you can say what the system is:
-   its architecture, which agentic system types it is (conversational/stateful, agentic workflows,
-   multi-agent, tool-using, retrieval), the capabilities it has, and its boundaries.
+   its architecture, which agentic system types it resembles (`list_system_types`), and above all
+   the **capabilities** it has (true / false for each) — capabilities, not the type, decide which
+   failure modes apply — and its boundaries.
 2. `list_packs`. Choose the packs whose system type matches what you found.
 3. Propose the **project file** (`kind: project_file`, payload `{content: "<yaml>"}`): `project`,
    `system`, `packs`, `profile` (architecture, types, access, capabilities, boundaries), and
    `engineering_context` — the paths of the documents that state how the team builds (agent
    instructions, architecture docs, contribution guides), each with a `kind`.
 4. Propose **failure modes** the packs do not cover but the code shows a risk of — each with an id,
-   name, a one-sentence definition, domain and family, and the files it rests on as `evidence`.
+   name, a one-sentence definition, domain, family, `requires` (the capabilities it needs), and the
+   files it rests on as `evidence`.
 5. Propose **links**: `verified_by` from a failure mode or rule to the existing tests that already
    prove it; `guards` from a rule to the failure modes it prevents. Cite each test path.
 6. If the repository has its own driver or quality tooling, propose the `host` block (driver,

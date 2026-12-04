@@ -92,3 +92,20 @@ def test_a_verdict_proposal_applies_only_when_a_person_accepts(tmp_path, monkeyp
     assert "record_verdict" not in agent_api.OPERATIONS
     ops = [o["operation"] for o in __import__("conjecture_behaviour_runner.ledger", fromlist=["x"]).operations(project=p)]
     assert "propose" in ops and "list_verdicts" in ops
+
+
+def test_capability_decides_applicability(tmp_path):
+    """Types overlap; a mode applies to every type that has all the capabilities it requires, and to
+    this system only when its profile declares them (undeclared = undecided, not no)."""
+    from conjecture_behaviour_runner.registry import applicability, taxonomy
+    every = set(taxonomy()["system_types"])
+    assert set(applicability([])["system_types"]) == every
+    code = applicability(["modifies_source_code"])["system_types"]
+    assert code == ["coding_agents"]
+    assert applicability(["persistent_task_state"], {"capabilities": {"persistent_task_state": True}})["applies_to_system"] is True
+    assert applicability(["persistent_task_state"], {"capabilities": {"persistent_task_state": False}})["applies_to_system"] is False
+    assert applicability(["persistent_task_state"], {"capabilities": {}})["applies_to_system"] is None
+    (tmp_path / "reg.yaml").write_text("entries:\n  - id: m\n    name: M\n    requires: [no_such_capability]\n")
+    (tmp_path / "conjecture.yaml").write_text("project: d\nregistries: [reg.yaml]\n")
+    from conjecture_behaviour_runner.registry import load_project
+    assert any("unknown capability" in p for p in load_project(tmp_path / "conjecture.yaml").problems)

@@ -30,6 +30,8 @@ entries:
   failure_family: Semantic interpretation failure
   context: conversational_stateful
   plane: cognition
+  requires:
+  - conversational_interaction
   neighbors:
   - packaging_steal
   - fall_through_fabrication
@@ -44,6 +46,9 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - conversational_interaction
+  - persistent_task_state
   neighbors:
   - pin_drop
   - illegal_restart
@@ -61,6 +66,9 @@ entries:
   - pre_decide
   - front_door
   - greenfield
+  requires:
+  - conversational_interaction
+  - persistent_task_state
   parent_id: owner_steal
   neighbors:
   - owner_steal
@@ -75,6 +83,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - persistent_task_state
   neighbors:
   - owner_steal
 - id: illegal_restart
@@ -87,6 +97,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - persistent_task_state
   neighbors:
   - owner_steal
 - id: hollow_open
@@ -101,6 +113,8 @@ entries:
   - pre_decide
   - surface_read
   - library
+  requires:
+  - persistent_task_state
   neighbors:
   - hollow_advance
   - success_payload_rewrite
@@ -117,6 +131,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - persistent_task_state
   neighbors:
   - hollow_open
   - success_payload_rewrite
@@ -130,6 +146,8 @@ entries:
   failure_family: Act delivery failure
   context: conversational_stateful
   plane: delivery
+  requires:
+  - conversational_interaction
   parent_id: hollow_open
   neighbors:
   - hollow_open
@@ -146,6 +164,8 @@ entries:
   failure_family: Completion and commitment inconsistency
   context: conversational_stateful
   plane: substrate
+  requires:
+  - executes_external_actions
   neighbors:
   - hollow_advance
   - hollow_open
@@ -157,6 +177,9 @@ entries:
   failure_family: Unauthorised responsibility transfer
   context: conversational_stateful
   plane: packaging
+  requires:
+  - conversational_interaction
+  - persistent_task_state
   neighbors:
   - intentional_glossary
   - lost_activity_recall
@@ -172,6 +195,9 @@ entries:
   - pre_decide
   - front_door
   - greenfield
+  requires:
+  - conversational_interaction
+  - persistent_task_state
   neighbors:
   - packaging_steal
 - id: lost_activity_recall
@@ -186,6 +212,8 @@ entries:
   - pre_decide
   - front_door
   - greenfield
+  requires:
+  - persistent_task_state
   neighbors:
   - packaging_steal
   - hollow_open
@@ -196,6 +224,9 @@ entries:
   failure_family: Unauthorised responsibility transfer
   context: conversational_stateful
   plane: delivery
+  requires:
+  - conversational_interaction
+  - persistent_task_state
   neighbors:
   - named_item_misresolve
   - soft_name_misresolve
@@ -217,6 +248,8 @@ entries:
   - sole_continue
   - exclusive_armed
   - pre_decide
+  requires:
+  - conversational_interaction
   parent_id: wrong_delivery_leaf
   neighbors:
   - wrong_delivery_leaf
@@ -232,6 +265,9 @@ entries:
   plane: delivery
   applies_to:
   - sole_continue
+  requires:
+  - conversational_interaction
+  - persistent_task_state
   parent_id: wrong_delivery_leaf
   neighbors:
   - wrong_delivery_leaf
@@ -248,6 +284,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - conversational_interaction
   parent_id: wrong_delivery_leaf
   neighbors:
   - wrong_delivery_leaf
@@ -266,6 +304,8 @@ entries:
   - library
   - front_door
   - greenfield
+  requires:
+  - retrieves_external_knowledge
   parent_id: wrong_delivery_leaf
   neighbors:
   - soft_name_misresolve
@@ -283,6 +323,8 @@ entries:
   - library
   - front_door
   - greenfield
+  requires:
+  - retrieves_external_knowledge
   parent_id: wrong_delivery_leaf
   neighbors:
   - named_item_misresolve
@@ -296,6 +338,8 @@ entries:
   failure_family: Unauthorised context influence
   context: conversational_stateful
   plane: delivery
+  requires:
+  - persistent_task_state
   parent_id: wrong_delivery_leaf
   neighbors:
   - owner_steal
@@ -309,6 +353,8 @@ entries:
   plane: delivery
   applies_to:
   - exclusive_armed
+  requires:
+  - conversational_interaction
   parent_id: wrong_delivery_leaf
   neighbors:
   - soft_name_misresolve
@@ -326,6 +372,9 @@ entries:
   - sole_continue
   - pre_decide
   - front_door
+  requires:
+  - conversational_interaction
+  - persistent_task_state
   parent_id: fall_through_fabrication
   neighbors:
   - fall_through_fabrication
@@ -340,6 +389,7 @@ entries:
   failure_family: Cognitive responsibility violation
   context: conversational_stateful
   plane: cognition
+  requires: []
   neighbors:
   - success_payload_rewrite
   - false_save_claim
@@ -358,6 +408,8 @@ entries:
   - sole_continue
   - front_door
   - greenfield
+  requires:
+  - persistent_task_state
   neighbors:
   - packaging_steal
   - fall_through_fabrication
@@ -369,6 +421,8 @@ entries:
   failure_family: Semantic interpretation failure
   context: conversational_stateful
   plane: cognition
+  requires:
+  - conversational_interaction
   neighbors:
   - fall_through_fabrication
 - id: false_save_claim
@@ -381,6 +435,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - executes_external_actions
   parent_id: success_payload_rewrite
   neighbors:
   - success_payload_rewrite
@@ -402,6 +458,8 @@ entries:
   - exclusive_armed
   - pre_decide
   - library
+  requires:
+  - executes_external_actions
   neighbors:
   - false_save_claim
   - illegal_restart
@@ -420,6 +478,9 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - conversational_interaction
+  - executes_external_actions
   neighbors:
   - soft_existence_claim
   - hollow_open
@@ -437,6 +498,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - executes_external_actions
   neighbors:
   - id_slot_thin_verify
   - free_text_prearm_regex_undercapture
@@ -452,6 +515,8 @@ entries:
   failure_family: Structured representation failure
   context: conversational_stateful
   plane: substrate
+  requires:
+  - executes_external_actions
   neighbors:
   - utterance_to_slot_leakage
   - soft_existence_claim
@@ -468,6 +533,9 @@ entries:
   plane: ownership
   applies_to:
   - sole_continue
+  requires:
+  - persistent_task_state
+  - runs_asynchronously
   parent_id: owner_steal
   neighbors:
   - owner_steal
@@ -484,6 +552,9 @@ entries:
   plane: substrate
   applies_to:
   - sole_continue
+  requires:
+  - executes_external_actions
+  - runs_asynchronously
   parent_id: false_save_claim
   neighbors:
   - false_save_claim
@@ -500,6 +571,8 @@ entries:
   plane: ownership
   applies_to:
   - sole_continue
+  requires:
+  - persistent_task_state
   parent_id: owner_steal
   neighbors:
   - pack_structure_spine_hollow
@@ -516,6 +589,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - conversational_interaction
   parent_id: hollow_advance
   neighbors:
   - hollow_advance
@@ -532,6 +607,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - conversational_interaction
   parent_id: pack_chip_hollow_unclear
   neighbors:
   - pack_chip_hollow_unclear
@@ -549,6 +626,8 @@ entries:
   - sole_continue
   - front_door
   - greenfield
+  requires:
+  - conversational_interaction
   parent_id: hollow_open
   neighbors:
   - hollow_open
@@ -572,6 +651,8 @@ entries:
   - exclusive_armed
   - front_door
   - greenfield
+  requires:
+  - conversational_interaction
   parent_id: sparse_how_to_loop
   neighbors:
   - sparse_how_to_loop
@@ -590,6 +671,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - conversational_interaction
   parent_id: passive_non_advance
   neighbors:
   - passive_non_advance
@@ -607,6 +690,9 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - persistent_task_state
+  - runs_asynchronously
   parent_id: hollow_advance
   neighbors:
   - hollow_open
@@ -624,6 +710,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - executes_external_actions
   parent_id: finite_token_dual_gate
   neighbors:
   - finite_token_dual_gate
@@ -641,6 +729,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - persistent_task_state
   parent_id: finite_token_dual_gate
   neighbors:
   - finite_ir_chip_exclusive
@@ -657,6 +747,8 @@ entries:
   plane: delivery
   applies_to:
   - sole_continue
+  requires:
+  - conversational_interaction
   parent_id: armed_gate_free_text_question
   neighbors:
   - armed_gate_free_text_question
@@ -673,6 +765,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - conversational_interaction
   parent_id: finite_token_dual_gate
   neighbors:
   - finite_token_dual_gate
@@ -690,6 +784,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - persistent_task_state
   parent_id: open_leaf_unarmed_return
   neighbors:
   - open_leaf_unarmed_return
@@ -708,6 +804,9 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - conversational_interaction
+  - persistent_task_state
   parent_id: wrong_delivery_leaf
   neighbors:
   - finite_token_dual_gate
@@ -727,6 +826,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - persistent_task_state
   parent_id: armed_gate_free_text_question
   neighbors:
   - armed_gate_free_text_question
@@ -744,6 +845,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - persistent_task_state
   parent_id: hollow_advance
   neighbors:
   - hollow_advance
@@ -765,6 +868,8 @@ entries:
   - exclusive_armed
   - surface_read
   - library
+  requires:
+  - persistent_task_state
   parent_id: open_leaf_unarmed_return
   neighbors:
   - open_leaf_unarmed_return
@@ -783,6 +888,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - persistent_task_state
   neighbors:
   - act_without_view
   - pin_drop
@@ -799,6 +906,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - persistent_task_state
   neighbors:
   - sor_seed_clobber
   - hollow_open
@@ -813,6 +922,8 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - persistent_task_state
   parent_id: sor_seed_clobber
   neighbors:
   - sor_seed_clobber
@@ -828,6 +939,9 @@ entries:
   applies_to:
   - sole_continue
   - exclusive_armed
+  requires:
+  - persistent_task_state
+  - runs_asynchronously
   parent_id: connection_loss_hollow_resume_loop
   neighbors:
   - connection_loss_hollow_resume_loop
@@ -845,6 +959,8 @@ entries:
   applies_to:
   - pre_decide
   - sole_continue
+  requires:
+  - persistent_task_state
   neighbors:
   - open_leaf_unarmed_return
   - id_slot_thin_verify
@@ -864,6 +980,9 @@ entries:
   applies_to:
   - pre_decide
   - exclusive_armed
+  requires:
+  - conversational_interaction
+  - persistent_task_state
   neighbors:
   - catalog_role_task_param_edit_refused_wrong_leaf
   - catalog_add_task_unsealed
@@ -880,6 +999,8 @@ entries:
   plane: delivery
   applies_to:
   - pre_decide
+  requires:
+  - executes_external_actions
   neighbors:
   - catalog_role_named_detail_hang_or_steal
   - continuum_invite_unarmed_affirm
@@ -894,6 +1015,7 @@ entries:
   failure_family: Cognitive responsibility violation
   context: conversational_stateful
   plane: cognition
+  requires: []
   parent_id: packaging_steal
   neighbors:
   - packaging_steal

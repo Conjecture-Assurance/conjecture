@@ -37,7 +37,7 @@ __all__ = ["Project", "load_project", "find_project_file", "init_project", "avai
 PROJECT_FILE = "conjecture.yaml"
 _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 _KNOWN_KEYS = {"id", "failure_mode", "name", "law", "definition", "dimension", "domain",
-               "failure_family", "context", "verified_by"}
+               "failure_family", "context", "verified_by", "requires"}
 ACCESS = ("white_box", "grey_box", "black_box")
 # The default parts of an engineering context (spec §25). A project may relabel them or add its own
 # under `engineering_context_parts` in conjecture.yaml; a source's `kind` names one of the parts.
@@ -163,7 +163,11 @@ def _load_modes(proj: Project, path: Path, provenance: str, kind: str, ref: str)
                 "domain": e.get("dimension") or e.get("domain"), "family": e.get("failure_family"),
                 "context": e.get("context"), "provenance": provenance, "source": ref, "overrides": None,
                 "verified_by": checks,
+                "requires": [str(c) for c in (e.get("requires") or [])],
                 "metadata": {k: v for k, v in e.items() if k not in _KNOWN_KEYS}}
+        unknown = [c for c in mode["requires"] if c not in taxonomy()["capabilities"]]
+        if unknown:
+            proj.problems.append(f"{ref}: {key} requires an unknown capability: {', '.join(unknown)}")
         if key in seen:
             prior = proj.modes[seen[key]]
             if prior["provenance"] == provenance:
@@ -383,3 +387,31 @@ def available_packs() -> list[dict[str, Any]]:
                         "failure_modes": len(_entries(doc)), "digest": digest,
                         "installed_with": "conjecture" if base == bases[-1] else "CONJECTURE_PACKS_DIR"})
     return out
+
+
+_TAXONOMY: dict[str, Any] = {}
+
+
+def taxonomy() -> dict[str, Any]:
+    """The library taxonomy (knowledge/taxonomy.yaml): capabilities and the common system types."""
+    if not _TAXONOMY:
+        doc = _yaml().safe_load((Path(__file__).parent / "knowledge" / "taxonomy.yaml").read_text(encoding="utf-8"))
+        _TAXONOMY.update(capabilities=doc.get("capabilities") or {}, system_types=doc.get("system_types") or {})
+    return _TAXONOMY
+
+
+def applicability(requires: list[str], profile: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """Which system types a mode applies to (a type has every required capability), and whether it
+    applies to this system (its profile declares every required capability true). Undeclared
+    capabilities leave ``applies_to_system`` as None: unknown, not no. (Not the registry's own
+    ``applies_to``, which names surface families.)"""
+    tx, req = taxonomy(), set(requires or [])
+    types = [k for k, t in tx["system_types"].items() if req <= set(t.get("capabilities") or [])]
+    caps = (profile or {}).get("capabilities") or {}
+    if any(caps.get(c) is False for c in req):
+        here: Optional[bool] = False
+    elif all(caps.get(c) is True for c in req):
+        here = True
+    else:
+        here = None
+    return {"system_types": types, "applies_to_system": here}

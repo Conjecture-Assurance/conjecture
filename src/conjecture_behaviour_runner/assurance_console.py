@@ -22,7 +22,7 @@ VIEWS = (
     "release-readiness", "integrations", "about", "families", "packs", "system-context",
     "engineering-context", "constitution-principles", "constitution-constraints", "constitution-remediation",
     "constitution-verification", "constitution-history", "registry-sources",
-    "library", "applicability", "remediation", "proposals", "ladder",
+    "library", "applicability", "remediation", "proposals", "ladder", "modes-by-type",
 )
 
 
@@ -162,6 +162,12 @@ SECTIONS_HTML = "\n".join([
           "<strong>What needs structural correction.</strong> Failure modes with a missing mitigation or "
           "no proven surface, and the remediation protocol this project's constitution sets for fixing "
           "them.", "asRemediation"),
+    _page("modes-by-type", "Failure modes by system type",
+          "<strong>Which failure modes apply to which kind of agentic system.</strong> System types "
+          "overlap, so a type never decides on its own: each failure mode states the capabilities it "
+          "requires, and it applies to every system that has all of them. A mode that requires nothing "
+          "applies to every hybrid system. Your own system is decided by the capabilities in its profile.",
+          "asModesByType"),
     _page("ladder", "Assurance ladder",
           "<strong>How far each failure mode has been carried.</strong> Named (in the registry) → "
           "governed (a constitution rule states the law that prevents it) → verified (checks are named "
@@ -562,14 +568,15 @@ const AS_SYSTEM_TYPES = [
   { key: 'computer_use', label: 'Computer-use agents', icon: 'screen', concerns: ['Incorrect interface interpretation', 'Unintended actions', 'Session loss', 'Sensitive information exposure'] },
 ];
 function asSystemTypeCards(reg, st) {
-  const byCtx = {}; (reg.failure_modes || []).forEach(m => { const c = m.context || 'unassigned'; byCtx[c] = (byCtx[c] || 0) + 1; });
+  // Types overlap: a mode counts under every type that has all the capabilities it requires.
+  const byCtx = {}; (reg.failure_modes || []).forEach(m => (m.system_types || []).forEach(c => { byCtx[c] = (byCtx[c] || 0) + 1; }));
   return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><strong>Browse by type of agentic system</strong> <span class="muted" style="font-size:12px">types overlap; applicability is decided by capability</span>'
     + (st.ctx ? '<a href="#/library" id="asLibCtxClear" style="font-size:12px">Show every type</a>' : '') + '</div><div style="margin-top:.6rem">'
     + asCards(AS_SYSTEM_TYPES.map(t => {
       const n = byCtx[t.key] || 0, on = st.ctx === t.key, mine = (((reg.profile || {}).types) || []).includes(t.key);
       return '<button type="button" class="asLibCtx" data-c="' + t.key + '" style="all:unset;cursor:' + (n ? 'pointer' : 'default') + ';display:block;border:1px solid ' + (on ? '#2563eb' : '#e4e4e7') + ';border-radius:.7rem;padding:.7rem .85rem;background:#fff">'
-        + '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f4f4f5;padding-bottom:.4rem;margin-bottom:.4rem"><span style="font-weight:700;font-size:14px">' + t.icon + ' ' + escapeHtml(t.label) + '</span>'
-        + '<span>' + (mine ? asChip('this system', '#1d4ed8', '#eff6ff') + ' ' : '') + (n ? asChip(n + ' modes', '#047857', '#ecfdf5') : asChip('no pack yet', '#52525b', '#f4f4f5')) + '</span></div>'
+        + '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f4f4f5;padding-bottom:.4rem;margin-bottom:.4rem"><span style="font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:.4rem">' + asIcon(t.icon) + escapeHtml(t.label) + '</span>'
+        + '<span>' + (mine ? asChip('this system', '#1d4ed8', '#eff6ff') + ' ' : '') + (n ? asChip(n + ' modes apply', '#047857', '#ecfdf5') : asChip('none yet', '#52525b', '#f4f4f5')) + '</span></div>'
         + t.concerns.map(c => '<div style="font-size:13px;padding:.1rem 0">' + escapeHtml(c) + '</div>').join('') + '</button>';
     }), 17) + '</div></div>';
 }
@@ -847,6 +854,31 @@ const AS_RUNG = { named: ['named', '#52525b', '#f4f4f5'], governed: ['governed',
   evidenced: ['evidenced', '#047857', '#ecfdf5'], failing: ['check failing', '#b91c1c', '#fef2f2'] };
 const AS_DISPOSITION = { confirmed_weakness: ['confirmed weakness', '#b91c1c', '#fef2f2'], false_positive: ['false positive', '#52525b', '#f4f4f5'],
   inconclusive: ['inconclusive', '#b45309', '#fffbeb'], verified_mitigation: ['verified mitigation', '#047857', '#ecfdf5'] };
+let _asTypeOpen = '';
+async function asModesByType() {
+  const box = document.getElementById('asModesByType'), reg = await asRegistry();
+  if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
+  const tx = reg.taxonomy || { capabilities: {}, system_types: {} }, caps = tx.capabilities || {}, modes = reg.failure_modes || [];
+  const mine = ((reg.profile || {}).types) || [], fam = {}; (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { fam[c.key] = c.label; });
+  const capLabel = k => (caps[k] || {}).label || k.replace(/_/g, ' ');
+  const here = modes.filter(m => m.applies_to_system === true).length, unknown = modes.filter(m => m.applies_to_system == null).length;
+  let h = '<div class="card" data-testid="modes-by-type"><strong>Your system</strong> <span class="muted" style="font-size:12px">from the capabilities in its profile</span><div style="font-size:13px;margin-top:.3rem">'
+    + here + ' of ' + modes.length + ' failure modes apply' + (unknown ? ' · ' + unknown + ' undecided because a capability they need is not declared' : '') + '.</div></div>';
+  h += Object.entries(tx.system_types || {}).map(([k, t]) => {
+    const ms = modes.filter(m => (m.system_types || []).includes(k)), open = _asTypeOpen === k;
+    const byFam = {}; ms.forEach(m => { const f = fam[m.family] || m.family || 'Unassigned'; (byFam[f] = byFam[f] || []).push(m); });
+    return '<div class="card"><button type="button" class="asTypeRow" data-t="' + k + '" style="all:unset;cursor:pointer;display:flex;justify-content:space-between;width:100%;align-items:center">'
+      + '<span><strong style="font-size:14px">' + escapeHtml(t.label || k) + '</strong> ' + (mine.includes(k) ? asChip('this system', '#1d4ed8', '#eff6ff') : '') + '</span>'
+      + '<span>' + asChip(ms.length + ' of ' + modes.length + ' apply', ms.length ? '#047857' : '#52525b', ms.length ? '#ecfdf5' : '#f4f4f5') + ' <span class="muted">' + (open ? '▾' : '▸') + '</span></span></button>'
+      + '<div class="muted" style="font-size:12px;margin-top:.3rem">Typically: ' + (t.capabilities || []).map(capLabel).map(escapeHtml).join(' · ') + '</div>'
+      + (open ? Object.entries(byFam).sort((a, b) => b[1].length - a[1].length).map(([f, list]) => '<div style="margin-top:.6rem"><div class="muted" style="font-size:12px">' + escapeHtml(f) + ' · ' + list.length + '</div>'
+        + list.map(m => '<div style="font-size:13px;padding:.2rem 0;border-top:1px solid #f4f4f5"><a href="#/laws/' + encodeURIComponent(m.key) + '" style="color:inherit;text-decoration:none">' + escapeHtml(m.name) + '</a> <span class="muted" style="font-size:12px">'
+          + ((m.requires || []).length ? 'needs ' + m.requires.map(capLabel).map(escapeHtml).join(', ') : 'every hybrid system') + '</span></div>').join('') + '</div>').join('') : '')
+      + '</div>';
+  }).join('');
+  box.innerHTML = h;
+  box.querySelectorAll('.asTypeRow').forEach(b => b.onclick = () => { _asTypeOpen = _asTypeOpen === b.dataset.t ? '' : b.dataset.t; asModesByType(); });
+}
 let _asLadderRung = '';
 async function asLadder() {
   const box = document.getElementById('asLadder');
@@ -931,7 +963,7 @@ const AS_SECTIONS = [
   { key: 'knowledge', label: 'Knowledge', icon: '▥', lead: 'Explore reusable and system-specific engineering knowledge.', tabs: [
     { label: 'Search', views: [['library', 'Knowledge library']] },
     { label: 'Principles & laws', views: [['bok-laws', 'Principles and laws']] },
-    { label: 'Risks & failure modes', views: [['families', 'Families'], ['laws', 'Failure modes']] },
+    { label: 'Risks & failure modes', views: [['families', 'Families'], ['modes-by-type', 'By system type'], ['laws', 'Failure modes']] },
     { label: 'Anti-patterns', views: [['program-antipattern', 'Construction anti-patterns'], ['program-laundry', 'Phrase laundry']] },
     { label: 'Mitigations', views: [['mitigations', 'Mitigation patterns']] }, { label: 'Incidents', views: [['incidents', 'Incident library']] },
     { label: 'Packs', views: [['packs', 'Assurance packs']] }] },
@@ -989,7 +1021,7 @@ async function asLibrary() {
   if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
   const fam = {}; (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { fam[c.key] = c.label; });
   const items = [];
-  (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', ctx: m.context, name: m.name, domain: m.domain, text: m.definition || '', href: '#/laws/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance) }));
+  (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', types: m.system_types || [], name: m.name, domain: m.domain, text: m.definition || '', href: '#/laws/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance) }));
   (reg.categories || []).filter(c => c.kind === 'family').forEach(c => items.push({ type: 'Failure family', name: c.label, domain: c.parent, text: '', href: '#/families', meta: '' }));
   (reg.constitution || []).forEach(r => items.push({ type: 'Rule · ' + (AS_SECTION_LABEL[r.section] || r.section), name: asHumanize(r.key), domain: r.domain, text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version }));
   const st = window._asLib || (window._asLib = { q: '', type: '', dom: '', ctx: '' });
@@ -1001,7 +1033,7 @@ async function asLibrary() {
     + '<div class="card" id="asLibRes"></div>';
   const render = () => {
     const q = st.q.trim().toLowerCase();
-    const rows = items.filter(i => (!st.ctx || i.ctx === st.ctx) && (!st.type || i.type.startsWith(st.type)) && (!st.dom || i.domain === st.dom) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q)));
+    const rows = items.filter(i => (!st.ctx || (i.types || []).includes(st.ctx)) && (!st.type || i.type.startsWith(st.type)) && (!st.dom || i.domain === st.dom) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q)));
     document.getElementById('asLibRes').innerHTML = '<div class="muted" style="font-size:12px;margin-bottom:.4rem">' + rows.length + ' of ' + items.length + '</div><table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="muted" style="font-size:12px"><th align="left">Definition</th><th align="left">Type</th><th align="left">Domain</th></tr>'
       + rows.slice(0, 200).map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.35rem 0"><a href="' + i.href + '" style="color:inherit;text-decoration:none;font-weight:600">' + escapeHtml(i.name) + '</a>'
         + (i.text ? '<div class="muted" style="font-size:12px">' + escapeHtml(i.text.length > 180 ? i.text.slice(0, 180) + '…' : i.text) + '</div>' : '') + '</td><td style="white-space:nowrap;font-size:12px">' + escapeHtml(i.type) + '</td><td class="muted" style="font-size:12px">' + escapeHtml(i.domain ? ((AS_DIMS[i.domain] || {}).label || i.domain) : 'Cross-domain') + '</td></tr>').join('') + '</table>';
@@ -1009,7 +1041,7 @@ async function asLibrary() {
   render();
   const qi = document.getElementById('asLibQ');
   qi.oninput = () => { st.q = qi.value; render(); };
-  box.querySelectorAll('.asLibCtx').forEach(b => { b.onclick = () => { const c = b.getAttribute('data-c'); if (!items.some(i => i.ctx === c)) return; st.ctx = st.ctx === c ? '' : c; asLibrary(); }; });
+  box.querySelectorAll('.asLibCtx').forEach(b => { b.onclick = () => { const c = b.getAttribute('data-c'); if (!items.some(i => (i.types || []).includes(c))) return; st.ctx = st.ctx === c ? '' : c; asLibrary(); }; });
   const clr = document.getElementById('asLibCtxClear'); if (clr) clr.onclick = e => { e.preventDefault(); st.ctx = ''; asLibrary(); };
   box.querySelectorAll('.asLibT').forEach(b => { b.onclick = () => { st.type = b.getAttribute('data-v'); asLibrary(); }; });
   box.querySelectorAll('.asLibD').forEach(b => { b.onclick = () => { st.dom = b.getAttribute('data-v'); asLibrary(); }; });
@@ -1063,6 +1095,7 @@ window.assuranceShow = function (v) {
   if (v === 'registry-sources') return asSources();
   if (v === 'proposals') return asProposals();
   if (v === 'ladder') return asLadder();
+  if (v === 'modes-by-type') return asModesByType();
   if (v === 'about') return asAbout();
   if (v === 'families') return asFamilies();
   if (v === 'packs') return asPacks();

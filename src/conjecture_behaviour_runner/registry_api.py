@@ -10,7 +10,22 @@ from typing import Any, Optional
 
 
 def registry(project: Optional[str] = None) -> dict[str, Any]:
-    """``project`` is a slug (database) or a path to a conjecture.yaml (read from its files)."""
+    """``project`` is a slug (database) or a path to a conjecture.yaml (read from its files).
+    Every failure mode carries its applicability: the system types it applies to and whether it
+    applies to this system (spec §36)."""
+    return _with_applicability(_registry(project))
+
+
+def _with_applicability(d: dict[str, Any]) -> dict[str, Any]:
+    from .registry import applicability, taxonomy
+    if d.get("available"):
+        for m in d.get("failure_modes") or []:
+            m.update(applicability(m.get("requires") or [], d.get("profile")))
+        d["taxonomy"] = taxonomy()
+    return d
+
+
+def _registry(project: Optional[str] = None) -> dict[str, Any]:
     from pathlib import Path
 
     from .store.db import database_url
@@ -38,7 +53,7 @@ def _from_files(path=None) -> dict[str, Any]:
         return {"available": False, "store": "files", "hint": " ".join(p.problems)}
     return {"available": True, "store": "files", "project": p.project, "projects": [p.project], "systems": [p.system], "profile": p.profile, "context_parts": p.context_parts,
             "failure_modes": [{k: m[k] for k in ("key", "name", "definition", "domain", "family", "context",
-                                                  "provenance", "overrides", "source", "verified_by")} for m in p.modes],
+                                                  "provenance", "overrides", "source", "verified_by", "requires")} for m in p.modes],
             "categories": [{"kind": c["kind"], "key": c["key"], "label": c["label"], "parent": c["parent"],
                             "provenance": c["provenance"]} for c in p.categories],
             "constitution": [{k: v for k, v in r.items()} for r in p.rules],
