@@ -13,12 +13,6 @@ Canonical env (portable)
 ``CONJECTURE_HOST_BASE_URL``
 ``CONJECTURE_HOST_TIMEOUT_S``
 ``CONJECTURE_HOST_RUNNER``   module:callable for Host adapter evidence
-
-Host monorepo aliases (Bot0 only — still env, never defaults to real accounts)
----------------------------------------------------------------------------
-``CONJECTURE_BOT0_EMAIL`` / ``CONJECTURE_BOT0_PASSWORD`` / ``CONJECTURE_BOT0_BASE_URL``
-are accepted as **aliases** so existing host shells keep working. They must not
-appear as literal account defaults in package source.
 """
 from __future__ import annotations
 
@@ -36,21 +30,21 @@ def _env(*names: str, default: str = "") -> str:
 
 def host_email() -> str:
     """Product test account email — empty if unset (never invent a demo email)."""
-    return _env("CONJECTURE_HOST_EMAIL", "CONJECTURE_BOT0_EMAIL")
+    return _env("CONJECTURE_HOST_EMAIL")
 
 
 def host_password() -> str:
     """Product test account password — empty if unset. Never log the value."""
-    return _env("CONJECTURE_HOST_PASSWORD", "CONJECTURE_BOT0_PASSWORD")
+    return _env("CONJECTURE_HOST_PASSWORD")
 
 
 def host_base_url() -> str:
     """Product API base URL — empty if unset (host must set for E2E)."""
-    return _env("CONJECTURE_HOST_BASE_URL", "CONJECTURE_BOT0_BASE_URL")
+    return _env("CONJECTURE_HOST_BASE_URL")
 
 
 def host_timeout_s(default: float = 120.0) -> float:
-    raw = _env("CONJECTURE_HOST_TIMEOUT_S", "CONJECTURE_BOT0_TIMEOUT_S")
+    raw = _env("CONJECTURE_HOST_TIMEOUT_S")
     if not raw:
         return default
     try:
@@ -80,14 +74,10 @@ def host_connection_status() -> dict[str, Any]:
             "CONJECTURE_HOST_BASE_URL",
             "CONJECTURE_HOST_TIMEOUT_S",
             "CONJECTURE_HOST_RUNNER",
-            # aliases accepted by host monorepos
-            "CONJECTURE_BOT0_EMAIL (alias)",
-            "CONJECTURE_BOT0_PASSWORD (alias)",
-            "CONJECTURE_BOT0_BASE_URL (alias)",
         ],
         "note": (
             "Host E2E identity is env-only — this package never ships demo emails "
-            "or passwords. Set CONJECTURE_HOST_* (or host monorepo aliases) in your shell."
+            "or passwords. Set CONJECTURE_HOST_* in your shell."
         ),
         "configured": bool(email and base and host_password_set()),
     }

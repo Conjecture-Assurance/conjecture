@@ -57,7 +57,7 @@ def _html_page() -> bytes:
   <title>Conjecture · Agentic Engineering Assurance</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="alternate icon" href="/favicon.ico" />
-  <link rel="apple-touch-icon" href="/static/bot0-logo.png" />
+  <link rel="apple-touch-icon" href="/static/conjecture-mark.png" />
   <style>
     .brand-mark { width: 1.55rem; height: 1.55rem; border-radius: .4rem;
       vertical-align: middle; margin-right: .45rem; object-fit: contain;
@@ -506,11 +506,11 @@ __ASSURANCE_NAV__
   <section class="app-view" id="view-security" data-view="security">
     <div class="view-title">Security scan</div>
     <p class="muted" style="margin:.25rem 0 .75rem;font-size:.88rem;max-width:52rem">
-      Static scan of the host repo for weaknesses: Bot0's own Semgrep rules (untrusted text in system prompts,
+      Static scan of the host repo for weaknesses: the host's own Semgrep rules (untrusted text in system prompts,
       SQL built from strings, reads by id without a tenant check, error echoes, raw HTML), Bandit, dependency
       CVEs (pip-audit, npm audit, osv-scanner) and secrets in git history (gitleaks). Every row is a
       <strong>candidate</strong>: it is triaged into a finding or a non-finding before anything is fixed.
-      No model calls. CLI: <code>python -m regression_suite.conjecture --security-scan</code>.
+      No model calls. CLI: <code>__HOST_CMD_SECURITY_SCAN__</code>.
     </p>
     <div class="row" style="gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem;align-items:center">
       <button type="button" id="btnSecRefresh">Refresh</button>
@@ -532,7 +532,7 @@ __ASSURANCE_NAV__
       memory, heterogeneity, observability, time/space.
       <strong>Not</strong> multi-turn freezes (Offer 1 · Map / Observe / Runner).
       Inventory is a <strong>dynamic YAML registry</strong>; implement concepts one-by-one.
-      Dogfood subject: <code>bot0_dogfood</code> (our product line as baseline v0.1).
+      Subject: the host product as declared in conjecture.yaml.
       Storage: file-based artifacts (not Postgres).
     </p>
     <div class="row" style="gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem">
@@ -910,19 +910,19 @@ __ASSURANCE_NAV__
   <div class="card">
     <div class="view-title" style="font-size:.95rem">CLI cheat sheet (host monorepo)</div>
     <pre class="stack-box" style="margin:0"># Static — everyday
-python -m regression_suite.conjecture_expansion daily_seek --quick
-python -m regression_suite.conjecture_expansion surface_coverage
+python -m __HOST_QUALITY__ daily_seek --quick
+python -m __HOST_QUALITY__ surface_coverage
 
 # Coverage battery (static join + optional dynamic scripts/live)
-python -m regression_suite.conjecture_expansion law_seek --quick
-python -m regression_suite.conjecture_expansion law_seek --live --quick
+python -m __HOST_QUALITY__ law_seek --quick
+python -m __HOST_QUALITY__ law_seek --live --quick
 
 # Dynamic multi-turn (Author → Runner)
-python -m regression_suite.conjecture_expansion candidates --write --limit 30
+python -m __HOST_QUALITY__ candidates --write --limit 30
 # then Console: Author → select → Runner (geometry stub | host HTTP) → Verdict
 
 # One FM static + optional LLM code hunt (Conjecture invent LLM env — not platform library)
-python -m regression_suite.conjecture_expansion daily_seek --registry-id owner_steal --llm</pre>
+python -m __HOST_QUALITY__ daily_seek --registry-id owner_steal --llm</pre>
     <p class="muted" style="margin:.65rem 0 0;font-size:.82rem">
       Artifacts: <span class="mono">artifacts/fm_daily_seek/</span> ·
       <span class="mono">artifacts/law_seek/</span> ·
@@ -943,7 +943,7 @@ python -m regression_suite.conjecture_expansion daily_seek --registry-id owner_s
     <p class="view-lead">
       <strong>Crawl coverage + live SoR</strong> — not a second law book.
       Join integrity · registry ratchets · transition edges · Conjecture scripts · optional live ledger.
-      Artifacts: <span class="mono">regression_suite/artifacts/law_seek/</span> (MD export, not primary UX).
+      Artifacts: <span class="mono">the quality extension's artifact directory</span> (MD export, not primary UX).
     </p>
     <div class="run-bar">
       <div class="row">
@@ -1297,7 +1297,7 @@ python -m regression_suite.conjecture_expansion daily_seek --registry-id owner_s
     </div>
     <div class="card">
       <strong>Host driver</strong>
-      <p class="muted" style="margin:.35rem 0 .5rem; font-size:.82rem">Bot0 HTTP Adapter · product APIs only.</p>
+      <p class="muted" style="margin:.35rem 0 .5rem; font-size:.82rem">The declared host driver (host.driver) · product APIs only.</p>
       <table class="kv" id="adminHostTable"><tbody>
         <tr><th>Loading…</th><td></td></tr>
       </tbody></table>
@@ -1475,8 +1475,8 @@ Coding-agent note (every diagnostic):
   FOLLOW LAWS · AGENTS.md · no laundry / regex as sole NL arbiter
 
 CLI:
-  python -m regression_suite.conjecture_expansion law_seek --quick
-  python -m regression_suite.conjecture_expansion console_snapshot
+  python -m __HOST_QUALITY__ law_seek --quick
+  python -m __HOST_QUALITY__ console_snapshot
   conjecture ui   # http://127.0.0.1:8765</div>
     <p class="muted" style="margin:.5rem 0 0; font-size:.85rem">
       Deep-links: <span class="mono">#/home</span> ·
@@ -1576,7 +1576,7 @@ CLI:
          │  (3) How the product is actually called
          ▼
   ┌─────────────┐
-  │ Product API │  chat / SSE / session / ledger (Bot0, or a third party)
+  │ Product API │  chat / SSE / session / ledger (the host product)
   └─────────────┘</pre>
     <table class="muted" style="width:100%; border-collapse:collapse; font-size:.85rem; margin:.5rem 0">
       <thead>
@@ -1632,7 +1632,7 @@ CLI:
       3 · Agentic architecture — author · runner · session reviewer · fix backlog
     </summary>
     <p class="muted" style="margin:.5rem 0; font-size:.85rem">
-      Conjecture is a <strong>portable pipeline</strong>. Host products (Bot0 is one client)
+      Conjecture is a <strong>portable pipeline</strong>. Host products
       wire identity, adapters, and labels via <strong>environment variables</strong> —
       nothing product-specific is baked into the package defaults.
       Skills stay split so discovery is rigorous and hooked into <em>your</em> monorepo.
@@ -2142,7 +2142,7 @@ async function runArchitectureAudit() {
     const r = await fetch('/api/architecture-audit/run', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ subject: 'bot0_dogfood' }),
+      body: JSON.stringify({ subject: 'host' }),
     });
     const data = await r.json();
     renderArchitectureAudit(data);
@@ -2560,7 +2560,7 @@ function renderVoiceProofBoard(board) {
     html += '</tbody></table></div>';
   }
   html += '<p class="muted" style="margin:.5rem 0 0;font-size:.78rem">'
-    + 'LLM vector: <span class="mono">python -m regression_suite.conjecture_expansion daily_seek --llm --limit 8</span> '
+    + 'LLM vector: <span class="mono">python -m __HOST_QUALITY__ daily_seek --llm --limit 8</span> '
     + '· Multi-turn: matrix.yaml + Conjecture freezes · Static: registry coverage.ratchets</p>';
   html += '</div>';
   return html;
@@ -4262,7 +4262,7 @@ function renderAdminStatus(d) {
     } else {
       limEl.innerHTML = kvRows([
         ['Auth / login', escapeHtml(limFlat.login || '')],
-        ['Chat / turn API', escapeHtml(limFlat.chat || limFlat.bot0_chat || '')],
+        ['Chat / turn API', escapeHtml(limFlat.chat || '')],
         ['LLM burst', escapeHtml(limFlat.llm_burst || '')],
         ['LLM hourly', escapeHtml(limFlat.llm_hour || '')],
         ['Thread create', escapeHtml(limFlat.thread_create || limFlat.conversation_create || '')],
@@ -5731,6 +5731,9 @@ if ((parseHash().view || 'home') === 'demo') loadStory();
     html = html.replace("</main>", _ac.SECTIONS_HTML + "\n</main>", 1)
     html = html.replace("</body>", _ac.SCRIPT + "\n</body>", 1)
     html = html.replace("__SESSION_AGENT_LABEL__", safe)
+    from conjecture_behaviour_runner.host_adapter import host_command, host_config
+    html = html.replace("__HOST_QUALITY__", host_config()["extensions"].get("quality") or "&lt;quality extension&gt;")
+    html = html.replace("__HOST_CMD_SECURITY_SCAN__", host_command("security_scan") or "host.extensions.security_scan not declared")
     # Inject early so backlog render can use it
     inject = (
         f"<script>window._sessionAgentLabel = '{js_safe}';</script>\n"
@@ -5775,26 +5778,13 @@ def _serve_static_file(
 
 
 def _surface_map_path() -> Path | None:
-    """Host monorepo surface×agent×FM heat map (artifact), if present."""
-    candidates = (
-        Path.cwd()
-        / "regression_suite"
-        / "artifacts"
-        / "surface_map"
-        / "surface_area_map.html",
-        Path(__file__).resolve().parents[4]
-        / "regression_suite"
-        / "artifacts"
-        / "surface_map"
-        / "surface_area_map.html",
-    )
-    for p in candidates:
-        try:
-            if p.is_file():
-                return p
-        except OSError:
-            continue
-    return None
+    """The host's surface×agent×FM heat map (``host.reports.surface_map``), if present."""
+    from conjecture_behaviour_runner.host_adapter import host_report
+    p = host_report("surface_map")
+    try:
+        return p if p is not None and p.is_file() else None
+    except OSError:
+        return None
 
 
 def _serve_surface_map(handler: BaseHTTPRequestHandler) -> bool:
@@ -5824,15 +5814,15 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             parsed = urlparse(self.path)
             path = parsed.path
             qs = parse_qs(parsed.query or "")
-            # Browser tab icon (Bot0 mark reused)
+            # Browser tab icon
             if path in ("/favicon.ico", "/favicon.svg", "/static/favicon.svg"):
                 if _serve_static_file(
                     self, rel="favicon.svg", content_type="image/svg+xml"
                 ):
                     return
-            if path in ("/static/bot0-logo.png", "/apple-touch-icon.png"):
+            if path in ("/static/conjecture-mark.png", "/apple-touch-icon.png"):
                 if _serve_static_file(
-                    self, rel="bot0-logo.png", content_type="image/png"
+                    self, rel="conjecture-mark.png", content_type="image/png"
                 ):
                     return
             if path in ("/", "/index.html"):
@@ -5859,8 +5849,8 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     {
                         "error": "surface_map_missing",
                         "hint": (
-                            "Generate host artifact: "
-                            "regression_suite/artifacts/surface_map/surface_area_map.html"
+                            "Declare host.reports.surface_map in conjecture.yaml "
+                            "and generate it with the host's tooling."
                         ),
                     },
                 )
@@ -5985,7 +5975,7 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     run = (_one_aa("run") or "") in ("1", "true", "yes")
                     payload = get_architecture_audit(
                         run=run,
-                        subject=_one_aa("subject") or "bot0_dogfood",
+                        subject=_one_aa("subject") or "host",
                         concept_id=_one_aa("concept") or _one_aa("concept_id"),
                     )
                     code = 200 if payload.get("ok") or payload.get("available") else 503
@@ -6235,7 +6225,7 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     )
 
                     body = _read_json_body(self)
-                    subject = str(body.get("subject") or "bot0_dogfood")
+                    subject = str(body.get("subject") or "host")
                     concept_id = body.get("concept_id") or body.get("concept")
                     try:
                         payload = get_architecture_audit(
@@ -6407,11 +6397,13 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                         max_del = int(body.get("max_delete") or 200)
                     except (TypeError, ValueError):
                         max_del = 200
-                    # Host monorepo driver (product APIs only)
+                    # The declared host driver (product APIs only)
                     try:
-                        from regression_suite.conjecture_bot0_http_driver import (
-                            cleanup_conjecture_conversations,
-                        )
+                        from conjecture_behaviour_runner.host_adapter import driver_attr
+
+                        cleanup_conjecture_conversations = driver_attr("cleanup_conjecture_conversations")
+                        if cleanup_conjecture_conversations is None:
+                            raise ImportError("host.driver declares no cleanup_conjecture_conversations")
                     except Exception as imp_exc:  # noqa: BLE001
                         _json_response(
                             self,

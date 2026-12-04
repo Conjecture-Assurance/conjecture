@@ -6,7 +6,7 @@ Architecture is **file-based**:
 
 The local console is not a full host driver. Default adapter **holds geometry**
 from the scenario pin (exclusive_surface stays owner) so invent/expand candidates
-can produce structured evidence without Bot0. Hosts replace adapter with a real
+can produce structured evidence without a host product. Hosts replace adapter with a real
 control-plane Driver for path-faithful runs.
 """
 from __future__ import annotations
@@ -541,13 +541,11 @@ def resolve_host_runner() -> tuple[Any | None, dict[str, Any]]:
 
     Discovery order:
       1. ``CONJECTURE_HOST_RUNNER`` = ``module.path:callable`` (returns evidence dict)
-      2. Soft import ``regression_suite.conjecture_bot0_http_driver:run_candidate_host_http``
-         (Bot0 monorepo convenience)
+      2. ``host.driver`` in conjecture.yaml → ``<driver>:run_candidate_host_http``
 
     Returns ``(callable | None, status_payload)``.
     """
     import importlib
-    import os
 
     from conjecture_behaviour_runner.host_env import (
         host_base_url,
@@ -564,18 +562,15 @@ def resolve_host_runner() -> tuple[Any | None, dict[str, Any]]:
         "base_url": host_base_url() or None,
         "password_set": host_password_set(),
         "hint": (
-            "Host E2E needs CONJECTURE_HOST_RUNNER=module:fn (or a host monorepo "
-            "adapter), plus CONJECTURE_HOST_EMAIL / CONJECTURE_HOST_PASSWORD / "
-            "CONJECTURE_HOST_BASE_URL (BOT0_* aliases accepted; no package defaults)."
+            "Host E2E needs a runner (host.driver in conjecture.yaml, or "
+            "CONJECTURE_HOST_RUNNER=module:fn), plus CONJECTURE_HOST_EMAIL / "
+            "CONJECTURE_HOST_PASSWORD / CONJECTURE_HOST_BASE_URL (no package defaults)."
         ),
     }
-    specs: list[str] = []
-    env = (os.environ.get("CONJECTURE_HOST_RUNNER") or "").strip()
-    if env:
-        specs.append(env)
-    specs.append(
-        "regression_suite.conjecture_bot0_http_driver:run_candidate_host_http"
-    )
+    from conjecture_behaviour_runner.host_adapter import host_root, runner_specs
+
+    host_root()
+    specs: list[str] = runner_specs()
     seen: set[str] = set()
     for spec in specs:
         if spec in seen:
@@ -697,13 +692,13 @@ def run_candidate_batch(
 
     ``adapter``:
       - ``geometry`` — GeometryHoldAdapter (stub; no product Act)
-      - ``host`` — path-faithful host runner (Bot0 HTTP when available)
+      - ``host`` — path-faithful host runner (the declared host driver)
     """
     from conjecture_behaviour_runner.candidates_ui import list_candidates
 
     started = datetime.now(timezone.utc).isoformat()
     adapter_key = (adapter or "geometry").strip().lower()
-    if adapter_key in ("host_http", "bot0", "product", "e2e"):
+    if adapter_key in ("host_http", "product", "e2e"):
         adapter_key = "host"
     if adapter_key not in ("geometry", "host"):
         return {
@@ -727,12 +722,6 @@ def run_candidate_batch(
                 "started_at": started,
                 "finished_at": datetime.now(timezone.utc).isoformat(),
             }
-        if not host_meta.get("password_set") and "conjecture_bot0" in str(
-            host_meta.get("source") or ""
-        ):
-            # Soft warn — runner may still raise; surface in report
-            pass
-
     sel = (selection or "ids").strip().lower()
     scenario_ids: list[str] = []
     if sel == "all":

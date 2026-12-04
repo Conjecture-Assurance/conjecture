@@ -48,7 +48,7 @@ class CognitionPin:
     def from_dict(cls, data: Mapping[str, Any]) -> "CognitionPin":
         """Build a pin; unknown / host-private keys land in ``extras``.
 
-        Accepts legacy Bot0 field names (``cost_estimate_request``, …) and
+        Accepts legacy host field names (``cost_estimate_request``, …) and
         folds them into ``extras`` so freezes and monorepo exports remain
         loadable without re-baking host identity into the public type.
         """

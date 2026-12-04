@@ -49,14 +49,10 @@ def console_admin_status() -> dict[str, Any]:
 
     # Portable harness title prefixes only — host monorepo may extend via driver
     title_prefixes: list[str] = ["cbr-", "conjecture-e2e", "conjecture"]
-    try:
-        from regression_suite.conjecture_bot0_http_driver import (  # type: ignore
-            CONJECTURE_TITLE_PREFIXES,
-        )
-
-        title_prefixes = list(CONJECTURE_TITLE_PREFIXES)
-    except Exception:  # noqa: BLE001
-        pass
+    from conjecture_behaviour_runner.host_adapter import driver_attr
+    host_prefixes = driver_attr("CONJECTURE_TITLE_PREFIXES")
+    if host_prefixes:
+        title_prefixes = list(host_prefixes)
 
     return {
         "ok": True,
@@ -106,8 +102,7 @@ def console_admin_status() -> dict[str, Any]:
             "account_set": bool(account.get("email_set")),
         },
         # Portable abuse-control notes (+ optional host profile overlay).
-        # Extract package must stay product-agnostic; Bot0 param names only
-        # when host profile is bot0.
+        # The package stays product-agnostic; host parameter names come from the host driver.
         "host_abuse_controls": _host_abuse_controls_status(host),
         # Back-compat alias for older console JS
         "product_limits_note": _product_limits_note_compat(host),
@@ -265,8 +260,6 @@ def _product_limits_note_compat(
                 detail = f"{knob}: {detail}" if detail else str(knob)
             flat[k] = detail
             # legacy aliases some UIs used
-            if k == "chat":
-                flat["bot0_chat"] = detail
             if k == "thread_create":
                 flat["conversation_create"] = detail
     return flat
@@ -290,7 +283,7 @@ def _warnings(
         )
     elif not host.get("password_set"):
         out.append(
-            "CONJECTURE_HOST_PASSWORD (or CONJECTURE_BOT0_PASSWORD alias) is not set — "
+            "CONJECTURE_HOST_PASSWORD is not set — "
             "host runs / cleanup will fail."
         )
     if host.get("available") and not host.get("account"):

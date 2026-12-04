@@ -1,6 +1,6 @@
 """Quality Console API helpers for the portable local UI (port 8765).
 
-Host monorepo (Bot0) provides law_seek + registry; portable package degrades
+The host (declared in conjecture.yaml host:) provides law_seek + registry; portable package degrades
 gracefully when those modules are unavailable.
 """
 from __future__ import annotations
@@ -30,38 +30,31 @@ def request_law_seek_stop() -> dict[str, Any]:
     }
 
 
+def _hm(slot: str, sub: str = ""):
+    from conjecture_behaviour_runner.host_adapter import host_module
+    return host_module(slot, sub)
+
+
+def _hc(slot: str, args: str = ""):
+    from conjecture_behaviour_runner.host_adapter import host_command
+    return host_command(slot, args)
+
+
 def law_seek_running() -> bool:
     return _seek_active
 
 
 def _host_root() -> Optional[Path]:
-    """Best-effort monorepo root when running inside Bot0."""
-    # CWD often is monorepo root when `conjecture ui` is launched from Bot0.
-    cwd = Path.cwd().resolve()
-    markers = (
-        cwd / "docs" / "epics" / "failure-mode-registry.yaml",
-        cwd / "regression_suite" / "conjecture_expansion" / "law_seek_harness.py",
-        cwd / "regression_suite" / "architecture_audit" / "inventory_registry.yaml",
-    )
-    if markers[0].is_file() or markers[1].is_file() or markers[2].is_file():
-        return cwd
-    # Package lives at extract/conjecture-behaviour-runner/src/... → monorepo is parents[4]
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "docs" / "epics" / "failure-mode-registry.yaml").is_file():
-            return parent
-        if (parent / "regression_suite" / "conjecture_expansion").is_dir():
-            return parent
-        if (parent / "regression_suite" / "architecture_audit").is_dir():
-            return parent
-    return None
+    """The project root, from the project file (see ``host_adapter``)."""
+    from conjecture_behaviour_runner.host_adapter import host_root
+    return host_root()
 
 
 def _ensure_host_on_sys_path() -> Optional[Path]:
     """Put monorepo root on sys.path so host packages import when ui is installed editable.
 
     ``conjecture ui`` often runs the *extract* package from site-packages / extract src
-    while the process cwd is the monorepo — without this, ``import regression_suite``
+    while the process cwd is the monorepo — without this, importing the host extensions
     fails even though the tree is present on disk.
     """
     root = _host_root()
@@ -81,12 +74,12 @@ def host_quality_available() -> dict[str, Any]:
             "available": False,
             "error": "host_monorepo_not_found",
             "hint": (
-                "Run `conjecture ui` from the Bot0 monorepo root, or ensure "
-                "host quality modules are importable."
+                "No project file found. Run `conjecture ui` from your project, or set "
+                "CONJECTURE_PROJECT to its conjecture.yaml."
             ),
         }
     try:
-        import regression_suite.conjecture_expansion.law_seek_harness  # noqa: F401
+        _hm("quality", "law_seek_harness")
     except Exception as exc:  # noqa: BLE001
         return {
             "ok": False,
@@ -110,11 +103,9 @@ def get_law_seek(
     if not avail.get("available"):
         return avail
 
-    from regression_suite.conjecture_expansion.law_seek_harness import (
-        ARTIFACT_DIR,
-        format_law_seek_markdown,
-        run_law_seek,
-    )
+    _ls = _hm("quality", "law_seek_harness")
+    ARTIFACT_DIR, format_law_seek_markdown, run_law_seek = (
+        _ls.ARTIFACT_DIR, _ls.format_law_seek_markdown, _ls.run_law_seek)
 
     if run:
         global _seek_active
@@ -176,7 +167,7 @@ def get_law_seek(
         "error": "no_law_seek_artifact",
         "hint": (
             "POST /api/law-seek/run with {\"quick\": true} or CLI: "
-            "python -m regression_suite.conjecture_expansion law_seek --quick"
+            + (_hc("quality", "law_seek --quick") or "(no quality extension declared)")
         ),
         "artifact_dir": str(ARTIFACT_DIR),
     }
@@ -185,8 +176,7 @@ def get_law_seek(
 def _seek_newer_than_snapshot(snapshot_path: Path) -> bool:
     """True when the latest law_seek result was written after the cached snapshot."""
     try:
-        from regression_suite.conjecture_expansion.law_seek_harness import ARTIFACT_DIR
-
+        ARTIFACT_DIR = _hm("quality", "law_seek_harness").ARTIFACT_DIR
         seek = Path(ARTIFACT_DIR) / "latest.json"
         return seek.is_file() and snapshot_path.is_file() and seek.stat().st_mtime > snapshot_path.stat().st_mtime
     except Exception:  # noqa: BLE001 — a stale header is better than a broken console
@@ -205,11 +195,9 @@ def get_quality_snapshot(
     if not avail.get("available"):
         return avail
 
-    from regression_suite.conjecture_expansion.quality_console_snapshot import (
-        SNAPSHOT_DIR,
-        build_quality_console_snapshot,
-        load_latest_snapshot,
-    )
+    _qs = _hm("quality", "quality_console_snapshot")
+    SNAPSHOT_DIR, build_quality_console_snapshot, load_latest_snapshot = (
+        _qs.SNAPSHOT_DIR, _qs.build_quality_console_snapshot, _qs.load_latest_snapshot)
 
     if not rebuild and not run_seek:
         cached = load_latest_snapshot()
@@ -299,7 +287,7 @@ def get_laws(*, registry_id: Optional[str] = None) -> dict[str, Any]:
 def get_architecture_audit(
     *,
     run: bool = False,
-    subject: str = "bot0_dogfood",
+    subject: str = "host",
     concept_id: Optional[str] = None,
 ) -> dict[str, Any]:
     """Architecture Audit (Offer 2) — inventory registry + dogfood concept runners.
@@ -309,15 +297,11 @@ def get_architecture_audit(
     """
     root = _ensure_host_on_sys_path()
     try:
-        from regression_suite.architecture_audit.registry import (
-            ARTIFACT_DIR,
-            inventory_summary,
-            load_inventory_registry,
-        )
-        from regression_suite.architecture_audit.runner import (
-            load_latest_report,
-            run_architecture_audit,
-        )
+        _ar = _hm("architecture_audit", "registry")
+        ARTIFACT_DIR, inventory_summary, load_inventory_registry = (
+            _ar.ARTIFACT_DIR, _ar.inventory_summary, _ar.load_inventory_registry)
+        _ru = _hm("architecture_audit", "runner")
+        load_latest_report, run_architecture_audit = _ru.load_latest_report, _ru.run_architecture_audit
     except Exception as exc:  # noqa: BLE001
         return {
             "ok": False,
@@ -326,17 +310,15 @@ def get_architecture_audit(
             "detail": str(exc),
             "root": str(root) if root else None,
             "hint": (
-                "Run `conjecture ui` from the monorepo root so host package "
-                "architecture_audit is on sys.path. Offer 2 does not need law_seek."
+                "Declare host.extensions.architecture_audit in conjecture.yaml. "
+                "Offer 2 does not need law_seek."
             ),
         }
 
     reg = load_inventory_registry()
     summary = inventory_summary(reg)
     try:
-        from regression_suite.architecture_audit.doctrine_visibility import (
-            doctrine_visibility_bundle,
-        )
+        doctrine_visibility_bundle = _hm("architecture_audit", "doctrine_visibility").doctrine_visibility_bundle
 
         doctrine = doctrine_visibility_bundle()
     except Exception:  # noqa: BLE001
@@ -346,7 +328,7 @@ def get_architecture_audit(
         concept_ids = [concept_id] if concept_id else None
         report = run_architecture_audit(
             concept_ids=concept_ids,
-            subject=subject or "bot0_dogfood",
+            subject=subject or "host",
             implemented_only=concept_id is None,
             write_artifact=True,
         )
@@ -396,10 +378,8 @@ def get_architecture_audit_prompt(
     """
     root = _ensure_host_on_sys_path()
     try:
-        from regression_suite.architecture_audit.audit_prompts import (
-            build_audit_prompt,
-            list_prompts,
-        )
+        _ap = _hm("architecture_audit", "audit_prompts")
+        build_audit_prompt, list_prompts = _ap.build_audit_prompt, _ap.list_prompts
     except Exception as exc:  # noqa: BLE001
         return {
             "ok": False,
@@ -437,18 +417,16 @@ __all__ = [
 ]
 
 
-# ── Security scans (Walid 11-16: "put the quality and security in the Conjecture
-# console, NOT the Bot0 deployable platform"). The host writes security_scan_*.json reports
-# (``python -m regression_suite.security_scan``); the console lists, opens and starts them.
+# ── Security scans: quality and security live in the console, not in the product under test.
+# The host writes security_scan_*.json reports into ``host.reports.security_scans`` (its declared
+# ``security_scan`` extension); the console lists, opens and starts them.
 # Portable: with no host root the view says the scanner is unavailable.
 _scan_proc: Any = None
 
 
 def _security_dir() -> Optional[Path]:
-    root = _host_root()
-    if root is None:
-        return None
-    return root / "regression_suite" / "artifacts" / "conjecture"
+    from conjecture_behaviour_runner.host_adapter import host_report
+    return host_report("security_scans")
 
 
 def list_security_scans(limit: int = 50) -> dict[str, Any]:
@@ -456,7 +434,7 @@ def list_security_scans(limit: int = 50) -> dict[str, Any]:
     running = bool(_scan_proc is not None and _scan_proc.poll() is None)
     if d is None or not d.is_dir():
         return {"available": d is not None, "scans": [], "running": running,
-                "hint": "Run: python -m regression_suite.conjecture --security-scan"}
+                "hint": "Run: " + (_hc("security_scan") or "declare host.extensions.security_scan and host.reports.security_scans")}
     rows = []
     for p in sorted(d.glob("security_scan_*.json"), key=lambda x: x.stat().st_mtime, reverse=True)[:limit]:
         try:
@@ -496,11 +474,13 @@ def start_security_scan() -> dict[str, Any]:
                 "error": "The scanners run in their own container. Run: " + run_with}
     root = _host_root()
     if root is None:
-        return {"ok": False, "error": "No host repo: the scanner lives in the Bot0 monorepo."}
+        return {"ok": False, "error": "No project file: the scanner is a host extension."}
     if _scan_proc is not None and _scan_proc.poll() is None:
         return {"ok": True, "running": True, "already": True}
-    py = root / ".bot0venv" / "bin" / "python"
-    exe = str(py) if py.exists() else sys.executable
-    _scan_proc = subprocess.Popen([exe, "-m", "regression_suite.security_scan"], cwd=str(root),
+    from conjecture_behaviour_runner.host_adapter import host_config, host_python
+    mod = host_config()["extensions"].get("security_scan")
+    if not mod:
+        return {"ok": False, "error": "No security scanner declared (host.extensions.security_scan)."}
+    _scan_proc = subprocess.Popen([host_python(), "-m", mod], cwd=str(root),
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return {"ok": True, "running": True, "hint": "A full scan takes about 3-4 minutes."}

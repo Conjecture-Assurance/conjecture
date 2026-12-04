@@ -17,8 +17,8 @@ Invent/authoring may still use ChatGPT/Claude. Reviewer defaults to **session**.
 
 Store (host)
 ------------
-``CONJECTURE_BACKLOG_DIR`` or ``<candidates_dir>/../backlog`` or
-``regression_suite/conjecture_expansion/backlog``.
+``CONJECTURE_BACKLOG_DIR``, ``host.reports.backlog`` in conjecture.yaml, or
+``<candidates_dir>/../backlog``.
 
 Each item is one JSON file under ``items/`` + ``index.json`` summary.
 
@@ -76,16 +76,13 @@ def resolve_backlog_dir(explicit: str | Path | None = None) -> Path:
         p.mkdir(parents=True, exist_ok=True)
         (p / "items").mkdir(parents=True, exist_ok=True)
         return p
-    # Prefer monorepo host path when present
-    cwd = Path.cwd().resolve()
-    for base in [cwd, *cwd.parents]:
-        host = base / "regression_suite" / "conjecture_expansion" / "backlog"
-        if host.parent.is_dir() or (base / "regression_suite").is_dir():
-            host.mkdir(parents=True, exist_ok=True)
-            (host / "items").mkdir(parents=True, exist_ok=True)
-            return host
-        if base.parent == base:
-            break
+    # The host's declared backlog location
+    from conjecture_behaviour_runner.host_adapter import host_report
+    host = host_report("backlog")
+    if host is not None:
+        host.mkdir(parents=True, exist_ok=True)
+        (host / "items").mkdir(parents=True, exist_ok=True)
+        return host
     # Fallback next to candidates
     try:
         from conjecture_behaviour_runner.candidates_ui import resolve_candidates_dir
@@ -266,7 +263,7 @@ def enqueue_review(
         "run_failures": failures,
         "run_turns": run_turns,
         "thread_id": thread_id,
-        "conversation_id": thread_id,  # Bot0: conversation_id == thread_id
+        "conversation_id": thread_id,  # a host conversation id is the thread id
         "account": row.get("account") or ev.get("account") or run.get("email"),
         "evidence_path": row.get("evidence_path") or ev.get("evidence_path"),
         "taxonomy": tax,

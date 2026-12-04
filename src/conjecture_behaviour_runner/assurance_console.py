@@ -286,7 +286,7 @@ function asNoData(box, msg) { box.innerHTML = '<div class="card"><p class="muted
 async function asPosture() {
   const box = document.getElementById('asPosture');
   const snap = await asSnapshot();
-  if (!snap) return asNoData(box, 'No assurance snapshot yet. The host builds it (Bot0: python -m regression_suite.conjecture_expansion console_snapshot).');
+  if (!snap) return asNoData(box, 'No assurance snapshot yet. The host builds it with its declared snapshot extension.');
   const laws = snap.laws || [], sc = (snap.surface_coverage || {}).summary || {};
   const sealed = laws.filter(m => m.lifecycle === 'sealed').length;
   const app = sc.applicable_cells || 0;
@@ -435,7 +435,7 @@ async function asRegressions() {
       && (!q || (i.file + ' ' + (i.description || '') + ' ' + (i.failure_modes || []).join(' ')).toLowerCase().includes(q)));
     document.getElementById('asRegTable').innerHTML = '<p class="muted" style="font-size:.75rem">' + rows.length + ' shown' + (rows.length > 300 ? ' (first 300)' : '') + '</p>'
       + '<table style="width:100%;font-size:.78rem;border-collapse:collapse">' + rows.slice(0, 300).map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td class="mono" style="font-size:.72rem;width:22rem">'
-        + escapeHtml(i.file.replace(/^regression_suite\//, '')) + (i.always_scoped ? ' ' + asChip('always on', '#1d4ed8', '#eff6ff') : '') + '</td><td>' + i.tests + '</td><td>'
+        + escapeHtml(i.file) + (i.always_scoped ? ' ' + asChip('always on', '#1d4ed8', '#eff6ff') : '') + '</td><td>' + i.tests + '</td><td>'
         + escapeHtml(i.description || '') + ((i.failure_modes || []).length ? '<div>' + i.failure_modes.map(m => asChip(m, '#7c2d12', '#fff7ed')).join(' ') + '</div>' : '') + '</td></tr>').join('') + '</table>';
   };
   ['asRegQ', 'asRegAlways', 'asRegModes'].forEach(id => { document.getElementById(id).oninput = draw; document.getElementById(id).onchange = draw; });
@@ -461,7 +461,7 @@ async function asFixtures() {
     document.getElementById('asFxTable').innerHTML = '<table style="width:100%;font-size:.78rem;border-collapse:collapse">' + rows.slice(0, 300).map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="width:20rem"><div class="mono" style="font-size:.72rem">'
       + escapeHtml(i.path) + '</div>' + asChip(i.kind, '#3f3f46', '#f4f4f5') + (i.model_eval ? ' ' + asChip('model eval', '#1d4ed8', '#eff6ff') : '') + ' <span class="muted">' + i.files + ' file' + (i.files === 1 ? '' : 's') + ' · ' + kb(i.bytes) + '</span></td><td>'
       + (i.description ? escapeHtml(i.description) : '<span class="muted">No description</span>')
-      + '<div class="muted" style="font-size:.72rem;margin-top:.2rem">' + ((i.used_by || []).length ? 'Used by ' + i.used_by.length + ': ' + i.used_by.slice(0, 4).map(u => escapeHtml(u.replace(/^regression_suite\//, ''))).join(', ') + (i.used_by.length > 4 ? ', …' : '')
+      + '<div class="muted" style="font-size:.72rem;margin-top:.2rem">' + ((i.used_by || []).length ? 'Used by ' + i.used_by.length + ': ' + i.used_by.slice(0, 4).map(u => escapeHtml(u)).join(', ') + (i.used_by.length > 4 ? ', …' : '')
         : i.run_by ? 'Run by ' + escapeHtml(i.run_by) : '<span style="color:#b91c1c">Used by nothing</span>') + '</div>'
       + ((i.failure_modes || []).length ? '<div>' + i.failure_modes.map(m => asChip(m, '#7c2d12', '#fff7ed')).join(' ') + '</div>' : '') + '</td></tr>').join('') + '</table>'
       + (rows.length > 300 ? '<p class="muted">First 300 of ' + rows.length + '.</p>' : '');

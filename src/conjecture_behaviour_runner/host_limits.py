@@ -260,8 +260,10 @@ def _try_host_runner_attr(host: Mapping[str, Any] | None) -> Optional[dict[str, 
     # source looks like module:attr from resolve_host_runner
     mod_name = source.split(":")[0].strip() if source else ""
     candidates = [mod_name] if mod_name else []
-    # Common host monorepo path (soft — not imported unless present)
-    candidates.append("regression_suite.conjecture_bot0_http_driver")
+    from conjecture_behaviour_runner.host_adapter import host_config, host_root
+    if host_config()["driver"]:
+        host_root()
+        candidates.append(host_config()["driver"])
     seen: set[str] = set()
     for name in candidates:
         if not name or name in seen:

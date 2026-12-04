@@ -32,6 +32,11 @@ def runs_dir() -> Path:
     return _dir("CONJECTURE_REGRESSION_RUNS_DIR", "~/.cache/conjecture/regression-runs")
 
 
+def _inv_cmd() -> Optional[str]:
+    from conjecture_behaviour_runner.host_adapter import host_command
+    return host_command("inventory", "inventory")
+
+
 def inventory(kind: str) -> dict[str, Any]:
     """``regressions`` or ``fixtures``; a missing file says how to make it."""
     if kind not in ("regressions", "fixtures"):
@@ -39,8 +44,8 @@ def inventory(kind: str) -> dict[str, Any]:
     p = inventory_dir() / f"{kind}.json"
     if not p.is_file():
         return {"available": False, "dir": str(inventory_dir()),
-                "hint": "No inventory yet. The host writes it (Bot0: "
-                        "python -m regression_suite.regression_catalog inventory)."}
+                "hint": "No inventory yet. The host writes it: "
+                        + (_inv_cmd() or "declare host.extensions.inventory in conjecture.yaml")}
     try:
         d = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):

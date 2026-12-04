@@ -72,15 +72,15 @@ def test_host_env_has_no_email_default() -> None:
     assert "admin@" not in (st.get("note") or "")
 
 
-def test_host_env_reads_portable_and_alias() -> None:
+def test_host_env_reads_only_the_portable_names() -> None:
+    """The package names no host, so it reads no host-branded alias: CONJECTURE_HOST_* only."""
     import os
 
     from conjecture_behaviour_runner.host_env import host_email
 
     os.environ["CONJECTURE_HOST_EMAIL"] = "tester@example.com"
-    os.environ.pop("CONJECTURE_BOT0_EMAIL", None)
     assert host_email() == "tester@example.com"
     os.environ.pop("CONJECTURE_HOST_EMAIL", None)
-    os.environ["CONJECTURE_BOT0_EMAIL"] = "alias@example.com"
-    assert host_email() == "alias@example.com"
-    os.environ.pop("CONJECTURE_BOT0_EMAIL", None)
+    os.environ["CONJECTURE_PRODUCT_EMAIL"] = "alias@example.com"
+    assert host_email() == ""
+    os.environ.pop("CONJECTURE_PRODUCT_EMAIL", None)
