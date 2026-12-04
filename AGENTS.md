@@ -1,14 +1,28 @@
-# AGENTS.md — Conjecture Behaviour Runner
+# AGENTS.md — working on Conjecture
 
-**Audience:** coding agents (and humans) integrating a host app or authoring goldens.  
-**Normative product claim:** [docs/SPEC.md](docs/SPEC.md) (**CBR-SPEC**).  
-**Face demo:** [examples/e2e_multi_turn.py](examples/e2e_multi_turn.py) — path-faithful `handle()` + planted bugs.  
-**Prompt seed:** [prompts/conjecture_script_author.seed.md](prompts/conjecture_script_author.seed.md).
+**Audience:** coding agents (and humans) working on Conjecture, adopting it in a repository, or
+authoring behavioural checks with its runner.
 
-**Contributor first:** five concepts only — **Script · Turn · Driver · Observation · Invariant**.  
-See [CONTRIBUTING.md](CONTRIBUTING.md) and `conjecture ui`. Deeper claim hierarchy is CBR-SPEC §0.
+**What Conjecture is:** an assurance platform. It establishes justified confidence that a system
+satisfies its requirements and operates within acceptable risk, by keeping one argument connected:
+principle → risk → failure mode → verification requirement → check → evidence → release gate → gate
+decision. Agents propose; a person decides.
 
-**Face (plain):** catch agent bugs that **still look fine in chat**. Principle:
+| Where meaning lives | |
+|---|---|
+| The platform's vocabulary | [docs/ontology.md](docs/ontology.md), generated from the ontology registry (`conjecture ontology check`) |
+| The first and most mature system type: conversational systems (CAQ) | [docs/conversational-systems.md](docs/conversational-systems.md) |
+| The behaviour runner, the platform's first-party evidence provider | [docs/SPEC.md](docs/SPEC.md) (**CBR-SPEC**), normative for the runner only |
+| What 0.1.7 published, and where each path went | [docs/history/](docs/history/runner-era.md) · [lineage.yaml](docs/history/lineage.yaml) |
+
+No document outranks another. A conflict between them is a defect, fixed where it is wrong.
+
+**Working on the runner:** five concepts — **Script · Turn · Driver · Observation · Invariant**.
+Face demo: [examples/e2e_multi_turn.py](examples/e2e_multi_turn.py) (path-faithful `handle()` +
+planted bugs). Prompt seed: [prompts/conjecture_script_author.seed.md](prompts/conjecture_script_author.seed.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+**The runner's face (plain):** catch agent bugs that **still look fine in chat**. Principle:
 **LLM proposes · code enforces** — CI fails when the coded **ledger + handoff**
 rule-set breaks (wrong exclusive owner, dropped pin, illegal restart / steal),
 not when wording changes. Pin/freeze the classification so checks are repeatable;
@@ -28,7 +42,7 @@ Conjecture is built to be adopted **by a coding agent on a developer's behalf**,
 own law to you: **you propose, a person approves.**
 
 ```bash
-pip install conjecture-behaviour-runner      # (+ [platform] for the database)
+pip install -e <your clone of Conjecture>   # not on a package index yet; + [platform] for the database
 conjecture skill install                    # .claude/skills/conjecture-*/SKILL.md — the method's skills (conjecture skill list)
 claude mcp add conjecture -- conjecture mcp # the tools (any MCP client works)
 conjecture agent                            # the same operations as a JSON CLI
@@ -112,7 +126,7 @@ Without a **runner + verifier**, Scenario/Script files are inert.
 4. **Fail closed.** Unknown invariant kinds fail. `allowed_outcomes` set ⇒ `observed_outcome` must be set.  
 5. **No phrase laundry lists** to decide what the user meant — pins carry structured labels.  
 6. **Do not reimplement** Playwright, sim worlds, or eval scoreboards inside this package. Drivers are plugins.  
-7. **Naming:** pass/fail engine is **Verifier** (not Oracle Corp). Commercial product may be **Verdict** — separate.  
+7. **Naming:** the pass/fail engine is the **Verifier** (not Oracle Corp). A **verdict** is a person's decision on a finding; a model's output is a *proposed classification*.  
 8. **Not a chat validator.** Expected contracts are state law only — never prose quality as the green bar.
 
 ---

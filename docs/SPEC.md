@@ -1,5 +1,14 @@
 # Conjecture Behaviour Runner Specification
 
+> **Scope.** This specifies the **behaviour runner**: Conjecture's first-party evidence provider for
+> multi-turn behaviour (Script, Turn, Driver, Observation, Invariant, the verifier, freezes and
+> candidate discovery). It was written for 0.1.x, when the runner was the whole project, and §0
+> is kept as the runner's own claim. Conjecture is now an assurance platform: its concepts
+> (failure mode, verification requirement, evidence, gate, assurance ladder, verdict) are defined
+> in [ontology.md](ontology.md), and its face is the [README](../README.md). This document does not
+> outrank them, and they do not outrank it on the runner's contracts. A conflict is a defect, fixed
+> where it is wrong. The runner era as published: [history/runner-era.md](history/runner-era.md).
+
 | Field | Value |
 |---|---|
 | **Document type** | **Specification** (normative) |
@@ -7,9 +16,9 @@
 | **Canonical path** | [`docs/SPEC.md`](./SPEC.md) |
 | **Title** | Conjecture Behaviour Runner Specification |
 | **Version** | **0.1.7** (alpha) — content evaluation: stage-by-stage content invariants + optional DeepEval judge |
-| **Status** | **Active** — authoritative for claim, Script/verifier contracts, scope |
+| **Status** | **Active** for the runner: its claim, Script and verifier contracts, and scope. The platform's concepts live in [ontology.md](ontology.md) |
 | **Audience** | Integrators, contributors, agent authors of goldens |
-| **Companion face** | [README](../README.md) — **lead with planted-bug demo**; use cases; trap line |
+| **Companion face** | [README](../README.md) — the assurance platform; this runner is one of its techniques |
 | **Agent coder guide** | [AGENTS.md](../AGENTS.md) — integrate host + author goldens |
 | **Prompt seed** | [prompts/conjecture_script_author.seed.md](../prompts/conjecture_script_author.seed.md) — trajectory + ODD → Script |
 | **Candidate discovery** | [templates/candidate_author/README.md](../templates/candidate_author/README.md) — expand · invent · propose (§2.2) |
@@ -18,16 +27,17 @@
 | **Package** | `conjecture-behaviour-runner` · import `conjecture_behaviour_runner` · **MIT** |
 | **Inspiration / primary pattern** | [Conversation Control Plane](https://github.com/walidnegm/conversation-control-plane) — hosts isomorphic to that format are the apt application |
 
-**What “Specification” means here:** this document is the **normative source of truth** for
-behaviour, contracts, and extension points. Code implements it; the README popularizes it.
+**What “Specification” means here:** this document is the **normative source of truth** for the
+runner's behaviour, contracts, and extension points. The runner's code implements it.
 It is **not** a marketing brief, ADR log, or epic backlog (those live elsewhere).
 
 ---
 
-## 0. Finalized product claim (normative)
+## 0. The runner's claim (normative for the runner)
 
-This section freezes the market/architecture decisions from design review. Later
-slices implement; they do not redefine the wedge without a SPEC version bump.
+This section freezes the runner's market and architecture decisions from design review. Later
+slices implement; they do not redefine the runner's wedge without a SPEC version bump. It is the
+claim of one technique, not of the platform.
 
 ### Claim hierarchy (locked — do not invert)
 
@@ -49,7 +59,7 @@ mechanism language **supports** the face claim; it does **not** expand it into p
 | **Why** | Multi-turn agents fail *quietly*: the reply can sound fine while the system lost the task owner, dropped the locked workflow/invoice, or restarted finished work — a **steal/hijack** when the model’s proposal was not sealed by code. Unit “something returned” checks and wording scores miss that class. |
 | **What** | Regression goldens that check **deterministic ledger + handoff rules** after each turn (owner, pin, mid-flight vs restart / yield). Principle: **LLM proposes · code enforces**. Conjecture gates the **enforce** half under pinned labels so a soft fall-through or missing sole-continue fails CI. |
 | **So** | **CI goes red** when those rules break — even if the prose still looks polished. Labels are **pinned/frozen** so the same golden fails the same way every PR. **Not** a classifier correctness suite: pair with separate cognition tests for drift; Conjecture answers “given these labels, did code still seal the ledger?” |
-| **Where state lives** | Irrelevant to the product claim: custom session DB, LangGraph checkpoint, Temporal, Vercel AI session, … — **import the rule-set via Driver + Observation → verdict**. |
+| **Where state lives** | Irrelevant to the product claim: custom session DB, LangGraph checkpoint, Temporal, Vercel AI session, … — **import the rule-set via Driver + Observation → pass/fail**. |
 | **What “kind/owner” means** | **Host vocabulary**, not a Conjecture catalog. Demos use `cost_out` / `workflow_id` as CCP dogfood stand-ins. Goldens assert **your** `exclusive_owner` / `active_kind` / pin keys (`invoice_intake`, `claim_review`, …). |
 
 **Precise (spec short name):**
@@ -126,7 +136,7 @@ Prose-style asserts make the framework feel restrictive and brittle — out of s
 | Contract regression harness with shared vocabulary | Emergent bug hunting under free live multi-step cognition |
 
 Face vocabulary: **golden (Script) · run · verifier**.  
-Richer ontology (Scenario, multi-runner, seeds, Verdict) is architecture — not the 30-second pitch.
+Richer ontology (Scenario, multi-runner, seeds) is architecture — not the 30-second pitch.
 
 ### Product naming: trajectory, Scenario, Script (locked)
 
@@ -186,7 +196,8 @@ play-back driver. Put it back:
 | CCP-shaped goldens (unit + demo) | CLI / JSON / JUnit | First-party orchestrator packages |
 
 **Market today:** freeze-safe **state-law regression** for CCP-shaped multi-turn hosts, proved on a real Act path in-repo.  
-**Do not market:** complete behaviour platform, free discovery, or “any agent without owner/pin state.”
+**Do not market the runner as:** free discovery, or “any agent without owner/pin state.” The wider
+assurance claim (risk, evidence, release gates) belongs to the platform, not to this technique.
 
 ### Seeds (including Collinear and peers)
 
@@ -242,7 +253,6 @@ We do **not** define Conjecture as “unlike Product X.” We define it by **job
 | **UI / transport drivers** | Playwright, HTTP, SSE, WebSocket | **Plugins** called by *our* runner |
 | **Process host** | pytest, CI, JUnit | Invokes `conjecture run` — not the verifier |
 | **Exploration / sim / eval (optional)** | Multi-turn sim labs, trajectory scorers | May **seed** paths or score in parallel; **do not set our green bar** |
-| **Commercial (optional)** | **Verdict** | Hosted/faster/different surface; may use or reimplement cores |
 
 **Our green bar (differentiation):** declared control-plane (and projected) contracts hold
 under pinned/frozen cognition. That is the product. Everything else is input or plugin.
@@ -277,8 +287,8 @@ human-owned; the agent **encodes** them into Conjecture Scenario and/or Script.
 | **Job** | Why / how to start / friendly script language | Design, tables, field contracts, scope |
 | **Pipeline · ecosystem · scope** | Short face + links here | **Full** diagrams and extension map |
 | **Conjecture Script** | Intro + kinds + mini story | Field tables, multi-turn patterns, mid-flight state machine, golden JSON |
-| **Contributions / Verdict** | One paragraph + link | **Full** maps and commercial boundary |
-| **On conflict** | Follow **this Specification**; update README |
+| **Contributions** | One paragraph + link | **Full** maps and the licence commitment |
+| **On conflict** | Neither outranks the other: a conflict is a defect, fixed in whichever is wrong | The platform's vocabulary is [ontology.md](ontology.md) |
 
 Claims below distinguish **what is true today** from **aspiration**.
 
@@ -1247,7 +1257,7 @@ Load without hard-coding Python:
 
 ```python
 from conjecture_behaviour_runner import load_script_json, run_script, LlmMode
-# YAML: load_script_yaml(...) needs pip install ...[scenarios]
+# YAML: load_script_yaml(...) reads YAML with PyYAML (a base dependency)
 
 script = load_script_json("examples/sole_continue_golden.json")
 # result = run_script(script, adapter=your_adapter, llm_mode=LlmMode.STUB)
@@ -1340,9 +1350,9 @@ from conjecture_behaviour_runner.contrib.control_plane import (
 )
 ```
 
-Requires `pip install conjecture-behaviour-runner[control-plane]`.
+Requires the `[control-plane]` extra.
 
-**Experimental** (not stable 0.1 API): `conjecture_behaviour_runner.experimental` — scenario YAML models and trajectory shapes for later surface drivers. YAML loading needs `pip install conjecture-behaviour-runner[scenarios]` (PyYAML).
+**Experimental** (not stable 0.1 API): `conjecture_behaviour_runner.experimental` — scenario YAML models and trajectory shapes for later surface drivers. YAML loading needs PyYAML, which is now a base dependency; the `[scenarios]` extra is kept so existing installs still resolve.
 
 ---
 
@@ -1375,7 +1385,7 @@ Host adapters and host-private goldens stay in host repos; this package keeps a 
 
 ---
 
-## 8. Contributions, Verdict, and foundational ideas
+## 8. Contributions and foundational ideas
 
 Short face: [CONTRIBUTING.md](../CONTRIBUTING.md).  
 **This section is the full map.**
@@ -1401,29 +1411,14 @@ MIT: **use, fork, ship** Scenario language + Script + verifier + thin runner(s).
 **Norms:** one concept per PR; tests for new kinds/providers; fail closed; no host-private
 goldens in this repo; do not reimplement Playwright, sim worlds, or eval platforms in core.
 
-### Conjecture (OSS) vs Verdict (commercial)
+### Licence commitment
 
-| | **Conjecture (MIT)** | **Verdict (commercial — free to diverge)** |
-|---|---|---|
-| Mission | Portable contracts + community extensions | Hosted / enterprise experience |
-| Ships | Schema, runner, verifier, freeze, CLI, examples | Whatever customers need (may use or reimplement) |
-| Speed | Deliberate core | **Faster or different** (hosted runners, multi-tenant) |
-| Hosting | You run it | **Fully hosted**, VPC, or hybrid |
-| UI | Optional community tools | Studio, dashboards, SSO, audit |
-| Corpus | Portable goldens only | Private corpora, fleets, sim-seed ops |
-| Support | Best-effort issues | Commercial SLA |
-| License | MIT stays MIT | Proprietary **around/beside** core — not silent relicense of PRs |
+Conjecture is MIT and stays MIT. A hosted or commercial offering, if one exists, sits around or
+beside the open core and may use or reimplement it; it never relicenses contributions. Open source
+and any commercial work do not block each other. (0.1.x named such an offering *Verdict*. That
+name is retired: in the platform a **verdict** is a person's decision on a finding.)
 
-```text
-  Community PRs ──► Conjecture MIT
-                    (Scenario · Script · runners · verifier · freeze · drivers)
-                         ├── embed in any CI / product
-                         └── Verdict (optional): hosted · UI · SSO · managed freeze · SLA
-```
-
-OSS and commercial **do not block each other**.
-
-### Foundational ideas (community or Verdict)
+### Foundational ideas
 
 | Idea | Sketch |
 |---|---|
@@ -1439,4 +1434,4 @@ OSS and commercial **do not block each other**.
 | Driver plugins | Same Scenario/Script envelopes over in-process / HTTP / Playwright / orchestrators |
 | Failure shrinking (later) | Minimal multi-turn counterexample |
 | Contract hold-rates (later) | N-run *invariant hold*, not preference |
-| Verdict-shaped ops | Multi-tenant history, RBAC, webhooks, fleets |
+| Hosted operations | Multi-tenant history, RBAC, webhooks, fleets |

@@ -1,19 +1,34 @@
-# Contributing to Conjecture Behaviour Runner
+# Contributing to Conjecture
 
 Thanks for considering a contribution. **You do not need the full architecture
 philosophy to land useful work.**
+
+Conjecture is an assurance platform: it keeps the argument from a principle to a release decision
+connected (principle → risk → failure mode → verification requirement → check → evidence → gate →
+gate decision), and agents propose while a person decides. A contribution lands at one of four
+levels:
+
+| Level | What lives there | Good first contributions |
+|-------|------------------|--------------------------|
+| **Platform core** | The registry, the vocabulary, evidence binding, the release gate, the assurance ladder, proposals and verdicts, the agent doors, the console | An evidence reader for another tool's output; a console view over data the core already holds |
+| **Evidence providers** | The behaviour runner (Conjecture's own, held to the same evidence contract as any other tool), its drivers and observers | A Driver or Observer; a new invariant kind; an example with a planted bug |
+| **Packs** | One system type's knowledge: failure modes, doctrine, stage model, checks. Conversational systems are the reference ([docs/conversational-systems.md](docs/conversational-systems.md)) | An incident pattern; a first pack for another system type, filling the same table |
+| **Docs** | The README, the ontology, the runner's spec, the history | A worked example; a broken link |
+
+One distribution holds all four today.
 
 ## Start here (5 minutes)
 
 ```bash
 pip install -e ".[dev]"
-conjecture path-faithful --prove-bugs   # in-process path-faithful
-PYTHONPATH=src python proofs/run_external_http_proof.py --prove-bugs  # external SUT
-# conjecture ui   # Quality Console (programs · laws · multi-turn tools)
 pytest tests/ -q
+conjecture ontology check               # the vocabulary matches the code
+conjecture path-faithful --prove-bugs   # the runner, in-process: planted bugs go red
+PYTHONPATH=src python proofs/run_external_http_proof.py --prove-bugs  # the runner against an external app
+# conjecture ui                         # the console
 ```
 
-### Five stable concepts only
+### Working on the runner: five stable concepts
 
 | Concept | Meaning |
 |---------|---------|
@@ -23,9 +38,9 @@ pytest tests/ -q
 | **Observation** | Projected state after the turn (`TurnObservation`) |
 | **Invariant** | Rule that must hold (owner, pin, …) |
 
-Everything else (**Scenario**, **ODD**, multi-runner, distributions, shrinking,
-**Verdict**, rich ontology) is **advanced / experimental** — see
-[`docs/SPEC.md`](docs/SPEC.md). Do not block PRs on those.
+Everything else in the runner (**Scenario**, **ODD**, multi-runner, distributions, shrinking) is
+**advanced / experimental** — see the runner's spec, [`docs/SPEC.md`](docs/SPEC.md). Do not block
+PRs on those.
 
 ### Tiny API shape
 
@@ -71,6 +86,7 @@ Prefer PRs that someone needs personally:
 - A new **invariant kind** with a test
 - An **example** with planted bug → FAIL → one-line fix → PASS
 - An **incident pattern** under `incidents/patterns/<slug>/` (see `incidents/README.md`)
+- An **evidence reader**: another tool's results bound to the checks a project names
 - Report/CLI polish
 
 ### Contribution matrix (help wanted)
@@ -100,22 +116,20 @@ Prefer PRs that someone needs personally:
 - General scenario generation / ODD tooling
 - Statistical hold-rate infrastructure
 - Generalized multi-runner platform
-- Studio / commercial surface
-- Large ontology refactors
+- A hosted or multi-tenant surface
+- Large ontology refactors (a new concept is one row in the ontology registry; start there)
 
-## Package layout (conceptual packages)
+## Package layout
 
-One repo today; boundaries should stay clear:
+One repository and one distribution through 0.x. Inside it, the levels above stay apart: the core
+judges evidence and runs nothing; the runner is one evidence provider; a pack is data plus its own
+checks; an adopter's own code plugs in through the `host:` block of `conjecture.yaml`, and the
+package never names a host. Whether the distribution later splits into a core and plugins is decided
+when it is first published to a package index.
 
-```text
-conjecture-core          # script, harness, invariants, freeze  (this package)
-conjecture-driver-http   # planned
-conjecture-driver-playwright
-conjecture-langgraph / temporal / openai-agents
-conjecture-invariants-*  # domain packs later
-```
-
-Do not require multi-repo packaging for a first contribution.
+Drivers for other orchestrators (HTTP is in; Playwright, LangGraph, Temporal, OpenAI Agents SDK are
+wanted) start inside this repository too. Do not require multi-repo packaging for a first
+contribution.
 
 ## Example magnets (planted-bug pattern)
 
@@ -137,8 +151,11 @@ or `conjecture ui`).
 |----------|-----|
 | 30-second start | [README.md](README.md) |
 | This file | CONTRIBUTING.md |
-| Host adapter checklist | [AGENTS.md](AGENTS.md) |
-| Architecture / claim hierarchy | [docs/SPEC.md](docs/SPEC.md) (**optional for first PR**) |
+| The vocabulary | [docs/ontology.md](docs/ontology.md) (generated; edit `src/conjecture_behaviour_runner/knowledge/ontology.yaml`) |
+| Conversational systems, the first system type | [docs/conversational-systems.md](docs/conversational-systems.md) |
+| Agents working on or adopting Conjecture; host adapter checklist | [AGENTS.md](AGENTS.md) |
+| The runner's spec and claim | [docs/SPEC.md](docs/SPEC.md) (**optional for a first PR**) |
+| What 0.1.7 published, and where it went | [docs/history/](docs/history/runner-era.md) |
 
 ## PR hygiene
 
@@ -146,5 +163,8 @@ or `conjecture ui`).
 - Tests for new invariant kinds / drivers  
 - No host-private goldens in this repo  
 - Fail closed on unknown kinds  
+- A new concept is a row in the ontology registry first; `conjecture ontology check` stays clean  
+- Agents propose; a person decides. No code path records a verdict or accepts a proposal on its own  
+- A removed or moved published path gets its row in [docs/history/lineage.yaml](docs/history/lineage.yaml)  
 
 MIT. Welcome.

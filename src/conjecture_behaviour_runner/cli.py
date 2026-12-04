@@ -607,7 +607,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_pr.add_argument("--note", default=None)
     p_pr.add_argument("--status", default=None)
     p_pr.set_defaults(func=_cmd_proposals)
-    p_gt = sub.add_parser("gate", help="Release gate for a pipeline: check | requirements (spec §38). "
+    p_gt = sub.add_parser("gate", help="Release gate for a pipeline: check | requirements. "
                           "Exit 0 met, 1 refuted, 2 usage, 3 insufficient evidence, 4 undecidable")
     p_gt.add_argument("action", choices=["check", "requirements"])
     p_gt.add_argument("--gate", required=True, help="a gate declared in the release criteria (e.g. merge, deploy)")

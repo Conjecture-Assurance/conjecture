@@ -1,0 +1,183 @@
+# Lineage: every path published in Conjecture 0.1.7, and where it is now.
+#
+# Baseline: the public repository at commit e7494e3 (2026-11-12), version 0.1.7: the behaviour
+# runner, the Quality Console and content evaluation. Each published path is present, superseded
+# by a named successor, or withdrawn with its reason. A `planned` entry records a move the
+# rationalisation plan schedules and the step that makes it. tests/test_lineage.py fails on a
+# published path that is unaccounted for, a successor that does not exist, or a status that
+# no longer matches the tree. Nothing published is lost without a record.
+version: 1
+baseline:
+  version: "0.1.7"
+  public_commit: e7494e3
+  published: "2026-11-12"
+  # The published tree is this source tree at the commit below, minus MANIFEST.yaml (the
+  # publish step's own manifest) and plus static/bot0-logo.png (added at publish). Measured
+  # 12-04 by comparing every blob: those two paths are the only difference.
+  source_commit: fe2466f8e
+  publish_delta:
+    dropped: [MANIFEST.yaml]
+    added: [src/conjecture_behaviour_runner/static/bot0-logo.png]
+# The moves still to come, by name. A `planned` entry names one of these steps.
+steps:
+  - {name: one-law-book, does: "The conversational pack becomes the one law book: its failure modes, stage model, checks map and a generated catalog. The portable registry and the hand-kept catalog are retired."}
+  - {name: pack-code, does: "The conversational invariant kinds, reference system, templates and discovery move into the pack. The old import paths keep working."}
+  - {name: console, does: "The console's platform pages read the registry, the assurance ladder and the evidence; one adopter's programs move to a host view slot."}
+  - {name: findings-on-the-ledger, does: "A finding is recorded on the verdict ledger: an agent proposes, a person records the verdict."}
+paths:
+  - {path: .github/workflows/ci.yml, status: present}
+  - {path: .gitignore, status: present}
+  - {path: AGENTS.md, status: present}
+  - {path: CONTRIBUTING.md, status: present}
+  - {path: LICENSE, status: present}
+  - {path: README.md, status: present}
+  - {path: adapters/README.md, status: present}
+  - {path: docs/MATURITY.md, status: present, planned: {step: one-law-book, to: "computed maturity per system type and technique; its next proofs go to the roadmap"}}
+  - {path: docs/README.md, status: present}
+  - {path: docs/SPEC.md, status: present}
+  - {path: docs/conjecture-behaviour-runner.md, status: present}
+  - {path: docs/conversational-authority-quality.md, status: present, planned: {step: one-law-book, to: "the conversational pack's doctrine"}}
+  - {path: docs/failure-mode-control-system.md, status: present, planned: {step: one-law-book, to: "retired: a redirect stub to the CAQ doctrine"}}
+  - {path: docs/images/console/01-home-programs.jpg, status: withdrawn, reason: "A screenshot of the console showing the first adopting project's own results (coverage, law-seek runs, mode health). The public tree ships none; the adopting project keeps them."}
+  - {path: docs/images/console/02-laundry-gap-board.jpg, status: withdrawn, reason: "A screenshot of the console showing the first adopting project's own results (coverage, law-seek runs, mode health). The public tree ships none; the adopting project keeps them."}
+  - {path: docs/images/console/02b-laundry-if-else-lenses.png, status: withdrawn, reason: "A screenshot of the console showing the first adopting project's own results (coverage, law-seek runs, mode health). The public tree ships none; the adopting project keeps them."}
+  - {path: docs/images/console/03-how-we-run.jpg, status: withdrawn, reason: "A screenshot of the console showing the first adopting project's own results (coverage, law-seek runs, mode health). The public tree ships none; the adopting project keeps them."}
+  - {path: docs/images/console/04-all-modes.png, status: withdrawn, reason: "A screenshot of the console showing the first adopting project's own results (coverage, law-seek runs, mode health). The public tree ships none; the adopting project keeps them."}
+  - {path: docs/images/console/05-surface-law.jpg, status: withdrawn, reason: "A screenshot of the console showing the first adopting project's own results (coverage, law-seek runs, mode health). The public tree ships none; the adopting project keeps them."}
+  - {path: docs/images/console/06-coverage-battery.jpg, status: withdrawn, reason: "A screenshot of the console showing the first adopting project's own results (coverage, law-seek runs, mode health). The public tree ships none; the adopting project keeps them."}
+  - {path: docs/images/discovery-pipeline.svg, status: present}
+  - {path: docs/ui-driver-and-run-budget.md, status: present}
+  - {path: examples/README.md, status: present}
+  - {path: examples/control_plane_goldens.py, status: present}
+  - {path: examples/e2e_multi_turn.py, status: present}
+  - {path: examples/http_debug_app.py, status: present}
+  - {path: examples/http_e2e.py, status: present}
+  - {path: examples/minimal_script.py, status: present}
+  - {path: examples/parameterized_templates.py, status: present}
+  - {path: examples/scenario_compile_and_run.py, status: present}
+  - {path: examples/scenario_sole_continue.json, status: present}
+  - {path: examples/scenario_sole_continue.yaml, status: present}
+  - {path: examples/sole_continue_golden.json, status: present}
+  - {path: examples/sole_continue_golden.yaml, status: present}
+  - {path: examples/trajectory_authored_sole_continue.json, status: present}
+  - {path: examples/trajectory_observed_fail_owner_steal.json, status: present}
+  - {path: examples/trajectory_observed_pass.json, status: present}
+  - {path: incidents/CATALOG.md, status: present, planned: {step: one-law-book, to: "generated from the conversational pack (stage, checks, status)"}}
+  - {path: incidents/README.md, status: present, planned: {step: one-law-book, to: "the conversational pack's diagnose practice"}}
+  - {path: incidents/_template/INCIDENT.md, status: present}
+  - {path: incidents/_template/scenario.yaml, status: present}
+  - {path: incidents/_template/script.json, status: present}
+  - {path: incidents/patterns/act_reinterpreted_downstream/INCIDENT.md, status: present}
+  - {path: incidents/patterns/act_reinterpreted_downstream/script.json, status: present}
+  - {path: incidents/patterns/cold_system_suggest_miss/INCIDENT.md, status: present}
+  - {path: incidents/patterns/cold_system_suggest_miss/script.json, status: present}
+  - {path: incidents/patterns/drop_pin_mid_continue/INCIDENT.md, status: present}
+  - {path: incidents/patterns/drop_pin_mid_continue/script.json, status: present}
+  - {path: incidents/patterns/hollow_async_advance/INCIDENT.md, status: present}
+  - {path: incidents/patterns/hollow_async_advance/script.json, status: present}
+  - {path: incidents/patterns/illegal_restart_mid_continue/INCIDENT.md, status: present}
+  - {path: incidents/patterns/illegal_restart_mid_continue/script.json, status: present}
+  - {path: incidents/patterns/owner_steal_mid_continue/INCIDENT.md, status: present}
+  - {path: incidents/patterns/owner_steal_mid_continue/script.json, status: present}
+  - {path: incidents/patterns/pin_without_open/INCIDENT.md, status: present}
+  - {path: incidents/patterns/pin_without_open/script.json, status: present}
+  - {path: incidents/registry.yaml, status: present, planned: {step: one-law-book, to: "superseded by the conversational pack's failure modes and its checks map"}}
+  - {path: prompts/conjecture_script_author.seed.md, status: present}
+  - {path: proofs/external_http_app/README.md, status: present}
+  - {path: proofs/external_http_app/app.py, status: present}
+  - {path: proofs/run_external_http_proof.py, status: present}
+  - {path: pyproject.toml, status: present}
+  - {path: src/conjecture_behaviour_runner/__init__.py, status: present}
+  - {path: src/conjecture_behaviour_runner/_version.py, status: present}
+  - {path: src/conjecture_behaviour_runner/budget.py, status: present}
+  - {path: src/conjecture_behaviour_runner/candidate_author/__init__.py, status: present}
+  - {path: src/conjecture_behaviour_runner/candidate_author/engine.py, status: present}
+  - {path: src/conjecture_behaviour_runner/candidate_author/invent.py, status: present}
+  - {path: src/conjecture_behaviour_runner/candidate_author/invent_config.py, status: present}
+  - {path: src/conjecture_behaviour_runner/candidate_author/invent_propose.py, status: present}
+  - {path: src/conjecture_behaviour_runner/candidate_author/models.py, status: present}
+  - {path: src/conjecture_behaviour_runner/candidate_author/prompts/geometry_propose.md, status: present}
+  - {path: src/conjecture_behaviour_runner/candidate_author/scenario_emit.py, status: present}
+  - {path: src/conjecture_behaviour_runner/candidate_author/template_load.py, status: present}
+  - {path: src/conjecture_behaviour_runner/candidate_author/templates/README.md, status: present}
+  - {path: src/conjecture_behaviour_runner/candidate_author/templates/host_vocabulary.example.yaml, status: present}
+  - {path: src/conjecture_behaviour_runner/candidate_author/templates/matrix.example.yaml, status: present}
+  - {path: src/conjecture_behaviour_runner/candidate_author/templates/residual.example.yaml, status: present}
+  - {path: src/conjecture_behaviour_runner/candidate_run.py, status: present}
+  - {path: src/conjecture_behaviour_runner/candidates_ui.py, status: present}
+  - {path: src/conjecture_behaviour_runner/cli.py, status: present}
+  - {path: src/conjecture_behaviour_runner/cognition.py, status: present}
+  - {path: src/conjecture_behaviour_runner/compile_scenario.py, status: present}
+  - {path: src/conjecture_behaviour_runner/console_admin.py, status: present}
+  - {path: src/conjecture_behaviour_runner/content.py, status: present}
+  - {path: src/conjecture_behaviour_runner/content_reports.py, status: present}
+  - {path: src/conjecture_behaviour_runner/contrib/__init__.py, status: present}
+  - {path: src/conjecture_behaviour_runner/contrib/control_plane.py, status: present}
+  - {path: src/conjecture_behaviour_runner/contrib/deepeval_judge.py, status: present}
+  - {path: src/conjecture_behaviour_runner/contrib/http_json.py, status: present}
+  - {path: src/conjecture_behaviour_runner/discover.py, status: present}
+  - {path: src/conjecture_behaviour_runner/experimental/__init__.py, status: present}
+  - {path: src/conjecture_behaviour_runner/experimental/scenario_models.py, status: present}
+  - {path: src/conjecture_behaviour_runner/experimental/schema.json, status: present}
+  - {path: src/conjecture_behaviour_runner/experimental/trajectory.py, status: present}
+  - {path: src/conjecture_behaviour_runner/findings_author.py, status: present, planned: {step: findings-on-the-ledger, to: "findings recorded on the verdict ledger"}}
+  - {path: src/conjecture_behaviour_runner/harness.py, status: present}
+  - {path: src/conjecture_behaviour_runner/host_env.py, status: present}
+  - {path: src/conjecture_behaviour_runner/host_limits.py, status: present}
+  - {path: src/conjecture_behaviour_runner/invariants.py, status: present}
+  - {path: src/conjecture_behaviour_runner/modes.py, status: present}
+  - {path: src/conjecture_behaviour_runner/path_faithful.py, status: present, planned: {step: pack-code, to: "the conversational pack's reference system (behind an alias)"}}
+  - {path: src/conjecture_behaviour_runner/pins.py, status: present}
+  - {path: src/conjecture_behaviour_runner/pipeline_tracker.py, status: present, planned: {step: console, to: "retired: superseded by the assurance ladder and the method"}}
+  - {path: src/conjecture_behaviour_runner/prompts/findings_author.md, status: present}
+  - {path: src/conjecture_behaviour_runner/prompts/session_reviewer.md, status: present}
+  - {path: src/conjecture_behaviour_runner/protocol.py, status: present}
+  - {path: src/conjecture_behaviour_runner/py.typed, status: present}
+  - {path: src/conjecture_behaviour_runner/quality_console_api.py, status: present}
+  - {path: src/conjecture_behaviour_runner/report.py, status: present}
+  - {path: src/conjecture_behaviour_runner/review_backlog.py, status: present, planned: {step: findings-on-the-ledger, to: "findings recorded on the verdict ledger"}}
+  - {path: src/conjecture_behaviour_runner/runner_log.py, status: present}
+  - {path: src/conjecture_behaviour_runner/script.py, status: present}
+  - {path: src/conjecture_behaviour_runner/static/bot0-logo.png, status: superseded, superseded_by: src/conjecture_behaviour_runner/static/conjecture-mark.png, reason: "the package names no host; it carries its own mark"}
+  - {path: src/conjecture_behaviour_runner/static/favicon.svg, status: present}
+  - {path: src/conjecture_behaviour_runner/templates.py, status: present, planned: {step: pack-code, to: "the conversational pack (behind an alias)"}}
+  - {path: src/conjecture_behaviour_runner/temporal.py, status: present}
+  - {path: src/conjecture_behaviour_runner/ui_grammar.py, status: present}
+  - {path: src/conjecture_behaviour_runner/ui_server.py, status: present}
+  - {path: templates/README.md, status: present}
+  - {path: templates/candidate_author/README.md, status: present}
+  - {path: templates/candidate_author/host_vocabulary.example.yaml, status: present}
+  - {path: templates/candidate_author/matrix.example.yaml, status: present}
+  - {path: templates/candidate_author/residual.example.yaml, status: present}
+  - {path: tests/conftest.py, status: present}
+  - {path: tests/test_act_pipeline_laws.py, status: present}
+  - {path: tests/test_candidate_author.py, status: present}
+  - {path: tests/test_cli.py, status: present}
+  - {path: tests/test_cognition.py, status: present}
+  - {path: tests/test_content_invariants.py, status: present}
+  - {path: tests/test_content_reports.py, status: present}
+  - {path: tests/test_control_plane_adapter.py, status: present}
+  - {path: tests/test_discover.py, status: present}
+  - {path: tests/test_experimental_quarantine.py, status: present}
+  - {path: tests/test_external_http_proof.py, status: present}
+  - {path: tests/test_findings_author.py, status: present}
+  - {path: tests/test_harness_contracts.py, status: present}
+  - {path: tests/test_host_limits.py, status: present}
+  - {path: tests/test_http_e2e.py, status: present}
+  - {path: tests/test_http_json.py, status: present}
+  - {path: tests/test_incidents_library.py, status: present}
+  - {path: tests/test_invariants.py, status: present}
+  - {path: tests/test_path_faithful.py, status: present}
+  - {path: tests/test_pins_generic.py, status: present}
+  - {path: tests/test_pipeline_tracker.py, status: present}
+  - {path: tests/test_portable_failure_registry.py, status: present}
+  - {path: tests/test_portable_no_host_secrets.py, status: present}
+  - {path: tests/test_public_surface.py, status: present}
+  - {path: tests/test_report.py, status: present}
+  - {path: tests/test_review_backlog.py, status: present}
+  - {path: tests/test_run_budget_and_ui_grammar.py, status: present}
+  - {path: tests/test_script_io_and_scope.py, status: present}
+  - {path: tests/test_still_open_foundations.py, status: present}
+  - {path: tests/test_templates.py, status: present}
+  - {path: tests/test_temporal.py, status: present}
+  - {path: tests/test_ui_server.py, status: present}

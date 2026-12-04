@@ -42,7 +42,7 @@ control-plane = ["conversation-control-plane>=0.1.0"]
 scenarios = ["PyYAML>=6.0"]
 # Optional: DeepEval-backed ContentJudge (``contrib.deepeval_judge``).
 deepeval = ["deepeval>=4.0"]
-# Optional: the platform store (spec §31) -- PostgreSQL, SQLAlchemy, Alembic.
+# Optional: the platform store -- PostgreSQL, SQLAlchemy, Alembic.
 platform = ["SQLAlchemy>=2.0", "alembic>=1.13", "psycopg2-binary>=2.9", "PyYAML>=6.0"]
 
 [project.urls]
