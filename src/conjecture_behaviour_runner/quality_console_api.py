@@ -6,6 +6,7 @@ gracefully when those modules are unavailable.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 from pathlib import Path
@@ -487,6 +488,12 @@ def start_security_scan() -> dict[str, Any]:
     global _scan_proc
     import subprocess
 
+    # When the scanners live in their own container, the console cannot start them (it is not given
+    # the Docker socket on purpose); it says the command instead of running a scan that finds no tools.
+    run_with = (os.getenv("CONJECTURE_SECURITY_SCAN_RUN_WITH") or "").strip()
+    if run_with:
+        return {"ok": False, "run_with": run_with,
+                "error": "The scanners run in their own container. Run: " + run_with}
     root = _host_root()
     if root is None:
         return {"ok": False, "error": "No host repo: the scanner lives in the Bot0 monorepo."}
