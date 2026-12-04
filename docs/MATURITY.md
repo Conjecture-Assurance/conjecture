@@ -26,7 +26,7 @@ for full coverage.
 
 Catalog statuses: **runnable** · **seed_pending** · **host_only**. Hosts (product
 codebases) still own most seals. The **Quality Console** is first-class navigation
-for Conversational Agentic Quality (see [README · Quality Console](../README.md#quality-console--conversational-agentic-quality));
+for Conversational Agentic Quality (see [Conversational systems · the original stack](conversational-systems.md#the-original-stack-and-where-it-sits-now));
 dense inventories and the laundry **multi-lens gap board** (static · LLM/vector ·
 behaviour) are richest when the host provides the quality snapshot APIs.
 

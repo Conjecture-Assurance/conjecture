@@ -5,11 +5,13 @@ requirements and operates within acceptable risk. It is built for agentic system
 probabilistic model proposes and deterministic code executes. Correct answers on a test set are not
 enough evidence that such a system is correct.
 
-> **Lineage.** Conjecture began as a multi-turn behaviour runner, which is why the package is still
-> named `conjecture-behaviour-runner`. That runner is still here, and it still proves things (see
-> [Behavioural proof](#behavioural-proof-the-runner)). Around it has grown the platform this README
-> describes: registries, a vocabulary, an assurance method, verdicts and release gates. The commit
-> history records how it got here.
+> **Lineage.** Conjecture began as a multi-turn behaviour runner for conversational agents, which is
+> why the package is still named `conjecture-behaviour-runner`. That work is all still here: the
+> runner (see [Behavioural proof](#behavioural-proof-the-runner)) and CAQ, the failure-mode practice
+> for conversational systems, which is the platform's first and most mature system type (see
+> [System types](#system-types-conversational-systems-first)). Around it has grown the platform this
+> README describes: registries, a vocabulary, an assurance method, verdicts and release gates. The
+> commit history records how it got here.
 
 ---
 
@@ -72,6 +74,39 @@ decision is deterministic code and never a model's opinion.
 | Architecture audit and security scans | need a host extension (`host:` block) |
 
 "Proposed" means designed and named but not built. The vocabulary marks each concept the same way.
+
+---
+
+## System types: conversational systems first
+
+What applies to a system depends on what kind of system it is. Conjecture's taxonomy names six
+system types: conversational and stateful systems, coding agents, autonomous task agents, agentic
+workflows, multi-agent coordination and computer-use agents. They mature one at a time.
+
+**Conversational systems are the first and the most mature.** Conjecture was born on them, as CAQ
+(Conversational Authority Quality): catching multi-turn agents whose reply looks fine while the state
+law underneath broke (the wrong owner holds the turn, a locked record changed, finished work
+restarted). Everything the platform now does in general, it first did there:
+
+| What CAQ built | What it is in the platform |
+|---|---|
+| Doctrine (*LLM proposes · code enforces*, the Control Plane SDK's anti-patterns) | principles and anti-patterns |
+| The failure-mode registry, and a catalog of incident patterns | the `conversational_stateful` pack (55 modes) and `incidents/` |
+| Unit ratchets and contracts | static checks |
+| Scripts, freezes and candidate scenarios | behavioural checks: the runner |
+| The coverage battery and the surface × failure-mode matrix | evidence on the assurance ladder |
+| Author → Runner → Verdict | proposal → run → finding → verdict |
+| The Quality Console | the assurance console |
+| The golden turn (stages 0–6 + 5b) | where to look first when a conversational mode burns |
+
+The method it practised (start from a failure mode; diagnose by root and stage before patching;
+carry a path from open trajectory to sealed pattern; turn every real failure into a pattern) is the
+platform's method. The full account, including where each Quality Console view now lives and what
+the next system type needs before it is called mature:
+[docs/conversational-systems.md](docs/conversational-systems.md).
+
+The other five system types are named, with their capabilities and typical concerns, but none has a
+pack yet.
 
 ---
 
@@ -404,6 +439,7 @@ whose extension is not declared say *not configured*.
 | Need | Path |
 |---|---|
 | The vocabulary | [docs/ontology.md](docs/ontology.md) |
+| Conversational systems: CAQ, the golden turn, the method as first practised | [docs/conversational-systems.md](docs/conversational-systems.md) · [docs/conversational-authority-quality.md](docs/conversational-authority-quality.md) |
 | The behavioural runner's specification | [docs/SPEC.md](docs/SPEC.md) |
 | Working on Conjecture with a coding agent | [AGENTS.md](AGENTS.md) |
 | Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |

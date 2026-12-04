@@ -377,7 +377,7 @@ mature product lane for *conversation control-plane testing*, *ownership invaria
 
 **Redundancy:** use Conjecture **alongside** quality evals as the cheap state-law CI gate —
 not as a LangSmith replacement. **Not worth it** for pure creative chat / simple RAG with
-no authoritative mid-flight state. Face wording: [README — Why we build this](../README.md#why-we-build-this-not-another-eval-platform).
+no authoritative mid-flight state. Face wording: [Conversational systems — why this system type came first](conversational-systems.md#why-this-system-type-came-first).
 
 | Related | Relation to Conjecture |
 |---|---|
@@ -753,7 +753,7 @@ CLI::
 | Emit Scenario YAML for review / console | Claim free discovery of unknown product law |
 | Cap invent volume (default 4) | Expand to unbounded cartesian fog of product state |
 
-Face docs: [README — Candidate author](../README.md#candidate-author-expand--invent--optional-llm-propose) ·  
+Face docs: [§2.2 Candidate discovery](#22-candidate-discovery-expander--inventor-normative) ·  
 [templates/candidate_author/README.md](../templates/candidate_author/README.md) ·  
 Patterns inventory: [incidents/CATALOG.md](../incidents/CATALOG.md).
 
@@ -918,7 +918,7 @@ The portable core is **pin-driven**. It does not call an LLM factory.
 
 ## 4.1 Script structure (Slice 0 + multi-turn design)
 
-Friendly intro + mini-story: [README — Script language](../README.md#script-language-what-you-write).  
+Friendly intro + mini-story: [README — Behavioural proof](../README.md#behavioural-proof-the-runner).  
 This section is the **formal shape** and **why multi-turn needs more than a single assert**.
 
 ### Why multi-turn scripts (not one-shot checks)
@@ -1377,7 +1377,7 @@ Host adapters and host-private goldens stay in host repos; this package keeps a 
 
 ## 8. Contributions, Verdict, and foundational ideas
 
-Short face: [README — Contribute · Verdict](../README.md#contribute--verdict--foundations).  
+Short face: [CONTRIBUTING.md](../CONTRIBUTING.md).  
 **This section is the full map.**
 
 ### Where open-source contributions can go

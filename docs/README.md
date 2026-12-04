@@ -3,12 +3,12 @@
 | Document | Type | Path |
 |----------|------|------|
 | **Conjecture Behaviour Runner Specification** | **Specification** (`CBR-SPEC`) | [SPEC.md](./SPEC.md) |
-| Project face (harness + **Quality Console**) | README | [../README.md](../README.md) · [Quality Console](../README.md#quality-console--conversational-agentic-quality) · [SDK sibling pair](../README.md#sibling-of-the-control-plane-sdk-adopt--prove) |
+| Project face (harness + **Quality Console**) | README | [../README.md](../README.md) · [Quality Console](conversational-systems.md#where-the-quality-consoles-views-went) · [SDK sibling pair](conversational-systems.md#conjecture-and-the-control-plane-sdk) |
 | **Quality Console screenshots** | Gallery | [images/console/](./images/console/) |
 | **Candidate discovery** (expand + invent) | Templates + env | [../templates/candidate_author/README.md](../templates/candidate_author/README.md) · SPEC §2.2 |
 | **Discovery path diagram** | SVG ladder | [images/discovery-pipeline.svg](./images/discovery-pipeline.svg) |
 | **Pipeline stage tracker** | Portable contract | `pipeline_tracker` — same strip shape as Prose → Draft IR → Save |
-| **Golden-turn audit** (sibling SDK template) | After-Act stage lens (0–6 + 5b) | [main README](../README.md#golden-turn-audit-same-template-as-the-sdk) · [CATALOG](../incidents/CATALOG.md) · [CCP golden turn](https://github.com/walidnegm/conversation-control-plane/blob/main/docs/conversation-control-plane-sdk.md#the-golden-turn--one-correct-turn-end-to-end) |
+| **Golden-turn audit** (sibling SDK template) | After-Act stage lens (0–6 + 5b) | [Conversational systems](conversational-systems.md#the-golden-turn-where-to-look-first) · [CATALOG](../incidents/CATALOG.md) · [CCP golden turn](https://github.com/walidnegm/conversation-control-plane/blob/main/docs/conversation-control-plane-sdk.md#the-golden-turn--one-correct-turn-end-to-end) |
 | **Conversational Authority Quality** (portable) | Category thesis | [conversational-authority-quality.md](./conversational-authority-quality.md) |
 | **UI driver and run budget** | Pattern + portable modules | [ui-driver-and-run-budget.md](./ui-driver-and-run-budget.md) · `ui_grammar` · `budget.RunBudget` |
 | **Package maturity** | Readiness disclosure | [MATURITY.md](./MATURITY.md) |
