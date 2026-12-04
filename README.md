@@ -120,10 +120,13 @@ cd conjecture-behaviour-runner
 pip install -e ".[platform]"
 ```
 
-Python 3.11 or later. The base install (only `pydantic`) runs the behavioural runner. Everything
-else (registries, gates, skills, the agent doors, the store) needs the `[platform]` extra. The other
-extras are `[scenarios]` (YAML scripts), `[deepeval]` (an LLM judge for content evaluation),
-`[control-plane]` (the conversation-control-plane adapter) and `[dev]` (pytest).
+Python 3.11 or later. The base install (`pydantic` and `PyYAML`) runs everything except the
+database: the registries, the gate, the vocabulary, skills, proposals, the agent doors, the console
+and the behavioural runner. A release gate in CI needs nothing more. The `[platform]` extra adds the
+optional PostgreSQL store (`conjecture db`, `conjecture registry sync`); without it those commands
+say how to install it. The other extras are `[scenarios]` (experimental scenario models),
+`[deepeval]` (an LLM judge for content evaluation), `[control-plane]` (the conversation-control-plane
+adapter) and `[dev]` (pytest).
 
 ---
 

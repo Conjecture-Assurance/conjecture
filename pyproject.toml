@@ -30,6 +30,8 @@ classifiers = [
 ]
 dependencies = [
   "pydantic>=2.0",
+  # The project file, registries, packs, the vocabulary, criteria and skills are YAML.
+  "PyYAML>=6.0",
 ]
 
 [project.optional-dependencies]

@@ -144,13 +144,18 @@ def _cmd_registry(args: argparse.Namespace) -> int:
         print(json.dumps(proj.summary(), indent=2, default=str))
         return 1 if proj.problems else 0
     if args.registry_cmd == "sync":
-        from .store import session
-        from .store.sync import sync_project
         if proj.file is None:
             print("\n".join(proj.problems), file=sys.stderr)
             return 2
-        with session() as s:
-            out = sync_project(s, proj)
+        try:
+            from .store import session
+            from .store.sync import sync_project
+            with session() as s:
+                out = sync_project(s, proj)
+        except ImportError as exc:
+            if _store_missing(exc):
+                return _explain_store_missing("registry sync", exc)
+            raise
         print(json.dumps({k: out[k] for k in ("project", "system", "failure_modes", "by_provenance", "categories",
                                               "added", "updated", "removed", "problems")}, indent=2))
         return 0
@@ -297,9 +302,30 @@ def _cmd_gate(args: argparse.Namespace) -> int:
         return 4
 
 
+_STORE_MODULES = ("sqlalchemy", "alembic", "psycopg2")
+
+
+def _store_missing(exc: ImportError) -> bool:
+    """True when the optional store's own dependency is absent — the one ImportError the CLI
+    turns into an install hint. Any other ImportError is a defect and propagates."""
+    return (getattr(exc, "name", "") or "").split(".")[0] in _STORE_MODULES
+
+
+def _explain_store_missing(command: str, exc: ImportError) -> int:
+    print(f"conjecture {command}: the database store needs the [platform] extra "
+          f"(missing {exc.name}). Install it with: pip install 'conjecture-behaviour-runner[platform]'",
+          file=sys.stderr)
+    return 2
+
+
 def _cmd_db(args: argparse.Namespace) -> int:
-    from .store import upgrade
-    upgrade()
+    try:
+        from .store import upgrade
+        upgrade()
+    except ImportError as exc:
+        if _store_missing(exc):
+            return _explain_store_missing("db upgrade", exc)
+        raise
     print("conjecture database at head")
     return 0
 

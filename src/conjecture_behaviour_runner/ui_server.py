@@ -1247,7 +1247,7 @@ python -m __HOST_QUALITY__ daily_seek --registry-id owner_steal --llm</pre>
   <div class="card" id="storageCard">
     <div class="row" style="justify-content:space-between;align-items:center">
       <div><strong>Storage</strong> <span class="muted" id="storageLine">…</span></div>
-      <button type="button" class="secondary" id="btnStorageToggle">Clean up…</button>
+      <button type="button" class="secondary" id="btnStorageToggle" data-testid="storage-toggle">Clean up…</button>
     </div>
     <div id="storagePanel" style="display:none;margin-top:.6rem;font-size:.85rem">
       <div class="row" style="gap:1rem;align-items:center;flex-wrap:wrap">
@@ -1259,9 +1259,9 @@ python -m __HOST_QUALITY__ daily_seek --registry-id owner_steal --llm</pre>
         <label><input type="checkbox" id="cuReports" checked> Content reports too</label>
       </div>
       <div class="row" style="gap:.5rem;margin-top:.6rem;align-items:center">
-        <button type="button" class="secondary" id="btnCleanupPreview">Preview</button>
-        <button type="button" id="btnCleanupDelete" disabled>Delete</button>
-        <span class="muted" id="cleanupResult"></span>
+        <button type="button" class="secondary" id="btnStorageCleanupPreview" data-testid="storage-cleanup-preview">Preview</button>
+        <button type="button" id="btnStorageCleanupDelete" disabled>Delete</button>
+        <span class="muted" id="cleanupResult" data-testid="storage-cleanup-result"></span>
       </div>
     </div>
   </div>
@@ -1377,8 +1377,8 @@ python -m __HOST_QUALITY__ daily_seek --registry-id owner_steal --llm</pre>
       Soft-delete via product API — not SQL. Does not touch real demo chats.
     </p>
     <div class="row">
-      <button type="button" class="secondary" id="btnCleanupPreview">Preview cleanup</button>
-      <button type="button" id="btnCleanupRun">Clean up Conjecture runs</button>
+      <button type="button" class="secondary" id="btnConversationCleanupPreview">Preview cleanup</button>
+      <button type="button" id="btnConversationCleanupRun">Clean up Conjecture runs</button>
       <label title="Only archive threads with 0 messages">
         <input type="checkbox" id="cleanupEmptyOnly" checked /> empty shells only
       </label>
@@ -2203,36 +2203,6 @@ async function loadAuditDepthPrompt() {
   const sel = document.getElementById('auditPromptMode');
   if (sel) sel.value = 'audit_review';
   await loadAuditPrompt('audit_review');
-}
-function healthBadge(h) {
-  // Seek battery label only — never implies surface×law proof.
-  // Display names avoid "pass" looking like "proven everywhere".
-  const key = String(h || '');
-  const m = {
-    fail: 'fail', error: 'fail', gap: 'open',
-    pass: 'pass',
-    ok: 'reg', thin: 'partial', mixed: 'partial',
-  };
-  const labels = {
-    pass: 'seek✓',
-    ok: 'join',
-    thin: 'thin',
-    gap: 'gap',
-    fail: 'seek✗',
-    error: 'error',
-    mixed: 'mixed',
-  };
-  const cls = m[key] || 'reg';
-  const label = labels[key] || key || '—';
-  const title = key === 'pass'
-    ? 'Seek battery checks for this FM passed — not surface-wide proof'
-    : (key === 'ok'
-      ? 'Join/ratchet present; no per-mode Seek battery rows'
-      : (key === 'thin'
-        ? 'Needs generative soak / thin proof'
-        : ''));
-  return '<span class="badge ' + cls + '" title="' + escapeHtml(title) + '">'
-    + escapeHtml(label) + '</span>';
 }
 function surfaceProofBadge(r) {
   const empty = r.surface_empty;
@@ -3736,15 +3706,15 @@ function cleanupBody(dry) {
   if (rule === 'all') body.everything = true;
   return body;
 }
-async function runCleanup(dry) {
+async function runStorageCleanup(dry) {
   const out = document.getElementById('cleanupResult');
-  const del = document.getElementById('btnCleanupDelete');
+  const del = document.getElementById('btnStorageCleanupDelete');
   const d = await (await fetch('/api/storage/cleanup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(cleanupBody(dry)) })).json();
   if (!d.ok) { out.textContent = d.error || 'could not clean up'; del.disabled = true; return; }
   if (dry) {
-    out.textContent = (d.runs + d.reports) ? ('Would delete ' + d.runs + ' runs and ' + d.reports + ' reports (' + jrBytes(d.bytes) + ').')
-      : 'Nothing matches that rule.';
+    out.textContent = (d.runs + d.reports) ? ('Preview: would delete ' + d.runs + ' runs and ' + d.reports + ' reports (' + jrBytes(d.bytes) + ').')
+      : 'Preview: nothing matches that rule.';
     del.disabled = !(d.runs + d.reports);
   } else {
     out.textContent = 'Deleted ' + d.runs + ' runs and ' + d.reports + ' reports (' + jrBytes(d.freed) + ' freed).';
@@ -3856,9 +3826,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const g = (id) => document.getElementById(id);
   if (g('btnJourneysRefresh')) g('btnJourneysRefresh').onclick = loadJourneys;
   if (g('btnStorageToggle')) g('btnStorageToggle').onclick = () => { const p = g('storagePanel'); p.style.display = p.style.display === 'none' ? 'block' : 'none'; };
-  if (g('btnCleanupPreview')) g('btnCleanupPreview').onclick = () => runCleanup(true);
-  if (g('btnCleanupDelete')) g('btnCleanupDelete').onclick = () => runCleanup(false);
-  document.querySelectorAll('input[name=cuRule], #cuKeep, #cuDays, #cuReports').forEach(el => { el.onchange = () => { g('btnCleanupDelete').disabled = true; g('cleanupResult').textContent = ''; }; });
+  if (g('btnStorageCleanupPreview')) g('btnStorageCleanupPreview').onclick = () => runStorageCleanup(true);
+  if (g('btnStorageCleanupDelete')) g('btnStorageCleanupDelete').onclick = () => runStorageCleanup(false);
+  document.querySelectorAll('input[name=cuRule], #cuKeep, #cuDays, #cuReports').forEach(el => { el.onchange = () => { g('btnStorageCleanupDelete').disabled = true; g('cleanupResult').textContent = ''; }; });
 });
 // ── Content evaluation (reports written by a host's content-eval runner) ──
 // Stage names are neutral; colour is for pass / fail only (violet is reserved for AI).
@@ -5157,7 +5127,7 @@ function renderCleanupReport(rep) {
   }
   box.innerHTML = html;
 }
-async function runCleanup(dryRun) {
+async function runConversationCleanup(dryRun) {
   showAppView('admin');
   const st = document.getElementById('status');
   const emptyOnly = !!(document.getElementById('cleanupEmptyOnly')
@@ -5482,8 +5452,8 @@ document.getElementById('btnCandRunHost').onclick = async () => {
   }
 };
 document.getElementById('btnCandBatchRun').onclick = () => runBatch();
-document.getElementById('btnCleanupPreview').onclick = () => runCleanup(true);
-document.getElementById('btnCleanupRun').onclick = () => runCleanup(false);
+document.getElementById('btnConversationCleanupPreview').onclick = () => runConversationCleanup(true);
+document.getElementById('btnConversationCleanupRun').onclick = () => runConversationCleanup(false);
 document.getElementById('btnCandSelectVisible').onclick = () => {
   const set = ensureCandSelected();
   (window._candVisibleIds || []).forEach(id => set.add(id));
