@@ -2001,7 +2001,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const st = document.getElementById('secStatus');
     const r = await fetch('/api/security-scan/run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
     const d = await r.json();
-    if (st) st.textContent = d.ok ? 'Scan started — about 3-4 minutes. Refresh to see it.' : ('Could not start: ' + (d.error || r.status));
+    if (st) st.textContent = d.ok ? 'Scan started — about 3-4 minutes. Refresh to see it.'
+      : d.run_with ? ('The scanners run in their own container. In a terminal: ' + d.run_with + ' — then Refresh.')
+      : ('Could not start: ' + (d.error || r.status));
   };
 });
 
