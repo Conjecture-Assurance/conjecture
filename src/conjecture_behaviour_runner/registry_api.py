@@ -10,7 +10,12 @@ from typing import Any, Optional
 
 
 def registry(project: Optional[str] = None) -> dict[str, Any]:
+    """``project`` is a slug (database) or a path to a conjecture.yaml (read from its files)."""
+    from pathlib import Path
+
     from .store.db import database_url
+    if project and Path(project).is_file():
+        return _from_files(Path(project))
     if database_url():
         try:
             from .store import session
@@ -26,14 +31,14 @@ def registry(project: Optional[str] = None) -> dict[str, Any]:
     return _from_files()
 
 
-def _from_files() -> dict[str, Any]:
+def _from_files(path=None) -> dict[str, Any]:
     from .registry import load_project
-    p = load_project()
+    p = load_project(path)
     if p.file is None:
         return {"available": False, "store": "files", "hint": " ".join(p.problems)}
     return {"available": True, "store": "files", "project": p.project, "projects": [p.project], "systems": [p.system], "profile": p.profile, "context_parts": p.context_parts,
             "failure_modes": [{k: m[k] for k in ("key", "name", "definition", "domain", "family", "context",
-                                                  "provenance", "overrides", "source")} for m in p.modes],
+                                                  "provenance", "overrides", "source", "verified_by")} for m in p.modes],
             "categories": [{"kind": c["kind"], "key": c["key"], "label": c["label"], "parent": c["parent"],
                             "provenance": c["provenance"]} for c in p.categories],
             "constitution": [{k: v for k, v in r.items()} for r in p.rules],

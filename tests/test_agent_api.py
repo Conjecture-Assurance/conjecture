@@ -51,3 +51,44 @@ def test_mcp_serves_every_operation(tmp_path):
     assert resp[2]["result"]["structuredContent"]["count"] == 1
     ro = {t["name"]: t["annotations"]["readOnlyHint"] for t in resp[1]["result"]["tools"]}
     assert [n for n, r in ro.items() if not r] == ["propose"]
+
+
+def _governed_project(tmp_path):
+    p = _project(tmp_path)
+    (tmp_path / "reg.yaml").write_text(
+        "entries:\n  - id: pin_drop\n    name: Pin drop\n    definition: keeps pin\n    verified_by: [tests/test_pin.py]\n"
+        "  - id: owner_steal\n    name: Owner steal\n    definition: owns continue\n")
+    (tmp_path / "rules.yaml").write_text(
+        "rules:\n  - id: keep_pins\n    principle: Pins survive.\n    guards: [pin_drop, not_a_mode]\n")
+    (tmp_path / "conjecture.yaml").write_text(
+        "project: demo\nregistries: [reg.yaml]\nengineering_context:\n  - {path: rules.yaml, kind: constitution}\n")
+    return p
+
+
+def test_coverage_ladder_and_governed(tmp_path, monkeypatch):
+    from conjecture_behaviour_runner.registry import load_project
+    monkeypatch.delenv("CONJECTURE_DATABASE_URL", raising=False)
+    monkeypatch.setenv("CONJECTURE_REGRESSION_RUNS_DIR", str(tmp_path / "runs"))
+    p = _governed_project(tmp_path)
+    proj = load_project(__import__("pathlib").Path(p))
+    assert any("unknown failure mode: not_a_mode" in x for x in proj.problems)
+    out = agent_api.call("coverage", {"project": p})
+    by = {i["key"]: i for i in out["items"]}
+    assert by["pin_drop"]["rung"] == "verified" and by["pin_drop"]["governed_by"] == ["keep_pins"]
+    assert by["owner_steal"]["rung"] == "named"
+    assert out["dimensions"]["governed"] == 1 and out["dimensions"]["verified"] == 1
+
+
+def test_a_verdict_proposal_applies_only_when_a_person_accepts(tmp_path, monkeypatch):
+    monkeypatch.delenv("CONJECTURE_DATABASE_URL", raising=False)
+    p = _governed_project(tmp_path)
+    prop = agent_api.call("propose", {"kind": "verdict", "author": "an-agent", "project": p, "rationale": "seen twice",
+                                      "payload": {"subject_type": "failure_mode", "subject_key": "pin_drop",
+                                                  "disposition": "confirmed_weakness"}})
+    assert agent_api.call("list_verdicts", {"project": p})["count"] == 0
+    agent_api.decide_proposal(prop["id"], "accepted", project=p)
+    v = agent_api.call("list_verdicts", {"project": p})["items"][0]
+    assert (v["disposition"], v["proposed_by"], v["decided_by"]) == ("confirmed_weakness", "an-agent", "person")
+    assert "record_verdict" not in agent_api.OPERATIONS
+    ops = [o["operation"] for o in __import__("conjecture_behaviour_runner.ledger", fromlist=["x"]).operations(project=p)]
+    assert "propose" in ops and "list_verdicts" in ops

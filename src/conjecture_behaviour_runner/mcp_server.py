@@ -54,7 +54,7 @@ def handle(msg: dict[str, Any]) -> Optional[dict[str, Any]]:
     elif method == "tools/call":
         p = msg.get("params") or {}
         try:
-            out = agent_api.call(str(p.get("name")), p.get("arguments") or {})
+            out = agent_api.call(str(p.get("name")), p.get("arguments") or {}, door="mcp")
             err = out.get("ok") is False
         except Exception as e:  # noqa: BLE001 — a tool error is reported, the server keeps serving
             out, err = {"ok": False, "error": f"{type(e).__name__}: {e}"}, True

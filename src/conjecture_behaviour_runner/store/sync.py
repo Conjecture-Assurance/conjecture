@@ -39,7 +39,7 @@ def sync_project(s, files: Files) -> dict[str, Any]:
         fm.name, fm.definition = m["name"], m["definition"]
         fm.domain_key, fm.family_key, fm.context = m["domain"], m["family"], m["context"]
         fm.provenance, fm.overrides, fm.source = m["provenance"], m["overrides"], m["source"]
-        fm.meta, fm.synced_at = m["metadata"], now
+        fm.meta, fm.synced_at = {**m["metadata"], "verified_by": m.get("verified_by") or []}, now
 
     s.execute(delete(Category).where(Category.project_id == proj.id))
     for c in files.categories:
@@ -52,7 +52,7 @@ def sync_project(s, files: Files) -> dict[str, Any]:
         s.add(ConstitutionRule(project_id=proj.id, key=r["key"], version=r["version"], domain_key=r["domain"],
                                section=r["section"], principle=r["principle"], enforcement=r["enforcement"],
                                status=r["status"], source=r["source"], synced_at=now,
-                               detail={k: r[k] for k in ("applicability", "verification", "enforced_by")}))
+                               detail={k: r[k] for k in ("applicability", "verification", "enforced_by", "guards", "source_section")}))
     rule_changes = [{"key": r["key"], "from": prior.get(r["key"]), "to": r["version"]} for r in files.rules
                     if prior.get(r["key"]) != r["version"]]
     rule_changes += [{"key": k, "from": v, "to": None} for k, v in prior.items() if k not in {r["key"] for r in files.rules}]
@@ -95,7 +95,8 @@ def read_registry(s, project: str | None = None) -> dict[str, Any]:
         "context_parts": ((sys_rows[0].profile if sys_rows else {}) or {}).get("_context_parts") or [],
         "failure_modes": [{"key": m.key, "name": m.name, "definition": m.definition, "domain": m.domain_key,
                            "family": m.family_key, "context": m.context, "provenance": m.provenance,
-                           "overrides": m.overrides, "source": m.source} for m in modes],
+                           "overrides": m.overrides, "source": m.source,
+                           "verified_by": (m.meta or {}).get("verified_by") or []} for m in modes],
         "categories": [{"kind": c.kind, "key": c.key, "label": c.label, "parent": c.parent_key,
                         "provenance": c.provenance} for c in cats],
         "constitution": [{"key": r.key, "version": r.version, "domain": r.domain_key, "section": r.section,

@@ -37,7 +37,7 @@ __all__ = ["Project", "load_project", "find_project_file", "init_project", "avai
 PROJECT_FILE = "conjecture.yaml"
 _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 _KNOWN_KEYS = {"id", "failure_mode", "name", "law", "definition", "dimension", "domain",
-               "failure_family", "context"}
+               "failure_family", "context", "verified_by"}
 ACCESS = ("white_box", "grey_box", "black_box")
 # The default parts of an engineering context (spec §25). A project may relabel them or add its own
 # under `engineering_context_parts` in conjecture.yaml; a source's `kind` names one of the parts.
@@ -156,9 +156,13 @@ def _load_modes(proj: Project, path: Path, provenance: str, kind: str, ref: str)
         if not name:
             proj.problems.append(f"{ref}: {key} has no name (failure_mode or name)")
             continue
+        # verified_by (spec §32 O4): the checks that prove the mode is held — any kind of check
+        # (a test file, an eval, a scenario). A registry's own `regressions:` list is read as the same.
+        checks = [str(c) for c in (e.get("verified_by") or e.get("regressions") or []) if c]
         mode = {"key": key, "name": str(name), "definition": e.get("law") or e.get("definition"),
                 "domain": e.get("dimension") or e.get("domain"), "family": e.get("failure_family"),
                 "context": e.get("context"), "provenance": provenance, "source": ref, "overrides": None,
+                "verified_by": checks,
                 "metadata": {k: v for k, v in e.items() if k not in _KNOWN_KEYS}}
         if key in seen:
             prior = proj.modes[seen[key]]
@@ -298,11 +302,19 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
         for c in missing:
             proj.problems.append(f"{ref}: {r['id']} names a check that does not exist: {c}")
         present = [c for c in checks if c not in missing]
+        # guards (spec §32 O3): the failure modes this rule prevents — ids in the project's registry.
+        known = {m["key"] for m in proj.modes}
+        guards = [str(g) for g in (r.get("guards") or [])]
+        for g in guards:
+            if g not in known:
+                proj.problems.append(f"{ref}: {r['id']} guards an unknown failure mode: {g}")
         proj.rules.append({"key": r["id"], "version": str(r.get("version") or "1"), "domain": r.get("domain"),
                            "section": section, "principle": " ".join(str(r["principle"]).split()),
                            "applicability": r.get("applicability") or [], "enforcement": enforcement,
                            "verification": r.get("verification") or [], "enforced_by": present,
-                           "status": "enforced" if present else "documented", "source": ref})
+                           "status": "enforced" if present else "documented", "source": ref,
+                           "guards": [g for g in guards if g in known],
+                           "source_section": r.get("source_section")})
         n += 1
     return n
 

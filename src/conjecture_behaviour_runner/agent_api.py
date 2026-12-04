@@ -30,6 +30,8 @@ PROPOSAL_KINDS = {
     "guards": "Link a rule to the failure modes it prevents (payload: rule, failure_modes[])",
     "verified_by": "Link a failure mode or rule to the checks that prove it (payload: target, checks[])",
     "host": "The host block: driver, extensions, reports (payload: the mapping)",
+    "verdict": "Adjudicate a subject (payload: subject_type finding|failure_mode|rule, subject_key, "
+               "disposition confirmed_weakness|false_positive|inconclusive|verified_mitigation)",
 }
 
 
@@ -141,6 +143,23 @@ def op_survey(directory: str = ".", max_files: int = 20000) -> dict[str, Any]:
             "proposal_kinds": PROPOSAL_KINDS}
 
 
+def op_coverage(rung: str = "", project: Optional[str] = None) -> dict[str, Any]:
+    """The assurance ladder per failure mode: named → governed (a rule guards it) → verified (checks
+    named) → evidenced (the latest full run passed them) or failing, plus the verdict that stands."""
+    from conjecture_behaviour_runner.coverage import ladder
+    out = ladder(project)
+    if rung and out.get("available"):
+        out["items"] = [i for i in out["items"] if i["rung"] == rung]
+    return out
+
+
+def op_list_verdicts(subject_type: str = "", subject_key: str = "", project: Optional[str] = None) -> dict[str, Any]:
+    """Recorded verdicts, newest first (append-only; the newest per subject stands)."""
+    from conjecture_behaviour_runner.ledger import DISPOSITIONS, verdicts
+    rows = verdicts(subject_type=subject_type, subject_key=subject_key, project=project)
+    return {"count": len(rows), "items": rows, "dispositions": DISPOSITIONS}
+
+
 # ── propose (the agent's only write) ─────────────────────────────────────────────────
 
 def _proposal_dir(project: Optional[str] = None) -> Path:
@@ -185,7 +204,8 @@ def op_list_proposals(status: str = "", project: Optional[str] = None) -> dict[s
     return {"dir": str(d), "count": len(rows), "items": rows}
 
 
-def decide_proposal(id: str, decision: str, note: str = "", project: Optional[str] = None) -> dict[str, Any]:
+def decide_proposal(id: str, decision: str, note: str = "", project: Optional[str] = None,
+                    decided_by: str = "person") -> dict[str, Any]:
     """A PERSON's decision (console / CLI). Not exposed to agents: approval is not theirs to give."""
     if decision not in ("accepted", "rejected"):
         return {"ok": False, "error": "decision must be accepted or rejected"}
@@ -195,9 +215,21 @@ def decide_proposal(id: str, decision: str, note: str = "", project: Optional[st
     if not f.is_file():
         return {"ok": False, "error": f"no proposal {id!r}"}
     r = json.loads(f.read_text(encoding="utf-8"))
-    r.update(status=decision, decided_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), note=note)
+    applied = None
+    if decision == "accepted" and r.get("kind") == "verdict":
+        # The one proposal kind that applies itself: the record names both who proposed and who decided.
+        from conjecture_behaviour_runner.ledger import record_verdict
+        pl = r.get("payload") or {}
+        applied = record_verdict(str(pl.get("subject_type") or ""), str(pl.get("subject_key") or ""),
+                                 str(pl.get("disposition") or ""), note=r.get("rationale") or "",
+                                 evidence=r.get("evidence") or [], decided_by=decided_by,
+                                 proposed_by=r.get("author") or "agent", project=project)
+        if not applied.get("ok"):
+            return applied
+    r.update(status=decision, decided_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), note=note,
+             decided_by=decided_by)
     f.write_text(json.dumps(r, indent=2), encoding="utf-8")
-    return {"ok": True, "id": id, "status": decision,
+    return {"ok": True, "id": id, "status": decision, "applied": applied,
             "next": "Accepted proposals are applied by editing the named files (the console shows the change)."}
 
 
@@ -222,6 +254,9 @@ OPERATIONS: dict[str, dict[str, Any]] = {
                            "evidence": {"type": "array", "items": _S},
                            "author": {"type": "string", "description": "Who proposes (agent and model name)"}, **_PROJ}},
     "list_proposals": {"fn": op_list_proposals, "params": {"status": _S, **_PROJ}, "required": []},
+    "coverage": {"fn": op_coverage, "params": {"rung": _S, **_PROJ}, "required": []},
+    "list_verdicts": {"fn": op_list_verdicts, "params": {"subject_type": _S, "subject_key": _S, **_PROJ},
+                      "required": []},
 }
 
 
@@ -229,7 +264,17 @@ def description(name: str) -> str:
     return " ".join((OPERATIONS[name]["fn"].__doc__ or name).split())
 
 
-def call(name: str, args: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+def call(name: str, args: Optional[dict[str, Any]] = None, door: str = "cli") -> dict[str, Any]:
+    """Run one operation and log it (spec §34 observability: operation, door, outcome, duration)."""
+    t0 = time.monotonic()
+    out = _call(name, args)
+    from conjecture_behaviour_runner.ledger import record_operation
+    record_operation(name, args or {}, out.get("ok") is not False, int((time.monotonic() - t0) * 1000),
+                     door=door, actor=str((args or {}).get("author") or ""), project=(args or {}).get("project"))
+    return out
+
+
+def _call(name: str, args: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     op = OPERATIONS.get(name)
     if op is None:
         return {"ok": False, "error": f"unknown operation {name!r}", "operations": sorted(OPERATIONS)}

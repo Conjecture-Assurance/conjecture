@@ -110,3 +110,32 @@ class SyncEvent(Base):
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     summary: Mapped[dict] = mapped_column(JSONType, default=dict)
+
+
+class VerdictEvent(Base):
+    """Append-only: a person's adjudication of a finding, failure mode or rule (spec §31 P5)."""
+    __tablename__ = "verdict_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    subject_type: Mapped[str] = mapped_column(String(20))  # finding | failure_mode | rule
+    subject_key: Mapped[str] = mapped_column(String(200), index=True)
+    disposition: Mapped[str] = mapped_column(String(40))
+    note: Mapped[str | None] = mapped_column(Text)
+    evidence: Mapped[list] = mapped_column(JSONType, default=list)  # artifact refs, check paths
+    decided_by: Mapped[str] = mapped_column(String(120))
+    proposed_by: Mapped[str | None] = mapped_column(String(120))  # the agent, when a proposal was accepted
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class OperationEvent(Base):
+    """Append-only: one agent operation (CLI or MCP). Arguments are kept only as a digest."""
+    __tablename__ = "operation_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    operation: Mapped[str] = mapped_column(String(80))
+    door: Mapped[str] = mapped_column(String(20))  # cli | mcp
+    actor: Mapped[str | None] = mapped_column(String(120))
+    ok: Mapped[bool] = mapped_column(Boolean)
+    ms: Mapped[int] = mapped_column(Integer)
+    args_digest: Mapped[str] = mapped_column(String(32))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

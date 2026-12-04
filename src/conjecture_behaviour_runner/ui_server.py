@@ -6045,6 +6045,16 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     r = _jr.get_run(one("run"))
                     _json_response(self, 200 if r else 404, r or {"error": "run not found"})
                 return
+            if path == "/api/coverage":
+                from conjecture_behaviour_runner.coverage import ladder
+
+                _json_response(self, 200, ladder())
+                return
+            if path == "/api/verdicts":
+                from conjecture_behaviour_runner.agent_api import op_list_verdicts
+
+                _json_response(self, 200, op_list_verdicts(subject_type=(qs.get("subject_type") or [""])[0]))
+                return
             if path == "/api/proposals":
                 from conjecture_behaviour_runner.agent_api import op_list_proposals
 
@@ -6163,6 +6173,17 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             path = parsed.path
             qs = parse_qs(parsed.query or "")
             try:
+                if path == "/api/verdicts":
+                    # A person's verdict, from the console. Agents propose verdicts; they cannot post here
+                    # through the agent doors (there is no record_verdict operation).
+                    from conjecture_behaviour_runner.ledger import record_verdict
+
+                    body = _read_json_body(self)
+                    out = record_verdict(str(body.get("subject_type") or ""), str(body.get("subject_key") or ""),
+                                         str(body.get("disposition") or ""), note=str(body.get("note") or ""),
+                                         evidence=body.get("evidence") or [], decided_by="person")
+                    _json_response(self, 200 if out.get("ok") else 400, out)
+                    return
                 if path == "/api/proposals/decide":
                     from conjecture_behaviour_runner.agent_api import decide_proposal
 
