@@ -19,7 +19,7 @@ from __future__ import annotations
 VIEWS = (
     "posture", "domain-cognition", "domain-knowledge", "domain-operations", "domain-governance",
     "bok-laws", "incidents", "mitigations", "regressions", "fixtures", "residual-risk",
-    "release-readiness", "integrations",
+    "release-readiness", "integrations", "about", "families", "packs", "system-context",
 )
 
 
@@ -72,7 +72,7 @@ SECTIONS_HTML = "\n".join([
           "mode (up to five per mode, from the registry). An incident is evidence that a mode is real; "
           "it is the start of failure-mode-directed assurance, not the end.",
           "asIncidents"),
-    _page("mitigations", "Mitigations",
+    _page("mitigations", "Mitigation patterns",
           "<strong>What holds each failure mode closed.</strong> The contracts and regression tests "
           "(ratchets) registered against each mode, and whether each still passes in the latest seek "
           "battery. A mode with no mitigation listed is not sealed, whatever its label says.",
@@ -106,6 +106,25 @@ SECTIONS_HTML = "\n".join([
           "judgements are not.</strong> Category-first and vendor-independent: each row says which "
           "tool contributes evidence today, and which are roadmap.",
           "asIntegrations"),
+    _page("about", "About Conjecture",
+          "<strong>Open-source Agentic Engineering Assurance.</strong> Correct answers are not sufficient "
+          "evidence of a correct system.",
+          "asAbout"),
+    _page("families", "Risk and failure families",
+          "<strong>Generalised ways agentic systems fail.</strong> A family is what carries across "
+          "architectures; each named failure mode below it keeps its exact, contextual definition and its "
+          "tests. Families are drafted for review; filter by architectural domain.",
+          "asFamilies"),
+    _page("packs", "Assurance packs",
+          "<strong>Contextual collections of knowledge.</strong> A pack holds the laws, failure modes, "
+          "applicability rules, anti-patterns, mitigation patterns, assessment criteria and proof techniques "
+          "for one kind of agentic system. It requires no particular architecture.",
+          "asPacks"),
+    _page("system-context", "System context",
+          "<strong>What applies to the system being assessed.</strong> Its architecture profile, its "
+          "capabilities, its operating boundaries and how much of it we can see decide which knowledge "
+          "applies. Applicability follows capability, not vendor or product category.",
+          "asContext"),
 ])
 
 
@@ -316,7 +335,8 @@ async function asMitigations() {
   const box = document.getElementById('asMitigations'), snap = await asSnapshot();
   if (!snap) return asNoData(box, 'No assurance snapshot yet.');
   const ok = s => s === 'pass' ? asChip('holds', '#047857', '#ecfdf5') : asChip(s || 'unknown', '#b91c1c', '#fef2f2');
-  box.innerHTML = (snap.laws || []).map(m => {
+  const laws = snap.laws || [], held = laws.filter(m => (m.related_checks || []).some(c => c.layer === 'ratchet')).length;
+  box.innerHTML = '<p class="muted" style="font-size:.82rem">' + laws.length + ' failure modes · ' + held + ' with a mitigation registered</p>' + laws.map(m => {
     const checks = (m.related_checks || []).filter(c => c.layer === 'ratchet');
     return '<details class="card" style="padding:.6rem .9rem"><summary>' + asModeName(m) + ' · ' + checks.length + ' mitigation' + (checks.length === 1 ? '' : 's')
       + ((m.ratchets_missing || []).length ? ' · <span style="color:#b91c1c">' + m.ratchets_missing.length + ' missing</span>' : '') + '</summary>'
@@ -427,7 +447,127 @@ function asIntegrations() {
     + AS_INTEGRATIONS.map(r => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td><strong>' + escapeHtml(r[0]) + '</strong></td><td>' + escapeHtml(r[1]) + '</td><td>'
       + asStatus(r[2]) + '</td><td class="muted">' + escapeHtml(r[3]) + '</td></tr>').join('') + '</table></div>';
 }
+
+const AS_PACKS = [
+  ['Conversational and stateful agentic systems', 'built', 'Conversational authority · continuity · memory · delivery · semantic control · structural integrity'],
+  ['Autonomous task execution', 'proposed', 'Goal drift · runaway execution · false completion · resource containment'],
+  ['Agentic software engineering', 'proposed', 'Unintended code mutation · architectural degradation · test manipulation · scope expansion'],
+  ['Enterprise agentic workflows', 'proposed', 'Invalid state transitions · duplicate side effects · approval bypass · partial transactions'],
+  ['Distributed multi-agent coordination', 'proposed', 'Delegation escalation · conflicting commitments · deadlocks · agent proliferation'],
+  ['Computer-use systems', 'proposed', 'Interface misreading · unintended actions · session loss · sensitive data exposure'],
+  ['Agent governance and authority', 'proposed', 'Responsibility · authority · autonomy · supervision · access · operating boundaries'],
+];
+const AS_CAPS = [
+  ['Maintains persistent task state', 'State corruption, lost continuity, stale state', true],
+  ['Conversational interaction', 'Turn ownership, intent drift, context loss', true],
+  ['Modifies source code', 'Unauthorised mutation, architectural regression', false],
+  ['Executes external actions', 'Side-effect integrity, authorisation, idempotency', true],
+  ['Delegates to other agents', 'Authority propagation, delegation limits', true],
+  ['Retrieves external knowledge', 'Grounding, provenance, information leakage', true],
+  ['Runs asynchronously', 'Cancellation, re-attachment, orphaned execution', true],
+  ['Operates autonomously', 'Goal drift, resource containment, supervision', null],
+  ['Uses computer interfaces', 'Action verification, interface ambiguity', false],
+  ['Operates across tenants', 'Isolation, identity and access enforcement', true],
+];
+AS_STATUS.proposed = AS_STATUS.roadmap;
+function asCards(items, cols) {
+  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(' + (cols || 14) + 'rem,1fr));gap:.6rem">' + items.join('') + '</div>';
+}
+function asBox(title, body, color) {
+  return '<div class="card" style="margin:0' + (color ? ';border-top:3px solid ' + color : '') + '"><div style="font-weight:700;margin-bottom:.25rem">' + title + '</div><div style="font-size:.82rem">' + body + '</div></div>';
+}
+async function asAbout() {
+  const snap = await asSnapshot().catch(() => null);
+  const n = snap ? (snap.laws || []).length : null;
+  let h = '<div class="card"><p style="font-size:.95rem;line-height:1.55;margin:0">Conjecture is an extensible methodology, engineering knowledge library and supporting '
+    + 'assurance platform for systems that combine <strong>probabilistic cognition</strong> with <strong>deterministic execution</strong>. It provides reusable architectural '
+    + 'principles, engineering risk patterns, failure modes, construction anti-patterns, mitigation strategies and verification techniques across Cognition, Knowledge, '
+    + 'Operations and Governance.</p><p style="font-size:.9rem;line-height:1.55">Rather than prescribing a single architecture or a universal checklist, Conjecture builds a '
+    + '<strong>contextual assurance registry</strong> for each system: the risks, invariants, controls and evidence that apply to it, given its architecture, capabilities, '
+    + 'operating boundaries and the evidence available. Through architectural assessment, behavioural verification, evidence-based verdicts and systematic coverage, '
+    + 'engineering teams progressively harden their systems and establish justified confidence in them.</p>'
+    + '<p style="font-size:1rem;font-weight:700;margin:.5rem 0 0">Correct answers are not sufficient evidence of a correct system.</p></div>';
+  h += '<div class="card"><strong>What it assures</strong> <span class="muted mono" style="font-size:.8rem">AI = f(Cognition, Knowledge, Operations, Governance)</span><div style="margin-top:.6rem">'
+    + asCards(Object.values(AS_DIMS).map(d => asBox(d.label, '<div class="muted" style="margin-bottom:.3rem">' + d.q + '</div>' + d.concerns.map(escapeHtml).join(' · '), d.color))) + '</div></div>';
+  h += '<div class="card"><strong>The questions it answers</strong><ol style="font-size:.85rem;margin:.4rem 0 0;line-height:1.6">'
+    + ['Is the system architecturally sound?', 'Are its responsibilities, authority and operating boundaries explicit and enforced?', 'Does it behave as intended, beyond producing correct answers?',
+       'Do we understand how and why it fails?', 'Are failures structurally mitigated and protected against recurrence?', 'Is our assurance comprehensive across the applicable execution surfaces?',
+       'Does that assurance remain valid as the system evolves?'].map(q => '<li>' + q + '</li>').join('') + '</ol></div>';
+  const flow = (t, sub, c) => '<div style="border:1px solid #e4e4e7;border-radius:.6rem;padding:.6rem .8rem;text-align:center' + (c ? ';border-top:3px solid ' + c : '') + '"><div style="font-weight:700">' + t + '</div><div class="muted" style="font-size:.78rem">' + sub + '</div></div>';
+  const arrow = '<div class="muted" style="text-align:center">↓</div>';
+  h += '<div class="card"><strong>How it works</strong><div style="max-width:40rem;margin:.6rem auto 0;display:grid;gap:.3rem">'
+    + flow('Open engineering knowledge library', 'Principles · architectural patterns · risks · failure modes · anti-patterns · mitigation patterns · assessment criteria · verification techniques', '#2563eb') + arrow
+    + flow('Contextual assurance packs', 'Conversational · coding · autonomous · workflows · multi-agent · computer-use') + arrow
+    + flow('System context and applicability', 'Architecture · capabilities · boundaries · risk · evidence access') + arrow
+    + flow('System assurance registry', 'Applicable risks · failure modes · controls · incidents · evidence · verdicts · coverage', '#0d9488') + arrow
+    + flow('Continuous assurance', 'Discover · assess · prove · adjudicate · harden. Validated discoveries enrich the open library.') + '</div></div>';
+  h += '<div class="card"><strong>The reference model</strong><div style="margin-top:.6rem">' + asCards([
+      asBox('1 · Architectural reference model', 'What we assure: the four domains, cross-cutting properties and governance.'),
+      asBox('2 · Engineering assurance framework', 'How we establish confidence: architecture and behavioural assurance, static and dynamic techniques, the tool ecosystem.'),
+      asBox('3 · Continuous assurance lifecycle', 'How we sustain it: failure modes, evidence, verdicts, hardening and coverage.')]) + '</div></div>';
+  h += '<div class="card"><strong>Where it sits</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem">'
+    + [['Agent engineering platforms', 'Build agentic systems'], ['Agent orchestration platforms', 'Execute agentic systems'], ['Observability platforms', 'Observe agentic systems'],
+       ['Evaluation platforms', 'Measure AI performance'], ['Conjecture', 'Assure the engineering integrity of agentic systems']]
+      .map(r => '<tr style="border-top:1px solid #f4f4f5"><td style="width:16rem">' + (r[0] === 'Conjecture' ? '<strong>' + r[0] + '</strong>' : r[0]) + '</td><td>' + r[1] + '</td></tr>').join('')
+    + '</table><p class="muted" style="font-size:.78rem;margin:.4rem 0 0">Conjecture assesses the engineering stack; it does not replace it. Evaluation, observability, simulation, security and testing tools contribute evidence (see Integrations).</p></div>';
+  h += '<div class="card"><strong>Open source</strong><p style="font-size:.85rem;margin:.3rem 0">Conjecture is open source under the MIT licence: '
+    + '<a href="https://github.com/walidnegm/conjecture-behaviour-runner" target="_blank" rel="noopener">github.com/walidnegm/conjecture-behaviour-runner</a>. '
+    + 'The methodology, the console and the report formats are public. The first assurance pack, <em>conversational and stateful agentic systems</em>'
+    + (n ? ' (' + n + ' named failure modes)' : '') + ', comes from building a stateful conversational multi-agent platform; its failure modes are contextual, '
+    + 'not universal laws. Other builders can contribute failure modes, packs and probes from coding, autonomous, computer-use and distributed systems.</p>'
+    + '<p class="muted" style="font-size:.78rem;margin:0">Built: the methodology, the conversational pack, multi-turn proof, model evals, journeys, regressions, security scans, verdicts, coverage. '
+    + 'Roadmap: the other packs, governance conformance, separating the library from per-system registries, the contribution schemas.</p></div>';
+  document.getElementById('asAbout').innerHTML = h;
+}
+async function asFamilies() {
+  const box = document.getElementById('asFamilies'), snap = await asSnapshot();
+  if (!snap) return asNoData(box, 'No assurance snapshot yet.');
+  const laws = snap.laws || [], want = window._asFamDim || '';
+  let h = '<div class="card"><div class="row" style="gap:.35rem;flex-wrap:wrap"><button type="button" class="secondary asFamD" data-d="">All domains</button>'
+    + Object.entries(AS_DIMS).map(([k, d]) => '<button type="button" class="secondary asFamD" data-d="' + k + '">' + d.label + '</button>').join('') + '</div></div>';
+  Object.entries(AS_DIMS).forEach(([k, d]) => {
+    if (want && want !== k) return;
+    const fams = {};
+    laws.filter(m => m.dimension === k).forEach(m => { (fams[m.failure_family || 'Unassigned'] = fams[m.failure_family || 'Unassigned'] || []).push(m); });
+    Object.entries(fams).forEach(([f, ms]) => {
+      const c = asCover(ms);
+      h += '<div class="card" style="border-left:3px solid ' + d.color + '"><div class="row" style="justify-content:space-between"><div><strong>' + escapeHtml(f) + '</strong> <span class="muted" style="font-size:.78rem">'
+        + d.label + '</span></div><span class="muted" style="font-size:.78rem">' + ms.length + ' failure mode' + (ms.length === 1 ? '' : 's') + ' · ' + asPct(c.any, c.cells) + ' surface coverage</span></div>'
+        + ms.map(m => '<div style="font-size:.8rem;padding:.25rem 0;border-top:1px solid #f4f4f5"><a href="#/laws/' + encodeURIComponent(m.registry_id) + '" style="text-decoration:none;color:inherit">'
+          + asModeName(m) + '</a> ' + asChip((m.context || 'no context').replace(/_/g, ' '), '#3f3f46', '#f4f4f5') + '</div>').join('') + '</div>';
+    });
+  });
+  box.innerHTML = h;
+  document.querySelectorAll('.asFamD').forEach(b => { b.onclick = () => { window._asFamDim = b.getAttribute('data-d'); asFamilies(); }; });
+}
+async function asPacks() {
+  const snap = await asSnapshot().catch(() => null);
+  const n = snap ? (snap.laws || []).filter(m => m.context === 'conversational_stateful').length : null;
+  document.getElementById('asPacks').innerHTML = AS_PACKS.map((p, i) => '<div class="card"><div class="row" style="justify-content:space-between"><strong>' + escapeHtml(p[0]) + '</strong>'
+    + asStatus(p[1]) + '</div><div class="muted" style="font-size:.8rem">' + escapeHtml(p[2]) + '</div>'
+    + (i === 0 && n !== null ? '<div style="font-size:.82rem;margin-top:.4rem">' + n + ' named failure modes · construction anti-patterns · phrase laundry program · '
+      + '<a href="#/families">families</a> · <a href="#/laws">failure modes</a></div>' : '') + '</div>').join('')
+    + '<p class="muted" style="font-size:.78rem">A proposed pack has no content yet. The first pack is the existing conversational knowledge; it is contextual, not a universal checklist.</p>';
+}
+function asContext() {
+  const yes = v => v === true ? asChip('yes', '#047857', '#ecfdf5') : v === false ? asChip('no', '#52525b', '#f4f4f5') : asChip('not declared', '#b45309', '#fffbeb');
+  document.getElementById('asContext').innerHTML = '<div class="card"><strong>Assessed system</strong><p style="font-size:.82rem;margin:.3rem 0">The host platform this console reads (dogfood). '
+    + 'Access: <strong>white box</strong>: source, configuration, internal state and traces are all available. The profile below is drafted and has not been declared as a '
+    + 'registry record yet.</p></div>'
+    + '<div class="card"><strong>Capabilities and the concerns they bring</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem;border-collapse:collapse">'
+    + '<tr class="muted"><th align="left">Capability</th><th align="left">Applies</th><th align="left">Assurance concerns</th></tr>'
+    + AS_CAPS.map(c => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(c[0]) + '</td><td>' + yes(c[2]) + '</td><td class="muted">' + escapeHtml(c[1]) + '</td></tr>').join('') + '</table></div>'
+    + '<div class="card"><strong>Assessment access</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem">'
+    + [['White box', 'Source, configuration, internal state, traces', 'Structural and behavioural'], ['Grey box', 'APIs, configuration, tool logs, some traces', 'Partial structural and behavioural'],
+       ['Black box', 'Inputs, outputs, observable effects', 'Observable behaviour only']].map(r => '<tr style="border-top:1px solid #f4f4f5"><td><strong>' + r[0] + '</strong></td><td>' + r[1] + '</td><td class="muted">' + r[2] + '</td></tr>').join('')
+    + '</table><p class="muted" style="font-size:.78rem;margin:.4rem 0 0">The access level, and what it could not establish, is part of every assurance record. The three never count as equal evidence.</p></div>';
+}
+
 window.assuranceShow = function (v) {
+  if (v === 'about') return asAbout();
+  if (v === 'families') return asFamilies();
+  if (v === 'packs') return asPacks();
+  if (v === 'system-context') return asContext();
   if (v === 'posture') asPosture();
   else if (v && v.startsWith('domain-')) asDomain(v.slice(7));
   else if (v === 'bok-laws') asLaws();
@@ -453,6 +593,7 @@ HEAD_SCRIPT = HEAD_SCRIPT.replace("%VIEWS%", "[" + ", ".join(f"'{v}'" for v in V
 
 NAV_HTML = """
       <div class="side-group"><div class="side-label">Overview</div>
+        <button type="button" data-view="about" data-tooltip="What Conjecture is, the open-source project, and what it assures">About Conjecture</button>
         <button type="button" data-view="posture" data-tooltip="What justified confidence we have: modes, seals, coverage, open risk">Assurance posture</button>
         <button type="button" data-view="home" data-tooltip="Surfaces × failure modes: where each law is proven">System map</button>
       </div>
@@ -463,13 +604,18 @@ NAV_HTML = """
         <button type="button" data-view="domain-governance" data-tooltip="Under what boundaries it operates: authority, supervision, access">Governance</button>
         <button type="button" data-view="architecture-audit" data-tooltip="Static audit of a hybrid multi-agent architecture">Architecture audit</button>
       </div>
-      <div class="side-group"><div class="side-label">Body of knowledge</div>
-        <button type="button" data-view="bok-laws" data-tooltip="Principles, and the law each failure mode breaks">Laws and invariants</button>
-        <button type="button" data-view="laws" data-tooltip="Every named failure mode in the registry">Failure modes</button>
-        <button type="button" data-view="program-antipattern" data-tooltip="Construction anti-patterns">Anti-patterns</button>
-        <button type="button" data-view="program-laundry" data-tooltip="Meaning or policy hidden in phrase lists">Phrase laundry</button>
-        <button type="button" data-view="incidents" data-tooltip="Where each failure mode was first seen">Incidents</button>
-        <button type="button" data-view="mitigations" data-tooltip="The contracts and tests that hold each mode closed">Mitigations</button>
+      <div class="side-group"><div class="side-label">Knowledge library</div>
+        <button type="button" data-view="bok-laws" data-tooltip="Principles, and the law each failure mode breaks">Principles and invariants</button>
+        <button type="button" data-view="families" data-tooltip="Generalised families above the named failure modes">Risk and failure families</button>
+        <button type="button" data-view="laws" data-tooltip="Named, context-specific failure modes">Failure modes</button>
+        <button type="button" data-view="program-antipattern" data-tooltip="Known construction weaknesses">Construction anti-patterns</button>
+        <button type="button" data-view="program-laundry" data-tooltip="Deterministic overreach: meaning decided by phrase lists">Phrase laundry</button>
+        <button type="button" data-view="mitigations" data-tooltip="The contracts and tests that hold each mode closed">Mitigation patterns</button>
+        <button type="button" data-view="incidents" data-tooltip="Observed failures behind each mode">Incident library</button>
+        <button type="button" data-view="packs" data-tooltip="Contextual collections of knowledge and probes">Assurance packs</button>
+      </div>
+      <div class="side-group"><div class="side-label">System context</div>
+        <button type="button" data-view="system-context" data-tooltip="Profile, capabilities, boundaries, access, applicability">Profile and applicability</button>
       </div>
       <div class="side-group"><div class="side-label">Assurance</div>
         <button type="button" data-view="seek" data-tooltip="The evidence battery: joins, ratchets, live state audit">Observe</button>
