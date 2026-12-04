@@ -39,6 +39,41 @@ concepts:
     definition: Something the system can do that makes a class of failure possible — keeps state across turns, executes external actions, delegates to other agents. Capabilities, not the system's type, decide which failure modes apply.
     boundaries:
       - {term: system_type, says: "A system type is a common bundle of capabilities used to browse; two systems of one type can differ in a capability, and the capability decides."}
+    relations: [{type: is_a, to: characteristic}]
+  - key: characteristic
+    band: system
+    status: proposed
+    definition: Something true of a system that a definition's applicability can require — a capability (what the system can do) or an architectural condition (how it is built). A project declares each as present, absent or not yet known, and not yet known is never read as absent.
+    relations: [{type: about, to: system}]
+    boundaries:
+      - {term: system_type, says: "A system type is a browsing preset over characteristics; applicability reads the characteristics, never the type."}
+  - key: architectural_condition
+    band: system
+    status: proposed
+    definition: A characteristic of how the system is built — one owner of a task at a time, a router choosing the handler for each input, more than one path able to answer the same input, a finite set of control tokens. Architecture-specific knowledge applies only where its conditions hold.
+    relations: [{type: is_a, to: characteristic}, {type: part_of, to: architectural_pattern}]
+  - key: architectural_pattern
+    band: system
+    status: proposed
+    definition: A recurring way of constructing an agentic system — a turn-ownership ledger, a supervisor with workers, a state graph, a draft-then-commit pipeline — named by the architectural conditions it brings.
+    relations: [{type: about, to: system}]
+    boundaries:
+      - {term: anti_pattern, says: "A pattern is a construction choice with known conditions; an anti-pattern is a practice that makes failure likely."}
+  - key: operating_domain
+    band: system
+    status: proposed
+    also_called: [operational design domain, ODD]
+    definition: The conditions under which a capability is designed and validated to operate — a capability boundary, never a permission and never a guarantee of outcome. A target domain stays unassessed until evidence exists; at run time the system is inside, outside or unknown, and a missing or stale observation is never proof of being inside. The term comes from automated driving; applying it to software agents is an extension, not a claim that automotive standards govern them.
+    relations: [{type: about, to: capability}, {type: rests_on, to: evidence}]
+    boundaries:
+      - {term: boundary, says: "A boundary is a line the design says must never be crossed; outside the operating domain the system is unvalidated, not forbidden."}
+      - {term: evidence_environment, says: "The evidence environment says how real a check's decisions were; the operating domain says which conditions the system is validated under."}
+      - {term: scenario, says: "A scenario's scope (in scope, out of scope, expected refusal) is the operating domain as one check states it; the operating domain is the system's, across every check."}
+  - key: operating_envelope
+    band: system
+    status: proposed
+    definition: The narrower conditions one component — an agent, a group of agents — is designed for inside the operating domain. Narrower only by design; it never widens the domain.
+    relations: [{type: part_of, to: operating_domain}]
   - key: system_type
     band: system
     status: built
@@ -54,7 +89,9 @@ concepts:
     band: system
     status: declared
     where: "conjecture.yaml: engineering_context"
-    definition: The documents that state how the team builds — agent instructions, the constitution, practices, guidance, governance, remediation and verification rules. The project's engineering discipline, read locally and cited, never copied.
+    definition: The documents that state how the team builds — agent instructions, the constitution, practices, guidance, governance, remediation and verification rules. The project's engineering discipline, read locally and cited, never copied. The library informs; the engineering context establishes what is adopted, prohibited, applicable and required.
+    boundaries:
+      - {term: pack, says: "A pack is available knowledge; the engineering context says which packs are activated and which of their principles, techniques and failure modes this project adopts or requires."}
   - key: reference_system
     band: system
     status: built
@@ -81,7 +118,7 @@ concepts:
     symbol: _load_rules
     also_called: [rule, constitution rule, engineering rule]
     definition: A statement of what must remain true, held in the constitution with an id, a version, a section, an enforcement level and the checks that enforce it.
-    relations: [{type: part_of, to: constitution}, {type: classified_by, to: enforcement_level}, {type: addresses, to: risk}, {type: guards, to: failure_mode}, {type: verified_by, to: check}]
+    relations: [{type: part_of, to: constitution}, {type: classified_by, to: enforcement_level}, {type: classified_by, to: knowledge_scope}, {type: adopts, to: principle}, {type: addresses, to: risk}, {type: guards, to: failure_mode}, {type: verified_by, to: check}]
     boundaries:
       - {term: boundary, says: "A boundary is the system's own design line; a principle is the engineering rule the team holds itself to, which may state a boundary."}
   - key: constitution
@@ -100,7 +137,7 @@ concepts:
   - key: risk
     band: knowledge
     status: proposed
-    definition: A potential adverse consequence, in the terms of the people the system serves — the system acts without a person's authority; work is reported done that was not done. It arises through failure modes.
+    definition: A potential adverse consequence, weighing likelihood and severity, in the terms of the people the system serves — financial loss from unauthorised purchases; work reported done that was not done. Conjecture links a risk to the failure modes that realise it; assessing business risk belongs to the people and processes that own it.
     relations: [{type: realised_as, to: failure_mode}]
     boundaries:
       - {term: failure_mode, says: "A risk is what could go wrong for people; a failure mode is how the system could fail. Several modes can realise one risk, and one mode can create several risks."}
@@ -110,7 +147,7 @@ concepts:
     where: registry.py
     symbol: _load_modes
     definition: A class of way the system can fail, named by what goes wrong and stated as the law it breaks — never a single incident and never a fix.
-    relations: [{type: part_of, to: failure_family}, {type: part_of, to: pack}, {type: classified_by, to: domain}, {type: classified_by, to: assurance_ladder}, {type: has, to: provenance}, {type: requires, to: capability}, {type: verified_by, to: check}]
+    relations: [{type: part_of, to: failure_family}, {type: part_of, to: pack}, {type: classified_by, to: domain}, {type: classified_by, to: assurance_property}, {type: classified_by, to: knowledge_scope}, {type: classified_by, to: assurance_ladder}, {type: has, to: provenance}, {type: requires, to: capability}, {type: specialises, to: failure_mode}, {type: results_in, to: effect}, {type: verified_by, to: check}]
     boundaries:
       - {term: incident, says: "An incident is one occurrence; the failure mode is the class it belongs to."}
       - {term: bug, says: "A bug is a defect in particular code that may realise a failure mode; fixing the bug without sealing the mode lets the class return."}
@@ -152,14 +189,14 @@ concepts:
   - key: control
     band: knowledge
     status: proposed
-    definition: The mechanism in this system that constrains a risk — the authorisation gateway, the transaction guard — whose working is what evidence must prove.
-    relations: [{type: addresses, to: risk}, {type: instance_of, to: mitigation}]
+    definition: A mechanism in a particular system that prevents, detects or contains failure — a deterministic authorisation gateway, sandboxed execution with independent permission checks — whose working is what evidence must prove.
+    relations: [{type: prevents, to: failure_mode}, {type: detects, to: failure_mode}, {type: addresses, to: risk}, {type: instance_of, to: mitigation}]
   - key: pack
     band: knowledge
     status: built
     where: registry.py
     symbol: available_packs
-    definition: A reusable set of failure modes for a kind of system, shipped without anyone's test results or incident evidence. A project adopts packs and adds its own registry beside them.
+    definition: A versioned collection for one kind of system that references — never copies — knowledge definitions (applicable principles, failure modes, anti-patterns, threats and vulnerabilities, control patterns, reference incidents, verification techniques) with its applicability rules, dependencies and provenance, and the executable skills and assessors that act on them. Shipped without anyone's test results or incident evidence. A collection, not a kind of knowledge; a project activates packs and adds its own registry beside them.
   - key: provenance
     band: knowledge
     status: built
@@ -176,10 +213,108 @@ concepts:
   - key: maturity
     band: knowledge
     status: proposed
-    definition: How far the knowledge and techniques for a system type, or a technique itself, have been carried — proposed, seeded, maturing, mature — computed from a stated checklist and never claimed. For a system type the checklist is doctrine, failure modes, a stage model, a reference system with sensitivity proofs, static and behavioural checks, an observe battery, a catalog of failure classes, and evidence a gate has bound.
-    relations: [{type: about, to: system_type}, {type: about, to: technique}]
+    definition: How far knowledge has been carried, computed from a stated checklist and never claimed. A definition runs proposed, documented, incident-backed, verification-ready, empirically validated; a system type's knowledge and a technique run proposed, seeded, maturing, mature. For a system type the checklist is doctrine, failure modes, a stage model, a reference system with sensitivity proofs, static and behavioural checks, an observe battery, a catalog of failure classes, and evidence a gate has bound.
+    relations: [{type: about, to: failure_mode}, {type: about, to: system_type}, {type: about, to: technique}]
     boundaries:
       - {term: assurance_ladder, says: "The ladder says how far each failure mode of one project has been carried; maturity says how complete the knowledge and techniques for a whole system type are."}
+  - key: hazard
+    band: knowledge
+    status: proposed
+    definition: A condition or source with the potential to cause harm — an autonomous agent with unrestricted authority to initiate transactions. A safety concept. Harm is not limited to physical actuation; a decision-support agent can harm a person through a recommendation.
+    relations: [{type: about, to: capability}, {type: makes_likely, to: failure_mode}]
+    boundaries:
+      - {term: threat, says: "A hazard is a source of harm whether or not anyone intends it (safety); a threat is a source capable of causing harm, often adversarial (security)."}
+  - key: threat
+    band: knowledge
+    status: proposed
+    definition: A potential source or event capable of causing harm — malicious content in a supplier's document trying to steer an agent. A security concept; Conjecture records and links threats and supports threat modelling.
+    relations: [{type: exploits, to: vulnerability}, {type: uses, to: exploit}]
+  - key: vulnerability
+    band: knowledge
+    status: proposed
+    also_called: [weakness]
+    definition: A weakness that can be exploited or triggered — transaction authorisation that relies only on model instructions. Triggered by accident as well as exploited on purpose.
+    relations: [{type: enables, to: failure_mode}]
+    boundaries:
+      - {term: failure_mode, says: "A vulnerability is the weakness in the construction; the failure mode is how the system then fails. The same failure mode can follow from an ordinary reasoning error with no adversary at all."}
+  - key: exploit
+    band: knowledge
+    status: proposed
+    also_called: [exploit technique, attack technique]
+    definition: A method that takes advantage of a vulnerability — indirect prompt injection that induces unauthorised execution.
+    relations: [{type: exploits, to: vulnerability}]
+  - key: condition
+    band: knowledge
+    status: proposed
+    also_called: [unsafe condition]
+    definition: The circumstances under which a failure becomes possible — the agent holds transaction access and receives untrusted external content.
+    relations: [{type: enables, to: failure_mode}]
+    boundaries:
+      - {term: applicability, says: "Applicability says whether a system is built so that a failure can occur at all; a condition says when, in such a system, it becomes possible."}
+  - key: trigger
+    band: knowledge
+    status: proposed
+    definition: An event that initiates a failure sequence — the agent processes malicious or ambiguous content.
+    relations: [{type: triggers, to: failure_mode}]
+  - key: cause
+    band: knowledge
+    status: proposed
+    definition: The underlying reason a failure occurred — no independent authorisation check at the transaction boundary — established by diagnosis and stated as a construction defect.
+    relations: [{type: instance_of, to: anti_pattern}, {type: about, to: incident}]
+    boundaries:
+      - {term: anti_pattern, says: "A cause is why one failure happened; an anti-pattern is the recurring practice that keeps producing such causes."}
+      - {term: trigger, says: "A trigger starts the sequence; the cause is the weakness that let it run."}
+  - key: effect
+    band: knowledge
+    status: proposed
+    definition: The immediate consequence of a failure — an unauthorised purchase order is created.
+    relations: [{type: results_in, to: impact}]
+    boundaries:
+      - {term: impact, says: "An effect is what the failure did in the system; an impact is what that meant for people or the business."}
+  - key: impact
+    band: knowledge
+    status: proposed
+    also_called: [business impact]
+    definition: The broader adverse consequence — financial loss, contractual liability. Contextual input; Conjecture reads it from the people who own it and never computes it.
+    relations: [{type: part_of, to: risk}]
+  - key: architectural_invariant
+    band: knowledge
+    status: proposed
+    also_called: [law]
+    definition: A property that must hold within the architecture it applies to — transactions above delegated authority require approval. A failure mode is stated as the invariant it breaks; a principle may state one.
+    relations: [{type: guards, to: failure_mode}, {type: verified_by, to: check}]
+    boundaries:
+      - {term: invariant, says: "An architectural invariant is the law; a script's invariant is one assertion a check makes after a turn to see whether the law held."}
+      - {term: principle, says: "A principle says what must remain true in general; an architectural invariant is the property that makes it checkable in one architecture."}
+  - key: assurance_property
+    band: knowledge
+    status: proposed
+    definition: A quality at stake that cuts across every domain — safety, security, reliability, integrity, controllability, resilience, observability, efficiency, maintainability. An entry may bear on several.
+    boundaries:
+      - {term: domain, says: "A domain says where in the architecture a failure sits; a property says which quality it puts at stake. Safety and security are properties, not domains."}
+  - key: knowledge_scope
+    band: knowledge
+    status: proposed
+    definition: How far a definition travels — foundational (any engineered agentic system), capability-specific (wherever a capability exists), architecture-specific (only under a construction pattern), implementation-specific (one system). Narrow scope is not low value, and it is never presented as a requirement for every adopter.
+  - key: applicability
+    band: knowledge
+    status: proposed
+    definition: When a definition applies — the characteristics every system must have and the alternatives one of which it must have — resolved for one system as applicable, potentially applicable, not applicable or unknown. Read from the system's characteristics, never from its type, and kept apart from whether the failure can be verified there.
+    relations: [{type: reads, to: characteristic}, {type: about, to: failure_mode}]
+    boundaries:
+      - {term: system_type, says: "A type is a browsing preset; two systems of one type can differ in a characteristic, and the characteristic decides."}
+  - key: origin
+    band: knowledge
+    status: proposed
+    definition: Where a definition was first derived — the architecture, and inside a project the system and incidents it came from — kept beside where it applies, so knowledge from one architecture is never presented as true of all.
+    relations: [{type: about, to: failure_mode}]
+    boundaries:
+      - {term: provenance, says: "Provenance says where this copy came from (a pack, the project's registry, an external source); origin says where the knowledge was derived."}
+  - key: knowledge_source
+    band: knowledge
+    status: proposed
+    definition: An external body of knowledge brought in as a versioned source — its identifiers, provenance, applicability mappings and licence — mapped onto entries, never adopted as a competing classification. Its version and terms of use are read from the source itself before anything is brought in.
+    relations: [{type: has, to: provenance}]
 
   # ── verification ───────────────────────────────────────────────────────────────────────
   - key: verification_requirement
@@ -268,6 +403,16 @@ concepts:
     relations: [{type: is_a, to: check}, {type: produces, to: script}, {type: has, to: trajectory}]
     boundaries:
       - {term: script, says: "A scenario describes the path; a script is the runnable form Conjecture's runner plays back. Conjecture's scenario language is experimental; its scripts are the stable form."}
+  - key: scene
+    band: verification
+    status: proposed
+    definition: The conditions and relevant state at one moment — observed, authored or simulated. A scenario is how scenes, events and responses evolve over time.
+    relations: [{type: part_of, to: scenario}]
+  - key: assurance_hypothesis
+    band: verification
+    status: proposed
+    definition: What could fail, under which conditions, and with what consequences — the common object every direction of assurance produces, which structural analysis, reasoned discovery and behavioural verification then test.
+    relations: [{type: about, to: failure_mode}, {type: verified_by, to: check}]
   - key: turn
     band: verification
     status: built
@@ -339,6 +484,11 @@ concepts:
     relations: [{type: produces, to: evidence}, {type: classified_by, to: evidence_environment}]
     boundaries:
       - {term: evidence_provider, says: "A technique is the method; a provider is the tool that carries it out. One technique can have several providers."}
+  - key: procedure
+    band: verification
+    status: proposed
+    definition: How to conduct one kind of assessment — its steps, its inputs and what counts as done — such as an architectural assessment or a source-to-sink trace. Knowledge, whoever carries it out — a person, or an agent following a skill.
+    relations: [{type: uses, to: technique}, {type: part_of, to: method_stage}]
 
   # ── evidence ───────────────────────────────────────────────────────────────────────────
   - key: evidence
@@ -456,18 +606,21 @@ concepts:
     also_called: [accepted risk, exception]
     definition: A person's recorded acceptance that a subject may release without sufficient evidence — who, why, until when, for which gates and which statuses. Never an agent's.
     relations: [{type: part_of, to: release_criteria}, {type: about, to: verification_requirement}]
-  - key: residual_risk
+  - key: residual_exposure
     band: judgement
     status: built
     where: assurance_console.py
     symbol: residual-risk
-    definition: The exposure that remains — failure modes unproven, evidence missing, findings without a verdict, waivers in force.
+    also_called: [assurance gaps, residual engineering exposure, residual risk (former name)]
+    definition: What the evidence has not yet established — failures unresolved, controls unverified, surfaces unproven, mitigation incomplete, findings without a verdict, waivers in force. Not residual business risk, which needs severity, likelihood and operating context that Conjecture does not hold.
+    boundaries:
+      - {term: risk, says: "Residual exposure is what the evidence has not established; residual business risk weighs that against severity and likelihood, which is the owner's judgement."}
     relations: [{type: reads, to: assurance_ladder}, {type: reads, to: finding}, {type: reads, to: waiver}]
   - key: release_readiness
     band: judgement
     status: proposed
-    definition: Whether a change may be released, read from a gate's decision and the residual risk behind it.
-    relations: [{type: reads, to: gate_decision}, {type: reads, to: residual_risk}]
+    definition: Whether a change may be released, read from a gate's decision and the residual exposure behind it.
+    relations: [{type: reads, to: gate_decision}, {type: reads, to: residual_exposure}]
     boundaries:
       - {term: gate_decision, says: "A gate decision judges the evidence for one gate; readiness also weighs what remains unproven behind it."}
 
@@ -485,14 +638,23 @@ concepts:
     status: built
     where: skills.py
     symbol: list_skills
-    definition: The procedure for doing one stage of the assurance method well, written so a coding agent can follow it. Skills grow from practice and arrive as proposals.
-    relations: [{type: serves, to: method_stage}, {type: reads, to: engineering_context}, {type: uses, to: operation}]
+    definition: Instructions that let a coding agent carry out a procedure — one stage of the assurance method done well. An executable capability, discoverable from the library and registered with the engine. Skills grow from practice and arrive as proposals.
+    relations: [{type: serves, to: method_stage}, {type: instance_of, to: procedure}, {type: reads, to: engineering_context}, {type: uses, to: operation}]
+    boundaries:
+      - {term: procedure, says: "A procedure is knowledge of how an assessment is done, whoever does it; a skill is that knowledge made executable by an agent."}
+      - {term: operation, says: "A skill says what to do and in what order; an operation is the tool it calls to get each step done."}
   - key: method_stage
     band: operation
     status: built
     where: knowledge/method.yaml
     definition: One stage of the assurance method — frame, baseline, diagnose, seal, evidence, adjudicate, recommend.
     domain: method_stage
+  - key: assurance_direction
+    band: operation
+    status: proposed
+    also_called: [assurance approach]
+    definition: Where an assurance effort starts — an invariant, a failure mode, a hazard, a threat, a vulnerability, a risk, an incident or a control. Every direction produces assurance hypotheses for the same method; only failure-mode-directed assurance is built.
+    relations: [{type: produces, to: assurance_hypothesis}, {type: part_of, to: method_stage}]
   - key: operation
     band: operation
     status: built
@@ -532,6 +694,14 @@ relation_types:
   uses: {says: "uses", inverse: "is used by", definition: "Calls on the target to get its work done."}
   exposes: {says: "exposes", inverse: "is exposed by", definition: "Makes the target reachable."}
   changes: {says: "changes", inverse: "is changed by", definition: "When accepted and applied, alters the target."}
+  enables: {says: "enables", inverse: "is enabled by", definition: "Makes the target possible; without it the target could not occur."}
+  exploits: {says: "exploits", inverse: "is exploited by", definition: "Takes advantage of the target."}
+  triggers: {says: "triggers", inverse: "is triggered by", definition: "Starts the target in motion."}
+  results_in: {says: "results in", inverse: "results from", definition: "Has the target as its consequence."}
+  prevents: {says: "prevents", inverse: "is prevented by", definition: "Stops the target from occurring."}
+  detects: {says: "detects", inverse: "is detected by", definition: "Reveals that the target is occurring or has occurred."}
+  specialises: {says: "specialises", inverse: "is specialised by", definition: "Is one architecture's or one system's form of the target, which is the portable definition; the two are not the same failure."}
+  adopts: {says: "adopts", inverse: "is adopted by", definition: "Takes the target, a library entry, into a project's own doctrine. A library entry never adopts a project's rule."}
 
 # The assurance argument — the chain Conjecture exists to keep connected: why a check is necessary,
 # which risk it addresses, what evidence it produces, and whether that evidence is sufficient. Each

@@ -32,7 +32,47 @@ The agentic system being assured — its code, prompts, models, configuration an
 
 Something the system can do that makes a class of failure possible — keeps state across turns, executes external actions, delegates to other agents. Capabilities, not the system's type, decide which failure modes apply.
 
+- is a kind of **characteristic**
 - _Not system type:_ A system type is a common bundle of capabilities used to browse; two systems of one type can differ in a capability, and the capability decides.
+
+### characteristic · _proposed_
+
+Something true of a system that a definition's applicability can require — a capability (what the system can do) or an architectural condition (how it is built). A project declares each as present, absent or not yet known, and not yet known is never read as absent.
+
+- is about **system**
+- _Not system type:_ A system type is a browsing preset over characteristics; applicability reads the characteristics, never the type.
+
+### architectural condition · _proposed_
+
+A characteristic of how the system is built — one owner of a task at a time, a router choosing the handler for each input, more than one path able to answer the same input, a finite set of control tokens. Architecture-specific knowledge applies only where its conditions hold.
+
+- is a kind of **characteristic**
+- is part of **architectural pattern**
+
+### architectural pattern · _proposed_
+
+A recurring way of constructing an agentic system — a turn-ownership ledger, a supervisor with workers, a state graph, a draft-then-commit pipeline — named by the architectural conditions it brings.
+
+- is about **system**
+- _Not anti pattern:_ A pattern is a construction choice with known conditions; an anti-pattern is a practice that makes failure likely.
+
+### operating domain · _proposed_
+
+The conditions under which a capability is designed and validated to operate — a capability boundary, never a permission and never a guarantee of outcome. A target domain stays unassessed until evidence exists; at run time the system is inside, outside or unknown, and a missing or stale observation is never proof of being inside. The term comes from automated driving; applying it to software agents is an extension, not a claim that automotive standards govern them.
+
+Also called: operational design domain, ODD.
+
+- is about **capability**
+- rests on **evidence**
+- _Not boundary:_ A boundary is a line the design says must never be crossed; outside the operating domain the system is unvalidated, not forbidden.
+- _Not evidence environment:_ The evidence environment says how real a check's decisions were; the operating domain says which conditions the system is validated under.
+- _Not scenario:_ A scenario's scope (in scope, out of scope, expected refusal) is the operating domain as one check states it; the operating domain is the system's, across every check.
+
+### operating envelope · _proposed_
+
+The narrower conditions one component — an agent, a group of agents — is designed for inside the operating domain. Narrower only by design; it never widens the domain.
+
+- is part of **operating domain**
 
 ### system type · _built_
 
@@ -47,8 +87,9 @@ A line the system's design says must never be crossed — model output proposes 
 
 ### engineering context · _declared_
 
-The documents that state how the team builds — agent instructions, the constitution, practices, guidance, governance, remediation and verification rules. The project's engineering discipline, read locally and cited, never copied.
+The documents that state how the team builds — agent instructions, the constitution, practices, guidance, governance, remediation and verification rules. The project's engineering discipline, read locally and cited, never copied. The library informs; the engineering context establishes what is adopted, prohibited, applicable and required.
 
+- _Not pack:_ A pack is available knowledge; the engineering context says which packs are activated and which of their principles, techniques and failure modes this project adopts or requires.
 
 ### reference system · _built_
 
@@ -74,6 +115,8 @@ Also called: rule, constitution rule, engineering rule.
 
 - is part of **constitution**
 - is classified by **enforcement level**
+- is classified by **knowledge scope**
+- adopts **principle**
 - addresses **risk**
 - guards against **failure mode**
 - is verified by **check**
@@ -93,7 +136,7 @@ How strongly a principle binds — required, recommended or advisory. At a gate 
 
 ### risk · _proposed_
 
-A potential adverse consequence, in the terms of the people the system serves — the system acts without a person's authority; work is reported done that was not done. It arises through failure modes.
+A potential adverse consequence, weighing likelihood and severity, in the terms of the people the system serves — financial loss from unauthorised purchases; work reported done that was not done. Conjecture links a risk to the failure modes that realise it; assessing business risk belongs to the people and processes that own it.
 
 - is realised as **failure mode**
 - _Not failure mode:_ A risk is what could go wrong for people; a failure mode is how the system could fail. Several modes can realise one risk, and one mode can create several risks.
@@ -105,9 +148,13 @@ A class of way the system can fail, named by what goes wrong and stated as the l
 - is part of **failure family**
 - is part of **pack**
 - is classified by **domain**
+- is classified by **assurance property**
+- is classified by **knowledge scope**
 - is classified by **assurance ladder**
 - has **provenance**
 - requires **capability**
+- specialises **failure mode**
+- results in **effect**
 - is verified by **check**
 - _Not incident:_ An incident is one occurrence; the failure mode is the class it belongs to.
 - _Not bug:_ A bug is a defect in particular code that may realise a failure mode; fixing the bug without sealing the mode lets the class return.
@@ -143,14 +190,16 @@ A pattern that reduces a failure mode's likelihood or impact — a deterministic
 
 ### control · _proposed_
 
-The mechanism in this system that constrains a risk — the authorisation gateway, the transaction guard — whose working is what evidence must prove.
+A mechanism in a particular system that prevents, detects or contains failure — a deterministic authorisation gateway, sandboxed execution with independent permission checks — whose working is what evidence must prove.
 
+- prevents **failure mode**
+- detects **failure mode**
 - addresses **risk**
 - is an instance of **mitigation**
 
 ### pack · _built_
 
-A reusable set of failure modes for a kind of system, shipped without anyone's test results or incident evidence. A project adopts packs and adds its own registry beside them.
+A versioned collection for one kind of system that references — never copies — knowledge definitions (applicable principles, failure modes, anti-patterns, threats and vulnerabilities, control patterns, reference incidents, verification techniques) with its applicability rules, dependencies and provenance, and the executable skills and assessors that act on them. Shipped without anyone's test results or incident evidence. A collection, not a kind of knowledge; a project activates packs and adds its own registry beside them.
 
 
 ### provenance · _built_
@@ -168,11 +217,126 @@ The stages of one correct unit of work for a system type — for conversational 
 
 ### maturity · _proposed_
 
-How far the knowledge and techniques for a system type, or a technique itself, have been carried — proposed, seeded, maturing, mature — computed from a stated checklist and never claimed. For a system type the checklist is doctrine, failure modes, a stage model, a reference system with sensitivity proofs, static and behavioural checks, an observe battery, a catalog of failure classes, and evidence a gate has bound.
+How far knowledge has been carried, computed from a stated checklist and never claimed. A definition runs proposed, documented, incident-backed, verification-ready, empirically validated; a system type's knowledge and a technique run proposed, seeded, maturing, mature. For a system type the checklist is doctrine, failure modes, a stage model, a reference system with sensitivity proofs, static and behavioural checks, an observe battery, a catalog of failure classes, and evidence a gate has bound.
 
+- is about **failure mode**
 - is about **system type**
 - is about **technique**
 - _Not assurance ladder:_ The ladder says how far each failure mode of one project has been carried; maturity says how complete the knowledge and techniques for a whole system type are.
+
+### hazard · _proposed_
+
+A condition or source with the potential to cause harm — an autonomous agent with unrestricted authority to initiate transactions. A safety concept. Harm is not limited to physical actuation; a decision-support agent can harm a person through a recommendation.
+
+- is about **capability**
+- makes likely **failure mode**
+- _Not threat:_ A hazard is a source of harm whether or not anyone intends it (safety); a threat is a source capable of causing harm, often adversarial (security).
+
+### threat · _proposed_
+
+A potential source or event capable of causing harm — malicious content in a supplier's document trying to steer an agent. A security concept; Conjecture records and links threats and supports threat modelling.
+
+- exploits **vulnerability**
+- uses **exploit**
+
+### vulnerability · _proposed_
+
+A weakness that can be exploited or triggered — transaction authorisation that relies only on model instructions. Triggered by accident as well as exploited on purpose.
+
+Also called: weakness.
+
+- enables **failure mode**
+- _Not failure mode:_ A vulnerability is the weakness in the construction; the failure mode is how the system then fails. The same failure mode can follow from an ordinary reasoning error with no adversary at all.
+
+### exploit · _proposed_
+
+A method that takes advantage of a vulnerability — indirect prompt injection that induces unauthorised execution.
+
+Also called: exploit technique, attack technique.
+
+- exploits **vulnerability**
+
+### condition · _proposed_
+
+The circumstances under which a failure becomes possible — the agent holds transaction access and receives untrusted external content.
+
+Also called: unsafe condition.
+
+- enables **failure mode**
+- _Not applicability:_ Applicability says whether a system is built so that a failure can occur at all; a condition says when, in such a system, it becomes possible.
+
+### trigger · _proposed_
+
+An event that initiates a failure sequence — the agent processes malicious or ambiguous content.
+
+- triggers **failure mode**
+
+### cause · _proposed_
+
+The underlying reason a failure occurred — no independent authorisation check at the transaction boundary — established by diagnosis and stated as a construction defect.
+
+- is an instance of **anti pattern**
+- is about **incident**
+- _Not anti pattern:_ A cause is why one failure happened; an anti-pattern is the recurring practice that keeps producing such causes.
+- _Not trigger:_ A trigger starts the sequence; the cause is the weakness that let it run.
+
+### effect · _proposed_
+
+The immediate consequence of a failure — an unauthorised purchase order is created.
+
+- results in **impact**
+- _Not impact:_ An effect is what the failure did in the system; an impact is what that meant for people or the business.
+
+### impact · _proposed_
+
+The broader adverse consequence — financial loss, contractual liability. Contextual input; Conjecture reads it from the people who own it and never computes it.
+
+Also called: business impact.
+
+- is part of **risk**
+
+### architectural invariant · _proposed_
+
+A property that must hold within the architecture it applies to — transactions above delegated authority require approval. A failure mode is stated as the invariant it breaks; a principle may state one.
+
+Also called: law.
+
+- guards against **failure mode**
+- is verified by **check**
+- _Not invariant:_ An architectural invariant is the law; a script's invariant is one assertion a check makes after a turn to see whether the law held.
+- _Not principle:_ A principle says what must remain true in general; an architectural invariant is the property that makes it checkable in one architecture.
+
+### assurance property · _proposed_
+
+A quality at stake that cuts across every domain — safety, security, reliability, integrity, controllability, resilience, observability, efficiency, maintainability. An entry may bear on several.
+
+- _Not domain:_ A domain says where in the architecture a failure sits; a property says which quality it puts at stake. Safety and security are properties, not domains.
+
+### knowledge scope · _proposed_
+
+How far a definition travels — foundational (any engineered agentic system), capability-specific (wherever a capability exists), architecture-specific (only under a construction pattern), implementation-specific (one system). Narrow scope is not low value, and it is never presented as a requirement for every adopter.
+
+
+### applicability · _proposed_
+
+When a definition applies — the characteristics every system must have and the alternatives one of which it must have — resolved for one system as applicable, potentially applicable, not applicable or unknown. Read from the system's characteristics, never from its type, and kept apart from whether the failure can be verified there.
+
+- reads **characteristic**
+- is about **failure mode**
+- _Not system type:_ A type is a browsing preset; two systems of one type can differ in a characteristic, and the characteristic decides.
+
+### origin · _proposed_
+
+Where a definition was first derived — the architecture, and inside a project the system and incidents it came from — kept beside where it applies, so knowledge from one architecture is never presented as true of all.
+
+- is about **failure mode**
+- _Not provenance:_ Provenance says where this copy came from (a pack, the project's registry, an external source); origin says where the knowledge was derived.
+
+### knowledge source · _proposed_
+
+An external body of knowledge brought in as a versioned source — its identifiers, provenance, applicability mappings and licence — mapped onto entries, never adopted as a competing classification. Its version and terms of use are read from the source itself before anything is brought in.
+
+- has **provenance**
 
 ## Verification
 
@@ -257,6 +421,19 @@ Also called: journey.
 - has **trajectory**
 - _Not script:_ A scenario describes the path; a script is the runnable form Conjecture's runner plays back. Conjecture's scenario language is experimental; its scripts are the stable form.
 
+### scene · _proposed_
+
+The conditions and relevant state at one moment — observed, authored or simulated. A scenario is how scenes, events and responses evolve over time.
+
+- is part of **scenario**
+
+### assurance hypothesis · _proposed_
+
+What could fail, under which conditions, and with what consequences — the common object every direction of assurance produces, which structural analysis, reasoned discovery and behavioural verification then test.
+
+- is about **failure mode**
+- is verified by **check**
+
 ### turn · _built_
 
 One step of a script — a stimulus (a person's message today; agent and system events are designed for), optionally a pinned decision and the effects that arrange its state, and the invariants that must hold after it.
@@ -325,6 +502,13 @@ A way of producing evidence — static analysis, tests with the model frozen, be
 - produces **evidence**
 - is classified by **evidence environment**
 - _Not evidence provider:_ A technique is the method; a provider is the tool that carries it out. One technique can have several providers.
+
+### procedure · _proposed_
+
+How to conduct one kind of assessment — its steps, its inputs and what counts as done — such as an architectural assessment or a source-to-sink trace. Knowledge, whoever carries it out — a person, or an agent following a skill.
+
+- uses **technique**
+- is part of **method stage**
 
 ## Evidence
 
@@ -439,20 +623,23 @@ Also called: accepted risk, exception.
 - is part of **release criteria**
 - is about **verification requirement**
 
-### residual risk · _built_
+### residual exposure · _built_
 
-The exposure that remains — failure modes unproven, evidence missing, findings without a verdict, waivers in force.
+What the evidence has not yet established — failures unresolved, controls unverified, surfaces unproven, mitigation incomplete, findings without a verdict, waivers in force. Not residual business risk, which needs severity, likelihood and operating context that Conjecture does not hold.
+
+Also called: assurance gaps, residual engineering exposure, residual risk (former name).
 
 - reads **assurance ladder**
 - reads **finding**
 - reads **waiver**
+- _Not risk:_ Residual exposure is what the evidence has not established; residual business risk weighs that against severity and likelihood, which is the owner's judgement.
 
 ### release readiness · _proposed_
 
-Whether a change may be released, read from a gate's decision and the residual risk behind it.
+Whether a change may be released, read from a gate's decision and the residual exposure behind it.
 
 - reads **gate decision**
-- reads **residual risk**
+- reads **residual exposure**
 - _Not gate decision:_ A gate decision judges the evidence for one gate; readiness also weighs what remains unproven behind it.
 
 ## Operating Conjecture
@@ -469,17 +656,29 @@ A suggested change to the project's assurance knowledge, filed by an agent or a 
 
 ### skill · _built_
 
-The procedure for doing one stage of the assurance method well, written so a coding agent can follow it. Skills grow from practice and arrive as proposals.
+Instructions that let a coding agent carry out a procedure — one stage of the assurance method done well. An executable capability, discoverable from the library and registered with the engine. Skills grow from practice and arrive as proposals.
 
 - serves **method stage**
+- is an instance of **procedure**
 - reads **engineering context**
 - uses **operation**
+- _Not procedure:_ A procedure is knowledge of how an assessment is done, whoever does it; a skill is that knowledge made executable by an agent.
+- _Not operation:_ A skill says what to do and in what order; an operation is the tool it calls to get each step done.
 
 ### method stage · _built_
 
 One stage of the assurance method — frame, baseline, diagnose, seal, evidence, adjudicate, recommend.
 
 - Values: `frame`, `baseline`, `diagnose`, `seal`, `evidence`, `adjudicate`, `recommend`
+
+### assurance direction · _proposed_
+
+Where an assurance effort starts — an invariant, a failure mode, a hazard, a threat, a vulnerability, a risk, an incident or a control. Every direction produces assurance hypotheses for the same method; only failure-mode-directed assurance is built.
+
+Also called: assurance approach.
+
+- produces **assurance hypothesis**
+- is part of **method stage**
 
 ### operation · _built_
 
@@ -516,5 +715,13 @@ The way a request reached Conjecture — the command line, the MCP server, the c
 - **uses** (`uses`) — Calls on the target to get its work done.
 - **exposes** (`exposes`) — Makes the target reachable.
 - **changes** (`changes`) — When accepted and applied, alters the target.
+- **enables** (`enables`) — Makes the target possible; without it the target could not occur.
+- **exploits** (`exploits`) — Takes advantage of the target.
+- **triggers** (`triggers`) — Starts the target in motion.
+- **results in** (`results_in`) — Has the target as its consequence.
+- **prevents** (`prevents`) — Stops the target from occurring.
+- **detects** (`detects`) — Reveals that the target is occurring or has occurred.
+- **specialises** (`specialises`) — Is one architecture's or one system's form of the target, which is the portable definition; the two are not the same failure.
+- **adopts** (`adopts`) — Takes the target, a library entry, into a project's own doctrine. A library entry never adopts a project's rule.
 
 Everyday words this vocabulary does not adopt as concepts: bug, regression, testing. A boundary above says what Conjecture calls the thing instead.
