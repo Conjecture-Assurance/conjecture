@@ -1234,12 +1234,13 @@ python -m regression_suite.conjecture_expansion daily_seek --registry-id owner_s
   <div class="card">
     <div class="row" style="justify-content:space-between;align-items:flex-start">
       <div>
-        <div class="view-title">Content evaluation</div>
+        <div class="view-title">Model evals</div>
         <p class="view-lead" style="margin:0">
-          <strong>What was said, stage by stage.</strong> Each golden case names where its answer
-          must come from. <strong>Retrieve</strong> and <strong>select</strong> are checked by code;
-          the <strong>answer</strong> is judged by DeepEval (faithfulness, answer relevancy).
-          A failure names the stage that broke.
+          <strong>A case file scored against one model.</strong> Every suite shows each case: the question,
+          the expected answer, what the model said, and the failure modes the case guards. A miss
+          <strong>re-burns</strong> those modes. The same report goes to MLflow for comparing models.
+          Content suites (the glossary) also go stage by stage: <strong>retrieve</strong> and
+          <strong>select</strong> are checked by code, and the <strong>answer</strong> is judged by DeepEval.
         </p>
       </div>
       <button type="button" class="secondary" id="btnContentRefresh">Refresh</button>
