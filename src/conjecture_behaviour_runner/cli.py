@@ -197,6 +197,14 @@ def _cmd_proposals(args: argparse.Namespace) -> int:
     from . import agent_api
     if args.action in (None, "list"):
         out = agent_api.op_list_proposals(status=args.status or "")
+    elif args.action == "apply":
+        from .apply import apply_proposal
+        if not args.id:
+            print("Usage: conjecture proposals apply <id> [--dry-run]", file=sys.stderr)
+            return 2
+        out = apply_proposal(args.id, dry_run=bool(args.dry_run))
+        if out.get("diff"):
+            print(out.pop("diff"))
     else:
         if not args.id:
             print("Usage: conjecture proposals {accept|reject} <id> [--note …]", file=sys.stderr)
@@ -499,8 +507,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_ag.set_defaults(func=_cmd_agent)
     p_mcp = sub.add_parser("mcp", help="Serve the agent operations as an MCP server on stdio")
     p_mcp.set_defaults(func=_cmd_mcp)
-    p_pr = sub.add_parser("proposals", help="Review what agents proposed: list | accept <id> | reject <id>")
-    p_pr.add_argument("action", nargs="?", choices=["list", "accept", "reject"], default="list")
+    p_pr = sub.add_parser("proposals", help="Review what agents proposed: list | accept <id> | reject <id> | apply <id> [--dry-run]")
+    p_pr.add_argument("action", nargs="?", choices=["list", "accept", "reject", "apply"], default="list")
+    p_pr.add_argument("--dry-run", action="store_true", help="apply: show the diff, write nothing")
     p_pr.add_argument("id", nargs="?", default=None)
     p_pr.add_argument("--note", default=None)
     p_pr.add_argument("--status", default=None)

@@ -50,6 +50,9 @@ CLI, which prints JSON: `conjecture agent <operation> --name value …` (`conjec
    extensions, reports). Otherwise leave it out.
 7. Tell the person how many proposals you filed and where to review them: the console
    (Context → Proposals) or `conjecture proposals`.
+8. Once the person has accepted proposals and asks you to apply them, run
+   `conjecture proposals apply <id> --dry-run`, show the diff, then apply without `--dry-run` and
+   leave the change for them to review and commit. Never accept a proposal yourself.
 
 ## Before you change code
 

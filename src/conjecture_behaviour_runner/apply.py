@@ -1,0 +1,191 @@
+"""Apply an ACCEPTED proposal to the project's files — the step after a person's decision.
+
+Git owns the declarative knowledge, so an accepted proposal becomes an edit to a file in the
+repository, reviewed as a diff like any other change. The edit is textual and narrow (comments and
+layout survive), and the project is re-validated afterwards: if the edit introduces a problem the
+project did not have, the file is restored and the apply is refused.
+
+Applied automatically: ``guards`` (a rule's guards list), ``rule`` (a new constitution rule),
+``verified_by`` (a rule's enforced_by, or a failure mode's verified_by) and ``failure_mode`` (a new
+entry in the project's own registry). ``project_file`` and ``host`` are shown, never written: they
+change what the project IS, and a person edits them by hand.
+"""
+from __future__ import annotations
+
+import difflib
+import json
+import re
+import time
+from pathlib import Path
+from typing import Any, Optional
+
+__all__ = ["apply_proposal"]
+
+_ID = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+def _flow(items: list[str]) -> str:
+    return "[" + ", ".join(items) + "]"
+
+
+def _item(lines: list[str], key: str) -> Optional[tuple[int, int, str]]:
+    """The YAML list item ``- id: <key>`` (at any indent): its line range and the indent of its
+    fields. It ends at the next non-blank line indented no deeper than its dash."""
+    pat = re.compile(r"^(\s*)- id: " + re.escape(key) + r"\s*$")
+    for i, ln in enumerate(lines):
+        m = pat.match(ln)
+        if m:
+            dash = len(m.group(1))
+            j = i + 1
+            while j < len(lines) and not (lines[j].strip() and len(lines[j]) - len(lines[j].lstrip()) <= dash):
+                j += 1
+            return i, j, " " * (dash + 2)
+    return None
+
+
+def _item_indent(text: str) -> str:
+    """The indent of the file's existing ``- id:`` items, so a new one sits among them."""
+    m = re.search(r"^(\s*)- id: ", text, re.M)
+    return m.group(1) if m else ""
+
+
+def _append_item(text: str, key: str, fields: list[tuple[str, Any]]) -> str:
+    ind = _item_indent(text)
+    block = [f"{ind}- id: {key}"] + [f"{ind}  {k}: {_yaml_scalar(v)}" for k, v in fields if v not in (None, "", [])]
+    return text.rstrip("\n") + "\n" + "\n".join(block) + "\n"
+
+
+def _add_to_item(f: Path, key: str, field_for, items: list[str]) -> tuple[Path, Optional[str], Optional[str]]:
+    lines = f.read_text(encoding="utf-8").split("\n")
+    it = _item(lines, key)
+    if it is None:
+        return f, None, f"cannot find {key!r} in {f.name}"
+    i, j, ind = it
+    field = field_for(lines[i:j], ind) if callable(field_for) else field_for
+    why = _merge_list_field(lines, (i, j), field, items, ind)
+    return f, (None if why else "\n".join(lines)), why
+
+
+def _merge_list_field(lines: list[str], rng: tuple[int, int], field: str, items: list[str],
+                      field_indent: str) -> Optional[str]:
+    """Add ``items`` to ``field`` inside a block: merge a flow list, or insert the field at the end
+    of the block. A block-style list is left for a person (returns a reason)."""
+    i, j = rng
+    for k in range(i, j):
+        m = re.match(r"^(\s*)" + re.escape(field) + r":\s*(.*)$", lines[k])
+        if m and m.group(1) == field_indent:
+            val = m.group(2).strip()
+            if not val:
+                return f"{field} is a block list here; edit it by hand"
+            if not (val.startswith("[") and val.endswith("]")):
+                return f"{field} is not a list here; edit it by hand"
+            have = [x.strip() for x in val[1:-1].split(",") if x.strip()]
+            lines[k] = f"{field_indent}{field}: {_flow(have + [x for x in items if x not in have])}"
+            return None
+    end = j
+    while end > i + 1 and not lines[end - 1].strip():
+        end -= 1
+    lines.insert(end, f"{field_indent}{field}: {_flow(items)}")
+    return None
+
+
+def _constitution(proj) -> Optional[Path]:
+    c = next((c for c in proj.context if c["kind"] == "constitution" and c["exists"]), None)
+    return proj.root / c["ref"] if c else None
+
+
+def _registry_file(proj) -> Optional[Path]:
+    src = next((s for s in proj.sources if s["kind"] == "registry"), None)
+    return proj.root / src["ref"] if src else None
+
+
+def _yaml_scalar(v: Any) -> str:
+    if isinstance(v, list):
+        return _flow([str(x) for x in v])
+    s = " ".join(str(v).split())
+    return json.dumps(s) if re.search(r"[:#\[\]{},&*!|>'\"%@`]", s) or not s else s
+
+
+def _edit(proj, kind: str, pl: dict[str, Any]) -> tuple[Optional[Path], Optional[str], Optional[str]]:
+    """(file, new_text, refusal)."""
+    if kind == "guards":
+        f = _constitution(proj)
+        modes = [str(x) for x in pl.get("failure_modes") or []]
+        if f is None or not modes:
+            return f, None, "guards needs a constitution file and at least one failure mode"
+        return _add_to_item(f, str(pl.get("rule")), "guards", modes)
+    if kind == "rule":
+        f = _constitution(proj)
+        rid = str(pl.get("id") or "")
+        if f is None or not _ID.match(rid) or not pl.get("principle"):
+            return f, None, "a rule needs a constitution file, an id (lower_snake_case) and a principle"
+        text = f.read_text(encoding="utf-8")
+        if _item(text.split("\n"), rid):
+            return f, None, f"rule {rid!r} already exists"
+        order = ("version", "domain", "section", "principle", "applicability", "enforcement", "verification",
+                 "enforced_by", "guards", "source_section")
+        return f, _append_item(text, rid, [(k, pl.get(k)) for k in order]), None
+    if kind == "verified_by":
+        target, checks = str(pl.get("target") or ""), [str(c) for c in pl.get("checks") or []]
+        missing = [c for c in checks if not (proj.root / c).exists()]
+        if not target or not checks or missing:
+            return None, None, "verified_by needs a target and checks that exist" + (f" (missing: {', '.join(missing)})" if missing else "")
+        if any(r["key"] == target for r in proj.rules):
+            return _add_to_item(_constitution(proj), target, "enforced_by", checks)
+        mode = next((m for m in proj.modes if m["key"] == target), None)
+        if mode is None or mode["provenance"] != "local":
+            return None, None, f"{target!r} is not a rule or a failure mode in your own registry"
+        # a mode that already lists ``regressions`` keeps its checks there; otherwise ``verified_by``
+        pick = lambda block, ind: "regressions" if any(ln.startswith(ind + "regressions:") for ln in block) else "verified_by"  # noqa: E731
+        return _add_to_item(proj.root / mode["source"], target, pick, checks)
+    if kind == "failure_mode":
+        f = _registry_file(proj)
+        mid = str(pl.get("id") or "")
+        if f is None or not _ID.match(mid) or not (pl.get("name") or pl.get("failure_mode")):
+            return f, None, "a failure mode needs your own registry, an id (lower_snake_case) and a name"
+        if any(m["key"] == mid and m["provenance"] == "local" for m in proj.modes):
+            return f, None, f"failure mode {mid!r} already exists"
+        text = f.read_text(encoding="utf-8")
+        # the registry's own key spelling: the long ``failure_mode``/``law`` or the short ``name``/``definition``
+        long_keys = bool(re.search(r"^\s+failure_mode:", text, re.M))
+        fields = [("failure_mode" if long_keys else "name", pl.get("name") or pl.get("failure_mode")),
+                  ("law" if long_keys else "definition", pl.get("definition") or pl.get("law")),
+                  ("dimension" if long_keys else "domain", pl.get("domain") or pl.get("dimension")),
+                  ("failure_family", pl.get("family") or pl.get("failure_family")),
+                  ("requires", pl.get("requires")), ("verified_by", pl.get("verified_by"))]
+        return f, _append_item(text, mid, fields), None
+    return None, None, f"a {kind} proposal is applied by hand: it changes what the project is"
+
+
+def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = None) -> dict[str, Any]:
+    from conjecture_behaviour_runner.agent_api import _proposal_dir
+    from conjecture_behaviour_runner.registry import load_project
+    if not re.fullmatch(r"prop_[A-Za-z0-9_]+", id or ""):
+        return {"ok": False, "error": "bad proposal id"}
+    pf = _proposal_dir(project) / f"{id}.json"
+    if not pf.is_file():
+        return {"ok": False, "error": f"no proposal {id!r}"}
+    rec = json.loads(pf.read_text(encoding="utf-8"))
+    if rec.get("status") != "accepted":
+        return {"ok": False, "error": f"only an accepted proposal is applied (this one is {rec.get('status')})"}
+    proj = load_project(Path(project) if project else None)
+    before = set(proj.problems)
+    f, new, why = _edit(proj, rec.get("kind"), rec.get("payload") or {})
+    if why or f is None or new is None:
+        return {"ok": False, "error": why or "nothing to apply", "payload": rec.get("payload")}
+    old = f.read_text(encoding="utf-8")
+    rel = str(f.relative_to(proj.root)) if f.is_relative_to(proj.root) else str(f)
+    if old.endswith("\n") and not new.endswith("\n"):
+        new += "\n"
+    diff = "".join(difflib.unified_diff(old.splitlines(True), new.splitlines(True), fromfile=f"a/{rel}", tofile=f"b/{rel}"))
+    if dry_run:
+        return {"ok": True, "dry_run": True, "file": rel, "diff": diff}
+    f.write_text(new, encoding="utf-8")
+    after = load_project(Path(project) if project else None)
+    introduced = [p for p in after.problems if p not in before]
+    if introduced:
+        f.write_text(old, encoding="utf-8")
+        return {"ok": False, "error": "the edit would introduce problems; the file is unchanged", "problems": introduced}
+    rec.update(status="applied", applied_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), applied_to=rel)
+    pf.write_text(json.dumps(rec, indent=2), encoding="utf-8")
+    return {"ok": True, "file": rel, "diff": diff, "next": "Review the diff and commit it with the rest of your change."}

@@ -109,3 +109,47 @@ def test_capability_decides_applicability(tmp_path):
     (tmp_path / "conjecture.yaml").write_text("project: d\nregistries: [reg.yaml]\n")
     from conjecture_behaviour_runner.registry import load_project
     assert any("unknown capability" in p for p in load_project(tmp_path / "conjecture.yaml").problems)
+
+
+def _accepted(p, kind, payload):
+    out = agent_api.call("propose", {"kind": kind, "payload": payload, "project": p, "rationale": "r", "evidence": ["x"]})
+    agent_api.decide_proposal(out["id"], "accepted", project=p)
+    return out["id"]
+
+
+def test_apply_only_an_accepted_proposal_and_show_the_diff(tmp_path):
+    from conjecture_behaviour_runner.apply import apply_proposal
+    p = _governed_project(tmp_path)
+    pending = agent_api.call("propose", {"kind": "guards", "payload": {"rule": "keep_pins", "failure_modes": ["owner_steal"]},
+                                         "project": p, "rationale": "r", "evidence": ["x"]})
+    assert apply_proposal(pending["id"], project=p)["ok"] is False
+    pid = _accepted(p, "guards", {"rule": "keep_pins", "failure_modes": ["owner_steal"]})
+    dry = apply_proposal(pid, dry_run=True, project=p)
+    assert dry["ok"] and "+    guards: [pin_drop, not_a_mode, owner_steal]" in dry["diff"]
+    assert "owner_steal" not in (tmp_path / "rules.yaml").read_text()  # a dry run writes nothing
+    out = apply_proposal(pid, project=p)
+    assert out["ok"] and "guards: [pin_drop, not_a_mode, owner_steal]" in (tmp_path / "rules.yaml").read_text()
+    assert agent_api.op_list_proposals(status="applied", project=p)["count"] == 1
+    assert apply_proposal(pid, project=p)["ok"] is False  # applied once
+
+
+def test_apply_a_new_rule_and_a_new_failure_mode(tmp_path):
+    from conjecture_behaviour_runner.apply import apply_proposal
+    from conjecture_behaviour_runner.registry import load_project
+    p = _governed_project(tmp_path)
+    assert apply_proposal(_accepted(p, "rule", {"id": "one_owner", "principle": "One decider: per turn.",
+                                                "guards": ["owner_steal"]}), project=p)["ok"]
+    assert apply_proposal(_accepted(p, "failure_mode", {"id": "double_act", "name": "Double act",
+                                                        "definition": "two readers act", "requires": []}), project=p)["ok"]
+    proj = load_project(tmp_path / "conjecture.yaml")
+    rule = next(r for r in proj.rules if r["key"] == "one_owner")
+    assert rule["guards"] == ["owner_steal"] and "double_act" in {m["key"] for m in proj.modes}
+
+
+def test_apply_refuses_an_edit_that_breaks_the_project(tmp_path):
+    from conjecture_behaviour_runner.apply import apply_proposal
+    p = _governed_project(tmp_path)
+    before = (tmp_path / "rules.yaml").read_text()
+    out = apply_proposal(_accepted(p, "guards", {"rule": "keep_pins", "failure_modes": ["no_such_mode"]}), project=p)
+    assert out["ok"] is False and out["problems"] and (tmp_path / "rules.yaml").read_text() == before
+    assert apply_proposal(_accepted(p, "project_file", {"content": "project: x"}), project=p)["ok"] is False
