@@ -1,0 +1,37 @@
+# Conjecture with its own PostgreSQL. Your system's repository is mounted read-only; Conjecture
+# reads conjecture.yaml there (Git owns declarative knowledge) and keeps operational records in
+# its database (spec: Git · PostgreSQL · artifacts).
+#
+#   PROJECT_DIR=/path/to/your/repo docker compose -f deploy/docker-compose.yml up -d
+#   open http://127.0.0.1:8765
+#
+# Already run PostgreSQL? Drop the `db` service and set CONJECTURE_DATABASE_URL to your own
+# database (give Conjecture its own database and role).
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: conjecture
+      POSTGRES_PASSWORD: ${CONJECTURE_DB_PASSWORD:-conjecture}
+      POSTGRES_DB: conjecture
+    volumes:
+      - conjecture_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U conjecture -d conjecture"]
+      interval: 3s
+      retries: 20
+  conjecture:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      CONJECTURE_DATABASE_URL: postgresql+psycopg2://conjecture:${CONJECTURE_DB_PASSWORD:-conjecture}@db:5432/conjecture
+      CONJECTURE_PROJECT: /project/conjecture.yaml
+    volumes:
+      - ${PROJECT_DIR:-.}:/project:ro
+    ports:
+      - "127.0.0.1:${CONJECTURE_PORT:-8765}:8765"
+volumes:
+  conjecture_db:

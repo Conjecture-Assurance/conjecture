@@ -1,4 +1,41 @@
-# Conjecture Behaviour Runner
+# Conjecture
+
+**Open-source Agentic Engineering Assurance.** Correct answers are not sufficient evidence of a
+correct system.
+
+Conjecture is an extensible methodology, engineering knowledge library and assurance platform for
+systems that combine probabilistic cognition with deterministic execution. It does not prescribe an
+architecture or a universal checklist: it builds a **contextual assurance registry** for each system
+(the risks, invariants, controls and evidence that apply to it) and helps teams establish justified
+confidence through architectural assessment, behavioural verification, evidence-based verdicts and
+coverage.
+
+| Asset | Question | Owner |
+|---|---|---|
+| Engineering context (your constitution) | Which rules have we chosen to work under? | You |
+| Knowledge library and packs | What principles, risks and failure patterns are known? | Community and you |
+| System assurance registry | What applies to our system, and what has evidence established? | You |
+
+**Your own registry.** Every user keeps their own failure modes, categories and engineering
+constitution in Git, and adopts packs from the library beside them:
+
+```bash
+pip install "conjecture-behaviour-runner[platform]"
+conjecture registry init            # conjecture.yaml + assurance/failure-modes.yaml
+conjecture registry check           # validate every file it names
+# with PostgreSQL (Git owns knowledge; the database owns operational records):
+PROJECT_DIR=$PWD docker compose -f deploy/docker-compose.yml up -d   # console on :8765
+```
+
+`conjecture.yaml` names the packs you adopt (`packs: [conversational_stateful]`, 55 failure modes
+from a production conversational multi-agent platform, contextual not universal), your own
+registries, your domains and families, your engineering-context sources (AGENTS.md, CLAUDE.md,
+OpenSpec rules, standards, versioned constitution rules) and your system profile. Conjecture
+integrates into your engineering environment; it does not dictate it.
+
+---
+
+## Behavioural proof (the runner)
 
 **Catch state-law breaks that still look fine in chat.**
 
