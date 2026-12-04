@@ -514,6 +514,7 @@ def _html_page() -> bytes:
         <button type="button" data-view="run" data-tooltip="Run multi-turn proof">Runner</button>
         <button type="button" data-view="backlog" data-tooltip="Review what the runs found">Verdict</button>
         <button type="button" data-view="content" data-tooltip="What was said, stage by stage — DeepEval on the answer">Content</button>
+        <button type="button" data-view="journeys" data-tooltip="Use-case journeys: their steps, and every run step by step">Journeys</button>
       </div>
       <div class="side-group"><div class="side-label">Security</div>
         <button type="button" data-view="security" data-tooltip="Static security scan of the host repo: Semgrep, Bandit, pip-audit, npm audit, gitleaks, osv-scanner (B-884)">Security scan</button>
@@ -1254,6 +1255,51 @@ python -m regression_suite.conjecture_expansion daily_seek --registry-id owner_s
   </div>
   </section>
 
+  <!-- ========== JOURNEYS ========== -->
+  <section class="app-view" id="view-journeys" data-view="journeys">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div>
+        <div class="view-title">Journeys</div>
+        <p class="view-lead" style="margin:0">
+          <strong>Use-case journeys, step by step.</strong> Each journey is a file of ordered steps: who acts,
+          on what surface, which maneuver, and what must hold. Each run keeps its result for every step.
+        </p>
+      </div>
+      <button type="button" class="secondary" id="btnJourneysRefresh">Refresh</button>
+    </div>
+    <p class="muted mono" id="journeysMeta" style="margin:.5rem 0 0;font-size:.78rem"></p>
+    <p class="view-lead muted" style="margin:.5rem 0 0">
+      Runs are started from the command line with a stated model-call budget; this view only reads them.
+    </p>
+  </div>
+  <div class="card" id="storageCard">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div><strong>Storage</strong> <span class="muted" id="storageLine">…</span></div>
+      <button type="button" class="secondary" id="btnStorageToggle">Clean up…</button>
+    </div>
+    <div id="storagePanel" style="display:none;margin-top:.6rem;font-size:.85rem">
+      <div class="row" style="gap:1rem;align-items:center;flex-wrap:wrap">
+        <label><input type="radio" name="cuRule" value="keep" checked> Keep the newest
+          <input type="number" id="cuKeep" value="5" min="0" style="width:4rem"> runs of each journey</label>
+        <label><input type="radio" name="cuRule" value="age"> Delete runs older than
+          <input type="number" id="cuDays" value="30" min="0" style="width:4rem"> days</label>
+        <label><input type="radio" name="cuRule" value="all"> Delete everything</label>
+        <label><input type="checkbox" id="cuReports" checked> Content reports too</label>
+      </div>
+      <div class="row" style="gap:.5rem;margin-top:.6rem;align-items:center">
+        <button type="button" class="secondary" id="btnCleanupPreview">Preview</button>
+        <button type="button" id="btnCleanupDelete" disabled>Delete</button>
+        <span class="muted" id="cleanupResult"></span>
+      </div>
+    </div>
+  </div>
+  <div class="row" style="gap:1rem;align-items:flex-start">
+    <div id="journeyList" style="flex:0 0 22rem" class="muted">Loading journeys…</div>
+    <div id="journeyDetail" style="flex:1;min-width:0"></div>
+  </div>
+  </section>
+
   <!-- ========== ADMIN ========== -->
   <section class="app-view" id="view-admin" data-view="admin">
   <div class="card">
@@ -1855,6 +1901,7 @@ function showAppView(view) {
   if (v === 'run') updateRunSelectedHint();
   if (v === 'backlog') loadBacklog();
   if (v === 'content') loadContentReports();
+  if (v === 'journeys') loadJourneys();
   if (v === 'admin') loadAdminStatus();
   if (v === 'home') loadHome();
   if (v === 'laws') loadLaws();
@@ -3690,6 +3737,155 @@ function renderBacklogItemDetail(it) {
 
   return html;
 }
+// ── Journeys (journey files + the run folders a host's journey driver writes) ──
+function jrBytes(n) { n = n || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : (n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B'); }
+function jrWhen(s) { return escapeHtml(String(s || '').replace('T', ' ').slice(0, 16)); }
+function jrBadge(r) {
+  if (!r) return '<span class="badge reg">no runs</span>';
+  const ok = r.overall_pass;
+  return '<span class="badge ' + (ok ? 'pass' : 'fail') + '">' + (r.steps_passed ?? '?') + '/' + (r.steps_run ?? '?') + '</span>';
+}
+async function loadStorage() {
+  try {
+    const d = await (await fetch('/api/storage')).json();
+    const j = d.journey_runs || {}, c = d.content_reports || {};
+    document.getElementById('storageLine').innerHTML = '· journey runs ' + (j.count || 0) + ' (' + jrBytes(j.bytes) + ')'
+      + ' · content reports ' + (c.count || 0) + ' (' + jrBytes(c.bytes) + ')'
+      + (j.oldest ? ' · oldest run ' + jrWhen(j.oldest) : '');
+  } catch (e) { document.getElementById('storageLine').textContent = 'unavailable'; }
+}
+function cleanupBody(dry) {
+  const rule = (document.querySelector('input[name=cuRule]:checked') || {}).value;
+  const body = { dry_run: dry, include_reports: document.getElementById('cuReports').checked };
+  if (rule === 'keep') body.keep_last = document.getElementById('cuKeep').value;
+  if (rule === 'age') body.older_than_days = document.getElementById('cuDays').value;
+  if (rule === 'all') body.everything = true;
+  return body;
+}
+async function runCleanup(dry) {
+  const out = document.getElementById('cleanupResult');
+  const del = document.getElementById('btnCleanupDelete');
+  const d = await (await fetch('/api/storage/cleanup', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(cleanupBody(dry)) })).json();
+  if (!d.ok) { out.textContent = d.error || 'could not clean up'; del.disabled = true; return; }
+  if (dry) {
+    out.textContent = (d.runs + d.reports) ? ('Would delete ' + d.runs + ' runs and ' + d.reports + ' reports (' + jrBytes(d.bytes) + ').')
+      : 'Nothing matches that rule.';
+    del.disabled = !(d.runs + d.reports);
+  } else {
+    out.textContent = 'Deleted ' + d.runs + ' runs and ' + d.reports + ' reports (' + jrBytes(d.freed) + ' freed).';
+    del.disabled = true;
+    loadJourneys();
+  }
+}
+async function loadJourneys() {
+  loadStorage();
+  const box = document.getElementById('journeyList');
+  const meta = document.getElementById('journeysMeta');
+  try {
+    const d = await (await fetch('/api/journeys')).json();
+    if (meta) meta.textContent = 'journeys=' + (d.dir || '—') + ' · runs=' + (d.runs_dir || '—') + ' · ' + (d.count || 0) + ' journeys · ' + (d.runs || 0) + ' runs';
+    if (!d.count) { box.innerHTML = '<div class="card"><p class="muted">' + escapeHtml(d.hint || 'No journeys found.') + '</p></div>'; return; }
+    let html = '';
+    (d.use_cases || []).forEach(uc => {
+      const ran = uc.journeys.filter(j => j.runs).length;
+      html += '<details class="ce-runs" style="margin-bottom:.5rem"' + (uc.journeys.some(j => j.id === window._jrId) ? ' open' : '') + '>'
+        + '<summary style="cursor:pointer;padding:.5rem .75rem;font-size:13px"><strong>' + escapeHtml(uc.name.replace(/_/g, ' ')) + '</strong>'
+        + ' <span class="muted">· ' + uc.journeys.length + ' journeys · ' + ran + ' run</span></summary>';
+      uc.journeys.forEach(j => {
+        html += '<div class="ce-run" data-id="' + escapeHtml(j.id) + '">'
+          + '<div class="row" style="justify-content:space-between;gap:.5rem"><strong>' + escapeHtml(j.id.split('/').pop()) + '</strong>' + jrBadge(j.last_run) + '</div>'
+          + '<div class="muted" style="font-size:.72rem">' + j.steps + ' steps · ' + Object.entries(j.maneuvers || {}).map(([m, n]) => escapeHtml(m) + ' ' + n).join(' · ') + '</div>'
+          + (j.last_run ? '<div class="muted" style="font-size:.72rem">last run ' + jrWhen(j.last_run.started_at) + ' · ' + (j.runs) + ' runs · ' + (j.last_run.llm_calls ?? '—') + ' model calls</div>' : '')
+          + '</div>';
+      });
+      html += '</details>';
+    });
+    box.innerHTML = html;
+    box.querySelectorAll('.ce-run').forEach(el => { el.onclick = () => openJourney(el.getAttribute('data-id')); });
+    if (window._jrId) openJourney(window._jrId);
+  } catch (e) {
+    box.innerHTML = '<div class="card"><p class="muted">Could not load journeys: ' + escapeHtml(String(e)) + '</p></div>';
+  }
+}
+async function openJourney(id) {
+  window._jrId = id;
+  document.querySelectorAll('#journeyList .ce-run').forEach(el => el.classList.toggle('active', el.getAttribute('data-id') === id));
+  const out = document.getElementById('journeyDetail');
+  const r = await fetch('/api/journey?id=' + encodeURIComponent(id));
+  if (!r.ok) { out.innerHTML = '<div class="card"><p class="muted">Journey not found.</p></div>'; return; }
+  const j = await r.json();
+  let html = '<div class="card"><div class="view-title" style="font-size:1rem">' + escapeHtml(j.id) + '</div>'
+    + '<div class="muted mono" style="font-size:.72rem">' + escapeHtml(j.file || '') + ' · scenario ' + escapeHtml(j.scenario_id || '') + '</div>'
+    + (j.about ? '<pre class="muted" style="white-space:pre-wrap;font-size:.78rem;margin:.5rem 0 0">' + escapeHtml(j.about) + '</pre>' : '')
+    + '</div>';
+  html += '<div class="card"><strong>Runs</strong> <span class="muted">(' + (j.runs || []).length + ')</span>';
+  if (!(j.runs || []).length) html += '<p class="muted" style="margin:.4rem 0 0">Not run since runs were kept. Run it from the command line; it will appear here.</p>';
+  else {
+    html += '<div class="ce-runs" style="margin-top:.4rem">';
+    j.runs.forEach(rn => {
+      html += '<div class="ce-run" data-run="' + escapeHtml(rn.run) + '"><div class="row" style="justify-content:space-between">'
+        + '<span class="mono" style="font-size:.75rem">' + jrWhen(rn.started_at) + '</span>' + jrBadge(rn) + '</div>'
+        + '<div class="muted" style="font-size:.72rem">' + escapeHtml(rn.bucket || '') + ' · ' + (rn.llm_calls ?? '—') + ' model calls · ' + (rn.seconds ?? '—') + 's · ' + jrBytes(rn.bytes)
+        + (rn.partial && Object.keys(rn.partial).length ? ' · partial ' + escapeHtml(JSON.stringify(rn.partial)) : '') + '</div></div>';
+    });
+    html += '</div>';
+  }
+  html += '<div id="journeyRun"></div></div>';
+  html += '<div class="card"><strong>Steps</strong> <span class="muted">(' + j.steps.length + ')</span><ol style="margin:.4rem 0 0;padding-left:1.4rem;font-size:.82rem">';
+  j.steps.forEach(st => {
+    html += '<li style="margin:.45rem 0"><span class="mono"><strong>' + escapeHtml(st.id) + '</strong></span>'
+      + ' <span class="ce-stage" style="background:#f4f4f5;color:#3f3f46">' + escapeHtml(st.actor || '') + ' · ' + escapeHtml(st.control_point || '') + ' · ' + escapeHtml(st.maneuver || '') + '</span>'
+      + (st.llm ? ' <span class="ce-stage" style="background:#f5f3ff;color:#6d28d9">model</span>' : '')
+      + (st.note ? '<div class="muted" style="font-size:.78rem;white-space:pre-wrap">' + escapeHtml(st.note) + '</div>' : '')
+      + (st.what ? '<div class="mono" style="font-size:.74rem">' + escapeHtml(st.what) + '</div>' : '')
+      + ((st.checks || []).length ? '<div style="font-size:.74rem">checks: <span class="mono">' + st.checks.map(escapeHtml).join(' · ') + '</span></div>' : '')
+      + '</li>';
+  });
+  html += '</ol></div>';
+  out.innerHTML = html;
+  out.querySelectorAll('.ce-run[data-run]').forEach(el => { el.onclick = () => openJourneyRun(el.getAttribute('data-run')); });
+}
+async function openJourneyRun(run) {
+  document.querySelectorAll('#journeyDetail .ce-run[data-run]').forEach(el => el.classList.toggle('active', el.getAttribute('data-run') === run));
+  const box = document.getElementById('journeyRun');
+  const r = await fetch('/api/journey-run?run=' + encodeURIComponent(run));
+  if (!r.ok) { box.innerHTML = '<p class="muted">Run not found.</p>'; return; }
+  const d = await r.json();
+  const steps = ((d.trajectory || {}).step_results) || [];
+  const files = new Set((d.files || []).map(f => f.name));
+  let html = '<div style="margin-top:.75rem;font-size:.82rem">';
+  if ((d.known_findings || []).length) html += '<div style="margin:.3rem 0"><strong>Known findings</strong>: ' + d.known_findings.map(k => escapeHtml(k.step + ' — ' + k.finding)).join(' · ') + '</div>';
+  if ((d.wrote || []).length) html += '<div style="margin:.3rem 0"><strong>Wrote</strong>: <span class="mono" style="font-size:.74rem">' + d.wrote.map(escapeHtml).join(' · ') + '</span></div>';
+  html += '<table style="width:100%;border-collapse:collapse;margin-top:.4rem"><tr class="muted" style="text-align:left;font-size:.72rem"><th>step</th><th>result</th><th>time</th><th>model calls</th><th>violated / note</th><th></th></tr>';
+  steps.forEach(s => {
+    const n = s.runner_notes || {}, llm = n.llm || {};
+    const resp = s.step_id + '.response.json';
+    html += '<tr style="border-top:1px solid #e4e4e7;vertical-align:top"><td class="mono" style="padding:.3rem .3rem .3rem 0">' + escapeHtml(s.step_id) + '</td>'
+      + '<td><span class="badge ' + (s.passed ? 'pass' : 'fail') + '">' + (s.passed ? 'pass' : 'fail') + '</span> <span class="muted" style="font-size:.72rem">' + escapeHtml(s.observed_outcome || '') + '</span></td>'
+      + '<td class="muted">' + ((s.latency_ms || 0) / 1000).toFixed(1) + 's</td>'
+      + '<td class="muted">' + (llm.calls ?? '—') + '</td>'
+      + '<td style="font-size:.74rem">' + (s.invariants_violated || []).map(escapeHtml).join('<br>') + (n.error ? '<div class="muted">' + escapeHtml(String(n.error).slice(0, 300)) + '</div>' : '') + '</td>'
+      + '<td>' + (files.has(resp) ? '<a href="#" class="muted jr-resp" data-run="' + escapeHtml(run) + '" data-file="' + escapeHtml(resp) + '">response</a>' : '') + '</td></tr>';
+  });
+  html += '</table><pre id="journeyResp" class="mono" style="display:none;max-height:24rem;overflow:auto;font-size:.72rem;background:#fafafa;padding:.5rem;border-radius:.5rem"></pre></div>';
+  box.innerHTML = html;
+  box.querySelectorAll('.jr-resp').forEach(a => { a.onclick = async (ev) => {
+    ev.preventDefault();
+    const pre = document.getElementById('journeyResp');
+    const doc = await (await fetch('/api/journey-run?run=' + encodeURIComponent(a.getAttribute('data-run')) + '&file=' + encodeURIComponent(a.getAttribute('data-file')))).json();
+    pre.textContent = JSON.stringify(doc, null, 2).slice(0, 200000);
+    pre.style.display = 'block';
+  }; });
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const g = (id) => document.getElementById(id);
+  if (g('btnJourneysRefresh')) g('btnJourneysRefresh').onclick = loadJourneys;
+  if (g('btnStorageToggle')) g('btnStorageToggle').onclick = () => { const p = g('storagePanel'); p.style.display = p.style.display === 'none' ? 'block' : 'none'; };
+  if (g('btnCleanupPreview')) g('btnCleanupPreview').onclick = () => runCleanup(true);
+  if (g('btnCleanupDelete')) g('btnCleanupDelete').onclick = () => runCleanup(false);
+  document.querySelectorAll('input[name=cuRule], #cuKeep, #cuDays, #cuReports').forEach(el => { el.onchange = () => { g('btnCleanupDelete').disabled = true; g('cleanupResult').textContent = ''; }; });
+});
 // ── Content evaluation (reports written by a host's content-eval runner) ──
 // Stage names are neutral; colour is for pass / fail only (violet is reserved for AI).
 const CE_STAGE_COLOR = { retrieve: '#52525b', select: '#52525b', answer: '#52525b' };
@@ -3889,6 +4085,7 @@ document.querySelectorAll('#appNav button[data-view]').forEach(btn => {
     else if (v === 'run') location.hash = '#/run';
     else if (v === 'backlog') location.hash = '#/verdict';
     else if (v === 'content') location.hash = '#/content';
+    else if (v === 'journeys') location.hash = '#/journeys';
     else if (v === 'admin' || v === 'cleanup') location.hash = '#/admin';
     else if (v === 'demo') location.hash = '#/demo';
     else if (v === 'help') location.hash = '#/help';
@@ -4309,7 +4506,7 @@ function parseHash() {
     'home', 'architecture-audit', 'audit', 'security',
     'laws', 'seek', 'candidates', 'run', 'runner',
     'techniques', 'how-we-run', 'proof',
-    'backlog', 'verdict', 'content', 'admin', 'cleanup', 'demo', 'help',
+    'backlog', 'verdict', 'content', 'journeys', 'admin', 'cleanup', 'demo', 'help',
     'program-laundry', 'program-antipattern', 'program-voice',
     'program-purity', 'program-memory', 'program-surface', 'program-authority',
     'map', 'approach',
@@ -5342,6 +5539,7 @@ function routeFromHash() {
   if (view === 'run') updateRunSelectedHint();
   if (view === 'backlog') loadBacklog();
   if (view === 'content') loadContentReports();
+  if (view === 'journeys') loadJourneys();
   if (view === 'admin') loadAdminStatus();
   if (view === 'demo') loadStory();
   if (view === 'laws') {
@@ -5825,6 +6023,25 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 except Exception as exc:  # noqa: BLE001
                     _json_response(self, 500, {"ok": False, "error": str(exc)})
                 return
+            if path in ("/api/journeys", "/api/journey", "/api/journey-run", "/api/storage"):
+                from conjecture_behaviour_runner import journeys as _jr
+
+                one = lambda k: unquote((qs.get(k) or [""])[0])  # noqa: E731
+                if path == "/api/journeys":
+                    _json_response(self, 200, _jr.list_journeys())
+                elif path == "/api/storage":
+                    _json_response(self, 200, _jr.storage())
+                elif path == "/api/journey":
+                    j = _jr.get_journey(one("id"))
+                    _json_response(self, 200 if j else 404, j or {"error": "journey not found"})
+                elif one("file"):
+                    doc = _jr.get_run_file(one("run"), one("file"))
+                    _json_response(self, 200 if doc is not None else 404,
+                                   doc if doc is not None else {"error": "file not found"})
+                else:
+                    r = _jr.get_run(one("run"))
+                    _json_response(self, 200 if r else 404, r or {"error": "run not found"})
+                return
             if path == "/api/content-reports":
                 from conjecture_behaviour_runner.content_reports import list_reports
 
@@ -5912,6 +6129,20 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             path = parsed.path
             qs = parse_qs(parsed.query or "")
             try:
+                if path == "/api/storage/cleanup":
+                    from conjecture_behaviour_runner.journeys import cleanup
+
+                    body = _read_json_body(self)
+                    num = lambda k: (float(body[k]) if body.get(k) not in (None, "") else None)  # noqa: E731
+                    keep = num("keep_last")
+                    _json_response(self, 200, cleanup(
+                        keep_last=int(keep) if keep is not None else None,
+                        older_than_days=num("older_than_days"),
+                        everything=bool(body.get("everything")),
+                        include_reports=bool(body.get("include_reports", True)),
+                        dry_run=bool(body.get("dry_run", True)),
+                    ))
+                    return
                 if path == "/api/law-seek/stop":
                     from conjecture_behaviour_runner.quality_console_api import (
                         request_law_seek_stop,
