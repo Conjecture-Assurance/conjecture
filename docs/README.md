@@ -4,7 +4,6 @@
 |----------|------|------|
 | **Conjecture Behaviour Runner Specification** | **Specification** (`CBR-SPEC`) | [SPEC.md](./SPEC.md) |
 | Project face (harness + **Quality Console**) | README | [../README.md](../README.md) · [Quality Console](conversational-systems.md#where-the-quality-consoles-views-went) · [SDK sibling pair](conversational-systems.md#conjecture-and-the-control-plane-sdk) |
-| **Quality Console screenshots** | Gallery | [images/console/](./images/console/) |
 | **Candidate discovery** (expand + invent) | Templates + env | [../templates/candidate_author/README.md](../templates/candidate_author/README.md) · SPEC §2.2 |
 | **Discovery path diagram** | SVG ladder | [images/discovery-pipeline.svg](./images/discovery-pipeline.svg) |
 | **Pipeline stage tracker** | Portable contract | `pipeline_tracker` — same strip shape as Prose → Draft IR → Save |
