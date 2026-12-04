@@ -1,0 +1,498 @@
+"""Engineering-assurance pages of the console: posture, the four architectural domains, the body of
+knowledge, regressions and fixtures, residual risk, release readiness and integrations.
+
+The console is organised around what an engineering team wants to understand, assess, verify and
+improve — the architectural reference model, assurance disciplines and continuous-assurance
+lifecycle — rather than around how Conjecture was built. Existing views keep their routes; these
+pages are lenses over the same evidence (the quality snapshot, scans, eval reports, inventories),
+not new test systems.
+
+Honesty rule: a page shows only what evidence exists. A capability with no evidence source says
+so ("not assessed", "roadmap"); nothing illustrative is drawn as a finding.
+
+Injected into ``ui_server._html_page``: ``SECTIONS_HTML`` before ``</main>``, ``SCRIPT`` before
+``</body>``.
+"""
+from __future__ import annotations
+
+# Pages this module owns (hash routes). ui_server's router accepts them.
+VIEWS = (
+    "posture", "domain-cognition", "domain-knowledge", "domain-operations", "domain-governance",
+    "bok-laws", "incidents", "mitigations", "regressions", "fixtures", "residual-risk",
+    "release-readiness", "integrations",
+)
+
+
+def _page(view: str, title: str, lead: str, body_id: str, extra: str = "") -> str:
+    return f"""
+  <section class="app-view" id="view-{view}" data-view="{view}">
+  <div class="card">
+    <div class="view-title">{title}</div>
+    <p class="view-lead" style="margin:0">{lead}</p>
+    {extra}
+  </div>
+  <div id="{body_id}"></div>
+  </section>"""
+
+
+SECTIONS_HTML = "\n".join([
+    _page("posture", "Assurance posture",
+          "<strong>What justified confidence do we have in this system?</strong> The failure modes we "
+          "know, how many are sealed, how much of the applicable surface is proven, what is open, and "
+          "where the next assurance work is. Coverage is over <em>applicable</em> surface × mode cells "
+          "only — a mode that cannot occur on a surface is not counted as a gap.",
+          "asPosture"),
+    _page("domain-cognition", "Cognition assurance",
+          "<strong>How does the system reason?</strong> Cognitive responsibilities, reasoning and agent "
+          "patterns, model and prompt integrity, and how a model's proposal hardens into an "
+          "authoritative act. Below: the failure modes placed in this domain, with their seal and "
+          "surface coverage.",
+          "asDomain-cognition"),
+    _page("domain-knowledge", "Knowledge assurance",
+          "<strong>What does the system know?</strong> Epistemic and situational grounding, memory and "
+          "hydration, semantic fidelity, provenance and lineage — what the system holds as true right "
+          "now, and whether each step sees it.",
+          "asDomain-knowledge"),
+    _page("domain-operations", "Operations assurance",
+          "<strong>How does the system perform work?</strong> Execution and orchestration, state and "
+          "continuity, delivery of each act, transaction and side-effect integrity, resilience.",
+          "asDomain-operations"),
+    _page("domain-governance", "Governance assurance",
+          "<strong>Under what boundaries does it operate?</strong> Who has the authority to act on a "
+          "turn, and — for agents — responsibility, autonomy, supervision, access and behaviour. "
+          "Governance conformance compares four forms: required, configured, enforced, observed.",
+          "asDomain-governance"),
+    _page("bok-laws", "Laws and invariants",
+          "<strong>The principles and laws the system is assured against.</strong> The principles are "
+          "the methodology; each failure mode states the law it breaks, grouped here by architectural "
+          "domain.",
+          "asLaws"),
+    _page("incidents", "Incidents",
+          "<strong>Where each failure mode was first seen.</strong> The recorded incidents behind each "
+          "mode (up to five per mode, from the registry). An incident is evidence that a mode is real; "
+          "it is the start of failure-mode-directed assurance, not the end.",
+          "asIncidents"),
+    _page("mitigations", "Mitigations",
+          "<strong>What holds each failure mode closed.</strong> The contracts and regression tests "
+          "(ratchets) registered against each mode, and whether each still passes in the latest seek "
+          "battery. A mode with no mitigation listed is not sealed, whatever its label says.",
+          "asMitigations"),
+    _page("regressions", "Regressions",
+          "<strong>The regression suite and how its runs went.</strong> Two kinds of run: "
+          "<strong>scoped</strong> (before every push — the always-on set plus the tests matching the "
+          "changed paths; any failure blocks) and <strong>full</strong> (every test; nightly in CI, "
+          "rarely on a laptop; compared with the baseline). Below the runs: every test file, what it "
+          "says it protects, and the failure modes it names.",
+          "asRegressions"),
+    _page("fixtures", "Fixtures",
+          "<strong>Everything a test or harness replays instead of calling the live system.</strong> "
+          "Recorded data, frozen conversations, eval case files, journeys and UI scenarios — each with "
+          "its own description, the code that uses it, and the failure modes it names. A fixture with "
+          "no description is listed as such.",
+          "asFixtures"),
+    _page("residual-risk", "Residual risk",
+          "<strong>What remains unproven or exposed.</strong> Failure modes named but not sealed, "
+          "applicable surface cells with no proof (per domain), open security candidates and findings "
+          "still waiting for a verdict.",
+          "asResidual"),
+    _page("release-readiness", "Release readiness",
+          "<strong>Is there enough evidence to release?</strong> Not built yet. This page will combine "
+          "the latest scoped and full regression runs, open critical findings, seal regressions, "
+          "model-eval regressions against the last release and governance conformance into one "
+          "release verdict with its evidence. Until then it lists the inputs that exist.",
+          "asRelease"),
+    _page("integrations", "Evidence integrations",
+          "<strong>Evidence providers are replaceable; the laws, failure classification and assurance "
+          "judgements are not.</strong> Category-first and vendor-independent: each row says which "
+          "tool contributes evidence today, and which are roadmap.",
+          "asIntegrations"),
+])
+
+
+SCRIPT = r"""
+<script>
+/* ---- Engineering assurance pages (assurance_console.py) ---- */
+
+const AS_DIMS = {
+  cognition: {label: 'Cognition', q: 'How does the system reason?', color: '#2563eb',
+    concerns: ['Cognitive responsibilities', 'Reasoning and agent patterns', 'Model and prompt integrity',
+               'Cognitive fidelity', 'Probabilistic-to-deterministic transitions', 'Progressive authority hardening']},
+  knowledge: {label: 'Knowledge', q: 'What does the system know?', color: '#0d9488',
+    concerns: ['Epistemic grounding', 'Situational grounding', 'Memory and hydration', 'Semantic fidelity',
+               'Knowledge provenance', 'Information lineage']},
+  operations: {label: 'Operations', q: 'How does the system perform work?', color: '#52525b',
+    concerns: ['Execution and orchestration', 'State and continuity', 'Coordination and concurrency',
+               'Resilience and recovery', 'Transaction and side-effect integrity', 'Time, space and resource economics']},
+  governance: {label: 'Governance', q: 'Under what boundaries does it operate?', color: '#7c3aed',
+    concerns: ['Identity and accountability', 'Responsibility and delegated authority', 'Autonomy and discretion',
+               'Supervision and escalation', 'Access and exposure', 'Behaviour and operating boundaries']},
+};
+const AS_PRINCIPLES = [
+  ['Hybrid architectural integrity', 'Probabilistic and deterministic components operate under coherent system laws.'],
+  ['Cognitive responsibility', 'Each cognitive component has a defined intellectual responsibility.'],
+  ['Progressive authority hardening', 'Probabilistic interpretations pass validation and authorisation before authoritative commitment.'],
+  ['Separation of grounding', 'World knowledge and present operational state need distinct authority models.'],
+  ['State-over-narrative verification', 'Plausible conversational output is not proof of correct system state.'],
+  ['Structural remediation', 'Repair the architectural cause, not the observed symptom.'],
+  ['Failure-mode-directed assurance', 'Expand verification from a known failure into related execution spaces.'],
+  ['Evidence-based adjudication', 'Findings are interpreted before remediation.'],
+  ['Honest sealing', 'Assurance claims never exceed the supporting evidence.'],
+  ['Continuous hardening', 'Incidents strengthen the architecture and its assurance coverage over time.'],
+];
+const AS_GOV_QUESTIONS = [
+  ['Responsibility', 'Does the agent have explicitly bounded responsibilities?'],
+  ['Authority', 'Can it act outside its delegated authority?'],
+  ['Autonomy', 'Does effective runtime autonomy exceed configured autonomy?'],
+  ['Discretion', 'Can it decide outside its permitted decision space?'],
+  ['Initiation', 'Can it start work without the required trigger?'],
+  ['Delegation', 'Can it delegate authority it does not have?'],
+  ['Accountability', 'Is an accountable party identifiable for every consequential action?'],
+  ['Supervision', 'Are required approval gates enforced?'],
+  ['Escalation', 'Does it escalate when conditions exceed its competence or authority?'],
+  ['Access', 'Can it reach systems or data beyond its scope?'],
+  ['Exposure', 'Are financial, operational and information exposures bounded?'],
+  ['Behaviour', 'Do its cognitive and execution patterns comply with the stated constraints?'],
+  ['Operating design domain', 'Does it recognise and respond when outside its defined conditions?'],
+];
+const AS_INTEGRATIONS = [
+  ['Observability and tracing', 'MLflow · LangSmith · OpenTelemetry', 'partial', 'MLflow receives a summary of every eval report; tracing is not adopted.'],
+  ['Model and agent evaluation', 'DeepEval · MLflow Evaluate', 'built', 'DeepEval judges answer faithfulness and relevancy in content evals.'],
+  ['Simulation and scenario testing', 'Collinear AI · custom environments', 'roadmap', 'Not integrated. Scenario geometry runs on the built-in stub.'],
+  ['Regression and integration testing', 'pytest · Playwright', 'built', 'The regression suite (scoped and full) and the headless UI driver.'],
+  ['Security and vulnerability analysis', 'Semgrep · Bandit · pip-audit · npm audit · gitleaks · osv-scanner', 'built', 'Run in their own container; candidates are triaged before a fix.'],
+  ['Identity and policy enforcement', 'OPA · SPIFFE/SPIRE', 'partial', 'Grant controls compile to Rego and are decided with OPA; workload identity is roadmap.'],
+  ['Architectural and invariant assurance', 'Conjecture assessors and proof runners', 'built', 'Failure-mode registry, multi-turn proof, coverage, verdicts.'],
+  ['Expert review and adjudication', 'Human experts · LLM-assisted review', 'partial', 'Verdict is built; LLM-assisted review is partial.'],
+];
+const AS_PROGRAMS = {authority: 'cognitive_authority', laundry: 'code_poison_laundry', antipattern: 'construction_antipattern',
+  voice: 'product_voice', purity: 'purity_scoreboard', memory: 'memory_management'};
+const AS_STATUS = {built: ['#047857', '#ecfdf5'], partial: ['#b45309', '#fffbeb'], roadmap: ['#52525b', '#f4f4f5']};
+function asChip(text, fg, bg) {
+  return '<span style="display:inline-block;font-size:.72rem;padding:.05rem .45rem;border-radius:999px;background:' + bg + ';color:' + fg + '">' + escapeHtml(text) + '</span>';
+}
+function asStatus(s) { const c = AS_STATUS[s] || AS_STATUS.roadmap; return asChip(s, c[0], c[1]); }
+function asLife(l) {
+  return l === 'sealed' ? asChip('sealed', '#047857', '#ecfdf5') : asChip(l || 'named', '#b45309', '#fffbeb');
+}
+function asPct(n, d) { return d ? Math.round(100 * n / d) + '%' : '—'; }
+function asTile(label, value, sub, bad) {
+  return '<div class="card" style="flex:1;min-width:10rem;margin:0"><div class="muted" style="font-size:.78rem">' + escapeHtml(label) + '</div>'
+    + '<div style="font-size:1.6rem;font-weight:700;' + (bad ? 'color:#b91c1c' : '') + '">' + value + '</div>'
+    + (sub ? '<div class="muted" style="font-size:.74rem">' + sub + '</div>' : '') + '</div>';
+}
+function asBar(sealed, partial, empty) {
+  const t = sealed + partial + empty || 1;
+  const seg = (n, c) => '<span style="width:' + (100 * n / t) + '%;background:' + c + '"></span>';
+  return '<div style="display:flex;height:.55rem;border-radius:999px;overflow:hidden;background:#f4f4f5">'
+    + seg(sealed, '#0d9488') + seg(partial, '#d97706') + seg(empty, '#ef4444') + '</div>';
+}
+async function asSnapshot() {
+  if (window._qcSnapshot) return window._qcSnapshot;
+  const d = await loadQualitySnapshot({ rebuild: false });
+  return d.snapshot || null;
+}
+function asCover(modes) {
+  let s = 0, p = 0, e = 0;
+  modes.forEach(m => { s += m.surface_sealed || 0; p += m.surface_partial || 0; e += m.surface_empty || 0; });
+  return {s, p, e, any: s + p, cells: s + p + e};
+}
+function asModeName(m) {
+  return '<strong>' + escapeHtml(m.failure_mode || m.registry_id) + '</strong> <span class="muted mono" style="font-size:.7rem">' + escapeHtml(m.registry_id) + '</span>';
+}
+function asNoData(box, msg) { box.innerHTML = '<div class="card"><p class="muted">' + escapeHtml(msg) + '</p></div>'; }
+
+async function asPosture() {
+  const box = document.getElementById('asPosture');
+  const snap = await asSnapshot();
+  if (!snap) return asNoData(box, 'No assurance snapshot yet. The host builds it (Bot0: python -m regression_suite.conjecture_expansion console_snapshot).');
+  const laws = snap.laws || [], sc = (snap.surface_coverage || {}).summary || {};
+  const sealed = laws.filter(m => m.lifecycle === 'sealed').length;
+  const app = sc.applicable_cells || 0;
+  let sec = null;
+  try { sec = ((await (await fetch('/api/security-scans')).json()).scans || [])[0] || null; } catch (e) {}
+  const high = sec && sec.summary ? (sec.summary.high || 0) : null;
+  let h = '<div class="row" style="gap:.75rem;flex-wrap:wrap;margin:.75rem 0">'
+    + asTile('Named failure modes', laws.length, 'in the registry')
+    + asTile('Lifecycle sealed', sealed + '/' + laws.length, 'law + ratchet registered')
+    + asTile('Surface coverage', asPct((sc.sealed || 0) + (sc.partial || 0), app), 'sealed or partial, of ' + app.toLocaleString() + ' applicable cells')
+    + asTile('Open high-severity', high === null ? '—' : high, sec ? 'security candidates, scan ' + escapeHtml((sec.created_at || '').slice(0, 10)) : 'no security scan yet', high > 0)
+    + '</div>';
+  h += '<div class="card"><strong>Architectural domains</strong><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.6rem;margin-top:.6rem">';
+  Object.entries(AS_DIMS).forEach(([k, d]) => {
+    const ms = laws.filter(m => m.dimension === k), c = asCover(ms);
+    h += '<a href="#/domain-' + k + '" style="text-decoration:none;color:inherit"><div class="card" style="margin:0;border-top:3px solid ' + d.color + '">'
+      + '<div style="font-weight:700">' + d.label + '</div><div class="muted" style="font-size:.78rem">' + d.q + '</div>'
+      + '<div style="font-size:.8rem;margin:.4rem 0">' + ms.length + ' failure modes · ' + ms.filter(m => m.lifecycle === 'sealed').length + ' sealed · '
+      + asPct(c.any, c.cells) + ' surface coverage</div>' + asBar(c.s, c.p, c.e) + '</div></a>';
+  });
+  const undim = laws.filter(m => !AS_DIMS[m.dimension]).length;
+  h += '</div>' + (undim ? '<p class="muted" style="font-size:.75rem">' + undim + ' failure modes have no domain yet.</p>' : '') + '</div>';
+  h += '<div class="card"><div class="row" style="justify-content:space-between"><strong>Surface × law coverage</strong><span class="muted" style="font-size:.78rem">'
+    + (sc.not_applicable || 0).toLocaleString() + ' of ' + (sc.cells || 0).toLocaleString() + ' cells are not applicable and not counted</span></div>'
+    + '<div style="margin:.6rem 0">' + asBar(sc.sealed || 0, sc.partial || 0, sc.empty || 0) + '</div>'
+    + '<div class="row" style="justify-content:space-between;font-size:.8rem"><span>' + (sc.sealed || 0) + ' sealed</span><span>' + (sc.partial || 0)
+    + ' partial</span><span style="color:#b91c1c">' + (sc.empty || 0).toLocaleString() + ' unproven</span></div>'
+    + '<p class="muted" style="font-size:.75rem;margin:.4rem 0 0"><a href="#/program/surface_law_coverage">Open the coverage board</a></p></div>';
+  const pri = laws.filter(m => (m.surface_cells || 0) > 0).sort((a, b) => (a.surface_any_pct || 0) - (b.surface_any_pct || 0)).slice(0, 5);
+  h += '<div class="card"><strong>Priority assurance work</strong><p class="muted" style="font-size:.75rem;margin:.2rem 0 .4rem">The failure modes with the lowest share of their applicable surfaces proven.</p>';
+  pri.forEach(m => {
+    h += '<a href="#/laws/' + encodeURIComponent(m.registry_id) + '" style="display:block;text-decoration:none;color:inherit;padding:.4rem 0;border-top:1px solid #f4f4f5">'
+      + asModeName(m) + '<div class="muted" style="font-size:.75rem">' + escapeHtml((AS_DIMS[m.dimension] || {}).label || 'No domain') + ' · '
+      + (m.surface_any_pct ?? 0) + '% of ' + m.surface_cells + ' applicable surfaces proven · ' + escapeHtml(m.lifecycle || '') + '</div></a>';
+  });
+  h += '</div><div class="card"><strong>Evidence ecosystem</strong><table style="width:100%;font-size:.8rem;margin-top:.4rem">'
+    + AS_INTEGRATIONS.map(r => '<tr><td>' + escapeHtml(r[0]) + '</td><td class="muted">' + escapeHtml(r[1]) + '</td><td>' + asStatus(r[2]) + '</td></tr>').join('')
+    + '</table><p class="muted" style="font-size:.75rem;margin:.4rem 0 0">Snapshot ' + escapeHtml((snap.generated_at || '').replace('T', ' ').slice(0, 16)) + ' UTC.</p></div>';
+  box.innerHTML = h;
+}
+
+async function asDomain(dim) {
+  const box = document.getElementById('asDomain-' + dim), d = AS_DIMS[dim];
+  const snap = await asSnapshot();
+  if (!snap) return asNoData(box, 'No assurance snapshot yet.');
+  const ms = (snap.laws || []).filter(m => m.dimension === dim), c = asCover(ms);
+  let h = '<div class="card"><div class="row" style="gap:.35rem;flex-wrap:wrap">'
+    + Object.keys(AS_DIMS).map(k => '<a href="#/domain-' + k + '" class="' + (k === dim ? '' : 'muted') + '" style="padding:.2rem .6rem;border-radius:999px;text-decoration:none;'
+      + (k === dim ? 'background:#18181b;color:#fff' : 'background:#f4f4f5') + '">' + AS_DIMS[k].label + '</a>').join('') + '</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.4rem;margin-top:.75rem">'
+    + d.concerns.map(x => '<div style="border:1px solid #e4e4e7;border-radius:.5rem;padding:.45rem .6rem;font-size:.82rem">' + escapeHtml(x) + '</div>').join('') + '</div></div>';
+  h += '<div class="row" style="gap:.75rem;flex-wrap:wrap;margin:.75rem 0">'
+    + asTile('Failure modes', ms.length, 'placed in ' + d.label)
+    + asTile('Sealed', ms.filter(m => m.lifecycle === 'sealed').length + '/' + ms.length, '')
+    + asTile('Surface coverage', asPct(c.any, c.cells), c.any + ' of ' + c.cells + ' applicable cells') + '</div>';
+  if (dim === 'governance') h += asGovernanceBlock();
+  const progs = {};
+  ms.forEach(m => (m.categories || []).forEach(p => { progs[p] = (progs[p] || 0) + 1; }));
+  if (Object.keys(progs).length) {
+    h += '<div class="card"><strong>Assurance programs in this domain</strong><div class="row" style="gap:.35rem;flex-wrap:wrap;margin-top:.4rem">'
+      + Object.entries(progs).sort((a, b) => b[1] - a[1]).map(([p, n]) => AS_PROGRAMS[p]
+        ? '<a href="#/program/' + AS_PROGRAMS[p] + '" style="text-decoration:none">' + asChip(p + ' · ' + n, '#3f3f46', '#f4f4f5') + '</a>'
+        : asChip(p + ' · ' + n, '#3f3f46', '#f4f4f5')).join('') + '</div></div>';
+  }
+  h += '<div class="card"><strong>Failure modes</strong><table style="width:100%;font-size:.8rem;margin-top:.4rem;border-collapse:collapse">'
+    + '<tr class="muted"><th align="left">Failure mode</th><th align="left">Seal</th><th align="left">Surfaces proven</th><th align="left">Mitigations</th><th align="left">Incidents</th></tr>'
+    + ms.sort((a, b) => (a.surface_any_pct || 0) - (b.surface_any_pct || 0)).map(m => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td><a href="#/laws/' + encodeURIComponent(m.registry_id)
+      + '" style="text-decoration:none;color:inherit">' + asModeName(m) + '</a></td><td>' + asLife(m.lifecycle) + '</td><td>'
+      + ((m.surface_cells || 0) ? (m.surface_any_pct ?? 0) + '% of ' + m.surface_cells : '—') + '</td><td>' + (m.ratchet_count || 0) + '</td><td>' + (m.incidents || []).length + '</td></tr>').join('')
+    + '</table>' + (ms.length ? '' : '<p class="muted">No failure mode is placed in this domain yet.</p>') + '</div>';
+  box.innerHTML = h;
+}
+function asGovernanceBlock() {
+  const forms = ['Required', 'Configured', 'Enforced', 'Observed'];
+  return '<div class="card"><strong>Governance conformance</strong>'
+    + '<p class="muted" style="font-size:.78rem;margin:.2rem 0 .5rem">Not assessed yet: no governance evidence is collected. Each cell needs evidence for that form before it can pass or fail.</p>'
+    + '<table style="width:100%;font-size:.8rem;border-collapse:collapse"><tr class="muted"><th align="left">Concept</th><th align="left">Assurance question</th>'
+    + forms.map(f => '<th>' + f + '</th>').join('') + '</tr>'
+    + AS_GOV_QUESTIONS.map(q => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(q[0]) + '</td><td class="muted">' + escapeHtml(q[1]) + '</td>'
+      + forms.map(() => '<td align="center" class="muted" title="">·</td>').join('') + '</tr>').join('')
+    + '</table><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.5rem;margin-top:.75rem;font-size:.8rem">'
+    + [['Design gap', 'Required ≠ configured'], ['Implementation gap', 'Configured ≠ enforced'], ['Enforcement failure', 'Enforced ≠ observed'], ['Governance drift', 'Observed changes over time']]
+      .map(x => '<div><strong>' + x[0] + '</strong><div class="muted">' + x[1] + '</div></div>').join('') + '</div></div>';
+}
+
+async function asLaws() {
+  const box = document.getElementById('asLaws');
+  const snap = await asSnapshot();
+  let h = '<div class="card"><strong>Principles</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem">'
+    + AS_PRINCIPLES.map(p => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="width:16rem"><strong>' + escapeHtml(p[0]) + '</strong></td><td>' + escapeHtml(p[1]) + '</td></tr>').join('') + '</table></div>';
+  if (snap) Object.entries(AS_DIMS).forEach(([k, d]) => {
+    const ms = (snap.laws || []).filter(m => m.dimension === k);
+    if (!ms.length) return;
+    h += '<div class="card"><strong>' + d.label + '</strong> <span class="muted" style="font-size:.78rem">' + d.q + '</span>'
+      + ms.map(m => '<div style="border-top:1px solid #f4f4f5;padding:.35rem 0;font-size:.8rem">' + asModeName(m) + '<div>' + escapeHtml(m.law || '') + '</div></div>').join('') + '</div>';
+  });
+  box.innerHTML = h;
+}
+async function asIncidents() {
+  const box = document.getElementById('asIncidents'), snap = await asSnapshot();
+  if (!snap) return asNoData(box, 'No assurance snapshot yet.');
+  const ms = (snap.laws || []).filter(m => (m.incidents || []).length);
+  box.innerHTML = '<div class="card"><table style="width:100%;font-size:.8rem;border-collapse:collapse"><tr class="muted"><th align="left">Failure mode</th><th align="left">Domain</th><th align="left">Incidents</th></tr>'
+    + ms.map(m => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + asModeName(m) + '</td><td>' + escapeHtml((AS_DIMS[m.dimension] || {}).label || '—')
+      + '</td><td class="mono" style="font-size:.74rem">' + m.incidents.map(escapeHtml).join('<br>') + '</td></tr>').join('') + '</table>'
+    + '<p class="muted" style="font-size:.75rem">' + ms.length + ' of ' + (snap.laws || []).length + ' failure modes have a recorded incident.</p></div>';
+}
+async function asMitigations() {
+  const box = document.getElementById('asMitigations'), snap = await asSnapshot();
+  if (!snap) return asNoData(box, 'No assurance snapshot yet.');
+  const ok = s => s === 'pass' ? asChip('holds', '#047857', '#ecfdf5') : asChip(s || 'unknown', '#b91c1c', '#fef2f2');
+  box.innerHTML = (snap.laws || []).map(m => {
+    const checks = (m.related_checks || []).filter(c => c.layer === 'ratchet');
+    return '<details class="card" style="padding:.6rem .9rem"><summary>' + asModeName(m) + ' · ' + checks.length + ' mitigation' + (checks.length === 1 ? '' : 's')
+      + ((m.ratchets_missing || []).length ? ' · <span style="color:#b91c1c">' + m.ratchets_missing.length + ' missing</span>' : '') + '</summary>'
+      + (checks.length ? '<ul style="font-size:.8rem;margin:.4rem 0">' + checks.map(c => '<li>' + ok(c.status) + ' ' + escapeHtml(c.title || c.check_id) + '</li>').join('') + '</ul>'
+        : '<p class="muted" style="font-size:.8rem">No mitigation registered.</p>') + '</details>';
+  }).join('');
+}
+async function asRegressions() {
+  const box = document.getElementById('asRegressions');
+  const [runs, inv] = await Promise.all([fetch('/api/catalog/regression-runs').then(r => r.json()), fetch('/api/catalog/regressions').then(r => r.json())]);
+  const runRow = r => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(r.mode || '?') + '</td><td>' + escapeHtml(r.source || '') + '</td><td class="mono" style="font-size:.74rem">'
+    + escapeHtml((r.ran_at || '').replace('T', ' ').slice(0, 16)) + '</td><td>' + (r.tests_run ?? '—') + '</td><td>'
+    + ((r.failures || 0) + (r.errors || 0) ? '<span style="color:#b91c1c">' + ((r.failures || 0) + (r.errors || 0)) + '</span>' : (r.complete === false ? '<span class="muted">incomplete</span>' : '0'))
+    + '</td><td>' + (r.mode === 'full' && r.baseline != null ? r.baseline : '—') + '</td><td class="mono" style="font-size:.74rem">' + escapeHtml(r.commit || '') + '</td></tr>';
+  let h = '<div class="card"><strong>Runs</strong>';
+  if (!(runs.items || []).length) h += '<p class="muted" style="font-size:.8rem">No run recorded yet. Every push records its scoped run here; nightly full runs are pulled from CI.</p>';
+  else h += '<table style="width:100%;font-size:.8rem;border-collapse:collapse;margin-top:.4rem"><tr class="muted"><th align="left">Mode</th><th align="left">Where</th><th align="left">When</th><th align="left">Tests</th><th align="left">Failed</th><th align="left">Baseline</th><th align="left">Commit</th></tr>'
+    + runs.items.slice(0, 30).map(runRow).join('') + '</table>';
+  h += '</div>';
+  if (!inv.available) { box.innerHTML = h + '<div class="card"><p class="muted">' + escapeHtml(inv.hint || inv.error || 'No inventory.') + '</p></div>'; return; }
+  const items = inv.items || [];
+  h += '<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem"><strong>Inventory</strong><span class="muted" style="font-size:.78rem">'
+    + inv.files.toLocaleString() + ' files · ' + inv.tests.toLocaleString() + ' tests · ' + (inv.always_scoped || []).length + ' always on in scoped runs · '
+    + items.filter(i => (i.failure_modes || []).length).length + ' name a failure mode · generated ' + escapeHtml((inv.generated_at || '').slice(0, 16).replace('T', ' ')) + '</span></div>'
+    + '<input id="asRegQ" placeholder="Filter by file, description or failure mode" style="width:100%;margin:.5rem 0" />'
+    + '<label style="font-size:.8rem"><input type="checkbox" id="asRegAlways"> always on in scoped runs</label> '
+    + '<label style="font-size:.8rem"><input type="checkbox" id="asRegModes"> names a failure mode</label><div id="asRegTable"></div></div>';
+  box.innerHTML = h;
+  const draw = () => {
+    const q = (document.getElementById('asRegQ').value || '').toLowerCase();
+    const al = document.getElementById('asRegAlways').checked, fm = document.getElementById('asRegModes').checked;
+    const rows = items.filter(i => (!al || i.always_scoped) && (!fm || (i.failure_modes || []).length)
+      && (!q || (i.file + ' ' + (i.description || '') + ' ' + (i.failure_modes || []).join(' ')).toLowerCase().includes(q)));
+    document.getElementById('asRegTable').innerHTML = '<p class="muted" style="font-size:.75rem">' + rows.length + ' shown' + (rows.length > 300 ? ' (first 300)' : '') + '</p>'
+      + '<table style="width:100%;font-size:.78rem;border-collapse:collapse">' + rows.slice(0, 300).map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td class="mono" style="font-size:.72rem;width:22rem">'
+        + escapeHtml(i.file.replace(/^regression_suite\//, '')) + (i.always_scoped ? ' ' + asChip('always on', '#1d4ed8', '#eff6ff') : '') + '</td><td>' + i.tests + '</td><td>'
+        + escapeHtml(i.description || '') + ((i.failure_modes || []).length ? '<div>' + i.failure_modes.map(m => asChip(m, '#7c2d12', '#fff7ed')).join(' ') + '</div>' : '') + '</td></tr>').join('') + '</table>';
+  };
+  ['asRegQ', 'asRegAlways', 'asRegModes'].forEach(id => { document.getElementById(id).oninput = draw; document.getElementById(id).onchange = draw; });
+  draw();
+}
+async function asFixtures() {
+  const box = document.getElementById('asFixtures');
+  const inv = await fetch('/api/catalog/fixtures').then(r => r.json());
+  if (!inv.available) return asNoData(box, inv.hint || inv.error || 'No inventory.');
+  const items = inv.items || [], kinds = {};
+  items.forEach(i => { kinds[i.kind] = (kinds[i.kind] || 0) + 1; });
+  const kb = n => n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+  box.innerHTML = '<div class="card"><div class="muted" style="font-size:.78rem">' + items.length + ' fixtures · ' + items.filter(i => !i.description).length + ' with no description of their own · '
+    + items.filter(i => !(i.used_by || []).length && !i.run_by).length + ' used by nothing · generated ' + escapeHtml((inv.generated_at || '').slice(0, 16).replace('T', ' ')) + '</div>'
+    + '<div class="row" style="gap:.35rem;flex-wrap:wrap;margin:.5rem 0"><button type="button" class="secondary asFxK" data-k="">All</button>'
+    + Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<button type="button" class="secondary asFxK" data-k="' + escapeHtml(k) + '">' + escapeHtml(k) + ' · ' + n + '</button>').join('')
+    + '</div><input id="asFxQ" placeholder="Filter by name, description or the code that uses it" style="width:100%;margin-bottom:.4rem" /><div id="asFxTable"></div></div>';
+  window._asFxKind = '';
+  const draw = () => {
+    const q = (document.getElementById('asFxQ').value || '').toLowerCase();
+    const rows = items.filter(i => (!window._asFxKind || i.kind === window._asFxKind)
+      && (!q || (i.path + ' ' + (i.description || '') + ' ' + (i.used_by || []).join(' ')).toLowerCase().includes(q)));
+    document.getElementById('asFxTable').innerHTML = '<table style="width:100%;font-size:.78rem;border-collapse:collapse">' + rows.slice(0, 300).map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="width:20rem"><div class="mono" style="font-size:.72rem">'
+      + escapeHtml(i.path) + '</div>' + asChip(i.kind, '#3f3f46', '#f4f4f5') + (i.model_eval ? ' ' + asChip('model eval', '#1d4ed8', '#eff6ff') : '') + ' <span class="muted">' + i.files + ' file' + (i.files === 1 ? '' : 's') + ' · ' + kb(i.bytes) + '</span></td><td>'
+      + (i.description ? escapeHtml(i.description) : '<span class="muted">No description</span>')
+      + '<div class="muted" style="font-size:.72rem;margin-top:.2rem">' + ((i.used_by || []).length ? 'Used by ' + i.used_by.length + ': ' + i.used_by.slice(0, 4).map(u => escapeHtml(u.replace(/^regression_suite\//, ''))).join(', ') + (i.used_by.length > 4 ? ', …' : '')
+        : i.run_by ? 'Run by ' + escapeHtml(i.run_by) : '<span style="color:#b91c1c">Used by nothing</span>') + '</div>'
+      + ((i.failure_modes || []).length ? '<div>' + i.failure_modes.map(m => asChip(m, '#7c2d12', '#fff7ed')).join(' ') + '</div>' : '') + '</td></tr>').join('') + '</table>'
+      + (rows.length > 300 ? '<p class="muted">First 300 of ' + rows.length + '.</p>' : '');
+  };
+  document.querySelectorAll('.asFxK').forEach(b => { b.onclick = () => { window._asFxKind = b.getAttribute('data-k'); draw(); }; });
+  document.getElementById('asFxQ').oninput = draw;
+  draw();
+}
+async function asResidual() {
+  const box = document.getElementById('asResidual'), snap = await asSnapshot();
+  if (!snap) return asNoData(box, 'No assurance snapshot yet.');
+  const laws = snap.laws || [];
+  const named = laws.filter(m => m.lifecycle !== 'sealed'), over = laws.filter(m => m.lifecycle_overclaim);
+  let sec = null, bl = null;
+  try { sec = ((await (await fetch('/api/security-scans')).json()).scans || [])[0] || null; } catch (e) {}
+  try { bl = (await (await fetch('/api/backlog?limit=1')).json()).by_status || null; } catch (e) {}
+  let h = '<div class="row" style="gap:.75rem;flex-wrap:wrap;margin:.75rem 0">'
+    + asTile('Named, not sealed', named.length, 'failure modes without a registered seal', named.length > 0)
+    + asTile('Seal over-claims', over.length, 'labelled sealed, evidence short of it', over.length > 0)
+    + asTile('Open security candidates', sec && sec.summary ? Object.values(sec.summary).reduce((a, b) => a + b, 0) : '—', sec ? 'latest scan' : 'no scan yet')
+    + asTile('Awaiting a verdict', bl ? (bl.needs_review || 0) : '—', 'findings not yet adjudicated') + '</div>';
+  h += '<div class="card"><strong>Unproven applicable surface, by domain</strong><table style="width:100%;font-size:.8rem;margin-top:.4rem">'
+    + Object.entries(AS_DIMS).map(([k, d]) => { const c = asCover(laws.filter(m => m.dimension === k));
+      return '<tr style="border-top:1px solid #f4f4f5"><td style="width:9rem">' + d.label + '</td><td style="width:40%">' + asBar(c.s, c.p, c.e) + '</td><td>' + c.e + ' unproven of ' + c.cells + '</td></tr>'; }).join('')
+    + '</table></div>';
+  if (named.length) h += '<div class="card"><strong>Named, not sealed</strong>' + named.map(m => '<div style="border-top:1px solid #f4f4f5;padding:.35rem 0;font-size:.8rem"><a href="#/laws/'
+    + encodeURIComponent(m.registry_id) + '" style="text-decoration:none;color:inherit">' + asModeName(m) + '</a> ' + asLife(m.lifecycle) + '</div>').join('') + '</div>';
+  box.innerHTML = h;
+}
+async function asRelease() {
+  const box = document.getElementById('asRelease');
+  const runs = await fetch('/api/catalog/regression-runs').then(r => r.json()).catch(() => ({}));
+  const l = runs.latest || {};
+  const line = (label, r) => '<tr style="border-top:1px solid #f4f4f5"><td>' + label + '</td><td>' + (r ? escapeHtml((r.ran_at || '').slice(0, 16).replace('T', ' ')) + ' · '
+    + ((r.failures || 0) + (r.errors || 0)) + ' failed of ' + (r.tests_run ?? '?') : '<span class="muted">none recorded</span>') + '</td></tr>';
+  box.innerHTML = '<div class="card"><strong>Inputs that exist today</strong><table style="width:100%;font-size:.8rem;margin-top:.4rem">'
+    + line('Latest scoped run', l.scoped) + line('Latest full run', l.full)
+    + '<tr style="border-top:1px solid #f4f4f5"><td>Security scan</td><td><a href="#/security">Security</a></td></tr>'
+    + '<tr style="border-top:1px solid #f4f4f5"><td>Model evals</td><td><a href="#/content">Model and agent evals</a></td></tr>'
+    + '<tr style="border-top:1px solid #f4f4f5"><td>Governance conformance</td><td class="muted">not assessed (roadmap)</td></tr></table>'
+    + '<p class="muted" style="font-size:.78rem;margin:.5rem 0 0">No release verdict is computed: a verdict needs a stated rule for each input, which is not defined yet.</p></div>';
+}
+function asIntegrations() {
+  document.getElementById('asIntegrations').innerHTML = '<div class="card"><table style="width:100%;font-size:.82rem;border-collapse:collapse">'
+    + '<tr class="muted"><th align="left">Category</th><th align="left">Providers</th><th align="left">Status</th><th align="left">With us</th></tr>'
+    + AS_INTEGRATIONS.map(r => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td><strong>' + escapeHtml(r[0]) + '</strong></td><td>' + escapeHtml(r[1]) + '</td><td>'
+      + asStatus(r[2]) + '</td><td class="muted">' + escapeHtml(r[3]) + '</td></tr>').join('') + '</table></div>';
+}
+window.assuranceShow = function (v) {
+  if (v === 'posture') asPosture();
+  else if (v && v.startsWith('domain-')) asDomain(v.slice(7));
+  else if (v === 'bok-laws') asLaws();
+  else if (v === 'incidents') asIncidents();
+  else if (v === 'mitigations') asMitigations();
+  else if (v === 'regressions') asRegressions();
+  else if (v === 'fixtures') asFixtures();
+  else if (v === 'residual-risk') asResidual();
+  else if (v === 'release-readiness') asRelease();
+  else if (v === 'integrations') asIntegrations();
+};
+// The console routes on load, before this script has run: route again now that these pages exist.
+(function () {
+  const v = (parseHash() || {}).view;
+  if (!location.hash || (window.ASSURANCE_VIEWS || []).includes(v)) routeFromHash();
+})();
+</script>
+"""
+# Defined in <head>, so the router knows these pages on the very first load.
+HEAD_SCRIPT = "<script>window.ASSURANCE_VIEWS = %VIEWS%;</script>"
+HEAD_SCRIPT = HEAD_SCRIPT.replace("%VIEWS%", "[" + ", ".join(f"'{v}'" for v in VIEWS) + "]")
+
+
+NAV_HTML = """
+      <div class="side-group"><div class="side-label">Overview</div>
+        <button type="button" data-view="posture" data-tooltip="What justified confidence we have: modes, seals, coverage, open risk">Assurance posture</button>
+        <button type="button" data-view="home" data-tooltip="Surfaces × failure modes: where each law is proven">System map</button>
+      </div>
+      <div class="side-group"><div class="side-label">Architecture</div>
+        <button type="button" data-view="domain-cognition" data-tooltip="How the system reasons">Cognition</button>
+        <button type="button" data-view="domain-knowledge" data-tooltip="What the system knows: grounding, memory, hydration">Knowledge</button>
+        <button type="button" data-view="domain-operations" data-tooltip="How the system performs work: execution, continuity, delivery">Operations</button>
+        <button type="button" data-view="domain-governance" data-tooltip="Under what boundaries it operates: authority, supervision, access">Governance</button>
+        <button type="button" data-view="architecture-audit" data-tooltip="Static audit of a hybrid multi-agent architecture">Architecture audit</button>
+      </div>
+      <div class="side-group"><div class="side-label">Body of knowledge</div>
+        <button type="button" data-view="bok-laws" data-tooltip="Principles, and the law each failure mode breaks">Laws and invariants</button>
+        <button type="button" data-view="laws" data-tooltip="Every named failure mode in the registry">Failure modes</button>
+        <button type="button" data-view="program-antipattern" data-tooltip="Construction anti-patterns">Anti-patterns</button>
+        <button type="button" data-view="program-laundry" data-tooltip="Meaning or policy hidden in phrase lists">Phrase laundry</button>
+        <button type="button" data-view="incidents" data-tooltip="Where each failure mode was first seen">Incidents</button>
+        <button type="button" data-view="mitigations" data-tooltip="The contracts and tests that hold each mode closed">Mitigations</button>
+      </div>
+      <div class="side-group"><div class="side-label">Assurance</div>
+        <button type="button" data-view="seek" data-tooltip="The evidence battery: joins, ratchets, live state audit">Observe</button>
+        <button type="button" data-view="candidates" data-tooltip="Author multi-turn proof from incidents">Behavioural proof</button>
+        <button type="button" data-view="run" data-tooltip="Run multi-turn proof">Proof runner</button>
+        <button type="button" data-view="content" data-tooltip="A case file scored against a chosen model">Model and agent evals</button>
+        <button type="button" data-view="journeys" data-tooltip="Multi-step runs through the product, step by step">Journeys</button>
+        <button type="button" data-view="regressions" data-tooltip="Scoped and full regression runs, and the test inventory">Regressions</button>
+        <button type="button" data-view="fixtures" data-tooltip="What the tests and harnesses replay">Fixtures</button>
+        <button type="button" data-view="security" data-tooltip="Static security scan, triaged before a fix">Security</button>
+        <button type="button" data-view="techniques" data-tooltip="Static and dynamic assurance techniques">Techniques</button>
+      </div>
+      <div class="side-group"><div class="side-label">Continuous assurance</div>
+        <button type="button" data-view="backlog" data-tooltip="Evidence-based adjudication of every finding">Verdict</button>
+        <button type="button" data-view="program-surface" data-tooltip="Where each failure mode is still unproven">Coverage</button>
+        <button type="button" data-view="program-purity" data-tooltip="Seal-grade scoreboards">Purity and seals</button>
+        <button type="button" data-view="residual-risk" data-tooltip="What remains unproven or exposed">Residual risk</button>
+        <button type="button" data-view="release-readiness" data-tooltip="Is there enough evidence to release? (roadmap)">Release readiness</button>
+      </div>
+      <div class="side-group"><div class="side-label">Administration</div>
+        <button type="button" data-view="integrations" data-tooltip="Evidence providers by category">Integrations</button>
+        <button type="button" data-view="admin" data-tooltip="Console configuration and storage">Configuration</button>
+        <button type="button" data-view="demo">Demo</button>
+        <button type="button" data-view="help">Help</button>
+      </div>
+"""

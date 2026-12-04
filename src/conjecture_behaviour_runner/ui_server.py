@@ -54,7 +54,7 @@ def _html_page() -> bytes:
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Conjecture · Conversational Agentic Quality</title>
+  <title>Conjecture · Agentic Engineering Assurance</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="alternate icon" href="/favicon.ico" />
   <link rel="apple-touch-icon" href="/static/bot0-logo.png" />
@@ -487,43 +487,13 @@ def _html_page() -> bytes:
       <img class="brand-mark" src="/static/favicon.svg" width="22" height="22" alt="" />
       <div>
         <div class="side-name">Conjecture</div>
-        <div class="side-sub">Quality console
-          <span class="info-dot" data-tooltip="Categories → failure modes → incidents → mitigations in code → observation. Doctrine is unchanged; this console only navigates it.">i</span>
+        <div class="side-sub">Agentic Engineering Assurance
+          <span class="info-dot" data-tooltip="Organised by the architectural reference model (Cognition, Knowledge, Operations, Governance), the assurance disciplines and the continuous-assurance lifecycle. Every page is a lens over the same evidence.">i</span>
         </div>
       </div>
     </div>
     <nav class="app-nav side-nav" id="appNav" aria-label="Console sections">
-      <div class="side-group"><div class="side-label">Overview</div>
-        <button type="button" class="active" data-view="home" data-tooltip="Proof & seal map — surfaces × failure modes">Map</button>
-        <button type="button" data-view="architecture-audit" data-tooltip="Multi-agent architecture audit — consistency, resilience, inventory">Architecture audit</button>
-      </div>
-      <div class="side-group"><div class="side-label">Failure modes</div>
-        <button type="button" data-view="laws" data-tooltip="Every named failure mode in the registry">All failure modes</button>
-        <button type="button" data-view="program-authority" data-tooltip="Who may own the turn, pin and open">Authority</button>
-        <button type="button" data-view="program-laundry" data-tooltip="Free-text meaning or policy hidden in phrase lists">Laundry</button>
-        <button type="button" data-view="program-antipattern" data-tooltip="Construction anti-patterns A1–A22">Antipatterns</button>
-        <button type="button" data-view="program-voice" data-tooltip="Product voice and delivery">Voice</button>
-        <button type="button" data-view="program-purity" data-tooltip="Seal-grade scoreboards">Purity</button>
-        <button type="button" data-view="program-memory" data-tooltip="System of record, View, continuity">Memory</button>
-        <button type="button" data-view="program-surface" data-tooltip="Where each mode is still unproven on product surfaces">Where unproven</button>
-      </div>
-      <div class="side-group"><div class="side-label">Prove</div>
-        <button type="button" data-view="techniques" data-tooltip="Static vs multi-turn proof techniques">How we run</button>
-        <button type="button" data-view="seek" data-tooltip="Evidence battery — join, ratchets, live ledger audit">Observe</button>
-        <button type="button" data-view="candidates" data-tooltip="Author multi-turn scenarios from incidents">Author</button>
-        <button type="button" data-view="run" data-tooltip="Run multi-turn proof">Runner</button>
-        <button type="button" data-view="backlog" data-tooltip="Review what the runs found">Verdict</button>
-        <button type="button" data-view="content" data-tooltip="Model evals: each case, what the model said against the answer key, and the failure modes a miss re-burned">Model evals</button>
-        <button type="button" data-view="journeys" data-tooltip="Use-case journeys: their steps, and every run step by step">Journeys</button>
-      </div>
-      <div class="side-group"><div class="side-label">Security</div>
-        <button type="button" data-view="security" data-tooltip="Static security scan of the host repo: Semgrep, Bandit, pip-audit, npm audit, gitleaks, osv-scanner (B-884)">Security scan</button>
-      </div>
-      <div class="side-group"><div class="side-label">Ops</div>
-        <button type="button" data-view="demo">Demo</button>
-        <button type="button" data-view="admin">Admin</button>
-        <button type="button" data-view="help">Help</button>
-      </div>
+__ASSURANCE_NAV__
     </nav>
     <div class="side-foot">
       <div class="chrome-bar" id="seekChrome">observation: loading…</div>
@@ -1909,6 +1879,7 @@ function showAppView(view) {
   if (v === 'seek') loadSeek();
   if (v === 'program' && programId) loadProgram(programId);
   if (v === 'security') loadSecurityScans();
+  if (window.assuranceShow) window.assuranceShow(v);
   if (v === 'architecture-audit') {
     loadArchitectureAudit();
     loadAuditPrompt('audit_review');
@@ -4124,6 +4095,7 @@ document.querySelectorAll('#appNav button[data-view]').forEach(btn => {
     else if (v === 'program-purity') location.hash = '#/program/purity_scoreboard';
     else if (v === 'program-memory') location.hash = '#/program/memory_management';
     else if (v === 'program-surface') location.hash = '#/program/surface_law_coverage';
+    else location.hash = '#/' + v;
   };
 });
 function dot(on, warn) {
@@ -4538,7 +4510,7 @@ function parseHash() {
     'program-laundry', 'program-antipattern', 'program-voice',
     'program-purity', 'program-memory', 'program-surface', 'program-authority',
     'map', 'approach',
-  ];
+  ].concat(window.ASSURANCE_VIEWS || []);
   if (parts[0] && views.includes(parts[0])) {
     let v = parts[0];
     if (v === 'cleanup') v = 'admin';
@@ -4549,8 +4521,8 @@ function parseHash() {
     if (v === 'audit') v = 'architecture-audit';
     return { view: v, id: null, tab: 'trajectory', params, mode: params.mode || null };
   }
-  // Empty hash → Map (quality programs)
-  return { view: 'home', id: null, tab: 'trajectory', params };
+  // Empty hash → Assurance posture
+  return { view: 'posture', id: null, tab: 'trajectory', params };
 }
 function setHash(id, tab) {
   const t = tab || 'trajectory';
@@ -5552,8 +5524,8 @@ function routeFromHash() {
     return;
   }
   if (programId) window._programId = programId;
-  showAppView(view || 'home');
-  if ((view || 'home') === 'candidates') {
+  showAppView(view || 'posture');
+  if ((view || 'posture') === 'candidates') {
     document.getElementById('candDetail').style.display = 'none';
     document.getElementById('candList').style.display = 'block';
     // Deep-link: #/candidates?mode=<registry_id>
@@ -5745,6 +5717,12 @@ if ((parseHash().view || 'home') === 'demo') loadStory();
         .replace("'", "\\'")
         .replace("\n", " ")
     )
+    from conjecture_behaviour_runner import assurance_console as _ac
+
+    html = html.replace("__ASSURANCE_NAV__", _ac.NAV_HTML)
+    html = html.replace("<head>", "<head>\n" + _ac.HEAD_SCRIPT, 1)
+    html = html.replace("</main>", _ac.SECTIONS_HTML + "\n</main>", 1)
+    html = html.replace("</body>", _ac.SCRIPT + "\n</body>", 1)
     html = html.replace("__SESSION_AGENT_LABEL__", safe)
     # Inject early so backlog render can use it
     inject = (
@@ -6069,6 +6047,22 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 else:
                     r = _jr.get_run(one("run"))
                     _json_response(self, 200 if r else 404, r or {"error": "run not found"})
+                return
+            if path in ("/api/catalog/regressions", "/api/catalog/fixtures"):
+                from conjecture_behaviour_runner.catalog import inventory
+
+                _json_response(self, 200, inventory(path.rsplit("/", 1)[-1]))
+                return
+            if path == "/api/catalog/regression-runs":
+                from conjecture_behaviour_runner.catalog import regression_runs
+
+                _json_response(self, 200, regression_runs())
+                return
+            if path.startswith("/api/catalog/regression-runs/"):
+                from conjecture_behaviour_runner.catalog import regression_run
+
+                rr = regression_run(unquote(path.rsplit("/", 1)[-1]))
+                _json_response(self, 200 if rr else 404, rr or {"error": "run not found"})
                 return
             if path == "/api/content-reports":
                 from conjecture_behaviour_runner.content_reports import list_reports
