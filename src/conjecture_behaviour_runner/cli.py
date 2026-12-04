@@ -308,8 +308,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="conjecture",
         description=(
-            "Conjecture Behaviour Runner — contract scripts for multi-turn "
-            "control planes (discover, run, report)"
+            "Conjecture — an assurance platform: justified confidence that a system satisfies its "
+            "requirements and operates within acceptable risk"
         ),
     )
     parser.add_argument("--version", action="store_true")
@@ -363,7 +363,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     p_ui = sub.add_parser(
         "ui",
-        help="Quality Console (Home/Laws/Seek + Candidates/Runner/Verdict) · default port 8765",
+        help="The Conjecture console (a local web UI; default port 8765, binds 0.0.0.0 unless --host or CONJECTURE_UI_HOST)",
     )
     p_ui.add_argument(
         "--host",

@@ -34,8 +34,9 @@ claude mcp add conjecture -- conjecture mcp # the tools (any MCP client works)
 conjecture agent                            # the same operations as a JSON CLI
 ```
 
-The operations (`agent_api.py`) are `survey`, `project`, `list_packs`, `search_failure_modes`,
-`get_failure_mode`, `list_categories`, `list_rules`, `get_rule`, `propose`, `list_proposals`. Only
+The operations (`agent_api.py`; `conjecture agent` lists them) cover the project and survey, packs,
+failure modes and system types, rules, the method and skills, the vocabulary (`list_concepts`,
+`define` — speak it, and use concept keys when you propose), proposals, coverage and verdicts. Only
 `propose` writes, and it writes only a proposal file under `.conjecture/proposals/`. There is
 deliberately no accept tool: a person accepts or rejects in the console (Context → Proposals) or
 with `conjecture proposals accept|reject <id>`.
