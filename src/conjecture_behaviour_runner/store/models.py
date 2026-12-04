@@ -1,0 +1,112 @@
+"""Tables. Every record is project-scoped; the declarative content they hold is an applied copy
+of files in Git, and each row names the source it came from."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+JSONType = JSON().with_variant(JSONB(), "postgresql")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Project(Base):
+    __tablename__ = "projects"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    slug: Mapped[str] = mapped_column(String(120), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class System(Base):
+    __tablename__ = "systems"
+    __table_args__ = (UniqueConstraint("project_id", "slug"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    slug: Mapped[str] = mapped_column(String(120))
+    name: Mapped[str] = mapped_column(String(200))
+    profile: Mapped[dict] = mapped_column(JSONType, default=dict)
+    access: Mapped[str | None] = mapped_column(String(20))  # white_box | grey_box | black_box
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Category(Base):
+    """A user's own domains and failure families (or ones derived from their registry)."""
+    __tablename__ = "categories"
+    __table_args__ = (UniqueConstraint("project_id", "kind", "key"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # domain | family
+    key: Mapped[str] = mapped_column(String(120))
+    label: Mapped[str] = mapped_column(String(200))
+    parent_key: Mapped[str | None] = mapped_column(String(120))
+    description: Mapped[str | None] = mapped_column(Text)
+    provenance: Mapped[str] = mapped_column(String(80))  # local | derived | pack:<name>
+
+
+class FailureMode(Base):
+    __tablename__ = "failure_modes"
+    __table_args__ = (UniqueConstraint("project_id", "key"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    key: Mapped[str] = mapped_column(String(120))
+    name: Mapped[str] = mapped_column(String(300))
+    definition: Mapped[str | None] = mapped_column(Text)
+    domain_key: Mapped[str | None] = mapped_column(String(120))
+    family_key: Mapped[str | None] = mapped_column(String(120))
+    context: Mapped[str | None] = mapped_column(String(120))
+    provenance: Mapped[str] = mapped_column(String(80))
+    overrides: Mapped[str | None] = mapped_column(String(80))
+    source: Mapped[str] = mapped_column(String(500))
+    meta: Mapped[dict] = mapped_column("metadata", JSONType, default=dict)
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ConstitutionRule(Base):
+    """An engineering-constitution rule as applied from Git (spec §26). Stable key + version."""
+    __tablename__ = "constitution_rules"
+    __table_args__ = (UniqueConstraint("project_id", "key"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    key: Mapped[str] = mapped_column(String(120))
+    version: Mapped[str] = mapped_column(String(40))
+    domain_key: Mapped[str | None] = mapped_column(String(120))
+    section: Mapped[str] = mapped_column(String(40))
+    principle: Mapped[str] = mapped_column(Text)
+    enforcement: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20))  # documented | enforced (evidenced: from evidence records)
+    detail: Mapped[dict] = mapped_column(JSONType, default=dict)  # applicability, verification, enforced_by
+    source: Mapped[str] = mapped_column(String(500))
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Source(Base):
+    """A file in Git that was applied: pack, registry or engineering-context document."""
+    __tablename__ = "sources"
+    __table_args__ = (UniqueConstraint("project_id", "kind", "ref"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(40))  # pack | registry | engineering_context:<kind>
+    ref: Mapped[str] = mapped_column(String(500))
+    digest: Mapped[str | None] = mapped_column(String(64))
+    entries: Mapped[int] = mapped_column(Integer, default=0)
+    present: Mapped[bool] = mapped_column(Boolean, default=True)
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class SyncEvent(Base):
+    """Append-only: every sync, what it applied and what it found wrong."""
+    __tablename__ = "sync_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    summary: Mapped[dict] = mapped_column(JSONType, default=dict)

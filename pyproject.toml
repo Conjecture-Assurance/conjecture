@@ -40,6 +40,8 @@ control-plane = ["conversation-control-plane>=0.1.0"]
 scenarios = ["PyYAML>=6.0"]
 # Optional: DeepEval-backed ContentJudge (``contrib.deepeval_judge``).
 deepeval = ["deepeval>=4.0"]
+# Optional: the platform store (spec §31) -- PostgreSQL, SQLAlchemy, Alembic.
+platform = ["SQLAlchemy>=2.0", "alembic>=1.13", "psycopg2-binary>=2.9", "PyYAML>=6.0"]
 
 [project.urls]
 Homepage = "https://github.com/walidnegm/conjecture-behaviour-runner"
@@ -56,7 +58,7 @@ include = ["conjecture_behaviour_runner*"]
 # Public package only — no application layout under src/.
 
 [tool.setuptools.package-data]
-conjecture_behaviour_runner = ["py.typed", "static/*", "prompts/*"]
+conjecture_behaviour_runner = ["py.typed", "static/*", "prompts/*", "store/migrations/*", "store/migrations/versions/*", "packs/*/*"]
 "conjecture_behaviour_runner.experimental" = ["schema.json"]
 "conjecture_behaviour_runner.candidate_author" = ["templates/*", "prompts/*"]
 

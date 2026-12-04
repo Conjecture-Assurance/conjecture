@@ -129,6 +129,42 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def _cmd_registry(args: argparse.Namespace) -> int:
+    """Your own failure modes and categories (spec §28, §31): init, check, sync."""
+    import json
+    from pathlib import Path
+
+    from .registry import init_project, load_project
+    if args.registry_cmd == "init":
+        for p in init_project(Path(args.dir), system=args.system):
+            print(f"wrote {p}")
+        return 0
+    proj = load_project(Path(args.project) if args.project else None)
+    if args.registry_cmd == "check":
+        print(json.dumps(proj.summary(), indent=2, default=str))
+        return 1 if proj.problems else 0
+    if args.registry_cmd == "sync":
+        from .store import session
+        from .store.sync import sync_project
+        if proj.file is None:
+            print("\n".join(proj.problems), file=sys.stderr)
+            return 2
+        with session() as s:
+            out = sync_project(s, proj)
+        print(json.dumps({k: out[k] for k in ("project", "system", "failure_modes", "by_provenance", "categories",
+                                              "added", "updated", "removed", "problems")}, indent=2))
+        return 0
+    print("Usage: conjecture registry {init|check|sync}", file=sys.stderr)
+    return 2
+
+
+def _cmd_db(args: argparse.Namespace) -> int:
+    from .store import upgrade
+    upgrade()
+    print("conjecture database at head")
+    return 0
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="conjecture",
@@ -382,6 +418,20 @@ def main(argv: Optional[list[str]] = None) -> int:
         action="store_true",
         help=argparse.SUPPRESS,
     )
+
+    p_reg = sub.add_parser("registry", help="Your own failure modes and categories: init | check | sync")
+    p_reg_sub = p_reg.add_subparsers(dest="registry_cmd")
+    p_ri = p_reg_sub.add_parser("init", help="Write a starter conjecture.yaml and own registry (never overwrites)")
+    p_ri.add_argument("--dir", default=".")
+    p_ri.add_argument("--system", default=None)
+    for name, hlp in (("check", "Validate conjecture.yaml and every file it names"),
+                      ("sync", "Apply the files to the database (CONJECTURE_DATABASE_URL)")):
+        pr = p_reg_sub.add_parser(name, help=hlp)
+        pr.add_argument("--project", default=None, help="Path to conjecture.yaml (default: search upward)")
+    p_reg.set_defaults(func=_cmd_registry, registry_cmd=None)
+    p_db = sub.add_parser("db", help="Conjecture's own database: upgrade")
+    p_db.add_argument("db_cmd", choices=["upgrade"])
+    p_db.set_defaults(func=_cmd_db)
 
     args = parser.parse_args(argv)
     if args.version:

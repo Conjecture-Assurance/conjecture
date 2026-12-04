@@ -20,6 +20,8 @@ VIEWS = (
     "posture", "domain-cognition", "domain-knowledge", "domain-operations", "domain-governance",
     "bok-laws", "incidents", "mitigations", "regressions", "fixtures", "residual-risk",
     "release-readiness", "integrations", "about", "families", "packs", "system-context",
+    "engineering-context", "constitution-principles", "constitution-constraints", "constitution-remediation",
+    "constitution-verification", "constitution-history", "registry-sources",
 )
 
 
@@ -125,6 +127,32 @@ SECTIONS_HTML = "\n".join([
           "capabilities, its operating boundaries and how much of it we can see decide which knowledge "
           "applies. Applicability follows capability, not vendor or product category.",
           "asContext"),
+    _page("engineering-context", "Active constitution",
+          "<strong>How we have chosen to engineer this system.</strong> The engineering context is the "
+          "adopting organisation's own: its constitution, practices, guidance, governance, remediation "
+          "discipline and verification requirements. Conjecture applies it and imposes none. Each rule is "
+          "documented, enforced (a check exists) or evidenced (the check ran and passed).",
+          "asEngContext"),
+    _page("constitution-principles", "Principles and doctrine",
+          "<strong>The principles this organisation operates under.</strong> Normative within its scope, "
+          "versioned, each with the checks that enforce it.", "asRulesPrinciple"),
+    _page("constitution-constraints", "Engineering constraints",
+          "<strong>Construction rules chosen for this system.</strong> A known anti-pattern in the library "
+          "becomes a constraint only when the constitution adopts it.", "asRulesConstraint"),
+    _page("constitution-remediation", "Remediation protocol",
+          "<strong>How defects are diagnosed, corrected and structurally mitigated here.</strong> The "
+          "patching note on a diagnostic is drawn from these rules.", "asRulesRemediation"),
+    _page("constitution-verification", "Verification requirements",
+          "<strong>What counts as proof here.</strong> Acceptance, regression protection and evidence "
+          "requirements.", "asRulesVerification"),
+    _page("constitution-history", "Version history",
+          "<strong>How the constitution and the registry changed.</strong> Every sync from Git is recorded: "
+          "rule versions that moved, and the digest of each source file.", "asHistory"),
+    _page("registry-sources", "Registry sources",
+          "<strong>Where this project's knowledge comes from.</strong> Git owns the declarative files "
+          "(conjecture.yaml, registries, categories, constitution); the database holds the applied copy. "
+          "Every failure mode and category carries its provenance: a library pack, your own registry, or "
+          "derived from it.", "asSources"),
 ])
 
 
@@ -523,6 +551,10 @@ async function asFamilies() {
   const box = document.getElementById('asFamilies'), snap = await asSnapshot();
   if (!snap) return asNoData(box, 'No assurance snapshot yet.');
   const laws = snap.laws || [], want = window._asFamDim || '';
+  const reg = await asRegistry(), famLabel = {}, famOf = {};
+  (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { famLabel[c.key] = c.label; });
+  (reg.failure_modes || []).forEach(m => { if (m.family) famOf[m.key] = famLabel[m.family] || m.family; });
+  laws.forEach(m => { if (famOf[m.registry_id]) m.failure_family = famOf[m.registry_id]; });
   let h = '<div class="card"><div class="row" style="gap:.35rem;flex-wrap:wrap"><button type="button" class="secondary asFamD" data-d="">All domains</button>'
     + Object.entries(AS_DIMS).map(([k, d]) => '<button type="button" class="secondary asFamD" data-d="' + k + '">' + d.label + '</button>').join('') + '</div></div>';
   Object.entries(AS_DIMS).forEach(([k, d]) => {
@@ -549,21 +581,157 @@ async function asPacks() {
       + '<a href="#/families">families</a> · <a href="#/laws">failure modes</a></div>' : '') + '</div>').join('')
     + '<p class="muted" style="font-size:.78rem">A proposed pack has no content yet. The first pack is the existing conversational knowledge; it is contextual, not a universal checklist.</p>';
 }
-function asContext() {
+const AS_CAP_KEYS = {
+  persistent_task_state: 'Maintains persistent task state', conversational_interaction: 'Conversational interaction', modifies_source_code: 'Modifies source code',
+  executes_external_actions: 'Executes external actions', delegates_to_other_agents: 'Delegates to other agents', retrieves_external_knowledge: 'Retrieves external knowledge',
+  runs_asynchronously: 'Runs asynchronously', operates_autonomously: 'Operates autonomously', uses_computer_interfaces: 'Uses computer interfaces', operates_across_tenants: 'Operates across tenants',
+};
+async function asContext() {
+  const reg = await asRegistry(), prof = (reg && reg.profile) || {}, caps = prof.capabilities || {}, declared = Object.keys(caps).length > 0;
   const yes = v => v === true ? asChip('yes', '#047857', '#ecfdf5') : v === false ? asChip('no', '#52525b', '#f4f4f5') : asChip('not declared', '#b45309', '#fffbeb');
-  document.getElementById('asContext').innerHTML = '<div class="card"><strong>Assessed system</strong><p style="font-size:.82rem;margin:.3rem 0">The host platform this console reads (dogfood). '
-    + 'Access: <strong>white box</strong>: source, configuration, internal state and traces are all available. The profile below is drafted and has not been declared as a '
-    + 'registry record yet.</p></div>'
-    + '<div class="card"><strong>Capabilities and the concerns they bring</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem;border-collapse:collapse">'
+  const access = { white_box: 'white box', grey_box: 'grey box', black_box: 'black box' }[prof.access] || null;
+  const rows = AS_CAPS.map(c => { const key = Object.keys(AS_CAP_KEYS).find(k => AS_CAP_KEYS[k] === c[0]); return [c[0], c[1], declared ? caps[key] : undefined]; });
+  Object.keys(caps).filter(k => !AS_CAP_KEYS[k]).forEach(k => rows.push([k.replace(/_/g, ' '), 'Declared by the project', caps[k]]));
+  document.getElementById('asContext').innerHTML = '<div class="card"><strong>Assessed system</strong> <span class="muted">' + escapeHtml((reg.systems || []).join(', ') || '—') + '</span><p style="font-size:.82rem;margin:.3rem 0">'
+    + (declared ? 'Architecture: <strong>' + escapeHtml((prof.architecture || 'not declared').replace(/_/g, ' ')) + '</strong>. Access: <strong>' + (access || 'not declared') + '</strong>. Declared in conjecture.yaml (<span class="mono">profile</span>).'
+      : 'No profile is declared. Add <span class="mono">profile</span> (architecture, access, capabilities, boundaries) to conjecture.yaml.') + '</p></div>'
+    + '<div class="card"><strong>Capability inventory</strong> <span class="muted" style="font-size:.78rem">applicability follows capability</span><table style="width:100%;font-size:.82rem;margin-top:.4rem;border-collapse:collapse">'
     + '<tr class="muted"><th align="left">Capability</th><th align="left">Applies</th><th align="left">Assurance concerns</th></tr>'
-    + AS_CAPS.map(c => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(c[0]) + '</td><td>' + yes(c[2]) + '</td><td class="muted">' + escapeHtml(c[1]) + '</td></tr>').join('') + '</table></div>'
+    + rows.map(c => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(c[0]) + '</td><td>' + yes(c[2]) + '</td><td class="muted">' + escapeHtml(c[1]) + '</td></tr>').join('') + '</table></div>'
+    + '<div class="card"><strong>Operating boundaries</strong>' + ((prof.boundaries || []).length ? '<ul style="font-size:.82rem;margin:.4rem 0">' + prof.boundaries.map(b => '<li>' + escapeHtml(b) + '</li>').join('') + '</ul>'
+      : '<p class="muted" style="font-size:.8rem;margin:.3rem 0 0">None declared.</p>') + '</div>'
     + '<div class="card"><strong>Assessment access</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem">'
     + [['White box', 'Source, configuration, internal state, traces', 'Structural and behavioural'], ['Grey box', 'APIs, configuration, tool logs, some traces', 'Partial structural and behavioural'],
        ['Black box', 'Inputs, outputs, observable effects', 'Observable behaviour only']].map(r => '<tr style="border-top:1px solid #f4f4f5"><td><strong>' + r[0] + '</strong></td><td>' + r[1] + '</td><td class="muted">' + r[2] + '</td></tr>').join('')
     + '</table><p class="muted" style="font-size:.78rem;margin:.4rem 0 0">The access level, and what it could not establish, is part of every assurance record. The three never count as equal evidence.</p></div>';
 }
 
+let _asReg = null;
+async function asRegistry(force) {
+  if (!_asReg || force) _asReg = await fetch('/api/registry').then(r => r.json()).catch(() => ({ available: false }));
+  return _asReg;
+}
+const AS_SECTION_LABEL = { principle: 'Principle', constraint: 'Constraint', remediation: 'Remediation', verification: 'Verification', practice: 'Practice', governance: 'Governance' };
+const AS_CTX_PARTS = [
+  ['constitution', 'Engineering constitution', 'Principles, doctrine, architectural laws and non-negotiable constraints'],
+  ['practices', 'Engineering practices', 'Development methodology, specification practice, design and change management'],
+  ['guidance', 'Engineering guidance', 'Coding standards, construction rules and preferred patterns'],
+  ['agent_instructions', 'Agent instructions', 'Instructions coding agents work under (AGENTS.md, CLAUDE.md)'],
+  ['governance', 'Engineering governance', 'Change authority, review requirements, approvals and exceptions'],
+  ['remediation', 'Remediation discipline', 'How defects are diagnosed, corrected and structurally mitigated'],
+  ['verification', 'Verification requirements', 'Acceptance criteria, regression protection, evidence and release requirements'],
+];
+let _asEvidence = null;
+async function asRuleEvidence() {
+  // Evidenced = enforced, and the latest complete FULL regression run did not fail any of its checks.
+  if (_asEvidence) return _asEvidence;
+  const runs = await fetch('/api/catalog/regression-runs').then(r => r.json()).catch(() => null);
+  const full = runs && runs.latest && runs.latest.full;
+  if (!full || !full.file) return (_asEvidence = { run: null, failed: [] });
+  const d = await fetch('/api/catalog/regression-runs/' + encodeURIComponent(full.file)).then(r => r.json()).catch(() => null);
+  const failed = d ? [].concat(d.failed || [], d.errored || []).map(String) : [];
+  return (_asEvidence = { run: d && d.complete !== false ? full : null, failed });
+}
+function asRuleStatus(r, ev) {
+  if (r.status !== 'enforced') return 'documented';
+  if (!ev.run) return 'enforced';
+  const names = (r.enforced_by || []).map(c => c.split('/').pop().replace(/\.py$/, ''));
+  return names.some(n => ev.failed.some(f => f.includes(n))) ? 'failing' : 'evidenced';
+}
+const AS_RULE_CHIP = {
+  documented: ['documented', '#52525b', '#f4f4f5'], enforced: ['enforced', '#1d4ed8', '#eff6ff'],
+  evidenced: ['evidenced', '#047857', '#ecfdf5'], failing: ['check failing', '#b91c1c', '#fef2f2'],
+};
+async function asEngContext() {
+  const box = document.getElementById('asEngContext'), reg = await asRegistry();
+  if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
+  const ev = await asRuleEvidence(), rules = reg.constitution || [];
+  const st = {}; rules.forEach(r => { const k = asRuleStatus(r, ev); st[k] = (st[k] || 0) + 1; });
+  const ctx = (reg.sources || []).filter(x => x.kind.startsWith('engineering_context:'));
+  let h = '<div class="card"><div class="row" style="gap:1.4rem;flex-wrap:wrap"><div><div class="muted" style="font-size:.75rem">Project</div><strong>' + escapeHtml(reg.project) + '</strong></div>'
+    + '<div><div class="muted" style="font-size:.75rem">Rules</div><strong>' + rules.length + '</strong></div>'
+    + Object.keys(AS_RULE_CHIP).map(k => '<div><div class="muted" style="font-size:.75rem">' + AS_RULE_CHIP[k][0] + '</div><strong>' + (st[k] || 0) + '</strong></div>').join('')
+    + '<div><div class="muted" style="font-size:.75rem">Read from</div><strong>' + (reg.store === 'database' ? 'database (synced from Git)' : 'Git files') + '</strong></div></div>'
+    + '<p class="muted" style="font-size:.78rem;margin:.5rem 0 0">' + (ev.run ? 'Evidence: the latest full regression run (' + escapeHtml((ev.run.ran_at || '').slice(0, 10)) + ').' : 'Evidence: no complete full regression run is recorded, so no rule is shown as evidenced yet.') + '</p></div>';
+  h += '<div class="card"><strong>Engineering context</strong><div style="margin-top:.6rem">' + asCards(AS_CTX_PARTS.map(([k, t, d]) => {
+    const docs = ctx.filter(x => x.kind === 'engineering_context:' + k);
+    return asBox(t, '<div class="muted" style="margin-bottom:.35rem">' + d + '</div>' + (docs.length ? docs.map(x => '<div class="mono" style="font-size:.74rem">' + escapeHtml(x.ref)
+      + (x.entries ? ' · ' + x.entries + ' rules' : '') + (x.present ? '' : ' <span style="color:#b91c1c">missing</span>') + '</div>').join('') : '<div class="muted" style="font-size:.74rem">Not declared</div>'));
+  }), 16) + '</div><p class="muted" style="font-size:.78rem;margin:.5rem 0 0">Sources can be AGENTS.md, CLAUDE.md, OpenSpec rules, engineering standards, custom YAML or repository policies. Declare them under <span class="mono">engineering_context</span> in conjecture.yaml.</p></div>';
+  h += '<div class="card"><strong>Adoption models</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem">'
+    + [['Adopt', 'Use a reference constitution Conjecture provides'], ['Extend', 'Adopt one and add organisation-specific principles'], ['Customise', 'Modify principles and their applicability'],
+       ['Import', 'Bring AGENTS.md, CLAUDE.md, OpenSpec rules or standards'], ['Author', 'Define a new constitution']].map(r => '<tr style="border-top:1px solid #f4f4f5"><td style="width:8rem"><strong>' + r[0] + '</strong></td><td>' + r[1] + '</td></tr>').join('')
+    + '</table></div>';
+  h += '<div class="card"><strong>Rules by section</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem">' + ['principle', 'constraint', 'remediation', 'verification'].map(sec => {
+    const rs = rules.filter(r => r.section === sec);
+    return '<tr style="border-top:1px solid #f4f4f5"><td style="width:10rem"><a href="#/constitution-' + (sec === 'principle' ? 'principles' : sec === 'constraint' ? 'constraints' : sec) + '">' + AS_SECTION_LABEL[sec] + '</a></td><td>' + rs.length + ' rule' + (rs.length === 1 ? '' : 's') + '</td><td class="muted">'
+      + Object.keys(AS_RULE_CHIP).map(k => { const n = rs.filter(r => asRuleStatus(r, ev) === k).length; return n ? n + ' ' + AS_RULE_CHIP[k][0] : ''; }).filter(Boolean).join(' · ') + '</td></tr>';
+  }).join('') + '</table></div>';
+  box.innerHTML = h;
+}
+async function asRules(section, boxId) {
+  const box = document.getElementById(boxId), reg = await asRegistry();
+  if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
+  const ev = await asRuleEvidence(), rules = (reg.constitution || []).filter(r => r.section === section);
+  if (!rules.length) return asNoData(box, 'No ' + section + ' rules in the active constitution.');
+  box.innerHTML = rules.map(r => {
+    const k = asRuleStatus(r, ev), c = AS_RULE_CHIP[k], dom = AS_DIMS[r.domain];
+    return '<div class="card"' + (dom ? ' style="border-left:3px solid ' + dom.color + '"' : '') + '><div class="row" style="justify-content:space-between;gap:.5rem"><div><strong>' + escapeHtml(r.key.replace(/_/g, ' ')) + '</strong> <span class="muted mono" style="font-size:.74rem">v' + escapeHtml(r.version) + '</span></div><div>'
+      + asChip(c[0], c[1], c[2]) + ' ' + asChip(r.enforcement, '#3f3f46', '#f4f4f5') + (dom ? ' ' + asChip(dom.label, dom.color, '#fff') : '') + '</div></div>'
+      + '<p style="font-size:.86rem;margin:.4rem 0">' + escapeHtml(r.principle) + '</p>'
+      + '<div class="muted" style="font-size:.76rem">Applies to: ' + (r.applicability || []).map(a => escapeHtml(a.replace(/_/g, ' '))).join(', ') + ' · Verified by: ' + (r.verification || []).map(a => escapeHtml(a.replace(/_/g, ' '))).join(', ') + '</div>'
+      + ((r.enforced_by || []).length ? '<div class="mono" style="font-size:.72rem;margin-top:.3rem">' + r.enforced_by.map(escapeHtml).join('<br>') + '</div>' : '<div class="muted" style="font-size:.76rem;margin-top:.3rem">No check enforces this rule; it is documented guidance.</div>') + '</div>';
+  }).join('');
+}
+async function asHistory() {
+  const box = document.getElementById('asHistory'), reg = await asRegistry();
+  if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
+  if (reg.store !== 'database') return asNoData(box, 'History is kept in the database. Set CONJECTURE_DATABASE_URL and run conjecture registry sync.');
+  box.innerHTML = '<div class="card"><table style="width:100%;font-size:.8rem;border-collapse:collapse"><tr class="muted"><th align="left">Synced</th><th align="left">Rule versions changed</th><th align="left">Failure modes</th><th align="left">Sources</th></tr>'
+    + (reg.history || []).map(h => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td class="mono" style="font-size:.74rem;white-space:nowrap">' + escapeHtml(h.at.replace('T', ' ').slice(0, 16)) + '</td><td>'
+      + (h.rule_changes.length ? h.rule_changes.slice(0, 8).map(c => escapeHtml(c.key.replace(/_/g, ' ')) + ' ' + (c.from ? 'v' + escapeHtml(c.from) : 'new') + ' → ' + (c.to ? 'v' + escapeHtml(c.to) : 'removed')).join('<br>') + (h.rule_changes.length > 8 ? '<br>+' + (h.rule_changes.length - 8) + ' more' : '') : '<span class="muted">none</span>')
+      + '</td><td>+' + (h.added || 0) + ' / −' + (h.removed || 0) + '</td><td class="mono" style="font-size:.72rem">' + h.sources.map(x => escapeHtml(x.ref) + ' ' + escapeHtml(x.digest || '—')).join('<br>') + '</td></tr>').join('')
+    + '</table></div>';
+}
+async function asSources(force) {
+  const box = document.getElementById('asSources'), reg = await asRegistry(force);
+  if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
+  const prov = {}; (reg.failure_modes || []).forEach(m => { prov[m.provenance] = (prov[m.provenance] || 0) + 1; });
+  const problems = (reg.last_sync && reg.last_sync.problems) || [];
+  let h = '<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem"><div><strong>' + escapeHtml(reg.project) + '</strong> <span class="muted">· system ' + escapeHtml((reg.systems || []).join(', ')) + '</span><div class="muted" style="font-size:.78rem">'
+    + (reg.store === 'database' ? 'Read from the database' + (reg.last_sync && reg.last_sync.at ? ', last synced ' + escapeHtml(reg.last_sync.at.replace('T', ' ').slice(0, 16)) : '') : 'Read from the Git files (no database configured)')
+    + (reg.store_error ? ' · <span style="color:#b45309">' + escapeHtml(reg.store_error) + '</span>' : '') + '</div></div>'
+    + (reg.store === 'database' ? '<button type="button" id="asSyncBtn">Sync from Git</button>' : '') + '</div><div id="asSyncOut" class="muted" style="font-size:.8rem;margin-top:.4rem"></div></div>';
+  h += '<div class="card"><strong>Failure modes by provenance</strong><div style="font-size:.85rem;margin-top:.3rem">' + Object.entries(prov).map(([k, v]) => asChip(k === 'local' ? 'your registry' : k, '#3f3f46', '#f4f4f5') + ' ' + v).join(' &nbsp; ') + '</div>'
+    + '<p class="muted" style="font-size:.78rem;margin:.4rem 0 0">A local entry with the same id as a pack entry overrides the pack and is marked as an override.</p></div>';
+  h += '<div class="card"><strong>Sources</strong><table style="width:100%;font-size:.8rem;margin-top:.4rem;border-collapse:collapse"><tr class="muted"><th align="left">Kind</th><th align="left">File</th><th align="left">Entries</th><th align="left">Digest</th></tr>'
+    + (reg.sources || []).map(x => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(x.kind.replace('engineering_context:', 'context · ').replace(/_/g, ' ')) + '</td><td class="mono" style="font-size:.74rem">' + escapeHtml(x.ref) + (x.present ? '' : ' <span style="color:#b91c1c">missing</span>') + '</td><td>' + (x.entries || '—') + '</td><td class="mono" style="font-size:.72rem">' + escapeHtml(x.digest || '—') + '</td></tr>').join('') + '</table></div>';
+  const cats = reg.categories || [];
+  h += '<div class="card"><strong>Categories</strong> <span class="muted" style="font-size:.78rem">your domains and families; derived ones come from the values in your registry</span>'
+    + ['domain', 'family'].map(k => '<div style="margin-top:.5rem"><div class="muted" style="font-size:.75rem">' + (k === 'domain' ? 'Domains' : 'Families') + '</div><div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.2rem">'
+      + cats.filter(c => c.kind === k).map(c => asChip(c.label + (c.provenance === 'derived' ? ' · derived' : ''), '#3f3f46', '#f4f4f5')).join('') + '</div></div>').join('') + '</div>';
+  h += '<div class="card"><strong>Problems</strong>' + (problems.length ? '<ul style="font-size:.8rem;margin:.3rem 0">' + problems.map(p => '<li>' + escapeHtml(p) + '</li>').join('') + '</ul>' : '<p class="muted" style="font-size:.8rem;margin:.3rem 0 0">None: every file loaded and validated.</p>')
+    + '<p class="muted" style="font-size:.78rem;margin:.3rem 0 0">Start a project of your own: <span class="mono">conjecture registry init</span>, edit the files, then <span class="mono">conjecture registry check</span> and <span class="mono">conjecture registry sync</span>.</p></div>';
+  box.innerHTML = h;
+  const b = document.getElementById('asSyncBtn');
+  if (b) b.onclick = async () => {
+    b.disabled = true; document.getElementById('asSyncOut').textContent = 'Syncing…';
+    const r = await fetch('/api/registry/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
+    _asEvidence = null;
+    if (!r.ok) { document.getElementById('asSyncOut').textContent = r.error || 'Sync failed.'; b.disabled = false; return; }
+    await asSources(true);
+    document.getElementById('asSyncOut').textContent = 'Synced: ' + r.failure_modes + ' failure modes (+' + r.added + ' / −' + r.removed + '), ' + (r.rule_changes || []).length + ' rule version changes.';
+  };
+}
+
 window.assuranceShow = function (v) {
+  if (v === 'engineering-context') return asEngContext();
+  if (v === 'constitution-principles') return asRules('principle', 'asRulesPrinciple');
+  if (v === 'constitution-constraints') return asRules('constraint', 'asRulesConstraint');
+  if (v === 'constitution-remediation') return asRules('remediation', 'asRulesRemediation');
+  if (v === 'constitution-verification') return asRules('verification', 'asRulesVerification');
+  if (v === 'constitution-history') return asHistory();
+  if (v === 'registry-sources') return asSources();
   if (v === 'about') return asAbout();
   if (v === 'families') return asFamilies();
   if (v === 'packs') return asPacks();
@@ -597,32 +765,41 @@ NAV_HTML = """
         <button type="button" data-view="posture" data-tooltip="What justified confidence we have: modes, seals, coverage, open risk">Assurance posture</button>
         <button type="button" data-view="home" data-tooltip="Surfaces × failure modes: where each law is proven">System map</button>
       </div>
-      <div class="side-group"><div class="side-label">Architecture</div>
-        <button type="button" data-view="domain-cognition" data-tooltip="How the system reasons">Cognition</button>
-        <button type="button" data-view="domain-knowledge" data-tooltip="What the system knows: grounding, memory, hydration">Knowledge</button>
-        <button type="button" data-view="domain-operations" data-tooltip="How the system performs work: execution, continuity, delivery">Operations</button>
-        <button type="button" data-view="domain-governance" data-tooltip="Under what boundaries it operates: authority, supervision, access">Governance</button>
-        <button type="button" data-view="architecture-audit" data-tooltip="Static audit of a hybrid multi-agent architecture">Architecture audit</button>
+      <div class="side-group"><div class="side-label">System context</div>
+        <button type="button" data-view="system-context" data-tooltip="Architecture profile, capability inventory, operating boundaries, assessment access">Profile and capabilities</button>
+      </div>
+      <div class="side-group"><div class="side-label">Engineering context</div>
+        <button type="button" data-view="engineering-context" data-tooltip="The constitution and engineering context this system is built under">Active constitution</button>
+        <button type="button" data-view="constitution-principles" data-tooltip="Versioned principles, each with its checks">Principles and doctrine</button>
+        <button type="button" data-view="constitution-constraints" data-tooltip="Construction rules this constitution adopts">Engineering constraints</button>
+        <button type="button" data-view="constitution-remediation" data-tooltip="How defects are diagnosed and corrected here">Remediation protocol</button>
+        <button type="button" data-view="constitution-verification" data-tooltip="What counts as proof here">Verification requirements</button>
+        <button type="button" data-view="constitution-history" data-tooltip="Every sync from Git: rule versions and source digests">Version history</button>
       </div>
       <div class="side-group"><div class="side-label">Knowledge library</div>
-        <button type="button" data-view="bok-laws" data-tooltip="Principles, and the law each failure mode breaks">Principles and invariants</button>
+        <button type="button" data-view="bok-laws" data-tooltip="Principles, and the law each failure mode breaks">Laws and invariants</button>
         <button type="button" data-view="families" data-tooltip="Generalised families above the named failure modes">Risk and failure families</button>
         <button type="button" data-view="laws" data-tooltip="Named, context-specific failure modes">Failure modes</button>
-        <button type="button" data-view="program-antipattern" data-tooltip="Known construction weaknesses">Construction anti-patterns</button>
+        <button type="button" data-view="program-antipattern" data-tooltip="Known construction weaknesses">Anti-patterns</button>
         <button type="button" data-view="program-laundry" data-tooltip="Deterministic overreach: meaning decided by phrase lists">Phrase laundry</button>
         <button type="button" data-view="mitigations" data-tooltip="The contracts and tests that hold each mode closed">Mitigation patterns</button>
         <button type="button" data-view="incidents" data-tooltip="Observed failures behind each mode">Incident library</button>
         <button type="button" data-view="packs" data-tooltip="Contextual collections of knowledge and probes">Assurance packs</button>
       </div>
-      <div class="side-group"><div class="side-label">System context</div>
-        <button type="button" data-view="system-context" data-tooltip="Profile, capabilities, boundaries, access, applicability">Profile and applicability</button>
-      </div>
       <div class="side-group"><div class="side-label">Assurance</div>
+        <div class="muted" style="font-size:10.5px;padding:.25rem .55rem 0">Architecture assessment</div>
+        <button type="button" data-view="architecture-audit" data-tooltip="Static audit of a hybrid multi-agent architecture">Architecture audit</button>
+        <button type="button" data-view="domain-cognition" data-tooltip="How the system reasons">Cognition</button>
+        <button type="button" data-view="domain-knowledge" data-tooltip="What the system knows: grounding, memory, hydration">Knowledge</button>
+        <button type="button" data-view="domain-operations" data-tooltip="How the system performs work: execution, continuity, delivery">Operations</button>
+        <button type="button" data-view="domain-governance" data-tooltip="Under what boundaries it operates: authority, supervision, access">Governance</button>
+        <div class="muted" style="font-size:10.5px;padding:.4rem .55rem 0">Behavioural verification</div>
         <button type="button" data-view="seek" data-tooltip="The evidence battery: joins, ratchets, live state audit">Observe</button>
         <button type="button" data-view="candidates" data-tooltip="Author multi-turn proof from incidents">Behavioural proof</button>
         <button type="button" data-view="run" data-tooltip="Run multi-turn proof">Proof runner</button>
-        <button type="button" data-view="content" data-tooltip="A case file scored against a chosen model">Model and agent evals</button>
         <button type="button" data-view="journeys" data-tooltip="Multi-step runs through the product, step by step">Journeys</button>
+        <div class="muted" style="font-size:10.5px;padding:.4rem .55rem 0">Evidence and evaluations</div>
+        <button type="button" data-view="content" data-tooltip="A case file scored against a chosen model">Model and agent evals</button>
         <button type="button" data-view="regressions" data-tooltip="Scoped and full regression runs, and the test inventory">Regressions</button>
         <button type="button" data-view="fixtures" data-tooltip="What the tests and harnesses replay">Fixtures</button>
         <button type="button" data-view="security" data-tooltip="Static security scan, triaged before a fix">Security</button>
@@ -630,12 +807,13 @@ NAV_HTML = """
       </div>
       <div class="side-group"><div class="side-label">Continuous assurance</div>
         <button type="button" data-view="backlog" data-tooltip="Evidence-based adjudication of every finding">Verdict</button>
+        <button type="button" data-view="program-purity" data-tooltip="Seal-grade scoreboards: how the system is progressively hardened">Progressive hardening</button>
         <button type="button" data-view="program-surface" data-tooltip="Where each failure mode is still unproven">Coverage</button>
-        <button type="button" data-view="program-purity" data-tooltip="Seal-grade scoreboards">Purity and seals</button>
         <button type="button" data-view="residual-risk" data-tooltip="What remains unproven or exposed">Residual risk</button>
         <button type="button" data-view="release-readiness" data-tooltip="Is there enough evidence to release? (roadmap)">Release readiness</button>
       </div>
       <div class="side-group"><div class="side-label">Administration</div>
+        <button type="button" data-view="registry-sources" data-tooltip="conjecture.yaml, its files, provenance, categories; sync from Git">Registry sources</button>
         <button type="button" data-view="integrations" data-tooltip="Evidence providers by category">Integrations</button>
         <button type="button" data-view="admin" data-tooltip="Console configuration and storage">Configuration</button>
         <button type="button" data-view="demo">Demo</button>

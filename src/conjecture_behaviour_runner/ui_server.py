@@ -6048,6 +6048,11 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     r = _jr.get_run(one("run"))
                     _json_response(self, 200 if r else 404, r or {"error": "run not found"})
                 return
+            if path == "/api/registry":
+                from conjecture_behaviour_runner.registry_api import registry
+
+                _json_response(self, 200, registry(unquote((qs.get("project") or [""])[0]) or None))
+                return
             if path in ("/api/catalog/regressions", "/api/catalog/fixtures"):
                 from conjecture_behaviour_runner.catalog import inventory
 
@@ -6151,6 +6156,11 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             path = parsed.path
             qs = parse_qs(parsed.query or "")
             try:
+                if path == "/api/registry/sync":
+                    from conjecture_behaviour_runner.registry_api import sync
+
+                    _json_response(self, 200, sync())
+                    return
                 if path == "/api/storage/cleanup":
                     from conjecture_behaviour_runner.journeys import cleanup
 
@@ -6609,7 +6619,7 @@ def serve_ui(
 
     open_url = f"http://127.0.0.1:{port}/"
     print(
-        f"Conjecture · Conversational Agentic Quality  (Quality Console)",
+        f"Conjecture · Agentic Engineering Assurance  (console)",
         flush=True,
     )
     print(f"  Listening on {bind_host}:{port}  ·  single port for all quality UI", flush=True)
