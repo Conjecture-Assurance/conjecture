@@ -6055,6 +6055,11 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
 
                 _json_response(self, 200, op_list_verdicts(subject_type=(qs.get("subject_type") or [""])[0]))
                 return
+            if path == "/api/operations":
+                from conjecture_behaviour_runner.ledger import operations
+
+                _json_response(self, 200, {"items": operations(limit=int((qs.get("limit") or ["50"])[0]))})
+                return
             if path == "/api/proposals":
                 from conjecture_behaviour_runner.agent_api import op_list_proposals
 
@@ -6182,6 +6187,14 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     out = record_verdict(str(body.get("subject_type") or ""), str(body.get("subject_key") or ""),
                                          str(body.get("disposition") or ""), note=str(body.get("note") or ""),
                                          evidence=body.get("evidence") or [], decided_by="person")
+                    _json_response(self, 200 if out.get("ok") else 400, out)
+                    return
+                if path == "/api/mcp":
+                    # The MCP inspector: one JSON-RPC message through the real handler (read-only tools only).
+                    from conjecture_behaviour_runner.mcp_server import console_exchange
+
+                    body = _read_json_body(self)
+                    out = console_exchange(str(body.get("method") or ""), body.get("params") or {})
                     _json_response(self, 200 if out.get("ok") else 400, out)
                     return
                 if path == "/api/proposals/decide":
@@ -6657,7 +6670,7 @@ def serve_ui(
 
     open_url = f"http://127.0.0.1:{port}/"
     print(
-        f"Conjecture · Agentic Engineering Assurance  (console)",
+        "Conjecture · Agentic Engineering Assurance  (console)",
         flush=True,
     )
     print(f"  Listening on {bind_host}:{port}  ·  single port for all quality UI", flush=True)

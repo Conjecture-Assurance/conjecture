@@ -22,7 +22,7 @@ VIEWS = (
     "release-readiness", "integrations", "about", "families", "packs", "system-context",
     "engineering-context", "constitution-principles", "constitution-constraints", "constitution-remediation",
     "constitution-verification", "constitution-history", "registry-sources",
-    "library", "applicability", "remediation", "proposals", "ladder", "modes-by-type",
+    "library", "applicability", "remediation", "proposals", "ladder", "modes-by-type", "agent-access",
 )
 
 
@@ -179,6 +179,14 @@ SECTIONS_HTML = "\n".join([
           "Conjecture studies the repository and proposes: a project file, failure modes, rules, and the "
           "links between them. It cannot apply anything. You accept or reject each proposal here; an "
           "accepted one is then applied to the named files.", "asProposals"),
+    _page("agent-access", "Agent access (MCP)",
+          "<strong>How a coding agent reaches Conjecture, and what it sees.</strong> MCP (Model Context "
+          "Protocol) is a standard way for an AI agent to ask a tool two questions: <em>what can you do?</em> "
+          "(<span class=\"mono\">tools/list</span>) and <em>do this one</em> "
+          "(<span class=\"mono\">tools/call</span>). Every message below goes through the same MCP "
+          "handler an agent uses, so the answers are exactly what an agent gets. Tools that only read can "
+          "be tried here; the one that writes (<span class=\"mono\">propose</span>) runs only from an agent.",
+          "asMcp"),
     _page("registry-sources", "Registry sources",
           "<strong>Where this project's knowledge comes from.</strong> Git owns the declarative files "
           "(conjecture.yaml, registries, categories, constitution); the database holds the applied copy. "
@@ -951,6 +959,94 @@ async function asProposals() {
   });
 }
 
+/* ---- Agent access: an MCP inspector over the real handler (read-only tools only) ---- */
+async function asMcpSend(method, params) {
+  return fetch('/api/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ method: method, params: params || {} }) }).then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
+}
+function asMcpPre(obj, tid) {
+  return '<pre class="mono"' + (tid ? ' data-testid="' + tid + '"' : '') + ' style="font-size:.72rem;color:#27272a;opacity:1;background:#fafafa;border:1px solid #e4e4e7;border-radius:.5rem;padding:.5rem;max-height:22rem;overflow:auto;margin:.3rem 0 0;white-space:pre-wrap">' + escapeHtml(JSON.stringify(obj, null, 2)) + '</pre>';
+}
+function asMcpExchange(out) {
+  if (!out || out.ok === false) return '<p style="color:#991b1b;font-size:12px;margin:.4rem 0 0">' + escapeHtml((out && out.error) || 'No answer') + '</p>';
+  return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:.4rem"><div><div class="muted" style="font-size:12px">Request (sent to the server)</div>' + asMcpPre(out.request)
+    + '</div><div><div class="muted" style="font-size:12px">Response (what the agent receives)</div>' + asMcpPre(out.response, 'mcp-response') + '</div></div>';
+}
+function asMcpField(name, schema, required) {
+  const t = (schema && schema.type) || 'string', id = 'mcpArg-' + name;
+  const label = '<label for="' + id + '" style="font-size:12px;display:block"><span class="mono">' + escapeHtml(name) + '</span>' + (required ? ' <span style="color:#991b1b">required</span>' : '') + ' <span class="muted">' + escapeHtml(t) + '</span></label>';
+  let input;
+  if (t === 'boolean') input = '<select id="' + id + '" data-mcp-arg="' + escapeHtml(name) + '" data-mcp-type="boolean"><option value="">(not set)</option><option value="true">true</option><option value="false">false</option></select>';
+  else input = '<input id="' + id + '" data-mcp-arg="' + escapeHtml(name) + '" data-mcp-type="' + escapeHtml(t) + '" placeholder="' + escapeHtml((schema && schema.description) || (t === 'array' ? 'comma separated' : t === 'object' ? 'JSON' : '')) + '" style="width:100%">';
+  return '<div style="margin:.3rem 0">' + label + input + '</div>';
+}
+function asMcpArgs(form) {
+  const args = {};
+  for (const el of form.querySelectorAll('[data-mcp-arg]')) {
+    const v = (el.value || '').trim(), t = el.dataset.mcpType;
+    if (v === '') continue;
+    if (t === 'integer' || t === 'number') args[el.dataset.mcpArg] = Number(v);
+    else if (t === 'boolean') args[el.dataset.mcpArg] = v === 'true';
+    else if (t === 'array') args[el.dataset.mcpArg] = v.split(',').map(x => x.trim()).filter(Boolean);
+    else if (t === 'object') { try { args[el.dataset.mcpArg] = JSON.parse(v); } catch (e) { args[el.dataset.mcpArg] = v; } }
+    else args[el.dataset.mcpArg] = v;
+  }
+  return args;
+}
+async function asMcp() {
+  const box = document.getElementById('asMcp');
+  box.innerHTML = '<div class="card muted">Connecting to the MCP server…</div>';
+  const init = await asMcpSend('initialize', { protocolVersion: '2025-06-18', clientInfo: { name: 'conjecture-console', version: '1' } });
+  const list = await asMcpSend('tools/list', {});
+  const ops = await fetch('/api/operations?limit=25').then(x => x.json()).catch(() => ({ items: [] }));
+  const tools = (((list || {}).response || {}).result || {}).tools || [];
+  const info = (((init || {}).response || {}).result || {});
+  const cfg = { mcpServers: { conjecture: { command: 'conjecture', args: ['mcp'] } } };
+  let h = '<div class="card"><strong>1 · Connect an agent</strong>'
+    + '<p class="muted" style="font-size:12px;margin:.3rem 0">The server runs on the developer\'s machine and talks over stdin/stdout (no port, no network). Register it once:</p>'
+    + '<div class="muted" style="font-size:12px">Claude Code</div><pre class="mono" style="font-size:.75rem;background:#fafafa;border:1px solid #e4e4e7;border-radius:.5rem;padding:.5rem;margin:.2rem 0 .5rem">claude mcp add conjecture -- conjecture mcp</pre>'
+    + '<div class="muted" style="font-size:12px">Any MCP client (a project <span class="mono">.mcp.json</span>)</div>' + asMcpPre(cfg)
+    + '<p class="muted" style="font-size:12px;margin:.5rem 0 0">Without MCP, the same operations are on the command line: <span class="mono">conjecture agent &lt;operation&gt; --name value</span> prints JSON.</p></div>';
+  h += '<div class="card"><strong>2 · Handshake</strong> <span class="mono muted" style="font-size:12px">initialize</span>'
+    + '<p class="muted" style="font-size:12px;margin:.3rem 0">The first message an agent sends. The server answers with its name, version and instructions: the paragraph the agent reads before choosing a tool.</p>'
+    + (info.serverInfo ? '<div style="font-size:13px"><strong>' + escapeHtml(info.serverInfo.name) + '</strong> ' + escapeHtml(info.serverInfo.version || '') + ' · protocol ' + escapeHtml(info.protocolVersion || '') + '</div><p style="font-size:12px;margin:.3rem 0 0">' + escapeHtml(info.instructions || '') + '</p>' : '')
+    + '<details style="margin-top:.4rem"><summary class="muted" style="font-size:12px;cursor:pointer">Show the raw exchange</summary>' + asMcpExchange(init) + '</details></div>';
+  h += '<div class="card" data-testid="mcp-tools"><strong>3 · Tools</strong> <span class="mono muted" style="font-size:12px">tools/list</span> ' + asChip(tools.length + ' tools', '#202124', '#f4f4f5')
+    + '<p class="muted" style="font-size:12px;margin:.3rem 0">What the agent is told it can do: each tool\'s name, description and input schema. Choose one to try it.</p>'
+    + '<details style="margin:.2rem 0 .5rem"><summary class="muted" style="font-size:12px;cursor:pointer">Show the raw tools/list response</summary>' + asMcpExchange(list) + '</details>'
+    + tools.map(t => {
+        const ro = (t.annotations || {}).readOnlyHint;
+        return '<div style="border-top:1px solid #f4f4f5;padding:.5rem 0"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><span class="mono" style="font-size:13px"><strong>' + escapeHtml(t.name) + '</strong></span> '
+          + (ro ? asChip('reads', '#166534', '#f0fdf4') : asChip('writes a proposal', '#92400e', '#fffbeb'))
+          + '<div class="muted" style="font-size:12px">' + escapeHtml(t.description || '') + '</div></div>'
+          + (ro ? '<button type="button" class="secondary" data-mcp-open="' + escapeHtml(t.name) + '">Try it</button>' : '<span class="muted" style="font-size:12px">Run from an agent</span>') + '</div>'
+          + '<div data-mcp-form="' + escapeHtml(t.name) + '" style="display:none"></div></div>';
+      }).join('') + '</div>';
+  const items = (ops.items || []);
+  h += '<div class="card"><strong>4 · Recent calls</strong> <span class="muted" style="font-size:12px">· the operation log</span>'
+    + '<p class="muted" style="font-size:12px;margin:.3rem 0">Every operation is recorded with the door it came through (mcp, cli, or console when tried here), whether it succeeded and how long it took. Arguments are kept only as a fingerprint.</p>'
+    + (items.length ? '<table style="width:100%;font-size:12px"><tr class="muted"><td>When</td><td>Operation</td><td>Door</td><td>Result</td><td>ms</td></tr>'
+      + items.map(o => '<tr><td>' + escapeHtml(String(o.at || '').replace('T', ' ').slice(0, 19)) + '</td><td class="mono">' + escapeHtml(o.operation) + '</td><td>' + escapeHtml(o.door || '') + '</td><td>' + (o.ok ? 'ok' : 'error') + '</td><td>' + escapeHtml(String(o.ms)) + '</td></tr>').join('') + '</table>'
+      : '<p class="muted" style="font-size:12px;margin:0">No calls recorded yet.</p>') + '</div>';
+  box.innerHTML = h;
+  box.querySelectorAll('[data-mcp-open]').forEach(b => b.onclick = () => {
+    const t = tools.find(x => x.name === b.dataset.mcpOpen), form = box.querySelector('[data-mcp-form="' + b.dataset.mcpOpen + '"]');
+    if (form.style.display === 'block') { form.style.display = 'none'; return; }
+    const props = ((t.inputSchema || {}).properties) || {}, req = ((t.inputSchema || {}).required) || [];
+    const names = Object.keys(props);
+    form.innerHTML = '<div style="background:#fafafa;border-radius:.5rem;padding:.5rem;margin-top:.4rem">'
+      + (names.length ? names.map(n => asMcpField(n, props[n], req.includes(n))).join('') : '<p class="muted" style="font-size:12px;margin:0">This tool takes no arguments.</p>')
+      + '<div class="row" style="gap:.4rem;margin-top:.4rem"><button type="button" data-mcp-run="' + escapeHtml(t.name) + '">Call ' + escapeHtml(t.name) + '</button></div><div data-mcp-out></div></div>';
+    form.style.display = 'block';
+    form.querySelector('[data-mcp-run]').onclick = async (ev) => {
+      ev.target.disabled = true;
+      const out = await asMcpSend('tools/call', { name: t.name, arguments: asMcpArgs(form) });
+      form.querySelector('[data-mcp-out]').innerHTML = asMcpExchange(out);
+      ev.target.disabled = false;
+    };
+  });
+}
+
 /* ---- Navigation: six objectives, tabs inside, domain as a lens (Walid 12-04) ----
    Primary navigation = engineering objective; tab = related activity; domain = filter; a pack adds
    knowledge and programs into these, never new sidebar entries. Every view id and route is kept. */
@@ -982,6 +1078,7 @@ const AS_SECTIONS = [
     { label: 'Residual risk', views: [['residual-risk', 'Residual risk']] }, { label: 'Release readiness', views: [['release-readiness', 'Release readiness']] }] },
   { key: 'settings', label: 'Settings', icon: '⚙', lead: 'Where this project\'s knowledge comes from, the tools that contribute evidence, and the console.', footer: true, tabs: [
     { label: 'Registry sources', views: [['registry-sources', 'Registry sources']] }, { label: 'Integrations', views: [['integrations', 'Integrations']] },
+    { label: 'Agent access', views: [['agent-access', 'Agent access (MCP)']] },
     { label: 'Configuration', views: [['admin', 'Configuration']] }, { label: 'Demo', views: [['demo', 'Demo']] }] },
   { key: 'help', label: 'Help', icon: '?', lead: 'How to use the console.', footer: true, tabs: [{ label: 'Help', views: [['help', 'Help']] }] },
 ];
@@ -1096,6 +1193,7 @@ window.assuranceShow = function (v) {
   if (v === 'constitution-history') return asHistory();
   if (v === 'registry-sources') return asSources();
   if (v === 'proposals') return asProposals();
+  if (v === 'agent-access') return asMcp();
   if (v === 'ladder') return asLadder();
   if (v === 'modes-by-type') return asModesByType();
   if (v === 'about') return asAbout();

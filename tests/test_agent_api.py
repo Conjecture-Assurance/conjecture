@@ -153,3 +153,15 @@ def test_apply_refuses_an_edit_that_breaks_the_project(tmp_path):
     out = apply_proposal(_accepted(p, "guards", {"rule": "keep_pins", "failure_modes": ["no_such_mode"]}), project=p)
     assert out["ok"] is False and out["problems"] and (tmp_path / "rules.yaml").read_text() == before
     assert apply_proposal(_accepted(p, "project_file", {"content": "project: x"}), project=p)["ok"] is False
+
+
+def test_the_console_inspector_uses_the_real_handler_and_never_writes(tmp_path):
+    p = _project(tmp_path)
+    listed = mcp_server.console_exchange("tools/list")
+    assert listed["request"]["method"] == "tools/list"
+    assert {t["name"] for t in listed["response"]["result"]["tools"]} == set(agent_api.OPERATIONS)
+    got = mcp_server.console_exchange("tools/call", {"name": "get_failure_mode", "arguments": {"id": "pin_drop", "project": p}})
+    assert got["response"]["result"]["structuredContent"]["name"] == "Pin drop"
+    refused = mcp_server.console_exchange("tools/call", {"name": "propose", "arguments": {"kind": "rule", "payload": {}, "project": p}})
+    assert refused["ok"] is False and not (tmp_path / ".conjecture" / "proposals").exists()
+    assert mcp_server.console_exchange("notifications/anything")["ok"] is False

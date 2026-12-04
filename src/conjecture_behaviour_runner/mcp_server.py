@@ -36,8 +36,9 @@ def _tools() -> list[dict[str, Any]]:
     return out
 
 
-def handle(msg: dict[str, Any]) -> Optional[dict[str, Any]]:
-    """One JSON-RPC message in, one response out (None for a notification)."""
+def handle(msg: dict[str, Any], door: str = "mcp") -> Optional[dict[str, Any]]:
+    """One JSON-RPC message in, one response out (None for a notification). ``door`` names who sent
+    it in the operation log: an agent over stdio (``mcp``), or a person trying it in the console."""
     mid, method = msg.get("id"), msg.get("method")
     if mid is None:
         return None
@@ -54,7 +55,7 @@ def handle(msg: dict[str, Any]) -> Optional[dict[str, Any]]:
     elif method == "tools/call":
         p = msg.get("params") or {}
         try:
-            out = agent_api.call(str(p.get("name")), p.get("arguments") or {}, door="mcp")
+            out = agent_api.call(str(p.get("name")), p.get("arguments") or {}, door=door)
             err = out.get("ok") is False
         except Exception as e:  # noqa: BLE001 — a tool error is reported, the server keeps serving
             out, err = {"ok": False, "error": f"{type(e).__name__}: {e}"}, True
@@ -63,6 +64,26 @@ def handle(msg: dict[str, Any]) -> Optional[dict[str, Any]]:
     else:
         return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"method not found: {method}"}}
     return {"jsonrpc": "2.0", "id": mid, "result": res}
+
+
+CONSOLE_METHODS = ("initialize", "tools/list", "tools/call")
+
+
+def console_exchange(method: str, params: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """The MCP inspector in the console: send one JSON-RPC message through the same handler an agent
+    reaches over stdio, and return the request and the response exactly as exchanged. Only read-only
+    tools are called from here; a tool that writes (propose) is an agent's act, not the console's."""
+    if method not in CONSOLE_METHODS:
+        return {"ok": False, "error": f"the console sends only {', '.join(CONSOLE_METHODS)}"}
+    if method == "tools/call":
+        name = str((params or {}).get("name") or "")
+        tool = next((t for t in _tools() if t["name"] == name), None)
+        if tool is None:
+            return {"ok": False, "error": f"no tool {name!r}"}
+        if not tool["annotations"]["readOnlyHint"]:
+            return {"ok": False, "error": f"{name} writes; call it from an agent, where a person then reviews what it filed"}
+    req = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
+    return {"ok": True, "request": req, "response": handle(req, door="console")}
 
 
 def serve(stdin=None, stdout=None) -> int:
