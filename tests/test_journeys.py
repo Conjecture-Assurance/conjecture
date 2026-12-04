@@ -156,3 +156,16 @@ def test_storage_reports_what_each_directory_holds(dirs) -> None:
     s = jr.storage()
     assert s["journey_runs"]["count"] == 1 and s["journey_runs"]["bytes"] > 0
     assert s["content_reports"]["count"] == 1
+
+
+def test_any_suite_is_listed_with_its_count_and_reburns(dirs) -> None:
+    from conjecture_behaviour_runner.content_reports import list_reports
+
+    _, _, reports = dirs
+    (reports / "router_golden-1.json").write_text(json.dumps({
+        "suite": "router_golden", "candidate": "haiku", "passed": 1, "total": 2, "cases": [{"id": "a"}, {"id": "b"}],
+        "answers": [{"case": "a", "passed": True}, {"case": "b", "passed": False, "guards": ["owner_steal"]}],
+        "reburned": {"owner_steal": ["b"]}}))
+    it = list_reports()["items"][0]
+    assert (it["suite"], it["candidate"], it["passed"], it["cases"], it["reburned"]) == (
+        "router_golden", "haiku", 1, 2, ["owner_steal"])

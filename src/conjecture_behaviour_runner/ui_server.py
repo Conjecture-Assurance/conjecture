@@ -513,7 +513,7 @@ def _html_page() -> bytes:
         <button type="button" data-view="candidates" data-tooltip="Author multi-turn scenarios from incidents">Author</button>
         <button type="button" data-view="run" data-tooltip="Run multi-turn proof">Runner</button>
         <button type="button" data-view="backlog" data-tooltip="Review what the runs found">Verdict</button>
-        <button type="button" data-view="content" data-tooltip="What was said, stage by stage — DeepEval on the answer">Content</button>
+        <button type="button" data-view="content" data-tooltip="Model evals: each case, what the model said against the answer key, and the failure modes a miss re-burned">Model evals</button>
         <button type="button" data-view="journeys" data-tooltip="Use-case journeys: their steps, and every run step by step">Journeys</button>
       </div>
       <div class="side-group"><div class="side-label">Security</div>
@@ -3916,7 +3916,9 @@ async function loadContentReports() {
         + '<div style="font-size:.75rem;margin-top:.25rem">'
         + (it.stages || []).map(st => '<span class="ce-stage" style="background:' + CE_STAGE_COLOR[st] + '22;color:' + CE_STAGE_COLOR[st] + '">' + escapeHtml(st) + '</span>').join('')
         + '</div><div class="muted" style="font-size:.72rem;margin-top:.2rem">'
+        + (it.candidate ? escapeHtml(it.candidate) + ' · ' : '')
         + 'model calls ' + (it.model_calls ?? '—') + (forb ? ' · <span style="color:#b91c1c">forbidden ' + cePct(forb) + '</span>' : '')
+        + ((it.reburned || []).length ? ' · <span style="color:#b91c1c">re-burned ' + it.reburned.map(escapeHtml).join(', ') + '</span>' : '')
         + '</div></div>';
     });
     box.innerHTML = '<div class="ce-runs">' + html + '</div>';
@@ -3936,12 +3938,16 @@ async function openContentReport(file) {
   const d = await r.json();
   const rates = d.rates || {};
   const card = (n, l, bad) => '<div class="ce-rate' + (bad ? ' bad' : '') + '"><div class="n">' + n + '</div><div class="l">' + l + '</div></div>';
+  const nCases = Number.isInteger(d.cases) ? d.cases : (Number.isInteger(d.total) ? d.total : (d.answers || []).length);
   let html = '<div class="card"><div class="ce-rates">'
-    + card((d.passed ?? '?') + '/' + (d.cases ?? '?'), 'cases passed', d.passed !== d.cases)
-    + card(cePct(rates.top1), 'Top-1 (expected source)')
-    + card(cePct(rates.acceptable_hit), 'acceptable hit')
-    + card(cePct(rates.forbidden_selection), 'forbidden selection', (rates.forbidden_selection || 0) > 0)
-    + card(cePct(rates.abstention_correct), 'abstained when told');
+    + card((d.passed ?? '?') + '/' + nCases, 'cases passed', d.passed !== nCases);
+  if (Object.keys(rates).length) {
+    html += card(cePct(rates.top1), 'Top-1 (expected source)')
+      + card(cePct(rates.acceptable_hit), 'acceptable hit')
+      + card(cePct(rates.forbidden_selection), 'forbidden selection', (rates.forbidden_selection || 0) > 0)
+      + card(cePct(rates.abstention_correct), 'abstained when told');
+  }
+  if (d.candidate) html += card(escapeHtml(d.candidate), 'candidate');
   Object.entries(d.judged_means || {}).forEach(([m, v]) => { html += card(v === null ? '—' : v.toFixed(2), escapeHtml(m.replace('_', ' ')) + ' (mean)', v !== null && v < 0.7); });
   html += card(d.model_calls ?? '—', 'model calls · ' + (d.seconds ?? '—') + 's') + '</div>';
   const bs = d.by_stage || {};
@@ -3958,6 +3964,25 @@ async function openContentReport(file) {
     + Object.entries(pins).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => escapeHtml(k) + '=' + escapeHtml(String(v))).join(' · ')
     + (d.budget && d.budget.stopped ? ' · <span style="color:#b91c1c">STOPPED: ' + escapeHtml(d.budget.stopped) + '</span>' : '')
     + '</p></div>';
+  const rb = d.reburned || {};
+  if (Object.keys(rb).length) {
+    html += '<div class="card"><strong>Failure modes re-burned</strong><ul style="margin:.4rem 0 0;font-size:.82rem">'
+      + Object.entries(rb).map(([m, cs]) => '<li><span class="mono">' + escapeHtml(m) + '</span> — by ' + cs.map(escapeHtml).join(', ') + '</li>').join('')
+      + '</ul></div>';
+  }
+  if (!(d.results || []).length && (d.answers || []).length) {
+    const show = v => (v === null || v === undefined) ? '—' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
+    html += '<div class="card"><table class="ce-answers" style="width:100%;font-size:.8rem;border-collapse:collapse">'
+      + '<tr><th align="left">case</th><th align="left">question</th><th align="left">expected</th><th align="left">said</th><th align="left">guards</th><th></th></tr>'
+      + d.answers.map(a => '<tr style="border-top:1px solid #e4e4e7;vertical-align:top">'
+        + '<td class="mono">' + escapeHtml(show(a.case)) + '</td>'
+        + '<td>' + escapeHtml(show(a.question)) + '</td>'
+        + '<td class="mono">' + escapeHtml(show(a.expected)) + (a.never ? '<div class="muted">never ' + escapeHtml(show(a.never)) + '</div>' : '') + '</td>'
+        + '<td class="mono">' + escapeHtml(show(a.said ?? a.picked)) + ((a.why || []).length ? '<div style="color:#b91c1c">' + escapeHtml(show(a.why)) + '</div>' : '') + '</td>'
+        + '<td class="mono">' + (a.guards || []).map(escapeHtml).join(', ') + '</td>'
+        + '<td><span class="badge ' + (a.passed ? 'pass' : 'fail') + '">' + (a.passed ? 'PASS' : 'FAIL') + '</span></td></tr>').join('')
+      + '</table></div>';
+  }
   (d.results || []).forEach(c => {
     const failed = new Set();
     (c.failures || []).forEach(f => {

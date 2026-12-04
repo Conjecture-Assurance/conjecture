@@ -1,4 +1,10 @@
-"""Content-evaluation reports on disk — read by the console's **Content** view.
+"""Model-eval reports on disk — read by the console's **Model evals** view.
+
+Any suite may write here. The glossary content eval adds stages, rates and judged
+scores; every suite carries ``answers`` (one row per case: question, expected, what
+the model said, passed, why, and the failure modes the case ``guards``) and
+``reburned`` (mode -> failed cases that guard it), which the view renders the same way
+for every suite.
 
 A host's content-eval runner writes one JSON report per run into a directory
 (``CONJECTURE_CONTENT_REPORTS_DIR``, default ``~/.cache/conjecture/content-reports``).
@@ -54,13 +60,18 @@ def list_reports(limit: int = 50) -> dict[str, Any]:
         except Exception:  # noqa: BLE001 — a malformed file is listed as such, never fatal
             items.append({"file": p.name, "error": "unreadable"})
             continue
+        cases = d.get("cases")
+        if not isinstance(cases, int):  # some suites keep their per-case rows under "cases"
+            cases = d.get("total") if isinstance(d.get("total"), int) else len(d.get("answers") or []) or None
         items.append({
             "file": p.name,
             "suite": d.get("suite"),
+            "candidate": d.get("candidate"),
+            "reburned": sorted((d.get("reburned") or {}).keys()),
             "ran_at": d.get("ran_at"),
             "stages": d.get("stages") or [],
             "passed": d.get("passed"),
-            "cases": d.get("cases"),
+            "cases": cases,
             "model_calls": d.get("model_calls"),
             "rates": d.get("rates") or {},
             "judged_means": d.get("judged_means") or {},
