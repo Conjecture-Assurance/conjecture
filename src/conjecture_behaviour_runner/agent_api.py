@@ -266,6 +266,28 @@ def op_get_skill(name: str, project: Optional[str] = None) -> dict[str, Any]:
     return s if s else {"ok": False, "error": f"no skill {name!r}"}
 
 
+def op_list_concepts(band: str = "") -> dict[str, Any]:
+    """Conjecture's vocabulary: every concept of agentic engineering assurance with its definition and
+    status (built, declared by a project, or proposed), the relation types, and the assurance argument
+    from principle to gate decision. Read the definitions to decide which concept a request means."""
+    from conjecture_behaviour_runner import ontology
+    o = ontology.ontology()
+    return {"ok": True, "bands": o.get("bands"),
+            "concepts": [{k: c[k] for k in ("key", "band", "status", "definition") if k in c}
+                         for c in ontology.concepts(band)],
+            "relation_types": {k: v.get("definition") for k, v in (o.get("relation_types") or {}).items()},
+            "argument": o.get("argument")}
+
+
+def op_define(term: str) -> dict[str, Any]:
+    """One concept by its exact key or label (failure_mode, "failure mode"): definition, relations both
+    ways, the boundaries that separate it from nearby words, its values if it is a closed set, and its
+    step in the assurance argument. An unknown term returns the concept list to choose from — choose
+    by definition; nothing is matched for you."""
+    from conjecture_behaviour_runner import ontology
+    return ontology.define(term)
+
+
 # ── catalog ──────────────────────────────────────────────────────────────────────────
 
 _S, _I = {"type": "string"}, {"type": "integer"}
@@ -285,6 +307,8 @@ OPERATIONS: dict[str, dict[str, Any]] = {
     "get_method": {"fn": op_get_method, "params": {**_PROJ}, "required": []},
     "get_skill": {"fn": op_get_skill, "params": {"name": _S, **_PROJ}, "required": ["name"]},
     "list_packs": {"fn": op_list_packs, "params": {}, "required": []},
+    "list_concepts": {"fn": op_list_concepts, "params": {"band": _S}, "required": []},
+    "define": {"fn": op_define, "params": {"term": _S}, "required": ["term"]},
     "propose": {"fn": op_propose, "required": ["kind", "payload"],
                 "params": {"kind": {"type": "string", "enum": list(PROPOSAL_KINDS)},
                            "payload": {"type": "object"}, "rationale": _S,

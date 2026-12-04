@@ -6055,6 +6055,11 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
 
                 _json_response(self, 200, op_list_verdicts(subject_type=(qs.get("subject_type") or [""])[0]))
                 return
+            if path == "/api/ontology":
+                from conjecture_behaviour_runner.ontology import ontology, problems
+
+                _json_response(self, 200, {**ontology(), "problems": problems()})
+                return
             if path == "/api/method":
                 from conjecture_behaviour_runner.skills import method
 

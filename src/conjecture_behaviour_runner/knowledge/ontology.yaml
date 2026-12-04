@@ -1,0 +1,452 @@
+# Conjecture's ontology — the vocabulary of agentic engineering assurance (spec §39).
+#
+# One row per concept: what it means, how it relates to the others, and the boundary that separates
+# it from the word it is most often confused with. A person, a coding agent and a model all speak
+# through this vocabulary; when a request says "add a regression for this risk", it is these
+# definitions — read by the model, never matched by code — that say which concepts are meant.
+#
+# status, checked against the code by tests/test_ontology.py:
+#   built     — it exists in code: `where` is a module under the package, `symbol` appears in it
+#   declared  — a project declares it in its own files: `where` names the file and key
+#   proposed  — named by the spec, built nowhere yet. Never shown as built.
+#
+# What belongs here (the inclusion principle): concepts, typed relations,
+# taxonomies, closed value domains and definitions — the distinctions that would still have to
+# exist if every interface were rebuilt tomorrow. A project's own values (its failure modes, its
+# rules) and screen wording are not concepts; they are instances or labels of one.
+
+bands:
+  - {key: system, label: The system under assurance}
+  - {key: knowledge, label: Assurance knowledge}
+  - {key: verification, label: Verification}
+  - {key: evidence, label: Evidence}
+  - {key: judgement, label: Judgement and release}
+  - {key: operation, label: Operating Conjecture}
+
+concepts:
+  # ── the system under assurance ─────────────────────────────────────────────────────────
+  - key: system
+    band: system
+    status: declared
+    where: "conjecture.yaml: system, profile"
+    definition: The agentic system being assured — its code, prompts, models, configuration and data, as one thing whose behaviour must hold.
+    relations: [{type: has, to: capability}, {type: has, to: boundary}, {type: has, to: engineering_context}, {type: classified_by, to: system_type}]
+  - key: capability
+    band: system
+    status: built
+    where: registry.py
+    symbol: applicability
+    definition: Something the system can do that makes a class of failure possible — keeps state across turns, executes external actions, delegates to other agents. Capabilities, not the system's type, decide which failure modes apply.
+    boundaries:
+      - {term: system_type, says: "A system type is a common bundle of capabilities used to browse; two systems of one type can differ in a capability, and the capability decides."}
+  - key: system_type
+    band: system
+    status: built
+    where: knowledge/taxonomy.yaml
+    definition: A recognisable kind of agentic system (conversational and stateful, coding agent, autonomous task agent, agentic workflow, multi-agent, computer-use) — an overlapping grouping of capabilities, for finding what usually applies.
+    relations: [{type: has, to: capability}]
+  - key: boundary
+    band: system
+    status: declared
+    where: "conjecture.yaml: profile.boundaries"
+    definition: A line the system's design says must never be crossed — model output proposes and code owns state; every tenant read is scoped.
+  - key: engineering_context
+    band: system
+    status: declared
+    where: "conjecture.yaml: engineering_context"
+    definition: The documents that state how the team builds — agent instructions, the constitution, practices, guidance, governance, remediation and verification rules. The project's engineering discipline, read locally and cited, never copied.
+  - key: change
+    band: system
+    status: built
+    where: gate.py
+    symbol: commit
+    definition: A modification to the system under assurance — code, prompt, model, configuration or data — judged by a gate before it is released. Today a change is identified by its commit; a candidate configuration (a model swap on one hop) is proposed.
+    boundaries:
+      - {term: proposal, says: "A proposal changes Conjecture's knowledge about the system (a rule, a failure mode, a link); a change changes the system itself."}
+
+  # ── assurance knowledge ────────────────────────────────────────────────────────────────
+  - key: principle
+    band: knowledge
+    status: built
+    where: registry.py
+    symbol: _load_rules
+    also_called: [rule, constitution rule, engineering rule]
+    definition: A statement of what must remain true, held in the constitution with an id, a version, a section, an enforcement level and the checks that enforce it.
+    relations: [{type: part_of, to: constitution}, {type: classified_by, to: enforcement_level}, {type: addresses, to: risk}, {type: guards, to: failure_mode}, {type: verified_by, to: check}]
+    boundaries:
+      - {term: boundary, says: "A boundary is the system's own design line; a principle is the engineering rule the team holds itself to, which may state a boundary."}
+  - key: constitution
+    band: knowledge
+    status: declared
+    where: "engineering_context: kind constitution"
+    definition: The project's principles as versioned rules — the engineering discipline distilled into statements a gate can hold the system to.
+    relations: [{type: part_of, to: engineering_context}]
+  - key: enforcement_level
+    band: knowledge
+    status: built
+    where: registry.py
+    symbol: ENFORCEMENT
+    definition: How strongly a principle binds — required, recommended or advisory. At a gate it becomes block, warn or inform.
+    domain: enforcement
+  - key: risk
+    band: knowledge
+    status: proposed
+    definition: A potential adverse consequence, in the terms of the people the system serves — the system acts without a person's authority; work is reported done that was not done. It arises through failure modes.
+    relations: [{type: realised_as, to: failure_mode}]
+    boundaries:
+      - {term: failure_mode, says: "A risk is what could go wrong for people; a failure mode is how the system could fail. Several modes can realise one risk, and one mode can create several risks."}
+  - key: failure_mode
+    band: knowledge
+    status: built
+    where: registry.py
+    symbol: _load_modes
+    definition: A class of way the system can fail, named by what goes wrong and stated as the law it breaks — never a single incident and never a fix.
+    relations: [{type: part_of, to: failure_family}, {type: part_of, to: pack}, {type: classified_by, to: domain}, {type: classified_by, to: assurance_ladder}, {type: has, to: provenance}, {type: requires, to: capability}, {type: verified_by, to: check}]
+    boundaries:
+      - {term: incident, says: "An incident is one occurrence; the failure mode is the class it belongs to."}
+      - {term: bug, says: "A bug is a defect in particular code that may realise a failure mode; fixing the bug without sealing the mode lets the class return."}
+  - key: failure_family
+    band: knowledge
+    status: built
+    where: registry.py
+    symbol: failure_family
+    definition: The generalised kind above a failure mode that carries across architectures — semantic interpretation failure, state integrity failure.
+  - key: domain
+    band: knowledge
+    status: built
+    where: registry.py
+    symbol: dimension
+    definition: Where a failure mode sits on the reference model — cognition, knowledge, operations or governance.
+  - key: incident
+    band: knowledge
+    status: built
+    where: assurance_console.py
+    symbol: incidents
+    definition: One recorded occurrence of a failure — what happened, where, and the state it happened in. Evidence for a failure mode, kept out of public packs.
+    relations: [{type: instance_of, to: failure_mode}]
+  - key: anti_pattern
+    band: knowledge
+    status: built
+    where: assurance_console.py
+    symbol: program-antipattern
+    definition: A construction practice that makes a failure mode likely — authorisation enforced only by a prompt, a phrase list deciding what a person meant.
+    relations: [{type: makes_likely, to: failure_mode}]
+  - key: mitigation
+    band: knowledge
+    status: built
+    where: assurance_console.py
+    symbol: mitigations
+    definition: A pattern that reduces a failure mode's likelihood or impact — a deterministic gate before an external action, a sole owner for a decision.
+    relations: [{type: addresses, to: failure_mode}]
+    boundaries:
+      - {term: control, says: "A control is a particular mechanism in a particular system; a mitigation is the reusable pattern it implements."}
+  - key: control
+    band: knowledge
+    status: proposed
+    definition: The mechanism in this system that constrains a risk — the authorisation gateway, the transaction guard — whose working is what evidence must prove.
+    relations: [{type: addresses, to: risk}, {type: instance_of, to: mitigation}]
+  - key: pack
+    band: knowledge
+    status: built
+    where: registry.py
+    symbol: available_packs
+    definition: A reusable set of failure modes for a kind of system, shipped without anyone's test results or incident evidence. A project adopts packs and adds its own registry beside them.
+  - key: provenance
+    band: knowledge
+    status: built
+    where: registry.py
+    symbol: provenance
+    definition: Where a piece of knowledge came from — a library pack, the project's own registry — so a local entry that overrides a pack's says so.
+
+  # ── verification ───────────────────────────────────────────────────────────────────────
+  - key: verification_requirement
+    band: verification
+    status: built
+    where: gate.py
+    symbol: requirements
+    definition: What evidence is sufficient to say a failure mode is held or a principle is enforced — which checks, and (proposed) in which environment, above which threshold and how fresh. Today its string form is a mode's verified_by or a rule's enforced_by.
+    relations: [{type: about, to: failure_mode}, {type: about, to: principle}, {type: names, to: check}]
+  - key: check
+    band: verification
+    status: built
+    where: evidence.py
+    symbol: check_module
+    definition: The unit a verification requirement names — a test file, one test, a scenario, an eval or a scanner rule — bound exactly to the evidence that is about it.
+    boundaries:
+      - {term: test_case, says: "A check may hold many test cases; the requirement names the check, the evidence reports the cases."}
+  - key: test_case
+    band: verification
+    status: built
+    where: evidence.py
+    symbol: testcase
+    definition: One executable assertion — inputs, an action and an expected outcome — and the unit a test report records as passed, failed, errored or skipped.
+    relations: [{type: part_of, to: check}, {type: reads, to: fixture}]
+    boundaries:
+      - {term: eval, says: "A test case is deterministic with the model frozen; an eval measures a model-in-the-loop behaviour over many cases against a threshold."}
+  - key: regression_test
+    band: verification
+    status: built
+    where: catalog.py
+    symbol: regressions
+    also_called: [regression, anchor]
+    definition: A test that keeps a fixed failure fixed — it fails without the fix, on the path the person actually hits. The regression suite is the set of them.
+    relations: [{type: is_a, to: test_case}]
+    boundaries:
+      - {term: regression, says: "In everyday speech a regression is a behaviour that got worse; Conjecture calls that a failing check or a regressed eval, and keeps 'regression test' for the proof that a fix stays fixed."}
+      - {term: ratchet, says: "A regression test proves one fix stays fixed; a ratchet limits one important metric."}
+  - key: ratchet
+    band: verification
+    status: proposed
+    definition: A one-way limit on an important metric — the count of unscoped statements, the number of failing tests against a baseline — that may only move toward better.
+    relations: [{type: is_a, to: check}]
+    boundaries:
+      - {term: regression_test, says: "Pinning a fix's own source text is not a ratchet; a ratchet measures something that matters across the whole system."}
+  - key: eval
+    band: verification
+    status: built
+    where: content.py
+    symbol: summarize
+    also_called: [evaluation, model eval]
+    definition: A measurement of a behaviour that involves a live model, over a set of golden cases, scored against a stated threshold and run with a declared budget. Its result is evidence in the live-cognition environment.
+    relations: [{type: is_a, to: check}, {type: reads, to: golden_case}]
+    boundaries:
+      - {term: test_case, says: "Tests with the model frozen prove the code handles a decision; only an eval shows whether a model makes it. A model swap is judged on evals, not on frozen tests."}
+  - key: fixture
+    band: verification
+    status: built
+    where: catalog.py
+    symbol: fixtures
+    definition: The recorded input and state a check runs against — a conversation, a pasted document, a seeded database — kept so the check runs the same way every time.
+    boundaries:
+      - {term: golden_case, says: "A fixture is input and state; a golden case is a fixture together with the outcome it must produce."}
+      - {term: test_case, says: "The test case is the assertion; the fixture is what it is asserted over."}
+  - key: golden_case
+    band: verification
+    status: built
+    where: content.py
+    symbol: GoldenCase
+    definition: A fixture with its expected outcome — the decision a router must make for this message, what must never appear — used by evals and behavioural scripts.
+    relations: [{type: is_a, to: fixture}]
+  - key: scenario
+    band: verification
+    status: built
+    where: script.py
+    also_called: [journey, behavioural script, golden]
+    definition: A multi-turn behaviour script run through the system's real surface, asserting state laws over the whole trajectory rather than the wording of replies.
+    relations: [{type: is_a, to: check}]
+  - key: invariant
+    band: verification
+    status: built
+    where: invariants.py
+    definition: A state law asserted over a scenario's trajectory — the owner of the turn did not change, the pin survived — checked by code, never by judging prose.
+    relations: [{type: part_of, to: scenario}]
+
+  # ── evidence ───────────────────────────────────────────────────────────────────────────
+  - key: evidence
+    band: evidence
+    status: built
+    where: evidence.py
+    symbol: Source
+    definition: What a provider observed — a test report, an eval result, a scan — bound to the checks it is about and to the commit it was produced at.
+    relations: [{type: about, to: check}, {type: classified_by, to: evidence_status}, {type: classified_by, to: evidence_environment}]
+    boundaries:
+      - {term: check, says: "The check is what must be shown; the evidence is what was observed."}
+      - {term: verdict, says: "Evidence is an observation; a verdict is a person's judgement on it."}
+  - key: evidence_status
+    band: evidence
+    status: built
+    where: evidence.py
+    symbol: STATUSES
+    definition: What one check's evidence amounts to at a gate — missing, for another commit, stale, from an incomplete run, failed, inferred only, or passed. The first that applies.
+    domain: evidence_status
+  - key: inferred_evidence
+    band: evidence
+    status: built
+    where: evidence.py
+    symbol: inferred
+    definition: A check that ran in a complete run that lists only its failures, and is not among them. Shown as its own state and never counted as passed unless the criteria accept it.
+    relations: [{type: is_a, to: evidence}]
+  - key: evidence_provider
+    band: evidence
+    status: built
+    where: assurance_console.py
+    symbol: AS_INTEGRATIONS
+    also_called: [integration, provider]
+    definition: A tool that produces evidence — pytest and Playwright (test reports), evaluation frameworks and MLflow (eval results), security scanners (SARIF), the CI system that runs them. Replaceable; the judgement is not.
+    relations: [{type: produces, to: evidence}]
+  - key: evidence_environment
+    band: evidence
+    status: proposed
+    definition: How close to the real path the evidence was produced — stub, pinned cognition, live cognition, operational. A requirement can demand a minimum.
+  - key: run
+    band: evidence
+    status: built
+    where: catalog.py
+    symbol: regression_runs
+    definition: One execution of a suite recorded by the host — when, at which commit, complete or not, and what failed.
+    relations: [{type: produces, to: evidence}]
+  - key: assurance_ladder
+    band: evidence
+    status: built
+    where: coverage.py
+    symbol: ladder
+    definition: How far each failure mode has been carried — named, governed by a principle, verified by named checks, evidenced by a passing run — with inferred and failing shown as their own states.
+    relations: [{type: reads, to: evidence}]
+    domain: ladder_rung
+
+  # ── judgement and release ──────────────────────────────────────────────────────────────
+  - key: assurance
+    band: judgement
+    status: built
+    where: gate.py
+    symbol: evaluate
+    definition: Justified confidence that a system satisfies its requirements and operates within acceptable risk — established by evidence against stated criteria, and by a person's judgement where the evidence ends. What Conjecture, an assurance platform, exists to establish.
+    relations: [{type: rests_on, to: evidence}, {type: rests_on, to: release_criteria}, {type: rests_on, to: verdict}]
+    boundaries:
+      - {term: testing, says: "Testing produces observations; assurance is the argument from principle to risk to failure mode to evidence that those observations are sufficient."}
+  - key: finding
+    band: judgement
+    status: built
+    where: review_backlog.py
+    definition: A candidate weakness surfaced by an audit, a scan or a run, waiting for a person's verdict.
+    relations: [{type: names, to: failure_mode}]
+  - key: verdict
+    band: judgement
+    status: built
+    where: ledger.py
+    symbol: record_verdict
+    definition: A person's adjudication of a finding, a failure mode or a principle, kept append-only — confirmed weakness, false positive, inconclusive, verified mitigation.
+    relations: [{type: judges, to: finding}]
+    domain: disposition
+    boundaries:
+      - {term: gate_decision, says: "A verdict is a person's; a gate decision is computed by code from the evidence and the criteria."}
+  - key: release_criteria
+    band: judgement
+    status: declared
+    where: "conjecture.yaml: release"
+    definition: The project's stated standard for releasing — its gates, the evidence rules each applies, and who may grant a waiver. A person's decision, changed through review.
+  - key: gate
+    band: judgement
+    status: built
+    where: gate.py
+    symbol: _gate
+    definition: A named point in a pipeline (merge, deploy) at which Conjecture decides whether the evidence satisfies the release criteria. It runs nothing and deploys nothing.
+    relations: [{type: part_of, to: release_criteria}, {type: reads, to: evidence}, {type: judges, to: change}, {type: produces, to: gate_decision}]
+  - key: gate_decision
+    band: judgement
+    status: built
+    where: gate.py
+    symbol: EXIT
+    definition: The gate's answer — met, met with warnings, not met (refuted by evidence), insufficient (not known), undecidable (the inputs could not be trusted) — each with its own exit code.
+    domain: gate_decision
+  - key: waiver
+    band: judgement
+    status: proposed
+    also_called: [accepted risk, exception]
+    definition: A person's recorded acceptance that a subject may release without sufficient evidence — who, why, until when, for which gates and which statuses. Never an agent's.
+    relations: [{type: part_of, to: release_criteria}, {type: about, to: verification_requirement}]
+  - key: residual_risk
+    band: judgement
+    status: built
+    where: assurance_console.py
+    symbol: residual-risk
+    definition: The exposure that remains — failure modes unproven, evidence missing, findings without a verdict, waivers in force.
+    relations: [{type: reads, to: assurance_ladder}, {type: reads, to: finding}, {type: reads, to: waiver}]
+  - key: release_readiness
+    band: judgement
+    status: proposed
+    definition: Whether a change may be released, read from a gate's decision and the residual risk behind it.
+    relations: [{type: reads, to: gate_decision}, {type: reads, to: residual_risk}]
+    boundaries:
+      - {term: gate_decision, says: "A gate decision judges the evidence for one gate; readiness also weighs what remains unproven behind it."}
+
+  # ── operating Conjecture ───────────────────────────────────────────────────────────────
+  - key: proposal
+    band: operation
+    status: built
+    where: agent_api.py
+    symbol: PROPOSAL_KINDS
+    definition: A suggested change to the project's assurance knowledge, filed by an agent or a person and decided by a person; an accepted one is applied to the project's files as a reviewable diff.
+    relations: [{type: changes, to: principle}, {type: changes, to: failure_mode}, {type: changes, to: release_criteria}, {type: changes, to: skill}]
+    domain: proposal_kind
+  - key: skill
+    band: operation
+    status: built
+    where: skills.py
+    symbol: list_skills
+    definition: The procedure for doing one stage of the assurance method well, written so a coding agent can follow it. Skills grow from practice and arrive as proposals.
+    relations: [{type: serves, to: method_stage}, {type: reads, to: engineering_context}, {type: uses, to: operation}]
+  - key: method_stage
+    band: operation
+    status: built
+    where: knowledge/method.yaml
+    definition: One stage of the assurance method — frame, baseline, diagnose, seal, evidence, adjudicate, recommend.
+    domain: method_stage
+  - key: operation
+    band: operation
+    status: built
+    where: agent_api.py
+    symbol: OPERATIONS
+    definition: One thing Conjecture can be asked to do, served identically through the command line and the MCP server. Agents have read operations and one write, propose.
+    relations: [{type: produces, to: proposal}]
+  - key: door
+    band: operation
+    status: built
+    where: agent_api.py
+    symbol: door
+    definition: The way a request reached Conjecture — the command line, the MCP server, the console — recorded on every operation. Authority is enforced in Conjecture, whichever door is used.
+    relations: [{type: exposes, to: operation}]
+
+# The relation types — a closed set. A relation outside it is a problem, not a new type: adding one is
+# a decision about the vocabulary, made here with its definition.
+relation_types:
+  is_a: {says: "is a kind of", inverse: "has the kind", definition: "Everything true of the target is true of this."}
+  part_of: {says: "is part of", inverse: "contains", definition: "Held inside the target, which is the whole it belongs to."}
+  has: {says: "has", inverse: "belongs to", definition: "Carries the target as a declared property or part of its description."}
+  classified_by: {says: "is classified by", inverse: "classifies", definition: "Takes its value, or its place, from the target's set of values."}
+  requires: {says: "requires", inverse: "is required by", definition: "Applies only where the target is present."}
+  guards: {says: "guards against", inverse: "is guarded by", definition: "States the law whose breach is the target."}
+  addresses: {says: "addresses", inverse: "is addressed by", definition: "Exists to prevent the target or reduce it."}
+  realised_as: {says: "is realised as", inverse: "realises", definition: "Comes about through the target."}
+  makes_likely: {says: "makes likely", inverse: "is made likely by", definition: "Raises the chance of the target."}
+  instance_of: {says: "is an instance of", inverse: "has the instance", definition: "Is one particular case of the target, which is the general class."}
+  verified_by: {says: "is verified by", inverse: "verifies", definition: "Is shown to hold by the target. A rule lists these as enforced_by, a failure mode as verified_by."}
+  names: {says: "names", inverse: "is named by", definition: "Refers to the target by its identifier, so the two can be bound exactly."}
+  about: {says: "is about", inverse: "is the subject of", definition: "Says something about the target and is bound to it."}
+  reads: {says: "reads", inverse: "is read by", definition: "Takes the target as an input to a judgement or a procedure."}
+  produces: {says: "produces", inverse: "is produced by", definition: "Brings the target into existence when it runs or decides."}
+  judges: {says: "judges", inverse: "is judged by", definition: "Decides something about the target."}
+  rests_on: {says: "rests on", inverse: "supports", definition: "Is justified by the target; without it the claim does not stand."}
+  serves: {says: "serves", inverse: "is served by", definition: "Carries out the target."}
+  uses: {says: "uses", inverse: "is used by", definition: "Calls on the target to get its work done."}
+  exposes: {says: "exposes", inverse: "is exposed by", definition: "Makes the target reachable."}
+  changes: {says: "changes", inverse: "is changed by", definition: "When accepted and applied, alters the target."}
+
+# The assurance argument — the chain Conjecture exists to keep connected: why a check is necessary,
+# which risk it addresses, what evidence it produces, and whether that evidence is sufficient. Each
+# step is joined to the next by a relation above, in either direction.
+argument:
+  - {concept: principle, asks: "What must remain true?"}
+  - {concept: risk, asks: "What harm follows if it does not?"}
+  - {concept: failure_mode, asks: "How would the system fail that way?"}
+  - {concept: verification_requirement, asks: "What evidence would show it does not?"}
+  - {concept: check, asks: "Which test or evaluation produces that evidence?"}
+  - {concept: evidence, asks: "What was observed, and at which commit?"}
+  - {concept: gate, asks: "Does the evidence meet the release criteria?"}
+  - {concept: gate_decision, asks: "Met, not met, insufficient, or undecidable?"}
+
+# Everyday words a boundary may name that this vocabulary deliberately does not adopt as concepts; the
+# boundary says what Conjecture calls the thing instead.
+everyday_words: [bug, regression, testing]
+
+# Closed sets the code defines. tests/test_ontology.py fails if the code and this list disagree.
+domains:
+  evidence_status: {source: "evidence.STATUSES", values: [missing, other_commit, stale, incomplete, failed, inferred, passed]}
+  gate_decision: {source: "gate.EXIT", values: [MET, MET_WITH_WARNINGS, NOT_MET, INSUFFICIENT, UNDECIDABLE]}
+  disposition: {source: "ledger.DISPOSITIONS", values: [confirmed_weakness, false_positive, inconclusive, verified_mitigation]}
+  enforcement: {source: "registry.ENFORCEMENT", values: [required, recommended, advisory]}
+  rule_section: {source: "registry.SECTIONS", values: [principle, constraint, remediation, verification, practice, governance]}
+  ladder_rung: {source: "coverage.RUNGS", values: [named, governed, verified, evidenced]}
+  method_stage: {source: "skills.stages()", values: [frame, baseline, diagnose, seal, evidence, adjudicate, recommend]}
+  proposal_kind: {source: "agent_api.PROPOSAL_KINDS", values: [project_file, failure_mode, rule, guards, verified_by, release_criteria, host, skill, verdict]}
+  access: {source: "registry.ACCESS", values: [white_box, grey_box, black_box]}

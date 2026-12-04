@@ -23,6 +23,7 @@ VIEWS = (
     "engineering-context", "constitution-principles", "constitution-constraints", "constitution-remediation",
     "constitution-verification", "constitution-history", "registry-sources",
     "library", "applicability", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
+    "vocabulary",
 )
 
 
@@ -186,6 +187,15 @@ SECTIONS_HTML = "\n".join([
           "work follows a procedure that works, an agent proposes it as a skill and a person decides. A "
           "stage with no skill of its own is a gap in the method.",
           "asSkills"),
+    _page("vocabulary", "Vocabulary",
+          "<strong>The words Conjecture uses, what each means, and how they connect.</strong> People, coding "
+          "agents and models all speak through this vocabulary. Each concept has a definition, its relations "
+          "to the others, and a boundary that separates it from the word it is most often confused with. "
+          "When an agent is asked to \u201cadd a regression for this risk\u201d, it reads these definitions "
+          "to work out which concepts are meant. The status says whether Conjecture has built the concept, "
+          "a project declares it, or it is only proposed. Tests check the vocabulary against the code, so "
+          "it cannot drift from what the system does.",
+          "asVocabulary"),
     _page("agent-access", "Agent access (MCP)",
           "<strong>How a coding agent reaches Conjecture, and what it sees.</strong> MCP (Model Context "
           "Protocol) is a standard way for an AI agent to ask a tool two questions: <em>what can you do?</em> "
@@ -534,7 +544,7 @@ async function asRelease() {
     + '<tr style="border-top:1px solid #f4f4f5"><td>Security scan</td><td><a href="#/security">Security</a></td></tr>'
     + '<tr style="border-top:1px solid #f4f4f5"><td>Model evals</td><td><a href="#/content">Model and agent evals</a></td></tr>'
     + '<tr style="border-top:1px solid #f4f4f5"><td>Governance conformance</td><td class="muted">not assessed (roadmap)</td></tr></table>'
-    + '<p class="muted" style="font-size:.78rem;margin:.5rem 0 0">No release verdict is computed: a verdict needs a stated rule for each input, which is not defined yet.</p></div>';
+    + '<p class="muted" style="font-size:.78rem;margin:.5rem 0 0">A release decision is computed per gate from the project\'s release criteria, by <span class="mono">conjecture gate check --gate &lt;name&gt;</span> in a pipeline. This page does not show those decisions yet.</p></div>';
 }
 // Small stroke icons (inline SVG: emoji fonts are not on every machine).
 const AS_SVG = {
@@ -967,6 +977,57 @@ async function asProposals() {
   });
 }
 
+/* ---- Vocabulary: the ontology, its argument, and each concept's relations and boundaries ---- */
+const AS_CONCEPT_STATUS = { built: ['built', '#166534', '#f0fdf4'], declared: ['declared by a project', '#1e40af', '#eff6ff'], proposed: ['proposed', '#92400e', '#fffbeb'] };
+let asVocabBand = '';
+async function asVocabulary() {
+  const box = document.getElementById('asVocabulary');
+  const o = await fetch('/api/ontology').then(x => x.json()).catch(() => null);
+  if (!o || !o.concepts) { box.innerHTML = '<div class="card muted">The vocabulary could not be read.</div>'; return; }
+  const label = k => String(k).replace(/_/g, ' ');
+  const types = o.relation_types || {};
+  const count = st => o.concepts.filter(c => c.status === st).length;
+  let h = '<div class="card" data-testid="vocabulary"><strong>' + o.concepts.length + ' concepts</strong> <span class="muted" style="font-size:12px">· '
+    + count('built') + ' built · ' + count('declared') + ' declared by a project · ' + count('proposed') + ' proposed</span>'
+    + ((o.problems || []).length ? '<p style="font-size:12px;color:#92400e;margin:.35rem 0 0">' + o.problems.length + ' disagreement' + (o.problems.length === 1 ? '' : 's') + ' with the code: ' + escapeHtml(o.problems.slice(0, 3).join('; ')) + '</p>' : '')
+    + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Agents read it with the <span class="mono">list_concepts</span> and <span class="mono">define</span> tools; on the command line, <span class="mono">conjecture ontology define &lt;term&gt;</span>.</p></div>';
+  h += '<div class="card"><strong>The assurance argument</strong><p class="muted" style="font-size:12px;margin:.2rem 0 .5rem">The chain Conjecture keeps connected: why a check is necessary, which risk it addresses, what evidence it produces, and whether that evidence is sufficient.</p>'
+    + '<ol style="margin:0;padding-left:1.2rem;font-size:13px">' + (o.argument || []).map(a => '<li style="margin:.15rem 0"><a href="#" data-concept="' + escapeHtml(a.concept) + '"><strong>' + escapeHtml(label(a.concept)) + '</strong></a> <span class="muted">— ' + escapeHtml(a.asks) + '</span></li>').join('') + '</ol></div>';
+  h += '<div class="row" style="gap:.35rem;flex-wrap:wrap;margin:.2rem 0 .6rem">' + [{ key: '', label: 'All' }].concat(o.bands || []).map(b =>
+    '<button type="button" class="' + (asVocabBand === b.key ? '' : 'secondary') + '" data-vocab-band="' + escapeHtml(b.key) + '">' + escapeHtml(b.label) + '</button>').join('') + '</div>';
+  const bands = (o.bands || []).filter(b => !asVocabBand || b.key === asVocabBand);
+  h += bands.map(b => '<div class="card"><strong>' + escapeHtml(b.label) + '</strong>' + o.concepts.filter(c => c.band === b.key).map(c => {
+    const st = AS_CONCEPT_STATUS[c.status] || [c.status, '#202124', '#f4f4f5'];
+    const inbound = o.concepts.flatMap(x => (x.relations || []).filter(r => r.to === c.key).map(r => ({ from: x.key, says: (types[r.type] || {}).inverse || r.type })));
+    const rel = (c.relations || []).map(r => '<li>' + escapeHtml((types[r.type] || {}).says || r.type) + ' <a href="#" data-concept="' + escapeHtml(r.to) + '">' + escapeHtml(label(r.to)) + '</a></li>')
+      .concat(inbound.map(r => '<li class="muted">' + escapeHtml(r.says) + ' <a href="#" data-concept="' + escapeHtml(r.from) + '">' + escapeHtml(label(r.from)) + '</a></li>'));
+    const vals = c.domain && o.domains && o.domains[c.domain] ? o.domains[c.domain].values : null;
+    return '<div data-concept-row="' + escapeHtml(c.key) + '" style="border-top:1px solid #f4f4f5;margin-top:.5rem;padding-top:.5rem">'
+      + '<div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong style="font-size:13px">' + escapeHtml(label(c.key)) + '</strong> ' + asChip(st[0], st[1], st[2])
+      + (c.also_called ? ' <span class="muted" style="font-size:12px">also called ' + escapeHtml(c.also_called.join(', ')) + '</span>' : '') + '</div>'
+      + '<button type="button" class="secondary" data-concept-open="' + escapeHtml(c.key) + '">Relations</button></div>'
+      + '<div style="font-size:13px;margin:.2rem 0">' + escapeHtml(c.definition) + '</div>'
+      + (c.boundaries || []).map(bd => '<div style="font-size:12px;margin:.15rem 0"><span class="muted">Not ' + escapeHtml(label(bd.term)) + ':</span> ' + escapeHtml(bd.says) + '</div>').join('')
+      + '<div data-concept-body="' + escapeHtml(c.key) + '" style="display:none;font-size:12px;margin-top:.3rem">'
+      + (rel.length ? '<ul style="margin:.2rem 0;padding-left:1.1rem">' + rel.join('') + '</ul>' : '<span class="muted">No relations.</span>')
+      + (vals ? '<div>Values: ' + vals.map(v => '<span class="mono">' + escapeHtml(String(v)) + '</span>').join(' · ') + '</div>' : '')
+      + (c.where ? '<div class="muted">Where: <span class="mono">' + escapeHtml(c.where) + (c.symbol ? ' · ' + escapeHtml(c.symbol) : '') + '</span></div>' : '') + '</div></div>';
+  }).join('') + '</div>').join('');
+  box.innerHTML = h;
+  const open = key => { const body = box.querySelector('[data-concept-body="' + key + '"]'); if (body) body.style.display = body.style.display === 'block' ? 'none' : 'block'; return body; };
+  box.querySelectorAll('[data-concept-open]').forEach(b => b.onclick = () => open(b.dataset.conceptOpen));
+  box.querySelectorAll('[data-vocab-band]').forEach(b => b.onclick = () => { asVocabBand = b.dataset.vocabBand; asVocabulary(); });
+  box.querySelectorAll('[data-concept]').forEach(a => a.onclick = ev => {
+    ev.preventDefault();
+    const key = a.dataset.concept;
+    if (!box.querySelector('[data-concept-row="' + key + '"]')) { asVocabBand = ''; asVocabulary().then(() => { const r = document.querySelector('[data-concept-row="' + key + '"]'); if (r) r.scrollIntoView({ block: 'center' }); }); return; }
+    const row = box.querySelector('[data-concept-row="' + key + '"]');
+    const body = box.querySelector('[data-concept-body="' + key + '"]');
+    if (body && body.style.display !== 'block') body.style.display = 'block';
+    row.scrollIntoView({ block: 'center' });
+  });
+}
+
 /* ---- Method and skills: the seven stages, the skills that serve each, the gaps ---- */
 async function asSkills() {
   const box = document.getElementById('asSkills');
@@ -1108,6 +1169,7 @@ const AS_SECTIONS = [
     { label: 'Risks & failure modes', views: [['families', 'Families'], ['modes-by-type', 'By system type'], ['laws', 'Failure modes']] },
     { label: 'Anti-patterns', views: [['program-antipattern', 'Construction anti-patterns'], ['program-laundry', 'Phrase laundry']] },
     { label: 'Method & skills', views: [['skills', 'Method and skills']] },
+    { label: 'Vocabulary', views: [['vocabulary', 'Vocabulary']] },
     { label: 'Mitigations', views: [['mitigations', 'Mitigation patterns']] }, { label: 'Incidents', views: [['incidents', 'Incident library']] },
     { label: 'Packs', views: [['packs', 'Assurance packs']] }] },
   { key: 'assurance', label: 'Assurance', icon: '◈', lead: 'Assess, observe, test and establish evidence.', domains: true, tabs: [
@@ -1240,6 +1302,7 @@ window.assuranceShow = function (v) {
   if (v === 'proposals') return asProposals();
   if (v === 'agent-access') return asMcp();
   if (v === 'skills') return asSkills();
+  if (v === 'vocabulary') return asVocabulary();
   if (v === 'ladder') return asLadder();
   if (v === 'modes-by-type') return asModesByType();
   if (v === 'about') return asAbout();

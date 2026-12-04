@@ -214,6 +214,28 @@ def _cmd_proposals(args: argparse.Namespace) -> int:
     return 1 if out.get("ok") is False else 0
 
 
+def _cmd_ontology(args: argparse.Namespace) -> int:
+    """Conjecture's vocabulary: list | define <term> | check (exit 1 on a problem) | write (docs/ontology.md)."""
+    from . import ontology
+    if args.action == "list":
+        for c in ontology.concepts():
+            print(f"{c['band']:13} {c['key']:26} {c['status']:9} {c['definition'][:90]}")
+        return 0
+    if args.action == "define":
+        out = ontology.define(args.term or "")
+        print(json.dumps(out, indent=1))
+        return 0 if out.get("ok") is not False else 2
+    if args.action == "check":
+        problems = ontology.problems()
+        print("\n".join(problems) if problems else f"ok: {len(ontology.concepts())} concepts, no problems")
+        return 1 if problems else 0
+    dest = Path(args.out)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(ontology.markdown(), encoding="utf-8")
+    print(f"wrote {dest}")
+    return 0
+
+
 def _cmd_skill(args: argparse.Namespace) -> int:
     """The assurance method's skills: list (stages and gaps) | show <name> | install [<name>] (never overwrites)."""
     from .skills import list_skills, method
@@ -575,6 +597,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_gt.add_argument("--summary", help="append the Markdown summary here (e.g. $GITHUB_STEP_SUMMARY)")
     p_gt.add_argument("--format", choices=["text", "json", "paths"], default="text")
     p_gt.set_defaults(func=_cmd_gate)
+
+    p_on = sub.add_parser("ontology", help="Conjecture's vocabulary: list | define <term> | check | write")
+    p_on.add_argument("action", choices=["list", "define", "check", "write"])
+    p_on.add_argument("term", nargs="?", default="")
+    p_on.add_argument("--out", default="docs/ontology.md")
+    p_on.set_defaults(func=_cmd_ontology)
 
     p_sk = sub.add_parser("skill", help="The assurance method's skills for coding agents: list | show <name> | install [<name>]")
     p_sk.add_argument("action", choices=["list", "show", "install"])

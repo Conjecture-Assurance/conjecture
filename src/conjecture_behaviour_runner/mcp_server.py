@@ -23,7 +23,10 @@ INSTRUCTIONS = (
     "project's engineering constitution, and the checks that prove them. Use survey and project "
     "to learn the repository, search_failure_modes / get_failure_mode / list_rules to find what "
     "applies, and propose to suggest a change. get_method shows the assurance method's stages and "
-    "the skill (procedure) for each; get_skill reads one: follow it. You propose; a person approves in the Conjecture "
+    "the skill (procedure) for each; get_skill reads one: follow it. Speak Conjecture's vocabulary: "
+    "list_concepts gives every concept (risk, failure mode, check, evidence, ratchet, …) and define "
+    "gives one with its boundaries — read them to tell which concept a request means, and use the "
+    "concept's key when you propose. You propose; a person approves in the Conjecture "
     "console. Never copy a repository's agent-instruction files into a proposal — cite their paths."
 )
 
