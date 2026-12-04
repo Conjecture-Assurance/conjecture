@@ -69,7 +69,7 @@ audit lens (same template as the Control Plane SDK — not a second doctrine).
 |--------------------|-----|---------------|--------|
 | “Pinned…” but nothing useful opens | `hollow_open` | `pin_without_open` | **runnable** |
 | Continue/advance “succeeds” with empty UI | `hollow_advance` | `hollow_async_advance` | **runnable** |
-| Stated CONTINUES act never reaches its host reader (editor) | `continues_act_not_delivered` | — | **host_only** (`conv_5566b22c` · TC-O) |
+| Stated CONTINUES act never reaches its host reader (editor) | `continues_act_not_delivered` | — | **host_only** (a host incident · TC-O) |
 | Asks for a name/pick but next free-text is greenfield | `open_leaf_unarmed_return` | — | seed_pending |
 | “Next: Goal Seek?” then “yes please” → list/workflows | `continuum_invite_unarmed_affirm` | — | seed_pending |
 | Wrong code path wins the turn (coarse bucket) | `wrong_delivery_leaf` | — | partial |
@@ -150,9 +150,9 @@ seed_pending). Still first-class slugs in `registry.yaml`. Plain mode names
 | Hollow open | `hollow_open` · portable seed `pin_without_open` |
 | CONTINUES act never reaches host reader | `continues_act_not_delivered` · host TC-O |
 | Wrong delivery leaf | `wrong_delivery_leaf` · legacy `delivery_order_gap` |
-| Open mid-draft improve → IR | `draft_improve_to_ir` · host `conv_1732aa88` |
+| Open mid-draft improve → IR | `draft_improve_to_ir` · host a host incident |
 | Compound act loss | `compound_act_loss` · host compound leaves |
-| ID slot thin-verify | `id_slot_thin_verify` · host `conv_828ad8d5` · purity L42 |
+| ID slot thin-verify | `id_slot_thin_verify` · host a host incident · purity L42 |
 | Utterance-to-slot leakage | `utterance_to_slot_leakage` · host name pins · L41 cousin |
 
 | id | Where prove-out lives today |

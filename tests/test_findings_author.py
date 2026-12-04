@@ -14,7 +14,7 @@ from conjecture_behaviour_runner.findings_author import (
 def _scenario() -> dict:
     return {
         "scenario_id": "residual_drafting_open_improve_not_ir",
-        "incident_id": "conv_1732aa88",
+        "incident_id": "incident_example_01",
         "failure_mode": "draft_improve_to_ir",
         "scenario_purpose": "Open strengthen must stay on drafting refine",
         "expected_invariant": {
@@ -41,7 +41,7 @@ def _evidence_fail() -> dict:
     return {
         "scenario_id": "residual_drafting_open_improve_not_ir",
         "what_actually_happened": {
-            "incident_id": "conv_1732aa88",
+            "incident_id": "incident_example_01",
             "turns": _scenario()["incident_turns"],
             "code_path": "referential → interpret",
             "root_cause": "skip_llm deictic miss",

@@ -6,7 +6,7 @@
 | **Failure mode (plain)** | Cold system-suggest miss |
 | **Date** | 2026-07-13 |
 | **Host** | path-faithful mini-app (public demo) · host dogfood Bot0 |
-| **Conversation / ref** | Bot0 `conv_039432ce` (clinical-research starting point) |
+| **Conversation / ref** | Bot0 a host incident (clinical-research starting point) |
 | **Conjecture-class?** | yes (delivery leaf + multi-turn bind) |
 
 ## Symptom (what the user saw)

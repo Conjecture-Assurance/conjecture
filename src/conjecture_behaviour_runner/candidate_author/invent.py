@@ -22,7 +22,7 @@ Invention rule (code-seed, no LLM, no product routing)::
           invent: "when {surface} armed, {act} must not yield to {stealer}"
 
 That is how we invent candidates the expansive product never names — including
-conv_5e398f46 class **before** the next live miss — when the host declares
+the inventory-steal class **before** the next live miss — when the host declares
 surfaces and stealers.
 
 Host still supplies vocabulary; engine never imports product agents.
@@ -144,7 +144,7 @@ def invent_polarity_flips_from_seals(
     """When A exclusive-beats B is sealed, invent B-armed must-beat A (if both declared).
 
     Example: inventory exclusive when list armed → invent domain_picker armed
-    must beat inventory (conv_5e398f46 class) when both are in host geometry.
+    must beat inventory (the inventory-steal class) when both are in host geometry.
     """
     sealed = vocab.sealed_exclusive_pairs or frozenset()
     surfaces = vocab.exclusive_owner_surfaces or frozenset()

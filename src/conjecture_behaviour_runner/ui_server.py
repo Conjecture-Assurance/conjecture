@@ -502,7 +502,7 @@ __ASSURANCE_NAV__
   </aside>
 <main>
 
-  <!-- ========== SECURITY SCAN (B-884 S0) ========== -->
+  <!-- ========== SECURITY SCAN ========== -->
   <section class="app-view" id="view-security" data-view="security">
     <div class="view-title">Security scan</div>
     <p class="muted" style="margin:.25rem 0 .75rem;font-size:.88rem;max-width:52rem">
@@ -1516,7 +1516,7 @@ CLI:
           <td style="padding:.4rem; vertical-align:top"><strong>Incident</strong></td>
           <td style="padding:.4rem">One observed production, soak, eval, or test occurrence of a mode.
             Many incidents → one mode.</td>
-          <td style="padding:.4rem">conv_1732aa88 · open improve stole to IR</td>
+          <td style="padding:.4rem">Open improve request stolen to the structured representation</td>
         </tr>
         <tr style="border-bottom:1px solid #e4e4e7">
           <td style="padding:.4rem; vertical-align:top"><strong>Candidate scenario</strong></td>
@@ -1887,7 +1887,7 @@ function showAppView(view) {
 }
 
 
-/* ---- Security scan (B-884 S0) ---- */
+/* ---- Security scan ---- */
 const SEC_SEV = {high:'#b91c1c', medium:'#b45309', low:'#52525b', info:'#71717a'};
 const SEC_CAT = {sid:'Sensitive information', ea:'Excessive agency', injection:'Injection', secret:'Secret', dependency:'Dependency', generic:'Other'};
 window._secFilter = {sev:'', cat:'', tool:'', q:'', triaged:false};
@@ -4603,7 +4603,7 @@ function renderEvidence(ev) {
     + escapeHtml((run.adapter || '') + (run.planted_steal ? ' · planted_steal' : ' · healthy'))
     + '</td></tr>';
   html += '</table>';
-  // Incident-shaped turn table (conv_1732aa88 report form)
+  // Incident-shaped turn table (incident report form)
   const wah = ev.what_actually_happened || {};
   if ((wah.turns || []).length) {
     html += '<div class="report-card" style="margin:.75rem 0"><strong>What actually happened'
@@ -5956,7 +5956,7 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 except Exception as exc:  # noqa: BLE001
                     _json_response(self, 500, {"ok": False, "error": str(exc)})
                 return
-            # B-884 S0: static security scans (host monorepo reports).
+            # Static security scans (host monorepo reports).
             if path == "/api/security-scans":
                 from conjecture_behaviour_runner.quality_console_api import list_security_scans
 

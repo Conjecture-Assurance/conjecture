@@ -1,7 +1,7 @@
 """I8 / I10 as trajectory law — the act survives the pipeline that carries it.
 
 These two kinds exist because the failure they catch is invisible per turn.
-`conv_5142ed5c` (2026-09-15): one chip click, four replies, none of them the
+A host incident: one chip click, four replies, none of them the
 act. Every reply was well-formed; the act was never ambiguous; grounding
 resolved it correctly on turn three and three separate downstream stages each
 answered as though it were something else.
@@ -52,7 +52,7 @@ class ActStableIsI8(unittest.TestCase):
     def test_a_reinterpretation_fails_and_names_both_acts(self) -> None:
         obs = [
             turn(act="domain_use_recommended"),
-            turn(act="workflow_describe"),      # the conv_5142ed5c turn 3
+            turn(act="workflow_describe"),      # the incident's turn 3
         ]
         msg = check_trajectory_invariant(obs, InvariantSpec(kind="act_stable"))
         self.assertIsNotNone(msg)

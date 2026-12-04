@@ -437,7 +437,7 @@ __all__ = [
 ]
 
 
-# ── Security scans (B-884 S0, Walid 11-16: "put the quality and security in the Conjecture
+# ── Security scans (Walid 11-16: "put the quality and security in the Conjecture
 # console, NOT the Bot0 deployable platform"). The host writes security_scan_*.json reports
 # (``python -m regression_suite.security_scan``); the console lists, opens and starts them.
 # Portable: with no host root the view says the scanner is unavailable.

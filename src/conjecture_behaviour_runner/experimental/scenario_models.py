@@ -99,7 +99,7 @@ class WaitPolicy(BaseModel):
         default=None,
         description=(
             "A condition that ends the wait as a FAILURE the moment it holds (e.g. the product showing its "
-            "error). Without it a step that failed visibly sits out its whole timeout (B-950, 11-18: seven "
+            "error). Without it a step that failed visibly sits out its whole timeout (once: seven "
             "minutes on a comparison that had failed, with its reason on screen, after ten seconds)."
         ),
     )
@@ -143,7 +143,7 @@ class Evidence(BaseModel):
     #: view), for a surface inside a scrolling panel.
     element: Optional[str] = None
     #: ui_component only: also photograph the whole scrolled page — a layout
-    #: check at phone width needs what is below the fold (B-389).
+    #: check at phone width needs what is below the fold.
     full_page: bool = False
 
 

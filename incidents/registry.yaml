@@ -110,7 +110,7 @@ entries:
   - host_dispatch
   - continues
   notes: >-
-    Host sealed conv_5566b22c / TC-O. Public seed TBD. Cousin of
+    Host sealed a host incident / TC-O. Public seed TBD. Cousin of
     hollow_open (pin, no surface) and fall_through_fabrication (freestyle
     after the host missed the reader).
 - id: cold_start_collapse
@@ -181,7 +181,7 @@ entries:
   - exclusive_owner
   - active_kind
   host_proof:
-  - conv_1732aa88
+  - a host incident
   - residual.drafting.open_improve_not_ir
   - test_draft_open_improve_not_ir
   notes: >
@@ -309,7 +309,7 @@ entries:
   seed_status: host_only
   law_shape: []
   notes: >-
-    Host monorepo · purity L42 · id_slot_thin_verify_contract · conv_828ad8d5
+    Host monorepo · purity L42 · id_slot_thin_verify_contract · a host incident
 - id: utterance_to_slot_leakage
   failure_mode: Utterance-to-slot leakage
   portable_seed: null
@@ -466,7 +466,7 @@ entries:
   - exclusive_owner
   - pinned_cognition
   notes: >-
-    Named C26 S0d/S2. Host: conv_cce8d110 · conv_bd44b6a2. Pin labels, assert
+    Named C26 S0d/S2. Host: a host incident. Pin labels, assert
     they survive apply_unified_router_authorities. Not a 30th apply_*.
 - id: staffed_free_text_advance
   failure_mode: Staffed accept free-text re-extracts process
@@ -482,7 +482,7 @@ entries:
   seed_status: host_only
   law_shape:
   - exclusive_owner
-  notes: Host conv_c762dcdf · conv_bd44b6a2 · test_staffed_compiled_extract_contract
+  notes: Host a host incident · test_staffed_compiled_extract_contract
 out_of_scope:
 - id: success_payload_rewrite
   reason: Host unit + prompt/worker deploy — not mini-app Observation seed

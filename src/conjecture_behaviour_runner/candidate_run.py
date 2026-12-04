@@ -133,7 +133,7 @@ def build_what_actually_happened(
     adapter_name: str,
     steal: bool,
 ) -> dict[str, Any]:
-    """Incident-shaped turn table for evidence (conv_1732aa88 report form).
+    """Incident-shaped turn table for evidence (incident report form).
 
     Structure (stable keys for console + host soak reports)::
 
