@@ -33,6 +33,22 @@ __all__ = ["Source", "read_junit", "read_run_record", "judge", "parse_age", "STA
 
 STATUSES = ("missing", "other_commit", "stale", "incomplete", "failed", "inferred", "passed")
 _FAILED_TEST = re.compile(r"^unittest\.loader\._(?:FailedTest|LoadFailure)\.(.+)$")
+# unittest reports a failing class or module fixture as "setUpClass (pkg.mod.Class)": the error belongs
+# to the named holder, so it binds there (as errored) instead of to nothing.
+_FIXTURE_ERROR = re.compile(r"^(?:setUp|tearDown)(?:Class|Module)\s*\((.+)\)$")
+
+
+def _case_id(raw: str) -> tuple[str, bool, bool]:
+    """A reported test id → (id, errored by its shape, an import failure). An import failure names a
+    module or package that did not load, so every check under it is errored."""
+    raw = raw.strip()
+    m = _FAILED_TEST.match(raw)
+    if m:
+        return m.group(1), True, True
+    m = _FIXTURE_ERROR.match(raw)
+    if m:
+        return m.group(1).strip(), True, False
+    return raw, False, False
 
 
 @dataclass
@@ -47,12 +63,13 @@ class Source:
     observations: list[dict[str, Any]] = field(default_factory=list)  # {id, file, outcome, flaky}
     negative_only: bool = False      # lists only failures (a host run record)
     full: bool = False               # ran the whole suite (inference is allowed only then)
+    attributable: bool = True        # every failure it reports names a test module (inference needs this)
     sha256: str = ""
 
     def summary(self) -> dict[str, Any]:
         return {"path": self.path, "format": self.format, "commit": self.commit, "commit_label": self.commit_label,
                 "produced_at": self.produced_at.isoformat() if self.produced_at else None,
-                "complete": self.complete, "observations": len(self.observations),
+                "complete": self.complete, "attributable": self.attributable, "observations": len(self.observations),
                 "negative_only": self.negative_only, "sha256": self.sha256[:16]}
 
 
@@ -69,12 +86,16 @@ def _when(text: Any) -> Optional[_dt.datetime]:
 
 def parse_age(text: Any) -> Optional[_dt.timedelta]:
     """``30m`` · ``36h`` · ``7d`` → a timedelta; empty → no limit. Anything else raises ValueError."""
-    if text in (None, "", 0):
+    if text is None or text == "":
         return None
+    if isinstance(text, bool):
+        raise ValueError(f"an age is a number and m, h or d (e.g. 36h), not {text!r}")
     m = re.fullmatch(r"\s*(\d+)\s*([mhd])\s*", str(text))
     if not m:
         raise ValueError(f"an age is a number and m, h or d (e.g. 36h), not {text!r}")
     n, unit = int(m.group(1)), m.group(2)
+    if n == 0:
+        raise ValueError("an age of zero would make every piece of evidence stale; omit max_age for no limit")
     return {"m": _dt.timedelta(minutes=n), "h": _dt.timedelta(hours=n), "d": _dt.timedelta(days=n)}[unit]
 
 
@@ -112,10 +133,14 @@ def read_junit(path: Path, *, commit: Optional[str] = None, commit_label: str = 
         flaky = any(case.find(t) is not None for t in ("rerunFailure", "rerunError", "flakyFailure", "flakyError"))
         if flaky and outcome == "passed":
             outcome = "failed"
-        m = _FAILED_TEST.match(tid) or _FAILED_TEST.match(name)
-        if m:  # unittest reports an import failure as a test named after the module
-            tid, outcome = m.group(1), "errored"
-        obs.append({"id": tid, "file": (case.get("file") or "").strip(), "outcome": outcome, "flaky": flaky})
+        import_failure = False
+        for reported in (tid, name):
+            cid, errored, import_failure = _case_id(reported)
+            if errored:  # an import or fixture failure, reported as a test named after what failed
+                tid, outcome = cid, "errored"
+                break
+        obs.append({"id": tid, "classname": cls, "name": name, "file": (case.get("file") or "").strip(),
+                    "outcome": outcome, "flaky": flaky, "import_failure": import_failure})
     return Source(path=str(path), format="junit", commit=(commit or None), commit_label=commit_label,
                   produced_at=min(times) if times else None, complete=True, observations=obs,
                   sha256=_sha256(raw))
@@ -130,16 +155,37 @@ def read_run_record(path: Path) -> Source:
         raise ValueError(f"{path}: not JSON ({e})") from e
     if not isinstance(d, dict) or "failed" not in d and "errored" not in d:
         raise ValueError(f"{path}: not a run record (no failed / errored lists)")
-    obs = []
+    obs, attributable = [], True
     for key, outcome in (("failed", "failed"), ("errored", "errored")):
-        for tid in d.get(key) or []:
-            tid = str(tid)
-            m = _FAILED_TEST.match(tid)
-            obs.append({"id": m.group(1) if m else tid, "file": "", "outcome": outcome, "flaky": False})
+        ids = d.get(key)
+        if ids is None:
+            ids = []
+        if not isinstance(ids, list) or not all(isinstance(t, str) and t.strip() for t in ids):
+            raise ValueError(f"{path}: {key} must be a list of test ids")
+        count = d.get("failures" if key == "failed" else "errors")
+        if isinstance(count, int) and not isinstance(count, bool) and count > len(ids):
+            attributable = False  # the run counted more than it listed
+        for tid in ids:
+            cid, errored, import_failure = _case_id(tid)
+            if not import_failure and "." not in cid:
+                attributable = False  # a failure that names no module could be in any of them
+            obs.append({"id": cid, "file": "", "outcome": "errored" if errored else outcome, "flaky": False,
+                        "import_failure": import_failure})
     return Source(path=str(path), format="run_record", commit=(str(d.get("commit") or "") or None),
                   commit_label="recorded", produced_at=_when(d.get("ran_at")),
                   complete=d.get("complete") is not False and d.get("tests_run") is not None,
-                  observations=obs, negative_only=True, full=d.get("mode") == "full", sha256=_sha256(raw))
+                  observations=obs, negative_only=True, full=d.get("mode") == "full",
+                  attributable=attributable, sha256=_sha256(raw))
+
+
+def check_path(check: str) -> str:
+    """The repository path a check selector names (``a/test_x.py::C::t`` → ``a/test_x.py``)."""
+    return check.partition("::")[0]
+
+
+def check_exists(root: Path, check: str) -> bool:
+    """Whether the file or folder a check names exists. One answer for the registry and the gate."""
+    return (Path(root) / check_path(check)).exists()
 
 
 def check_module(check: str) -> tuple[str, str]:
@@ -151,18 +197,31 @@ def check_module(check: str) -> tuple[str, str]:
 
 
 def _binds(check: str, ob: dict[str, Any]) -> bool:
+    """Exact binding, never by substring or suffix. A Python module binds its dotted id and anything
+    under it (and is errored by an import failure of a package above it); any check binds a report's
+    ``file`` attribute when the file is the check's, or lies in the check's folder."""
     mod, node = check_module(check)
     oid, ofile = ob["id"], ob.get("file") or ""
     if mod:
         want = f"{mod}.{node}" if node else mod
         if oid == want or oid.startswith(want + "."):
             return True
-        # JUnit ``file`` + classname/name: pytest writes file="a/test_x.py", classname="a.test_x.C"
-        path = check.partition("::")[0]
-        return bool(ofile) and ofile == path and (not node or oid.endswith("." + node) or oid == node)
-    # a directory: only observations that say they came from a file under it
-    d = check.rstrip("/") + "/"
-    return bool(ofile) and ofile.startswith(d)
+        if ob.get("import_failure") and want.startswith(oid + "."):
+            return True  # the package above it did not import, so it never ran
+    path = check_path(check).rstrip("/")
+    if not ofile or not path:
+        return False
+    node = node if mod else check.partition("::")[2]
+    if ofile == path:
+        if not node:
+            return True
+        if mod:
+            # pytest writes file="pkg/test_x.py" with a classname that may be rooted elsewhere
+            # ("test_x.C"); the case is what follows the module's own name, compared exactly.
+            parts, stem = oid.split("."), Path(path).stem
+            return stem in parts and ".".join(parts[parts.index(stem) + 1:]) == node
+        return ob.get("name") == node  # a JS/TS spec: the case title, exactly
+    return not node and ofile.startswith(path + "/")
 
 
 def _same_commit(a: Optional[str], b: Optional[str]) -> bool:
@@ -188,12 +247,15 @@ def judge(check: str, sources: list[Source], *, commit: str, now: _dt.datetime, 
 
     ``rules``: ``commit`` (same | ancestor), ``max_age`` (timedelta or None), ``accept_inferred``,
     ``accept_asserted``."""
-    bound: list[tuple[Source, list[dict[str, Any]], bool]] = []  # (source, observations, inferred)
+    bound: list[dict[str, Any]] = []
     for s in sources:
         obs = [o for o in s.observations if _binds(check, o)]
-        inferred = (not obs and s.negative_only and s.full and s.complete and bool(check_module(check)[0]))
-        if [o for o in obs if o["outcome"] != "skipped"] or inferred:
-            bound.append((s, obs, inferred))
+        # A complete full run that lists only failures says nothing directly about a check it does not
+        # name; it supports "inferred" only when every failure it lists is attributable to a module.
+        candidate = not obs and s.negative_only and s.full and bool(check_module(check)[0])
+        if [o for o in obs if o["outcome"] != "skipped"] or candidate:
+            bound.append({"s": s, "obs": obs, "inferred": candidate and s.complete and s.attributable,
+                          "complete": s.complete and (not candidate or s.attributable)})
     if not bound:
         return {"check": check, "status": "missing", "bound": [],
                 "needs": "evidence that names this check: a test report from a run that included it"}
@@ -212,36 +274,54 @@ def judge(check: str, sources: list[Source], *, commit: str, now: _dt.datetime, 
 
     acceptable, why_not = [], []
     for b in bound:
-        good, why = ok_commit(b[0])
+        good, why = ok_commit(b["s"])
         (acceptable if good else why_not).append(b if good else why)
-    desc = [{"source": s.path, "format": s.format, "commit": s.commit, "commit_label": s.commit_label,
-             "produced_at": s.produced_at.isoformat() if s.produced_at else None,
-             "cases": len(obs), "inferred": inf} for s, obs, inf in bound]
+    desc = [{"source": b["s"].path, "format": b["s"].format, "commit": b["s"].commit,
+             "commit_label": b["s"].commit_label,
+             "produced_at": b["s"].produced_at.isoformat() if b["s"].produced_at else None,
+             "cases": len(b["obs"]), "inferred": b["inferred"]} for b in bound]
     if not acceptable:
         return {"check": check, "status": "other_commit", "bound": desc, "reason": "; ".join(sorted(set(why_not))),
                 "needs": f"evidence produced at {commit}" + (" or an ancestor" if rules.get("commit") == "ancestor" else "")}
+
+    def failed(group: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
+        bad = [o for b in group for o in b["obs"] if o["outcome"] in ("failed", "errored")]
+        if not bad:
+            return None
+        return {"check": check, "status": "failed", "bound": desc, "flaky": any(o.get("flaky") for o in bad),
+                "failed_cases": sorted({o["id"] for o in bad})[:20],
+                "needs": "the failing cases to pass (a retry does not overturn an observed failure)"}
+
+    # A failure observed at the commit being judged stands: no retry, later run, older run or
+    # ancestor's pass overturns it, however old or incomplete the run that observed it (§38.3).
+    here = [b for b in acceptable if _same_commit(b["s"].commit, commit)]
+    refuted = failed(here)
+    if refuted:
+        return refuted
     max_age = rules.get("max_age")
     if max_age is not None:
-        fresh = [b for b in acceptable if b[0].produced_at and now - b[0].produced_at <= max_age]
+        fresh = [b for b in acceptable if b["s"].produced_at and now - b["s"].produced_at <= max_age]
         if not fresh:
             return {"check": check, "status": "stale", "bound": desc,
                     "reason": "older than the gate allows, or the artifact states no time",
                     "needs": f"evidence produced within {max_age}"}
         acceptable = fresh
-    # The newest commit's evidence decides; within one commit any observed failure stands.
-    acceptable.sort(key=lambda b: b[0].produced_at or _dt.datetime.min.replace(tzinfo=_dt.timezone.utc), reverse=True)
-    top_commit = acceptable[0][0].commit
-    group = [b for b in acceptable if _same_commit(b[0].commit, top_commit) or b[0].commit == top_commit]
-    if any(not b[0].complete for b in group) and not any(b[0].complete for b in group):
-        return {"check": check, "status": "incomplete", "bound": desc, "needs": "a run that completed"}
-    group = [b for b in group if b[0].complete]
-    outs = [o for _, obs, _ in group for o in obs]
-    bad = [o for o in outs if o["outcome"] in ("failed", "errored")]
-    if bad:
-        return {"check": check, "status": "failed", "bound": desc, "flaky": any(o.get("flaky") for o in bad),
-                "failed_cases": sorted({o["id"] for o in bad})[:20],
-                "needs": "the failing cases to pass (a retry does not overturn an observed failure)"}
-    if not [o for o in outs if o["outcome"] == "passed"]:
+    # The deciding commit is the judged one if any evidence was produced there; otherwise the nearest
+    # ancestor — by ancestry, never by which run happens to be newer. Ancestors whose order is unknown
+    # (a merge's two sides, or git cannot say) are all kept, so a failure in any of them counts.
+    group = [b for b in acceptable if _same_commit(b["s"].commit, commit)]
+    if not group:
+        shas = sorted({b["s"].commit for b in acceptable if b["s"].commit})
+        nearest = [c for c in shas if not any(o != c and _is_ancestor(c, o, root) for o in shas)]
+        group = [b for b in acceptable if b["s"].commit in nearest]
+    refuted = failed(group)
+    if refuted:
+        return refuted
+    group = [b for b in group if b["complete"]]
+    if not group:
+        return {"check": check, "status": "incomplete", "bound": desc,
+                "needs": "a run that completed and attributes every failure it reports to a test module"}
+    if not [o for b in group for o in b["obs"] if o["outcome"] == "passed"]:
         if rules.get("accept_inferred"):
             return {"check": check, "status": "passed", "bound": desc, "inferred": True}
         return {"check": check, "status": "inferred", "bound": desc,

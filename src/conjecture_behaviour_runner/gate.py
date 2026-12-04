@@ -81,6 +81,9 @@ def load_criteria(proj, override: Optional[str] = None) -> tuple[dict[str, Any],
     unknown = set(c) - _TOP_KEYS
     if unknown:
         raise CriteriaError(f"{path.name}: unknown keys {sorted(unknown)}")
+    v = c.get("version", 1)
+    if type(v) is not int or v != 1:
+        raise CriteriaError(f"{path.name}: version {v!r} is not one this gate understands (1)")
     d = c.get("defaults") or {}
     for k, v in (("on_unverified", d.get("on_unverified", "warn")),):
         if v not in ("block", "warn", "info"):
@@ -102,6 +105,9 @@ def load_criteria(proj, override: Optional[str] = None) -> tuple[dict[str, Any],
             raise CriteriaError(f"{where}.evidence: unknown keys {sorted(set(e) - _EVIDENCE_KEYS)}")
         if e.get("commit", "same") not in ("same", "ancestor"):
             raise CriteriaError(f"{where}.evidence.commit must be same or ancestor")
+        for k in ("accept_inferred", "accept_asserted"):
+            if k in e and not isinstance(e[k], bool):
+                raise CriteriaError(f"{where}.evidence.{k} must be true or false, not {e[k]!r}")
         try:
             ev.parse_age(e.get("max_age"))
         except ValueError as x:
@@ -110,6 +116,18 @@ def load_criteria(proj, override: Optional[str] = None) -> tuple[dict[str, Any],
         if sc is not None and (not isinstance(sc, list) or set(sc) - {"rules", "failure_modes"}):
             raise CriteriaError(f"{where}.scope must list rules and/or failure_modes")
     return c, path, hashlib.sha256(raw).hexdigest()[:16]
+
+
+def _trusted(proj) -> None:
+    """A gate judges only a project that loads cleanly. A missing or unreadable source, a dropped rule
+    or an unknown guard changes what is judged, so the decision could not be trusted (§38.4). A
+    reference to a check that does not exist is the exception: the gate reports it as missing evidence."""
+    if proj.file is None or not Path(proj.file).is_file():
+        raise CriteriaError(proj.problems[0] if proj.problems else "no project file")
+    fatal = [p for p in proj.problems if p not in set(proj.dangling)]
+    if fatal:
+        raise CriteriaError("the project does not load cleanly: " + "; ".join(fatal[:5])
+                            + (f" (and {len(fatal) - 5} more)" if len(fatal) > 5 else ""))
 
 
 def _gate(c: dict[str, Any], name: str) -> dict[str, Any]:
@@ -171,13 +189,13 @@ def _sources(evidence: list[str], run_records: list[str], commit: str, root: Pat
     out: list[ev.Source] = []
     for spec in evidence:
         path, _, sha = spec.partition("@")
-        files = sorted(glob.glob(path)) if any(ch in path for ch in "*?[") else [path]
+        files = sorted(glob.glob(path, recursive=True)) if any(ch in path for ch in "*?[") else [path]
         if not files or not all(Path(f).is_file() for f in files):
             raise CriteriaError(f"evidence {spec!r} matches no file")
         for f in files:
             out.append(ev.read_junit(Path(f), commit=sha or commit, commit_label="explicit" if sha else "asserted"))
     for spec in run_records:
-        files = sorted(glob.glob(spec)) if any(ch in spec for ch in "*?[") else [spec]
+        files = sorted(glob.glob(spec, recursive=True)) if any(ch in spec for ch in "*?[") else [spec]
         if not files or not all(Path(f).is_file() for f in files):
             raise CriteriaError(f"run record {spec!r} matches no file")
         out += [ev.read_run_record(Path(f)) for f in files]
@@ -204,6 +222,7 @@ def evaluate(gate_name: str, *, evidence: Optional[list[str]] = None, run_record
     base: dict[str, Any] = {"schema": SCHEMA, "gate": gate_name, "evaluated_at": now.isoformat()}
     try:
         proj = load_project(Path(project) if project else None)
+        _trusted(proj)
         c, cpath, digest = load_criteria(proj, criteria)
         gate = _gate(c, gate_name)
         commit_source = "argument"
@@ -258,6 +277,7 @@ def requirements(gate_name: str, *, project: Optional[str] = None, criteria: Opt
     from conjecture_behaviour_runner.registry import load_project
     try:
         proj = load_project(Path(project) if project else None)
+        _trusted(proj)
         c, _, _ = load_criteria(proj, criteria)
         gate = _gate(c, gate_name)
     except CriteriaError as e:
@@ -268,7 +288,7 @@ def requirements(gate_name: str, *, project: Optional[str] = None, criteria: Opt
         for ch in s["checks"] + s["absent_checks"]:
             checks.setdefault(ch, []).append(f"{s['type']}:{s['key']}")
     return {"ok": True, "gate": gate_name, "exit_code": 0,
-            "checks": [{"check": k, "required_by": v, "exists": (proj.root / k.partition('::')[0]).exists()}
+            "checks": [{"check": k, "required_by": v, "exists": ev.check_exists(proj.root, k)}
                        for k, v in sorted(checks.items())],
             "unverified": [f"{s['type']}:{s['key']}" for s in subs if not s["checks"] and not s["absent_checks"]]}
 

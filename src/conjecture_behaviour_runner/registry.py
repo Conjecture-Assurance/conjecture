@@ -80,6 +80,9 @@ class Project:
     pack_categories: list[tuple[str, Any]] = field(default_factory=list)
     context_parts: list[dict[str, Any]] = field(default_factory=lambda: [dict(p) for p in DEFAULT_CONTEXT_PARTS])
     problems: list[str] = field(default_factory=list)
+    # The problems that name a check which does not exist. They stay in ``problems`` for
+    # ``registry check``; a gate reports them as missing evidence rather than distrusting the project.
+    dangling: list[str] = field(default_factory=list)
 
     def summary(self) -> dict[str, Any]:
         by_prov: dict[str, int] = {}
@@ -302,9 +305,11 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
         if section not in SECTIONS:
             proj.problems.append(f"{ref}: {r['id']} section {section!r} is not one of {', '.join(SECTIONS)}")
         checks = [str(c) for c in (r.get("enforced_by") or [])]
-        missing = [c for c in checks if not (proj.root / c).exists()]
+        from conjecture_behaviour_runner.evidence import check_exists
+        missing = [c for c in checks if not check_exists(proj.root, c)]
         for c in missing:
             proj.problems.append(f"{ref}: {r['id']} names a check that does not exist: {c}")
+            proj.dangling.append(proj.problems[-1])
         present = [c for c in checks if c not in missing]
         # guards (spec §32 O3): the failure modes this rule prevents — ids in the project's registry.
         known = {m["key"] for m in proj.modes}
