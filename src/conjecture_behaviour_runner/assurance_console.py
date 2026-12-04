@@ -22,7 +22,7 @@ VIEWS = (
     "release-readiness", "integrations", "about", "families", "packs", "system-context",
     "engineering-context", "constitution-principles", "constitution-constraints", "constitution-remediation",
     "constitution-verification", "constitution-history", "registry-sources",
-    "library", "applicability", "remediation",
+    "library", "applicability", "remediation", "proposals",
 )
 
 
@@ -162,6 +162,11 @@ SECTIONS_HTML = "\n".join([
           "<strong>What needs structural correction.</strong> Failure modes with a missing mitigation or "
           "no proven surface, and the remediation protocol this project's constitution sets for fixing "
           "them.", "asRemediation"),
+    _page("proposals", "Proposals",
+          "<strong>What agents have proposed for this project.</strong> A coding agent that adopts "
+          "Conjecture studies the repository and proposes: a project file, failure modes, rules, and the "
+          "links between them. It cannot apply anything. You accept or reject each proposal here; an "
+          "accepted one is then applied to the named files.", "asProposals"),
     _page("registry-sources", "Registry sources",
           "<strong>Where this project's knowledge comes from.</strong> Git owns the declarative files "
           "(conjecture.yaml, registries, categories, constitution); the database holds the applied copy. "
@@ -832,6 +837,32 @@ async function asSources(force) {
   };
 }
 
+const AS_PROPOSAL_KIND = { project_file: 'Project file', failure_mode: 'Failure mode', rule: 'Constitution rule',
+  guards: 'Rule guards failure modes', verified_by: 'Verified by checks', host: 'Host bindings' };
+async function asProposals() {
+  const box = document.getElementById('asProposals');
+  const r = await fetch('/api/proposals').then(x => x.json()).catch(() => ({ items: [] }));
+  const items = (r.items || []).slice().reverse(), open = items.filter(p => p.status === 'proposed');
+  let h = '<div class="card"><strong>' + open.length + ' waiting for review</strong> <span class="muted" style="font-size:.78rem">· ' + items.length + ' in all</span>'
+    + '<p class="muted" style="font-size:.78rem;margin:.35rem 0 0">Agents propose through <span class="mono">conjecture agent propose</span> or the MCP tool <span class="mono">propose</span> (<span class="mono">conjecture mcp</span>). Approval is a person\'s decision: agents have no accept tool.</p></div>';
+  if (!items.length) h += '<div class="card"><p class="muted" style="margin:0">No proposals yet. Point a coding agent at this repository with the Conjecture skill or MCP server and ask it to adopt Conjecture.</p></div>';
+  h += items.map(p => '<div class="card"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + escapeHtml(AS_PROPOSAL_KIND[p.kind] || p.kind) + '</strong> '
+      + asChip(p.status, p.status === 'accepted' ? '#166534' : p.status === 'rejected' ? '#991b1b' : '#1d4ed8', p.status === 'accepted' ? '#f0fdf4' : p.status === 'rejected' ? '#fef2f2' : '#eff6ff')
+      + '<div class="muted" style="font-size:.75rem">' + escapeHtml(p.author || 'agent') + ' · ' + escapeHtml((p.proposed_at || '').replace('T', ' ').slice(0, 16)) + '</div></div>'
+      + (p.status === 'proposed' ? '<div class="row" style="gap:.4rem"><button type="button" class="secondary" data-prop-decide="rejected" data-prop-id="' + escapeHtml(p.id) + '">Reject</button><button type="button" data-prop-decide="accepted" data-prop-id="' + escapeHtml(p.id) + '">Accept</button></div>' : '') + '</div>'
+      + (p.rationale ? '<p style="font-size:.85rem;margin:.5rem 0 .3rem">' + escapeHtml(p.rationale) + '</p>' : '')
+      + ((p.evidence || []).length ? '<div class="muted" style="font-size:.75rem">Rests on: ' + p.evidence.map(e => '<span class="mono">' + escapeHtml(e) + '</span>').join(', ') + '</div>' : '')
+      + '<pre class="mono" style="font-size:.72rem;color:#27272a;opacity:1;background:#fafafa;border-radius:.5rem;padding:.5rem;max-height:16rem;overflow:auto;margin:.4rem 0 0">' + escapeHtml(p.kind === 'project_file' ? (p.payload || {}).content || '' : JSON.stringify(p.payload, null, 2)) + '</pre>'
+      + (p.note ? '<div class="muted" style="font-size:.75rem;margin-top:.3rem">Note: ' + escapeHtml(p.note) + '</div>' : '') + '</div>').join('');
+  box.innerHTML = h;
+  box.querySelectorAll('[data-prop-decide]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    await fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: b.dataset.propId, decision: b.dataset.propDecide }) }).then(x => x.json()).catch(() => null);
+    asProposals();
+  });
+}
+
 /* ---- Navigation: six objectives, tabs inside, domain as a lens (Walid 12-04) ----
    Primary navigation = engineering objective; tab = related activity; domain = filter; a pack adds
    knowledge and programs into these, never new sidebar entries. Every view id and route is kept. */
@@ -841,7 +872,8 @@ const AS_SECTIONS = [
   { key: 'context', label: 'Context', icon: '☷', lead: 'Define what is being assessed and under which engineering doctrine.', tabs: [
     { label: 'System', views: [['system-context', 'Profile and capabilities']] },
     { label: 'Engineering', views: [['engineering-context', 'Active constitution'], ['constitution-principles', 'Principles'], ['constitution-constraints', 'Constraints'], ['constitution-remediation', 'Remediation protocol'], ['constitution-verification', 'Verification'], ['constitution-history', 'Version history']] },
-    { label: 'Applicability', views: [['applicability', 'Applicability']] }] },
+    { label: 'Applicability', views: [['applicability', 'Applicability']] },
+    { label: 'Proposals', views: [['proposals', 'Proposals']] }] },
   { key: 'knowledge', label: 'Knowledge', icon: '▥', lead: 'Explore reusable and system-specific engineering knowledge.', tabs: [
     { label: 'Search', views: [['library', 'Knowledge library']] },
     { label: 'Principles & laws', views: [['bok-laws', 'Principles and laws']] },
@@ -975,6 +1007,7 @@ window.assuranceShow = function (v) {
   if (v === 'constitution-verification') return asRules('verification', 'asRulesVerification');
   if (v === 'constitution-history') return asHistory();
   if (v === 'registry-sources') return asSources();
+  if (v === 'proposals') return asProposals();
   if (v === 'about') return asAbout();
   if (v === 'families') return asFamilies();
   if (v === 'packs') return asPacks();

@@ -22,6 +22,32 @@ and apps with single-writer ownership + entity pins. Not pure creative chat.
 
 ---
 
+## Adopting Conjecture in someone's repository (start here if that is your task)
+
+Conjecture is built to be adopted **by a coding agent on a developer's behalf**, and it applies its
+own law to you: **you propose, a person approves.**
+
+```bash
+pip install conjecture-behaviour-runner      # (+ [platform] for the database)
+conjecture skill install                    # .claude/skills/conjecture/SKILL.md — the procedure
+claude mcp add conjecture -- conjecture mcp # the tools (any MCP client works)
+conjecture agent                            # the same operations as a JSON CLI
+```
+
+The operations (`agent_api.py`) are `survey`, `project`, `list_packs`, `search_failure_modes`,
+`get_failure_mode`, `list_categories`, `list_rules`, `get_rule`, `propose`, `list_proposals`. Only
+`propose` writes, and it writes only a proposal file under `.conjecture/proposals/`. There is
+deliberately no accept tool: a person accepts or rejects in the console (Context → Proposals) or
+with `conjecture proposals accept|reject <id>`.
+
+Never copy the text of the adopter's agent-instruction files (their AGENTS.md, CLAUDE.md, …) into
+a proposal: cite the path. This file is the AGENTS.md for working **on** Conjecture; Conjecture never
+writes one into the repository it assesses. The adopter may add a line to their own pointing at
+`conjecture.yaml`.
+
+The project's own code plugs in through the `host:` block of `conjecture.yaml` (`host_adapter.py`):
+the package never names a host.
+
 ## 0. What you are integrating
 
 Day-to-day surface: **golden (Script) · run · verifier**. Richer names are architecture.

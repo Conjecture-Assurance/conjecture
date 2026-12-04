@@ -6045,6 +6045,11 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     r = _jr.get_run(one("run"))
                     _json_response(self, 200 if r else 404, r or {"error": "run not found"})
                 return
+            if path == "/api/proposals":
+                from conjecture_behaviour_runner.agent_api import op_list_proposals
+
+                _json_response(self, 200, op_list_proposals())
+                return
             if path == "/api/packs":
                 from conjecture_behaviour_runner.registry_api import packs
 
@@ -6158,6 +6163,14 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             path = parsed.path
             qs = parse_qs(parsed.query or "")
             try:
+                if path == "/api/proposals/decide":
+                    from conjecture_behaviour_runner.agent_api import decide_proposal
+
+                    body = _read_json_body(self)
+                    out = decide_proposal(str(body.get("id") or ""), str(body.get("decision") or ""),
+                                          str(body.get("note") or ""))
+                    _json_response(self, 200 if out.get("ok") else 400, out)
+                    return
                 if path == "/api/registry/sync":
                     from conjecture_behaviour_runner.registry_api import sync
 

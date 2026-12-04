@@ -158,6 +158,70 @@ def _cmd_registry(args: argparse.Namespace) -> int:
     return 2
 
 
+def _cmd_agent(args: argparse.Namespace) -> int:
+    """One agent_api operation, JSON out: ``conjecture agent search_failure_modes --query pin``."""
+    import json
+
+    from . import agent_api
+    if not args.operation:
+        print(json.dumps({name: {"description": agent_api.description(name), "params": sorted(op["params"]),
+                                 "required": op["required"]} for name, op in agent_api.OPERATIONS.items()},
+                         indent=2))
+        return 0
+    kv: dict = {}
+    rest = list(args.rest or [])
+    while rest:
+        k = rest.pop(0)
+        if not k.startswith("--") or not rest:
+            print(json.dumps({"ok": False, "error": f"expected --name value, got {k!r}"}))
+            return 2
+        v = rest.pop(0)
+        try:
+            kv[k[2:].replace("-", "_")] = json.loads(v) if v[:1] in "[{0123456789" or v in ("true", "false") else v
+        except ValueError:
+            kv[k[2:].replace("-", "_")] = v
+    out = agent_api.call(args.operation, kv)
+    print(json.dumps(out, indent=2, default=str))
+    return 1 if out.get("ok") is False else 0
+
+
+def _cmd_mcp(_: argparse.Namespace) -> int:
+    from .mcp_server import serve
+    return serve()
+
+
+def _cmd_proposals(args: argparse.Namespace) -> int:
+    """A person's review of what agents proposed: list, accept, reject."""
+    import json
+
+    from . import agent_api
+    if args.action in (None, "list"):
+        out = agent_api.op_list_proposals(status=args.status or "")
+    else:
+        if not args.id:
+            print("Usage: conjecture proposals {accept|reject} <id> [--note …]", file=sys.stderr)
+            return 2
+        out = agent_api.decide_proposal(args.id, "accepted" if args.action == "accept" else "rejected", args.note or "")
+    print(json.dumps(out, indent=2, default=str))
+    return 1 if out.get("ok") is False else 0
+
+
+def _cmd_skill(args: argparse.Namespace) -> int:
+    """Install the adoption skill for a coding agent (never overwrites)."""
+    src = Path(__file__).resolve().parent / "skills" / "conjecture" / "SKILL.md"
+    if args.action == "show":
+        print(src.read_text(encoding="utf-8"))
+        return 0
+    dest = Path(args.dir) / ".claude" / "skills" / "conjecture" / "SKILL.md"
+    if dest.exists():
+        print(f"exists, not overwritten: {dest}")
+        return 0
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+    print(f"wrote {dest}\nRegister the tools too: claude mcp add conjecture -- conjecture mcp")
+    return 0
+
+
 def _cmd_db(args: argparse.Namespace) -> int:
     from .store import upgrade
     upgrade()
@@ -429,6 +493,22 @@ def main(argv: Optional[list[str]] = None) -> int:
         pr = p_reg_sub.add_parser(name, help=hlp)
         pr.add_argument("--project", default=None, help="Path to conjecture.yaml (default: search upward)")
     p_reg.set_defaults(func=_cmd_registry, registry_cmd=None)
+    p_ag = sub.add_parser("agent", help="Operations for coding agents, JSON out (no operation: list them)")
+    p_ag.add_argument("operation", nargs="?", default=None)
+    p_ag.add_argument("rest", nargs=argparse.REMAINDER)
+    p_ag.set_defaults(func=_cmd_agent)
+    p_mcp = sub.add_parser("mcp", help="Serve the agent operations as an MCP server on stdio")
+    p_mcp.set_defaults(func=_cmd_mcp)
+    p_pr = sub.add_parser("proposals", help="Review what agents proposed: list | accept <id> | reject <id>")
+    p_pr.add_argument("action", nargs="?", choices=["list", "accept", "reject"], default="list")
+    p_pr.add_argument("id", nargs="?", default=None)
+    p_pr.add_argument("--note", default=None)
+    p_pr.add_argument("--status", default=None)
+    p_pr.set_defaults(func=_cmd_proposals)
+    p_sk = sub.add_parser("skill", help="The adoption skill for coding agents: install | show")
+    p_sk.add_argument("action", choices=["install", "show"])
+    p_sk.add_argument("--dir", default=".")
+    p_sk.set_defaults(func=_cmd_skill)
     p_db = sub.add_parser("db", help="Conjecture's own database: upgrade")
     p_db.add_argument("db_cmd", choices=["upgrade"])
     p_db.set_defaults(func=_cmd_db)

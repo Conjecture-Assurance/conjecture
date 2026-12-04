@@ -1,0 +1,241 @@
+"""The operations an agent uses to adopt and run Conjecture — one catalog, two doors.
+
+Conjecture is expected to be adopted by a developer's coding agent: it studies the repository,
+proposes a project file, failure modes and links, and the developer approves them in the console.
+The agent therefore needs the product as TOOLS, not as pages. Every operation here is served by:
+
+* the CLI — ``conjecture agent <operation> [--arg value …]`` prints JSON, exit 0 / 1 (problem) / 2 (usage)
+* the MCP server — ``conjecture mcp`` (stdio), one tool per operation (``mcp_server.py``)
+
+The law is the product's own: **the agent proposes, the human approves.** Read operations are free.
+The one write an agent has is ``propose``: it files a proposal under ``.conjecture/proposals/`` and
+changes nothing else. A person accepts or rejects it (console, or ``conjecture proposals``).
+
+Everything is read from the project's own files on this machine. Nothing is sent anywhere.
+"""
+from __future__ import annotations
+
+import json
+import re
+import time
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+__all__ = ["OPERATIONS", "call", "PROPOSAL_KINDS"]
+
+PROPOSAL_KINDS = {
+    "project_file": "A starter or revised conjecture.yaml (payload.content: the YAML text)",
+    "failure_mode": "A failure mode for the project's own registry (payload: id, name, definition, domain, family)",
+    "rule": "An engineering-constitution rule (payload: id, principle, section, enforcement, …)",
+    "guards": "Link a rule to the failure modes it prevents (payload: rule, failure_modes[])",
+    "verified_by": "Link a failure mode or rule to the checks that prove it (payload: target, checks[])",
+    "host": "The host block: driver, extensions, reports (payload: the mapping)",
+}
+
+
+def _project(project: Optional[str] = None):
+    from conjecture_behaviour_runner.registry import load_project
+    return load_project(Path(project) if project else None)
+
+
+def _mode_row(m: dict[str, Any], full: bool = False) -> dict[str, Any]:
+    row = {k: m.get(k) for k in ("key", "name", "domain", "family", "provenance", "definition")}
+    if full:
+        md = m.get("metadata") or {}
+        row.update(context=m.get("context"), source=m.get("source"), overrides=m.get("overrides"),
+                   regressions=md.get("regressions") or [], law=md.get("law"),
+                   symptom=md.get("symptom") or md.get("failure_mode_internal"))
+    return row
+
+
+# ── read ─────────────────────────────────────────────────────────────────────────────
+
+def op_project(project: Optional[str] = None) -> dict[str, Any]:
+    """The project file and everything it names: counts, problems, profile, engineering context."""
+    p = _project(project)
+    return {**p.summary(), "profile": p.profile, "ok": not p.problems}
+
+
+def op_search_failure_modes(query: str = "", domain: str = "", family: str = "", provenance: str = "",
+                            limit: int = 25, project: Optional[str] = None) -> dict[str, Any]:
+    """Failure modes whose id, name or definition contain every word of ``query`` (a lookup over the
+    registry's own text — the agent decides what matches its situation)."""
+    words = [w for w in re.split(r"\s+", query.lower().strip()) if w]
+    rows = []
+    for m in _project(project).modes:
+        if domain and m.get("domain") != domain or family and m.get("family") != family:
+            continue
+        if provenance and not str(m.get("provenance") or "").startswith(provenance):
+            continue
+        hay = " ".join(str(m.get(k) or "") for k in ("key", "name", "definition")).lower()
+        if all(w in hay for w in words):
+            rows.append(_mode_row(m))
+    return {"count": len(rows), "items": rows[: max(1, int(limit))]}
+
+
+def op_get_failure_mode(id: str, project: Optional[str] = None) -> dict[str, Any]:
+    """One failure mode in full: definition, law, where it came from, the checks that guard it."""
+    p = _project(project)
+    m = next((m for m in p.modes if m.get("key") == id), None)
+    if m is None:
+        return {"ok": False, "error": f"no failure mode {id!r}"}
+    rules = [r["key"] for r in p.rules if id in (r.get("guards") or [])]
+    return {"ok": True, **_mode_row(m, full=True), "guarded_by_rules": rules}
+
+
+def op_list_categories(project: Optional[str] = None) -> dict[str, Any]:
+    """The project's domains and failure families (its own, plus those its packs bring)."""
+    return {"items": _project(project).categories}
+
+
+def op_list_rules(section: str = "", status: str = "", project: Optional[str] = None) -> dict[str, Any]:
+    """Engineering-constitution rules, by section (principle, constraint, …) and status."""
+    rows = [{k: r.get(k) for k in ("key", "version", "domain", "section", "enforcement", "status", "principle")}
+            for r in _project(project).rules
+            if (not section or r.get("section") == section) and (not status or r.get("status") == status)]
+    return {"count": len(rows), "items": rows}
+
+
+def op_get_rule(id: str, project: Optional[str] = None) -> dict[str, Any]:
+    r = next((r for r in _project(project).rules if r.get("key") == id), None)
+    return {"ok": True, **r} if r else {"ok": False, "error": f"no rule {id!r}"}
+
+
+def op_list_packs() -> dict[str, Any]:
+    """Knowledge packs that ship with Conjecture (adopt one in conjecture.yaml ``packs:``)."""
+    from conjecture_behaviour_runner.registry import available_packs
+    return {"items": available_packs()}
+
+
+_MANIFESTS = {"pyproject.toml": "python", "requirements.txt": "python", "setup.py": "python",
+              "package.json": "javascript", "go.mod": "go", "Cargo.toml": "rust", "pom.xml": "java",
+              "build.gradle": "java", "Gemfile": "ruby"}
+_INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md", ".cursorrules", ".github/copilot-instructions.md", "GEMINI.md")
+_SKIP = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", ".next", ".tox"}
+
+
+def op_survey(directory: str = ".", max_files: int = 20000) -> dict[str, Any]:
+    """Facts about a repository for an agent drafting its project file: manifests, test locations,
+    agent-instruction files (names and sizes only — never their text), and whether Conjecture is
+    already set up. Measurement only; deciding what the system IS stays with the agent."""
+    root = Path(directory).resolve()
+    manifests, tests, seen = {}, {}, 0
+    for p in root.rglob("*"):
+        if any(part in _SKIP for part in p.relative_to(root).parts):
+            continue
+        seen += 1
+        if seen > max_files:
+            break
+        if p.is_file() and p.name in _MANIFESTS:
+            manifests.setdefault(_MANIFESTS[p.name], []).append(str(p.relative_to(root)))
+        if p.is_file() and (p.name.startswith("test_") or p.name.endswith(("_test.py", ".test.ts", ".spec.ts"))):
+            d = str(p.parent.relative_to(root))
+            tests[d] = tests.get(d, 0) + 1
+    instr = [{"path": n, "bytes": (root / n).stat().st_size} for n in _INSTRUCTIONS if (root / n).is_file()]
+    top_tests = sorted(tests.items(), key=lambda kv: -kv[1])[:15]
+    return {"root": str(root), "files_scanned": min(seen, max_files), "truncated": seen > max_files,
+            "languages": sorted(manifests), "manifests": {k: v[:10] for k, v in manifests.items()},
+            "test_dirs": [{"dir": d, "test_files": n} for d, n in top_tests],
+            "agent_instruction_files": instr,
+            "conjecture_project": str(root / "conjecture.yaml") if (root / "conjecture.yaml").is_file() else None,
+            "proposal_kinds": PROPOSAL_KINDS}
+
+
+# ── propose (the agent's only write) ─────────────────────────────────────────────────
+
+def _proposal_dir(project: Optional[str] = None) -> Path:
+    p = _project(project)
+    return (p.root if p.file else Path.cwd()) / ".conjecture" / "proposals"
+
+
+def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[list] = None,
+               author: str = "agent", project: Optional[str] = None) -> dict[str, Any]:
+    """File a proposal for a person to accept or reject. Changes nothing else. ``rationale`` says
+    why; ``evidence`` names the files or tests it rests on (paths, not their content)."""
+    if kind not in PROPOSAL_KINDS:
+        return {"ok": False, "error": f"kind must be one of {', '.join(PROPOSAL_KINDS)}"}
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload) if kind != "project_file" else {"content": payload}
+        except ValueError:
+            return {"ok": False, "error": "payload must be JSON (or YAML text for project_file)"}
+    if not isinstance(payload, dict):
+        return {"ok": False, "error": "payload must be an object"}
+    d = _proposal_dir(project)
+    d.mkdir(parents=True, exist_ok=True)
+    pid = f"prop_{time.strftime('%Y%m%d%H%M%S')}_{kind}_{len(list(d.glob('*.json'))) + 1}"
+    rec = {"id": pid, "kind": kind, "payload": payload, "rationale": rationale,
+           "evidence": list(evidence or []), "author": author, "status": "proposed",
+           "proposed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    (d / f"{pid}.json").write_text(json.dumps(rec, indent=2), encoding="utf-8")
+    return {"ok": True, "id": pid, "file": str(d / f"{pid}.json"),
+            "next": "A person reviews it in the console (Context → Proposals) or: conjecture proposals"}
+
+
+def op_list_proposals(status: str = "", project: Optional[str] = None) -> dict[str, Any]:
+    d = _proposal_dir(project)
+    rows = []
+    for f in sorted(d.glob("*.json")) if d.is_dir() else []:
+        try:
+            r = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not status or r.get("status") == status:
+            rows.append(r)
+    return {"dir": str(d), "count": len(rows), "items": rows}
+
+
+def decide_proposal(id: str, decision: str, note: str = "", project: Optional[str] = None) -> dict[str, Any]:
+    """A PERSON's decision (console / CLI). Not exposed to agents: approval is not theirs to give."""
+    if decision not in ("accepted", "rejected"):
+        return {"ok": False, "error": "decision must be accepted or rejected"}
+    if not re.fullmatch(r"prop_[A-Za-z0-9_]+", id or ""):
+        return {"ok": False, "error": "bad proposal id"}
+    f = _proposal_dir(project) / f"{id}.json"
+    if not f.is_file():
+        return {"ok": False, "error": f"no proposal {id!r}"}
+    r = json.loads(f.read_text(encoding="utf-8"))
+    r.update(status=decision, decided_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), note=note)
+    f.write_text(json.dumps(r, indent=2), encoding="utf-8")
+    return {"ok": True, "id": id, "status": decision,
+            "next": "Accepted proposals are applied by editing the named files (the console shows the change)."}
+
+
+# ── catalog ──────────────────────────────────────────────────────────────────────────
+
+_S, _I = {"type": "string"}, {"type": "integer"}
+_PROJ = {"project": {"type": "string", "description": "Path to conjecture.yaml (default: search upward)"}}
+
+OPERATIONS: dict[str, dict[str, Any]] = {
+    "project": {"fn": op_project, "params": {**_PROJ}, "required": []},
+    "survey": {"fn": op_survey, "params": {"directory": _S, "max_files": _I}, "required": []},
+    "search_failure_modes": {"fn": op_search_failure_modes, "required": [],
+                             "params": {"query": _S, "domain": _S, "family": _S, "provenance": _S, "limit": _I, **_PROJ}},
+    "get_failure_mode": {"fn": op_get_failure_mode, "params": {"id": _S, **_PROJ}, "required": ["id"]},
+    "list_categories": {"fn": op_list_categories, "params": {**_PROJ}, "required": []},
+    "list_rules": {"fn": op_list_rules, "params": {"section": _S, "status": _S, **_PROJ}, "required": []},
+    "get_rule": {"fn": op_get_rule, "params": {"id": _S, **_PROJ}, "required": ["id"]},
+    "list_packs": {"fn": op_list_packs, "params": {}, "required": []},
+    "propose": {"fn": op_propose, "required": ["kind", "payload"],
+                "params": {"kind": {"type": "string", "enum": list(PROPOSAL_KINDS)},
+                           "payload": {"type": "object"}, "rationale": _S,
+                           "evidence": {"type": "array", "items": _S},
+                           "author": {"type": "string", "description": "Who proposes (agent and model name)"}, **_PROJ}},
+    "list_proposals": {"fn": op_list_proposals, "params": {"status": _S, **_PROJ}, "required": []},
+}
+
+
+def description(name: str) -> str:
+    return " ".join((OPERATIONS[name]["fn"].__doc__ or name).split())
+
+
+def call(name: str, args: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    op = OPERATIONS.get(name)
+    if op is None:
+        return {"ok": False, "error": f"unknown operation {name!r}", "operations": sorted(OPERATIONS)}
+    args = {k: v for k, v in (args or {}).items() if k in op["params"]}
+    missing = [k for k in op["required"] if k not in args]
+    if missing:
+        return {"ok": False, "error": f"missing: {', '.join(missing)}"}
+    fn: Callable[..., dict[str, Any]] = op["fn"]
+    return fn(**args)
