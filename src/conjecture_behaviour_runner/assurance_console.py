@@ -592,13 +592,23 @@ async function asFamilies() {
   document.querySelectorAll('.asFamD').forEach(b => { b.onclick = () => { window._asFamDim = b.getAttribute('data-d'); asFamilies(); }; });
 }
 async function asPacks() {
-  const snap = await asSnapshot().catch(() => null);
-  const n = snap ? (snap.laws || []).filter(m => m.context === 'conversational_stateful').length : null;
-  document.getElementById('asPacks').innerHTML = AS_PACKS.map((p, i) => '<div class="card"><div class="row" style="justify-content:space-between"><strong>' + escapeHtml(p[0]) + '</strong>'
-    + asStatus(p[1]) + '</div><div class="muted" style="font-size:.8rem">' + escapeHtml(p[2]) + '</div>'
-    + (i === 0 && n !== null ? '<div style="font-size:.82rem;margin-top:.4rem">' + n + ' named failure modes · construction anti-patterns · phrase laundry program · '
-      + '<a href="#/families">families</a> · <a href="#/laws">failure modes</a></div>' : '') + '</div>').join('')
-    + '<p class="muted" style="font-size:.78rem">A proposed pack has no content yet. The first pack is the existing conversational knowledge; it is contextual, not a universal checklist.</p>';
+  const [pk, reg] = await Promise.all([fetch('/api/packs').then(r => r.json()).catch(() => ({ installed: [], adopted: [] })), asRegistry()]);
+  const inst = {}; (pk.installed || []).forEach(p => { inst[p.name] = p; });
+  const own = (reg.failure_modes || []).filter(m => m.provenance === 'local').length;
+  const key = t => t.toLowerCase().replace(/[^a-z]+/g, '_').replace(/^_|_$/g, '').replace('conversational_and_stateful_agentic_systems', 'conversational_stateful');
+  let h = '<div class="card"><strong>This project</strong><p style="font-size:.82rem;margin:.3rem 0 0">Adopts: ' + ((pk.adopted || []).length ? pk.adopted.map(a => '<span class="mono">' + escapeHtml(a) + '</span>').join(', ') : 'no pack')
+    + ' · its own registry: <strong>' + own + '</strong> failure mode' + (own === 1 ? '' : 's') + '. Adopt a pack with <span class="mono">packs: [name]</span> in conjecture.yaml; an entry in your own registry with the same id overrides the pack.</p></div>';
+  h += AS_PACKS.map(p => {
+    const i = inst[key(p[0])], status = i ? 'built' : p[1];
+    return '<div class="card"><div class="row" style="justify-content:space-between"><strong>' + escapeHtml(p[0]) + '</strong>' + asStatus(status) + '</div><div class="muted" style="font-size:.8rem">' + escapeHtml(p[2]) + '</div>'
+      + (i ? '<div style="font-size:.82rem;margin-top:.4rem">Installed as <span class="mono">' + escapeHtml(i.name) + '</span> · ' + i.failure_modes + ' failure modes · version ' + escapeHtml(String(i.version || '—'))
+        + ((pk.adopted || []).includes(i.name) ? ' · ' + asChip('adopted', '#047857', '#ecfdf5') : '') + '</div>' : '') + '</div>';
+  }).join('');
+  (pk.installed || []).filter(i => !AS_PACKS.some(p => key(p[0]) === i.name)).forEach(i => {
+    h += '<div class="card"><div class="row" style="justify-content:space-between"><strong>' + escapeHtml(i.title) + '</strong>' + asStatus('built') + '</div><div style="font-size:.82rem">' + i.failure_modes + ' failure modes · from ' + escapeHtml(i.installed_with) + '</div></div>';
+  });
+  h += '<p class="muted" style="font-size:.78rem">A proposed pack has no content yet. Packs are contextual knowledge, not universal checklists.</p>';
+  document.getElementById('asPacks').innerHTML = h;
 }
 const AS_CAP_KEYS = {
   persistent_task_state: 'Maintains persistent task state', conversational_interaction: 'Conversational interaction', modifies_source_code: 'Modifies source code',
@@ -672,11 +682,15 @@ async function asEngContext() {
     + Object.keys(AS_RULE_CHIP).map(k => '<div><div class="muted" style="font-size:.75rem">' + AS_RULE_CHIP[k][0] + '</div><strong>' + (st[k] || 0) + '</strong></div>').join('')
     + '<div><div class="muted" style="font-size:.75rem">Read from</div><strong>' + (reg.store === 'database' ? 'database (synced from Git)' : 'Git files') + '</strong></div></div>'
     + '<p class="muted" style="font-size:.78rem;margin:.5rem 0 0">' + (ev.run ? 'Evidence: the latest full regression run (' + escapeHtml((ev.run.ran_at || '').slice(0, 10)) + ').' : 'Evidence: no complete full regression run is recorded, so no rule is shown as evidenced yet.') + '</p></div>';
-  h += '<div class="card"><strong>Engineering context</strong><div style="margin-top:.6rem">' + asCards(AS_CTX_PARTS.map(([k, t, d]) => {
-    const docs = ctx.filter(x => x.kind === 'engineering_context:' + k);
-    return asBox(t, '<div class="muted" style="margin-bottom:.35rem">' + d + '</div>' + (docs.length ? docs.map(x => '<div class="mono" style="font-size:.74rem">' + escapeHtml(x.ref)
-      + (x.entries ? ' · ' + x.entries + ' rules' : '') + (x.present ? '' : ' <span style="color:#b91c1c">missing</span>') + '</div>').join('') : '<div class="muted" style="font-size:.74rem">Not declared</div>'));
-  }), 16) + '</div><p class="muted" style="font-size:.78rem;margin:.5rem 0 0">Sources can be AGENTS.md, CLAUDE.md, OpenSpec rules, engineering standards, custom YAML or repository policies. Declare them under <span class="mono">engineering_context</span> in conjecture.yaml.</p></div>';
+  const parts = (reg.context_parts && reg.context_parts.length) ? reg.context_parts : AS_CTX_PARTS.map(([key, label, description]) => ({ key, label, description }));
+  h += '<div class="card"><strong>Engineering context</strong> <span class="muted" style="font-size:.78rem">parts and sources are declared in conjecture.yaml (<span class="mono">engineering_context_parts</span>, <span class="mono">engineering_context</span>)</span><div style="margin-top:.6rem">' + asCards(parts.map(pt => {
+    const docs = ctx.filter(x => x.kind === 'engineering_context:' + pt.key);
+    const rs = pt.rule_section ? rules.filter(r => r.section === pt.rule_section) : [];
+    const page = { principle: 'constitution-principles', constraint: 'constitution-constraints', remediation: 'constitution-remediation', verification: 'constitution-verification' }[pt.rule_section];
+    const body = docs.map(x => '<div class="mono" style="font-size:.74rem">' + escapeHtml(x.ref) + (x.entries ? ' · ' + x.entries + ' rules' : '') + (x.present ? '' : ' <span style="color:#b91c1c">missing</span>') + '</div>').join('')
+      + (rs.length ? '<div style="font-size:.76rem">' + (page ? '<a href="#/' + page + '">' : '') + rs.length + ' constitution rule' + (rs.length === 1 ? '' : 's') + (page ? '</a>' : '') + '</div>' : '');
+    return asBox(escapeHtml(pt.label || pt.key), '<div class="muted" style="margin-bottom:.35rem">' + escapeHtml(pt.description || '') + '</div>' + (body || '<div class="muted" style="font-size:.74rem">Not declared</div>'));
+  }), 16) + '</div><p class="muted" style="font-size:.78rem;margin:.5rem 0 0">Sources can be AGENTS.md, CLAUDE.md, OpenSpec rules, engineering standards, custom YAML or repository policies. Relabel a part, or add your own, under <span class="mono">engineering_context_parts</span>.</p></div>';
   h += '<div class="card"><strong>Adoption models</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem">'
     + [['Adopt', 'Use a reference constitution Conjecture provides'], ['Extend', 'Adopt one and add organisation-specific principles'], ['Customise', 'Modify principles and their applicability'],
        ['Import', 'Bring AGENTS.md, CLAUDE.md, OpenSpec rules or standards'], ['Author', 'Define a new constitution']].map(r => '<tr style="border-top:1px solid #f4f4f5"><td style="width:8rem"><strong>' + r[0] + '</strong></td><td>' + r[1] + '</td></tr>').join('')

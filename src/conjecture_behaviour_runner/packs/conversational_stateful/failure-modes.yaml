@@ -1,0 +1,903 @@
+# Conjecture assurance pack: conversational and stateful agentic systems.
+# Generated from a production conversational multi-agent platform's failure-mode registry; do not
+# edit here (regenerate upstream). These failure modes are CONTEXTUAL, not universal laws: they
+# apply to systems with conversational interaction and persistent task state. Adopt the pack in
+# conjecture.yaml (`packs: [conversational_stateful]`) and override any entry from your own registry.
+pack: conversational_stateful
+title: Conversational and stateful agentic systems
+version: 1
+context: conversational_stateful
+categories:
+  domains:
+  - key: cognition
+    label: Cognition
+    description: How the system reasons, and how a model's proposal hardens into an authoritative act
+  - key: knowledge
+    label: Knowledge
+    description: 'Grounding, memory, hydration: what the system holds as true'
+  - key: operations
+    label: Operations
+    description: Execution, continuity, delivery, side effects
+  - key: governance
+    label: Governance
+    description: Who has the authority to act, and within which boundaries
+entries:
+- id: act_reinterpreted
+  failure_mode: Act reinterpreted downstream
+  law: After cognition commits the canonical act, downstream may refine refs, ASK, REJECT, DEFER, DENY
+    or FAIL — it may not answer a different act. Unresolved is never a licence to invent prose.
+  dimension: cognition
+  failure_family: Semantic interpretation failure
+  context: conversational_stateful
+  plane: cognition
+  neighbors:
+  - packaging_steal
+  - fall_through_fabrication
+  - wrong_delivery_leaf
+- id: owner_steal
+  failure_mode: Owner steal
+  law: Sticky multi-turn kind must own continue; packaging/concept must not steal.
+  dimension: governance
+  failure_family: Unauthorised responsibility transfer
+  context: conversational_stateful
+  plane: ownership
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  neighbors:
+  - pin_drop
+  - illegal_restart
+- id: soft_discovery_package_fallthrough
+  failure_mode: Soft discovery package fallthrough
+  law: When the turn's exclusive owner is a definitional or knowledge answer, the package delivered must
+    be that knowledge answer, never a pre-built discovery essay. Naming the right owner is incomplete
+    if the delivered package is someone else's.
+  dimension: governance
+  failure_family: Unauthorised responsibility transfer
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - sole_continue
+  - pre_decide
+  - front_door
+  - greenfield
+  parent_id: owner_steal
+  neighbors:
+  - owner_steal
+  - hollow_open
+- id: pin_drop
+  failure_mode: Pin drop
+  law: Mid-flight continue keeps identity pin.
+  dimension: knowledge
+  failure_family: State integrity failure
+  context: conversational_stateful
+  plane: ownership
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  neighbors:
+  - owner_steal
+- id: illegal_restart
+  failure_mode: Illegal restart
+  law: Continue must not wipe active task.
+  dimension: operations
+  failure_family: Execution continuity failure
+  context: conversational_stateful
+  plane: ownership
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  neighbors:
+  - owner_steal
+- id: hollow_open
+  failure_mode: Hollow open
+  law: Identity pin is routing only; delivery must open the resolved product surface.
+  dimension: operations
+  failure_family: Execution continuity failure
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - sole_continue
+  - pre_decide
+  - surface_read
+  - library
+  neighbors:
+  - hollow_advance
+  - success_payload_rewrite
+  - wrong_delivery_leaf
+  - fall_through_fabrication
+  - open_leaf_unarmed_return
+- id: hollow_advance
+  failure_mode: Hollow advance
+  law: Authoring advance (chip / proceed / async job) must open a non-empty surface.
+  dimension: operations
+  failure_family: Execution continuity failure
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  neighbors:
+  - hollow_open
+  - success_payload_rewrite
+- id: continues_act_not_delivered
+  failure_mode: CONTINUES act never reaches its host reader
+  law: A named act declared to continue an open task must be dispatched by the host to its declared reader
+    (tool and handoff, taken once), even when the turn decision is otherwise a fresh default route. Recording
+    a delivery mode, registering the act, or planning it inside a tool the host never invokes is not delivery.
+    Falling through to the conversational model is this failure, not a new leaf.
+  dimension: operations
+  failure_family: Act delivery failure
+  context: conversational_stateful
+  plane: delivery
+  parent_id: hollow_open
+  neighbors:
+  - hollow_open
+  - hollow_advance
+  - fall_through_fabrication
+  - wrong_delivery_leaf
+  - open_leaf_unarmed_return
+  - compound_act_loss
+- id: success_payload_rewrite
+  failure_mode: Mutative success rewrite
+  law: Mutative tool success early-returns code message (+ ids/counts/blocks); no LLM post-success essay;
+    prompt+worker must match.
+  dimension: operations
+  failure_family: Completion and commitment inconsistency
+  context: conversational_stateful
+  plane: substrate
+  neighbors:
+  - hollow_advance
+  - hollow_open
+- id: packaging_steal
+  failure_mode: Packaging steal
+  law: A glossary or product-knowledge answer must not be packaged over a request for an action or an
+    inventory.
+  dimension: governance
+  failure_family: Unauthorised responsibility transfer
+  context: conversational_stateful
+  plane: packaging
+  neighbors:
+  - intentional_glossary
+  - lost_activity_recall
+  - cognition_override
+- id: intentional_glossary
+  failure_mode: Intentional glossary detour
+  law: Definitional answer when packaging should run is OK — not a bug.
+  dimension: governance
+  failure_family: Unauthorised responsibility transfer
+  context: conversational_stateful
+  plane: packaging
+  applies_to:
+  - pre_decide
+  - front_door
+  - greenfield
+  neighbors:
+  - packaging_steal
+- id: lost_activity_recall
+  failure_mode: Lost activity recall
+  law: Session / waiting-on / activities → ledger leaf, not glossary.
+  dimension: knowledge
+  failure_family: State integrity failure
+  context: conversational_stateful
+  plane: ownership
+  applies_to:
+  - sole_continue
+  - pre_decide
+  - front_door
+  - greenfield
+  neighbors:
+  - packaging_steal
+  - hollow_open
+- id: wrong_delivery_leaf
+  failure_mode: Wrong delivery leaf
+  law: Wrong code leaf won the turn (coarse STEAL bucket for delivery ownership).
+  dimension: governance
+  failure_family: Unauthorised responsibility transfer
+  context: conversational_stateful
+  plane: delivery
+  neighbors:
+  - named_item_misresolve
+  - soft_name_misresolve
+  - ambient_pin_hijack
+  - domain_pick_misbound
+  - draft_improve_to_ir
+  - finite_token_dual_gate
+  - hollow_open
+- id: hollow_delivery_sibling
+  failure_mode: Hollow delivery sibling
+  law: A finite act has one declared destination. A named dispatch that only recaps (re-states where we
+    are, asks which path) with no surface is a sibling leaf, not a destination. A new chip adds a destination
+    row; it does not mint another intercept that claims the continue.
+  dimension: operations
+  failure_family: Act delivery failure
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  - pre_decide
+  parent_id: wrong_delivery_leaf
+  neighbors:
+  - wrong_delivery_leaf
+  - hollow_open
+- id: draft_improve_to_ir
+  failure_mode: Open mid-draft improve steals to IR
+  law: While a prose draft is open, an open-ended request to improve or strengthen it stays in the drafting
+    refine step. It is never reinterpreted as a request to compile a structured representation, unless
+    a finite grammar for that act was used.
+  dimension: governance
+  failure_family: Unauthorised responsibility transfer
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - sole_continue
+  parent_id: wrong_delivery_leaf
+  neighbors:
+  - wrong_delivery_leaf
+  - compound_act_loss
+- id: finite_token_dual_gate
+  failure_mode: Finite token dual-gate
+  law: One finite token or chip class maps to one gate's leave meaning. A token that advances one gate
+    (for example 'continue' on a structure step) must never also accept a different gate (for example
+    a staffing review), whose leave is its own explicit accept.
+  dimension: governance
+  failure_family: Authority adjudication failure
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  parent_id: wrong_delivery_leaf
+  neighbors:
+  - wrong_delivery_leaf
+  - hollow_open
+  - draft_improve_to_ir
+- id: named_item_misresolve
+  failure_mode: Named-item misresolution
+  law: Known inventory name → code open/pick, not LLM stream dump.
+  dimension: knowledge
+  failure_family: Entity resolution failure
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - pre_decide
+  - surface_read
+  - library
+  - front_door
+  - greenfield
+  parent_id: wrong_delivery_leaf
+  neighbors:
+  - soft_name_misresolve
+  - hollow_open
+- id: soft_name_misresolve
+  failure_mode: Soft-name misresolution
+  law: Partial name (e.g. keynote project) → tenant inventory, not platform glossary.
+  dimension: knowledge
+  failure_family: Entity resolution failure
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - pre_decide
+  - surface_read
+  - library
+  - front_door
+  - greenfield
+  parent_id: wrong_delivery_leaf
+  neighbors:
+  - named_item_misresolve
+  - packaging_steal
+  - domain_pick_misbound
+- id: ambient_pin_hijack
+  failure_mode: Context-pin hijack
+  law: An ambient context pin (the last thing read, a remembered identity) must not steal a turn that
+    belongs to a different activity.
+  dimension: governance
+  failure_family: Unauthorised context influence
+  context: conversational_stateful
+  plane: delivery
+  parent_id: wrong_delivery_leaf
+  neighbors:
+  - owner_steal
+  - wrong_delivery_leaf
+- id: domain_pick_misbound
+  failure_mode: Armed pick misbound
+  law: While domain picker gate is open, typed label binds domain or re-prompts — never inventory soft-name.
+  dimension: operations
+  failure_family: Act delivery failure
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - exclusive_armed
+  parent_id: wrong_delivery_leaf
+  neighbors:
+  - soft_name_misresolve
+- id: sticky_specialist_concept_freestyle
+  failure_mode: Sticky specialist freestyle under concept midflight
+  law: When the turn's exclusive owner is a definitional answer, a sticky specialist (advisor, recommender)
+    must not freestyle tool calls such as creating records or giving unrelated advice. A declared yield
+    table says when an open task releases the turn to the definition; the host suppresses specialist dispatch
+    while the definition owns it.
+  dimension: governance
+  failure_family: Unauthorised responsibility transfer
+  context: conversational_stateful
+  plane: ownership
+  applies_to:
+  - sole_continue
+  - pre_decide
+  - front_door
+  parent_id: fall_through_fabrication
+  neighbors:
+  - fall_through_fabrication
+  - id_slot_thin_verify
+  - owner_steal
+- id: fall_through_fabrication
+  failure_mode: Escaped into unconstrained chat
+  law: 'When a gate or code-owned leaf owns the turn, code must resolve, re-show the open surface (ContentBlock/chips),
+    or typed-refuse. It must never return None / fall through so the conversational LLM freestyles tables,
+    role asks, or phase fiction. Catchphrase: **escaped into unconstrained chat**.'
+  dimension: cognition
+  failure_family: Cognitive responsibility violation
+  context: conversational_stateful
+  plane: cognition
+  neighbors:
+  - success_payload_rewrite
+  - false_save_claim
+  - compound_act_loss
+  - finite_token_dual_gate
+  - hollow_open
+- id: cold_start_collapse
+  failure_mode: Cold-start authoring collapse
+  law: Cold system-suggest open → authoring sketch + domain sticky on re-ask; not structure-empty refuse
+    / amnesia / contradictory card.
+  dimension: operations
+  failure_family: Execution continuity failure
+  context: conversational_stateful
+  plane: authoring
+  applies_to:
+  - sole_continue
+  - front_door
+  - greenfield
+  neighbors:
+  - packaging_steal
+  - fall_through_fabrication
+- id: compound_act_loss
+  failure_mode: Compound-act loss
+  law: One primary exclusive act + secondary delivery flags only when asked; no and/then laundry; no dual
+    freeform hops.
+  dimension: cognition
+  failure_family: Semantic interpretation failure
+  context: conversational_stateful
+  plane: cognition
+  neighbors:
+  - fall_through_fabrication
+- id: false_save_claim
+  failure_mode: False save claim
+  law: Assistant must not claim saved when commit never ran.
+  dimension: operations
+  failure_family: Completion and commitment inconsistency
+  context: conversational_stateful
+  plane: substrate
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  parent_id: success_payload_rewrite
+  neighbors:
+  - success_payload_rewrite
+  - soft_existence_claim
+  - fall_through_fabrication
+- id: soft_existence_claim
+  failure_mode: Soft existence claim
+  law: 'Name pin / dialogue agreement is not registry existence. Assistant must not claim a project/workflow/role
+    "already exists" without a durable registry id, and must not re-confirm or freestyle a create when
+    thin state already authorizes a code-owned tool. Correct pattern (thin-verify): LLM proposes intent
+    → code verifies thin SoR (id / open leaf / pin) → tool or honest refuse. Not a dual create FSM; not
+    skip-phrase laundry.'
+  dimension: knowledge
+  failure_family: Entity resolution failure
+  context: conversational_stateful
+  plane: substrate
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  - pre_decide
+  - library
+  neighbors:
+  - false_save_claim
+  - illegal_restart
+  - hollow_open
+- id: free_text_prearm_regex_undercapture
+  failure_mode: Free-text pre-arm regex under-capture
+  law: When the user states several product facts in free text (a team roster, cost lines, a list of tasks),
+    code is never the sole arbiter through a growing closed pattern. Under-capture of multi-word titles,
+    typos or agent-versus-human burns credibility. The model proposes structure; code validates its shape;
+    identities are matched against the catalogue. Input cleanup fixes typos only and never rewrites what
+    a later step extracts.
+  dimension: cognition
+  failure_family: Semantic interpretation failure
+  context: conversational_stateful
+  plane: substrate
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  neighbors:
+  - soft_existence_claim
+  - hollow_open
+  - id_slot_thin_verify
+- id: utterance_to_slot_leakage
+  failure_mode: Utterance-to-slot leakage
+  law: A short name slot (project, profile, role title, workflow or scenario title) receives the value,
+    never the whole naming sentence ('let's call it Upperhand' becomes 'Upperhand'). Take the bare value
+    first; ask the model to separate it only when a name is expected and the bare reading fails; code
+    validates the result. Distinct from closed-identity verification and from claiming a record exists.
+  dimension: cognition
+  failure_family: Structured representation failure
+  context: conversational_stateful
+  plane: substrate
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  neighbors:
+  - id_slot_thin_verify
+  - free_text_prearm_regex_undercapture
+  - soft_existence_claim
+- id: id_slot_thin_verify
+  failure_mode: ID slot thin-verify failure
+  law: A closed-set identity slot (a catalogue or enum id) resolves to a member of the set or to nothing.
+    Never return raw or upper-cased free text after a miss; never default to a real id when the caller
+    supplied invalid text (a default applies only when the value was omitted); partial matching only under
+    a short chip grammar, not on arbitrary prose; a tool schema's enum is not authority, so code re-checks
+    membership after the model; error detail containing slot values stays server-side.
+  dimension: cognition
+  failure_family: Structured representation failure
+  context: conversational_stateful
+  plane: substrate
+  neighbors:
+  - utterance_to_slot_leakage
+  - soft_existence_claim
+  - fall_through_fabrication
+  - false_save_claim
+- id: pack_structure_spine_hollow
+  failure_mode: Pack structure spine hollow
+  law: During a multi-step plan's structure step, accepting staffing and running fixes must keep the structure
+    step in progress and the plan honest. Never mark the structure ready with a 'did not save' message
+    while the builder still owns the pre-save or fix step.
+  dimension: operations
+  failure_family: Execution continuity failure
+  context: conversational_stateful
+  plane: ownership
+  applies_to:
+  - sole_continue
+  parent_id: owner_steal
+  neighbors:
+  - owner_steal
+  - false_save_claim
+  - soft_existence_claim
+- id: structure_complete_without_save
+  failure_mode: Structure complete without save
+  law: A plan must not mark a structure step done, or say the structure was saved, without the saved record's
+    identity pinned to that job and the pre-save step closed. A soft completion is false authority (a
+    cousin of the false save claim).
+  dimension: operations
+  failure_family: Completion and commitment inconsistency
+  context: conversational_stateful
+  plane: substrate
+  applies_to:
+  - sole_continue
+  parent_id: false_save_claim
+  neighbors:
+  - false_save_claim
+  - soft_existence_claim
+  - pack_structure_spine_hollow
+- id: pack_hop_if_ladder_sprawl
+  failure_mode: Pack hop if-ladder sprawl
+  law: Advancing a multi-step plan across its steps is decided by an allow-table keyed by step and family,
+    with the pin verified, not by a growing chain of conditionals over call order. A step's displayed
+    status is a projection, not the state of record.
+  dimension: operations
+  failure_family: Execution continuity failure
+  context: conversational_stateful
+  plane: ownership
+  applies_to:
+  - sole_continue
+  parent_id: owner_steal
+  neighbors:
+  - pack_structure_spine_hollow
+  - soft_existence_claim
+- id: pack_chip_hollow_unclear
+  failure_mode: Pack chip hollow unclear
+  law: A finite plan chip must not land as a hollow 'still on your plan, use the chips' reply. It either
+    advances the plan or refuses honestly against the pin; it never answers with a menu of options in
+    prose.
+  dimension: operations
+  failure_family: Act delivery failure
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  parent_id: hollow_advance
+  neighbors:
+  - hollow_advance
+  - hollow_open
+  - pack_hop_if_ladder_sprawl
+- id: pack_chip_token_cleanse_damage
+  failure_mode: Pack chip token cleanse damage
+  law: Product labels and their dash variants in a chip's text must still parse after input cleanup; finite
+    plan tokens skip cleanup altogether.
+  dimension: operations
+  failure_family: Act delivery failure
+  context: conversational_stateful
+  plane: substrate
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  parent_id: pack_chip_hollow_unclear
+  neighbors:
+  - pack_chip_hollow_unclear
+- id: sparse_how_to_loop
+  failure_mode: Sparse drafting hollow how-to / sparse ceremony
+  law: 'Sparse material may stay sparse, but a clear intention to create or draft must not be answered
+    with generic how-to that ignores the named work and offers no finite advance, nor with an empty how-to
+    repeated. Acknowledge and advance: restate the topic and offer a first draft with stated assumptions.
+    Recognising the process the user names is cognition''s job, never a list of synonyms.'
+  dimension: operations
+  failure_family: Act delivery failure
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - sole_continue
+  - front_door
+  - greenfield
+  parent_id: hollow_open
+  neighbors:
+  - hollow_open
+  - hollow_advance
+  - pack_chip_hollow_unclear
+  - passive_non_advance
+- id: passive_non_advance
+  failure_mode: Passive conversational non-advance
+  law: 'On a product leaf where the user has a clear next-work intention (create process, continue drafting,
+    armed gate act), the assistant must not stay **passive**: pure questions, product tours, or how-to
+    without restating the work and offering a code-owned advance (chip invent, Draft IR, confirm advance).
+    Engagement doctrine: infer before ask · hypotheses · responsible autonomy (SDK §2.1 Human–agent engagement).
+    Not the same as honest thin-verify refuse when thin SoR is missing — that still names the path. Subsumes
+    sparse ceremony on M0 when the burn is “not advancing,” not only empty blocks.'
+  dimension: operations
+  failure_family: Act delivery failure
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  - front_door
+  - greenfield
+  parent_id: sparse_how_to_loop
+  neighbors:
+  - sparse_how_to_loop
+  - hollow_advance
+  - hollow_open
+- id: recap_instead_of_act
+  failure_mode: Recap instead of applying a process delta
+  law: When a live artifact (structured draft.steps, IR card, staffed card) is on the ledger and the user
+    issues a process delta (named role/owner/step change), delivery must apply the delta. Re-echoing the
+    same card ("Here's the draft we already have") is legal only for finite look-again / confirm tokens.
+    S4 resume/redisplay labels are not authority.
+  dimension: operations
+  failure_family: Act delivery failure
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  parent_id: passive_non_advance
+  neighbors:
+  - passive_non_advance
+  - sparse_how_to_loop
+- id: connection_loss_hollow_resume_loop
+  failure_mode: Transport resume hollow under sticky sole-continue
+  law: After a dropped connection, resuming a sticky task re-opens the product surface; it never answers
+    with a hollow 'connection restored, still on the task' and no surface, which invites endless recovery
+    clicks. The client replaces recovery cards once a turn succeeds, and waits on a turn still in flight
+    rather than offering another recovery.
+  dimension: operations
+  failure_family: Execution continuity failure
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  parent_id: hollow_advance
+  neighbors:
+  - hollow_open
+  - hollow_advance
+  - sparse_how_to_loop
+- id: finite_chip_rerun
+  failure_mode: Finite chip re-run after SoR
+  law: Second click of a finite chip re-runs the act only if SoR has not advanced. After residual accept
+    / staffed / setup launch, re-open the true leaf with chips; never re-mutate residuals or ship vague
+    lifecycle-only prose.
+  dimension: operations
+  failure_family: Action replay failure
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  parent_id: finite_token_dual_gate
+  neighbors:
+  - finite_token_dual_gate
+  - fall_through_fabrication
+  - hollow_advance
+- id: armed_gate_free_text_question
+  failure_mode: Free-text question on armed gate without hydration
+  law: Free-text questions on an armed sole-continue gate must be answered from code-owned gate facts
+    (kind/phase/awaiting/leave blockers/★ picks), not foreign packages (Optimize-not-ready, re-extract,
+    cold freestyle). Finite chips still own transitions; free text owns understanding.
+  dimension: knowledge
+  failure_family: Context and grounding failure
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  parent_id: finite_token_dual_gate
+  neighbors:
+  - finite_ir_chip_exclusive
+  - facilitation_lost_nudge_intervene
+  - failsoft_option_laundry
+- id: facilitation_lost_nudge_intervene
+  failure_mode: Facilitation PASS when user free-text status/nudge on sticky leaf
+  law: 'While a task holds the conversation, a free-text status question or a nudge to move on triggers
+    code-owned orientation: where we are and the next finite act. An observer must not silently pass while
+    the user is lost, and never owns acceptance or creation itself.'
+  dimension: operations
+  failure_family: Act delivery failure
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - sole_continue
+  parent_id: armed_gate_free_text_question
+  neighbors:
+  - armed_gate_free_text_question
+  - finite_ir_chip_exclusive
+- id: finite_ir_chip_exclusive
+  failure_mode: Finite IR-gate chip exclusive authority
+  law: 'When the message is an exclusive finite token of a review gate (apply, accept gaps, continue),
+    only that gate''s act may run. Forbidden: capturing it as a name or description, classifying it as
+    a new specification, clearing the representation, or extracting a new draft from the chip text.'
+  dimension: governance
+  failure_family: Authority adjudication failure
+  context: conversational_stateful
+  plane: ownership
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  parent_id: finite_token_dual_gate
+  neighbors:
+  - finite_token_dual_gate
+  - finite_chip_rerun_vague_prose
+  - fall_through_fabrication
+- id: commit_staffing_continue_wrong_leaf
+  failure_mode: Commit Continue-to-staffing arms wrong next leaf
+  law: When the commit step's primary action is to continue to staffing because unassigned work remains,
+    the next turn belongs to the staffing review, not to capturing a name or freestyle prose. The chip
+    re-opens the staffing card and the ledger records that staffing review is awaited.
+  dimension: operations
+  failure_family: Execution continuity failure
+  context: conversational_stateful
+  plane: ownership
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  parent_id: open_leaf_unarmed_return
+  neighbors:
+  - open_leaf_unarmed_return
+  - finite_ir_chip_exclusive
+  - finite_token_dual_gate
+  - fall_through_fabrication
+- id: free_text_status_host_steal
+  failure_mode: Free-text status stolen by sticky host finite act
+  law: A free-text status question ('where are we?') is meaning for cognition to label as orientation;
+    code then paints the open step from the state of record. A sticky host must not map that free text
+    onto an exclusive finite act such as re-showing its plan; that act belongs to its chip alone.
+  dimension: governance
+  failure_family: Unauthorised responsibility transfer
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  parent_id: wrong_delivery_leaf
+  neighbors:
+  - finite_token_dual_gate
+  - finite_ir_chip_exclusive
+  - packaging_too_wide
+  - wrong_delivery_leaf
+  - owner_steal
+- id: staffed_free_text_advance
+  failure_mode: Staffed accept free-text re-extracts process
+  law: After Staffed IR leave is green (_ir_gate_confirmed_continue), compile must lower confirmed IR
+    only. Free-text advance ("save the to-be") must never become a greenfield extract source. Missing
+    IR → fail-closed orientation, not invent-from-nudge.
+  dimension: operations
+  failure_family: Execution continuity failure
+  context: conversational_stateful
+  plane: ownership
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  parent_id: armed_gate_free_text_question
+  neighbors:
+  - armed_gate_free_text_question
+  - finite_ir_chip_exclusive
+  - cognition_override
+- id: open_leaf_unarmed_return
+  failure_mode: Open leaf unarmed builder return
+  law: A sticky builder's early return arms the transition, the phase and what it awaits whenever a gate
+    is open. A bare reply that leaves nothing armed lets the next turn drop into freestyle; a creation
+    chip records the naming step in the same turn.
+  dimension: operations
+  failure_family: Execution continuity failure
+  context: conversational_stateful
+  plane: ownership
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  parent_id: hollow_advance
+  neighbors:
+  - hollow_advance
+  - finite_chip_rerun
+  - pack_structure_spine_hollow
+  - hollow_open
+- id: continuum_invite_unarmed_affirm
+  failure_mode: Continuum invite without armed affirm
+  law: When the product offers a primary next surface with high confidence, the same package arms a pin
+    for it, so that a free-text agreement ('yes please', 'sure') opens that surface. An invitation without
+    arming turns the agreement into a fresh start, an inventory list or an unclear reply. Code proposes
+    the next step from readiness; the model does not invent it.
+  dimension: operations
+  failure_family: Execution continuity failure
+  context: conversational_stateful
+  plane: ownership
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  - surface_read
+  - library
+  parent_id: open_leaf_unarmed_return
+  neighbors:
+  - open_leaf_unarmed_return
+  - hollow_advance
+  - hollow_open
+- id: sor_seed_clobber
+  failure_mode: SoR seed clobber
+  law: The process material the user supplied, and the chosen domain, are never overwritten by finite
+    control chips or call-to-action text ('draft with assumptions'). A write allow-table says that only
+    process material and code-owned refinement may write the seed; a chip that hands off rebuilds its
+    input from the ledger or history.
+  dimension: knowledge
+  failure_family: State integrity failure
+  context: conversational_stateful
+  plane: memory
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  neighbors:
+  - act_without_view
+  - pin_drop
+  - hollow_open
+- id: view_under_hydration
+  failure_mode: View under-hydration (cold sticky hop)
+  law: Multi-turn / sticky LLM hops must receive a code-built View (kind/phase, pins, allowed acts) —
+    never cold freestyle as control authority. Board P hop inventory grades strong|thin|cold|n/a; cold+sticky
+    is fail.
+  dimension: knowledge
+  failure_family: Context and grounding failure
+  context: conversational_stateful
+  plane: memory
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  neighbors:
+  - sor_seed_clobber
+  - hollow_open
+- id: act_without_view
+  failure_mode: Finite act without View paste
+  law: When a finite chip or handoff runs a generation step, its input is the process material from the
+    state of record, never the bare chip token on its own.
+  dimension: knowledge
+  failure_family: Context and grounding failure
+  context: conversational_stateful
+  plane: memory
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  parent_id: sor_seed_clobber
+  neighbors:
+  - sor_seed_clobber
+  - wrong_delivery_leaf
+- id: resume_without_rehydrate
+  failure_mode: Resume without rehydrate
+  law: Transport / sticky resume ("I'm still here") under sole-continue must re-project the product surface
+    (non-empty blocks + pins), not hollow recovery.
+  dimension: knowledge
+  failure_family: Context and grounding failure
+  context: conversational_stateful
+  plane: memory
+  applies_to:
+  - sole_continue
+  - exclusive_armed
+  parent_id: connection_loss_hollow_resume_loop
+  neighbors:
+  - connection_loss_hollow_resume_loop
+  - hollow_advance
+- id: catalog_role_task_param_edit_refused_wrong_leaf
+  failure_mode: Catalog role-task param edit refused wrong leaf
+  law: While another task holds the conversation, an edit to a role's task parameters (time share, substitution)
+    after an impact assessment is owned by the role-edit step, not by the creation flow. The creation
+    flow yields; asking which role arms the edit step in the same turn; the answer continues that step.
+    Never fixed by adding phrases to a prompt.
+  dimension: operations
+  failure_family: Execution continuity failure
+  context: conversational_stateful
+  plane: ownership
+  applies_to:
+  - pre_decide
+  - sole_continue
+  neighbors:
+  - open_leaf_unarmed_return
+  - id_slot_thin_verify
+  - fall_through_fabrication
+  - view_under_hydration
+  - catalog_role_named_detail_hang_or_steal
+  - catalog_add_task_unsealed
+- id: catalog_role_named_detail_hang_or_steal
+  failure_mode: Catalog role named detail hang or steal
+  law: After a list of roles is shown, a free-text request for one of them by name (typos allowed) resolves
+    to a unique list entry in code and returns its detail from the state of record, with no stalled model
+    call, freestyle or unrelated questions. Several matches stay on the list with choices.
+  dimension: governance
+  failure_family: Unauthorised responsibility transfer
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - pre_decide
+  - exclusive_armed
+  neighbors:
+  - catalog_role_task_param_edit_refused_wrong_leaf
+  - catalog_add_task_unsealed
+  - wrong_delivery_leaf
+  - soft_name_misresolve
+- id: catalog_add_task_unsealed
+  failure_mode: Catalog add task unsealed
+  law: A successful 'add task' returns its impact metrics as a structured card with next-step actions,
+    not prose alone. When the user did not state a substitution level, it is scored and the reply says
+    how it was calculated.
+  dimension: operations
+  failure_family: Completion and commitment inconsistency
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - pre_decide
+  neighbors:
+  - catalog_role_named_detail_hang_or_steal
+  - continuum_invite_unarmed_affirm
+  - hollow_open
+- id: cognition_override
+  failure_mode: Cognition overwritten after propose
+  law: The router's exclusive-owner fields are the cognition proposal. Later writers (authority rewrites,
+    gate classifiers, the turn decider, a specialist's own state classifier) must not rewrite them, except
+    through finite chip grammar or a declared allow-table. Retrieval, pin presence and armed-gate stamps
+    are not meaning.
+  dimension: cognition
+  failure_family: Cognitive responsibility violation
+  context: conversational_stateful
+  plane: cognition
+  parent_id: packaging_steal
+  neighbors:
+  - packaging_steal
+  - staffed_free_text_advance
+  - owner_steal
+  - compound_act_loss
+  - ambient_pin_hijack

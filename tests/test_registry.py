@@ -128,3 +128,23 @@ def test_sync_applies_the_files_and_removes_what_left_them(tmp_path):
         _engine.cache_clear()
         with eng.connect() as c:
             c.execute(sa.text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+
+
+def test_engineering_context_parts_are_the_projects_to_relabel_and_extend(tmp_path):
+    _w(tmp_path / "SECURITY.md", "x")
+    _w(tmp_path / "conjecture.yaml", """
+system: s
+engineering_context_parts:
+  - {key: governance, label: Change control}
+  - {key: security_policy, label: Security policy, description: How we handle secrets}
+engineering_context:
+  - {path: SECURITY.md, kind: security_policy}
+  - {path: SECURITY.md, kind: not_a_part}
+""")
+    p = load_project(tmp_path / "conjecture.yaml")
+    parts = {x["key"]: x for x in p.context_parts}
+    assert parts["governance"]["label"] == "Change control"
+    assert parts["governance"]["rule_section"] == "governance"  # a relabel keeps the default's mapping
+    assert parts["security_policy"]["label"] == "Security policy"
+    assert [c["kind"] for c in p.context] == ["security_policy", "not_a_part"]
+    assert any("not_a_part" in x and "not a declared part" in x for x in p.problems)

@@ -6054,6 +6054,11 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     r = _jr.get_run(one("run"))
                     _json_response(self, 200 if r else 404, r or {"error": "run not found"})
                 return
+            if path == "/api/packs":
+                from conjecture_behaviour_runner.registry_api import packs
+
+                _json_response(self, 200, packs())
+                return
             if path == "/api/registry":
                 from conjecture_behaviour_runner.registry_api import registry
 

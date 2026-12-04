@@ -22,7 +22,8 @@ def sync_project(s, files: Files) -> dict[str, Any]:
     if system is None:
         system = System(project_id=proj.id, slug=files.system, name=files.system)
         s.add(system)
-    system.profile, system.access = files.profile, files.profile.get("access")
+    system.profile = {**files.profile, "_context_parts": files.context_parts}
+    system.access = files.profile.get("access")
 
     keys = {m["key"] for m in files.modes}
     removed = s.execute(delete(FailureMode).where(FailureMode.project_id == proj.id,
@@ -90,7 +91,8 @@ def read_registry(s, project: str | None = None) -> dict[str, Any]:
     systems = [x.slug for x in sys_rows]
     return {
         "available": True, "project": proj.slug, "projects": projects, "systems": systems,
-        "profile": (sys_rows[0].profile if sys_rows else {}) or {},
+        "profile": {k: v for k, v in ((sys_rows[0].profile if sys_rows else {}) or {}).items() if k != "_context_parts"},
+        "context_parts": ((sys_rows[0].profile if sys_rows else {}) or {}).get("_context_parts") or [],
         "failure_modes": [{"key": m.key, "name": m.name, "definition": m.definition, "domain": m.domain_key,
                            "family": m.family_key, "context": m.context, "provenance": m.provenance,
                            "overrides": m.overrides, "source": m.source} for m in modes],

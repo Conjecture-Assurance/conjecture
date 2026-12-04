@@ -32,15 +32,25 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
-__all__ = ["Project", "load_project", "find_project_file", "init_project", "PROJECT_FILE"]
+__all__ = ["Project", "load_project", "find_project_file", "init_project", "available_packs", "PROJECT_FILE"]
 
 PROJECT_FILE = "conjecture.yaml"
 _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 _KNOWN_KEYS = {"id", "failure_mode", "name", "law", "definition", "dimension", "domain",
                "failure_family", "context"}
 ACCESS = ("white_box", "grey_box", "black_box")
-CONTEXT_KINDS = ("constitution", "agent_instructions", "practices", "guidance", "governance",
-                 "remediation", "verification", "other")
+# The default parts of an engineering context (spec §25). A project may relabel them or add its own
+# under `engineering_context_parts` in conjecture.yaml; a source's `kind` names one of the parts.
+DEFAULT_CONTEXT_PARTS = [
+    {"key": "constitution", "label": "Engineering constitution", "description": "Principles, doctrine, architectural laws and non-negotiable constraints", "rule_section": "principle"},
+    {"key": "practices", "label": "Engineering practices", "description": "Development methodology, specification practice, design and change management", "rule_section": "practice"},
+    {"key": "guidance", "label": "Engineering guidance", "description": "Coding standards, construction rules and preferred patterns", "rule_section": "constraint"},
+    {"key": "agent_instructions", "label": "Agent instructions", "description": "Instructions coding agents work under (AGENTS.md, CLAUDE.md)"},
+    {"key": "governance", "label": "Engineering governance", "description": "Change authority, review requirements, approvals and exceptions", "rule_section": "governance"},
+    {"key": "remediation", "label": "Remediation discipline", "description": "How defects are diagnosed, corrected and structurally mitigated", "rule_section": "remediation"},
+    {"key": "verification", "label": "Verification requirements", "description": "Acceptance criteria, regression protection, evidence and release requirements", "rule_section": "verification"},
+]
+CONTEXT_KINDS = tuple(p["key"] for p in DEFAULT_CONTEXT_PARTS) + ("other",)
 
 
 def _yaml():
@@ -67,6 +77,8 @@ class Project:
     context: list[dict[str, Any]] = field(default_factory=list)
     rules: list[dict[str, Any]] = field(default_factory=list)
     profile: dict[str, Any] = field(default_factory=dict)
+    pack_categories: list[tuple[str, Any]] = field(default_factory=list)
+    context_parts: list[dict[str, Any]] = field(default_factory=lambda: [dict(p) for p in DEFAULT_CONTEXT_PARTS])
     problems: list[str] = field(default_factory=list)
 
     def summary(self) -> dict[str, Any]:
@@ -76,6 +88,7 @@ class Project:
         return {"project": self.project, "system": self.system, "file": str(self.file) if self.file else None,
                 "failure_modes": len(self.modes), "by_provenance": by_prov,
                 "categories": {k: sum(1 for c in self.categories if c["kind"] == k) for k in ("domain", "family")},
+                "context_parts": self.context_parts,
                 "constitution_rules": {s: sum(1 for r in self.rules if r["status"] == s) for s in ("documented", "enforced")},
                 "sources": self.sources, "engineering_context": self.context, "problems": self.problems}
 
@@ -126,6 +139,8 @@ def _load_modes(proj: Project, path: Path, provenance: str, kind: str, ref: str)
         proj.problems.append(f"{ref}: cannot read ({e.__class__.__name__})")
         return
     entries = _entries(doc)
+    if isinstance(doc, dict) and isinstance(doc.get("categories"), dict) and provenance != "local":
+        proj.pack_categories.append((provenance, doc["categories"]))
     if not entries:
         proj.problems.append(f"{ref}: no entries")
     loaded = 0
@@ -160,10 +175,13 @@ def _load_modes(proj: Project, path: Path, provenance: str, kind: str, ref: str)
 
 
 def _categories(proj: Project, declared: Any) -> None:
+    """Pack categories first, then the project's own (which override a pack's label), then derived."""
     cats: dict[tuple[str, str], dict[str, Any]] = {}
-    if isinstance(declared, dict):
+    for provenance, block in [*proj.pack_categories, ("local", declared)]:
+        if not isinstance(block, dict):
+            continue
         for kind, plural in (("domain", "domains"), ("family", "families")):
-            for c in declared.get(plural) or []:
+            for c in block.get(plural) or []:
                 if isinstance(c, str):
                     c = {"label": c}
                 key = c.get("key") or _slug(c.get("label", ""))
@@ -172,7 +190,7 @@ def _categories(proj: Project, declared: Any) -> None:
                     continue
                 cats[(kind, key)] = {"kind": kind, "key": key, "label": c.get("label") or key,
                                      "parent": c.get("domain"), "description": c.get("description"),
-                                     "provenance": "local"}
+                                     "provenance": provenance}
     for m in proj.modes:  # undeclared values become categories, labelled as written
         if m["domain"] and ("domain", m["domain"]) not in cats:
             cats[("domain", m["domain"])] = {"kind": "domain", "key": m["domain"], "label": m["domain"].title(),
@@ -225,11 +243,19 @@ def load_project(path: Optional[Path] = None) -> Project:
             continue
         _load_modes(proj, p, "local", "registry", ref)
     _categories(proj, cfg.get("categories"))
+    parts = {p["key"]: p for p in proj.context_parts}
+    for i, part in enumerate(cfg.get("engineering_context_parts") or []):
+        if not isinstance(part, dict) or not _ID.match(str(part.get("key") or "")):
+            proj.problems.append(f"engineering_context_parts: item {i} needs a key (lower_snake_case)")
+            continue
+        parts[part["key"]] = {**parts.get(part["key"], {}), **{k: v for k, v in part.items() if v is not None}}
+    proj.context_parts = list(parts.values())
+    kinds = set(parts) | {"other"}
     for c in cfg.get("engineering_context") or []:
         c = c if isinstance(c, dict) else {"path": str(c)}
         ref, kind = str(c.get("path") or ""), c.get("kind") or "other"
-        if kind not in CONTEXT_KINDS:
-            proj.problems.append(f"engineering_context {ref}: kind {kind!r} is not one of {', '.join(CONTEXT_KINDS)}")
+        if kind not in kinds:
+            proj.problems.append(f"engineering_context {ref}: kind {kind!r} is not a declared part ({', '.join(sorted(kinds))})")
         p = root / ref
         entry = {"kind": kind, "ref": ref, "exists": p.is_file(), "status": "documented"}
         if p.is_file():
@@ -322,3 +348,26 @@ def init_project(directory: Path, system: Optional[str] = None) -> list[Path]:
         rf.write_text(_STARTER_REGISTRY, encoding="utf-8")
         written.append(rf)
     return written
+
+
+def available_packs() -> list[dict[str, Any]]:
+    """Packs installed with Conjecture and under CONJECTURE_PACKS_DIR: name, title, size, context."""
+    packs_env = os.getenv("CONJECTURE_PACKS_DIR")
+    bases = ([Path(packs_env).expanduser()] if packs_env else []) + [Path(__file__).parent / "packs"]
+    out, seen = [], set()
+    for base in bases:
+        for f in sorted(base.glob("*/failure-modes.yaml")) if base.is_dir() else []:
+            name = f.parent.name
+            if name in seen:
+                continue
+            seen.add(name)
+            try:
+                doc, digest = _read(f)
+            except (OSError, ValueError):
+                continue
+            doc = doc if isinstance(doc, dict) else {}
+            out.append({"name": name, "title": doc.get("title") or name.replace("_", " "),
+                        "version": doc.get("version"), "context": doc.get("context"),
+                        "failure_modes": len(_entries(doc)), "digest": digest,
+                        "installed_with": "conjecture" if base == bases[-1] else "CONJECTURE_PACKS_DIR"})
+    return out

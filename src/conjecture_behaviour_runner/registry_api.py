@@ -31,7 +31,7 @@ def _from_files() -> dict[str, Any]:
     p = load_project()
     if p.file is None:
         return {"available": False, "store": "files", "hint": " ".join(p.problems)}
-    return {"available": True, "store": "files", "project": p.project, "projects": [p.project], "systems": [p.system], "profile": p.profile,
+    return {"available": True, "store": "files", "project": p.project, "projects": [p.project], "systems": [p.system], "profile": p.profile, "context_parts": p.context_parts,
             "failure_modes": [{k: m[k] for k in ("key", "name", "definition", "domain", "family", "context",
                                                   "provenance", "overrides", "source")} for m in p.modes],
             "categories": [{"kind": c["kind"], "key": c["key"], "label": c["label"], "parent": c["parent"],
@@ -56,3 +56,17 @@ def sync() -> dict[str, Any]:
     with session() as s:
         out = sync_project(s, p)
     return {"ok": True, **{k: out.get(k) for k in ("failure_modes", "added", "updated", "removed", "rule_changes", "problems")}}
+
+
+def packs() -> dict[str, Any]:
+    from .registry import available_packs, find_project_file
+    adopted: list[str] = []
+    f = find_project_file()
+    if f is not None:
+        try:
+            import yaml
+            cfg = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+            adopted = [str(x.get("path") if isinstance(x, dict) else x) for x in cfg.get("packs") or []]
+        except Exception:  # noqa: BLE001 -- the registry page reports a broken project file
+            adopted = []
+    return {"installed": available_packs(), "adopted": adopted}
