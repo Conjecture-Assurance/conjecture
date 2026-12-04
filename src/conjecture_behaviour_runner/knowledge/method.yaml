@@ -1,0 +1,39 @@
+# The assurance method — the stages a competent Conjecture user works through (spec §37).
+# Skills are how each stage is done well; a stage with no skill is a gap in the method, shown on
+# the Skills page. The stages are the method, not a pipeline: diagnose and seal repeat per finding.
+stages:
+  - key: frame
+    label: Frame the system
+    purpose: Know what is being assessed — what the system is, what it can do, where its boundaries are, and the engineering discipline it is built under.
+    needs: The repository, and the documents that state how the team builds.
+    produces: The project file (profile, capabilities, boundaries, engineering context).
+  - key: baseline
+    label: Establish a baseline
+    purpose: Know which failure modes apply and how far each is carried — governed, verified, evidenced.
+    needs: A framed project and the packs it adopts.
+    produces: The applicable failure modes and their position on the assurance ladder.
+  - key: diagnose
+    label: Diagnose a failure
+    purpose: Find what actually failed — from the real state, by reproducing the reported symptom, at the earliest wrong layer, after looking for a second cause — and name its class.
+    needs: A reported symptom and access to the live state it happened in.
+    produces: A finding named by its failure mode, with the evidence that places it.
+  - key: seal
+    label: Seal the class
+    purpose: Make the class of failure unable to return — a rule that states the law, a check on the path the user hits, and the links between them. Never a patch for one instance.
+    needs: A diagnosed finding and the engineering discipline it must respect.
+    produces: Proposals — a rule or guards, a regression check, verified_by links.
+  - key: evidence
+    label: Produce evidence
+    purpose: Run the checks that prove each failure mode is held, within a declared budget, and keep the record of what ran.
+    needs: Named checks (verified_by) and a way to run them.
+    produces: Run records that the ladder reads as evidenced or failing.
+  - key: adjudicate
+    label: Adjudicate
+    purpose: Decide what each finding is — a confirmed weakness, a false positive, inconclusive, or a verified mitigation — on its evidence.
+    needs: A finding and its evidence.
+    produces: Verdicts, append-only.
+  - key: recommend
+    label: Recommend
+    purpose: State the residual risk and whether the system is ready to release, from the ladder and the verdicts.
+    needs: A current baseline, evidence and verdicts.
+    produces: A residual-risk and release-readiness statement.

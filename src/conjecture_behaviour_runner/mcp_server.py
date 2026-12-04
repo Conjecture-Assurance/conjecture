@@ -22,7 +22,8 @@ INSTRUCTIONS = (
     "Conjecture is an engineering-assurance registry for agentic systems: failure modes, the "
     "project's engineering constitution, and the checks that prove them. Use survey and project "
     "to learn the repository, search_failure_modes / get_failure_mode / list_rules to find what "
-    "applies, and propose to suggest a change. You propose; a person approves in the Conjecture "
+    "applies, and propose to suggest a change. get_method shows the assurance method's stages and "
+    "the skill (procedure) for each; get_skill reads one: follow it. You propose; a person approves in the Conjecture "
     "console. Never copy a repository's agent-instruction files into a proposal — cite their paths."
 )
 

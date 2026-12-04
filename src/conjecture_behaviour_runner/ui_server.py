@@ -6055,6 +6055,17 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
 
                 _json_response(self, 200, op_list_verdicts(subject_type=(qs.get("subject_type") or [""])[0]))
                 return
+            if path == "/api/method":
+                from conjecture_behaviour_runner.skills import method
+
+                _json_response(self, 200, method())
+                return
+            if path == "/api/skill":
+                from conjecture_behaviour_runner.skills import get_skill
+
+                sk = get_skill((qs.get("name") or [""])[0])
+                _json_response(self, 200 if sk else 404, sk or {"error": "no such skill"})
+                return
             if path == "/api/operations":
                 from conjecture_behaviour_runner.ledger import operations
 

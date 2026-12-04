@@ -22,7 +22,7 @@ VIEWS = (
     "release-readiness", "integrations", "about", "families", "packs", "system-context",
     "engineering-context", "constitution-principles", "constitution-constraints", "constitution-remediation",
     "constitution-verification", "constitution-history", "registry-sources",
-    "library", "applicability", "remediation", "proposals", "ladder", "modes-by-type", "agent-access",
+    "library", "applicability", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
 )
 
 
@@ -179,6 +179,13 @@ SECTIONS_HTML = "\n".join([
           "Conjecture studies the repository and proposes: a project file, failure modes, rules, and the "
           "links between them. It cannot apply anything. You accept or reject each proposal here; an "
           "accepted one is then applied to the named files.", "asProposals"),
+    _page("skills", "Method and skills",
+          "<strong>How a competent person uses Conjecture, written down so an agent can do it too.</strong> "
+          "The assurance method has seven stages. A skill is the procedure for doing a stage well, in the "
+          "SKILL.md format coding agents load. Skills are built over time from practice: when a piece of "
+          "work follows a procedure that works, an agent proposes it as a skill and a person decides. A "
+          "stage with no skill of its own is a gap in the method.",
+          "asSkills"),
     _page("agent-access", "Agent access (MCP)",
           "<strong>How a coding agent reaches Conjecture, and what it sees.</strong> MCP (Model Context "
           "Protocol) is a standard way for an AI agent to ask a tool two questions: <em>what can you do?</em> "
@@ -959,6 +966,42 @@ async function asProposals() {
   });
 }
 
+/* ---- Method and skills: the seven stages, the skills that serve each, the gaps ---- */
+async function asSkills() {
+  const box = document.getElementById('asSkills');
+  const m = await fetch('/api/method').then(x => x.json()).catch(() => null);
+  if (!m || !m.stages) { box.innerHTML = '<div class="card muted">The method could not be read.</div>'; return; }
+  const found = (m.skills || []).filter(s => s.foundation);
+  let h = '<div class="card" data-testid="method-skills"><strong>' + m.covered + ' of ' + m.total + ' stages have a skill of their own</strong>'
+    + ' <span class="muted" style="font-size:12px">· ' + (m.skills || []).length + ' skills</span>'
+    + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Install them for a coding agent with <span class="mono">conjecture skill install</span>. Your project\'s own skills live in <span class="mono">' + escapeHtml(m.project_skills_dir || 'assurance/skills') + '</span>; new ones arrive as proposals.</p></div>';
+  if (found.length) h += '<div class="card"><strong>Used in every stage</strong>' + found.map(s => asSkillRow(s)).join('') + '</div>';
+  h += m.stages.map((st, i) => {
+    const own = (st.skills || []).filter(s => !s.foundation);
+    return '<div class="card"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + (i + 1) + ' · ' + escapeHtml(st.label) + '</strong> '
+      + (st.gap ? asChip('no skill yet', '#92400e', '#fffbeb') : asChip(own.length + (own.length === 1 ? ' skill' : ' skills'), '#166534', '#f0fdf4')) + '</div></div>'
+      + '<p style="font-size:13px;margin:.3rem 0">' + escapeHtml(st.purpose) + '</p>'
+      + '<div class="muted" style="font-size:12px">Needs: ' + escapeHtml(st.needs) + '<br>Produces: ' + escapeHtml(st.produces) + '</div>'
+      + own.map(s => asSkillRow(s)).join('')
+      + (st.gap ? '<p class="muted" style="font-size:12px;margin:.4rem 0 0">Nobody has written down how to do this stage yet. The next time it is done well, propose the procedure as a skill.</p>' : '') + '</div>';
+  }).join('');
+  box.innerHTML = h;
+  box.querySelectorAll('[data-skill-open]').forEach(b => b.onclick = async () => {
+    const out = box.querySelector('[data-skill-body="' + b.dataset.skillOpen + '"]');
+    if (out.style.display === 'block') { out.style.display = 'none'; return; }
+    const sk = await fetch('/api/skill?name=' + encodeURIComponent(b.dataset.skillOpen)).then(x => x.json()).catch(() => null);
+    out.innerHTML = '<pre class="mono" style="font-size:.74rem;color:#27272a;opacity:1;background:#fafafa;border:1px solid #e4e4e7;border-radius:.5rem;padding:.6rem;max-height:28rem;overflow:auto;white-space:pre-wrap;margin:.3rem 0 0">' + escapeHtml((sk && sk.body) || 'Not found') + '</pre>';
+    out.style.display = 'block';
+  });
+}
+function asSkillRow(s) {
+  return '<div style="border-top:1px solid #f4f4f5;margin-top:.5rem;padding-top:.5rem"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><span class="mono" style="font-size:13px"><strong>' + escapeHtml(s.name) + '</strong></span> '
+    + asChip(s.provenance === 'local' ? 'your project' : 'ships with Conjecture', '#202124', '#f4f4f5') + (s.version ? ' <span class="muted" style="font-size:12px">v' + escapeHtml(s.version) + '</span>' : '')
+    + '<div class="muted" style="font-size:12px">' + escapeHtml(s.description) + '</div>'
+    + ((s.draws_on || []).length ? '<div class="muted" style="font-size:12px">Reads: ' + escapeHtml(s.draws_on.join(', ').replace(/_/g, ' ')) + '</div>' : '') + '</div>'
+    + '<button type="button" class="secondary" data-skill-open="' + escapeHtml(s.name) + '">Read the procedure</button></div><div data-skill-body="' + escapeHtml(s.name) + '" style="display:none"></div></div>';
+}
+
 /* ---- Agent access: an MCP inspector over the real handler (read-only tools only) ---- */
 async function asMcpSend(method, params) {
   return fetch('/api/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1004,7 +1047,7 @@ async function asMcp() {
   const cfg = { mcpServers: { conjecture: { command: 'conjecture', args: ['mcp'] } } };
   let h = '<div class="card"><strong>1 · Connect an agent</strong>'
     + '<p class="muted" style="font-size:12px;margin:.3rem 0">The server runs on the developer\'s machine and talks over stdin/stdout (no port, no network). Register it once:</p>'
-    + '<div class="muted" style="font-size:12px">Claude Code</div><pre class="mono" style="font-size:.75rem;background:#fafafa;border:1px solid #e4e4e7;border-radius:.5rem;padding:.5rem;margin:.2rem 0 .5rem">claude mcp add conjecture -- conjecture mcp</pre>'
+    + '<div class="muted" style="font-size:12px">Claude Code</div><pre class="mono" style="font-size:.75rem;color:#27272a;opacity:1;background:#fafafa;border:1px solid #e4e4e7;border-radius:.5rem;padding:.5rem;margin:.2rem 0 .5rem">claude mcp add conjecture -- conjecture mcp</pre>'
     + '<div class="muted" style="font-size:12px">Any MCP client (a project <span class="mono">.mcp.json</span>)</div>' + asMcpPre(cfg)
     + '<p class="muted" style="font-size:12px;margin:.5rem 0 0">Without MCP, the same operations are on the command line: <span class="mono">conjecture agent &lt;operation&gt; --name value</span> prints JSON.</p></div>';
   h += '<div class="card"><strong>2 · Handshake</strong> <span class="mono muted" style="font-size:12px">initialize</span>'
@@ -1063,6 +1106,7 @@ const AS_SECTIONS = [
     { label: 'Principles & laws', views: [['bok-laws', 'Principles and laws']] },
     { label: 'Risks & failure modes', views: [['families', 'Families'], ['modes-by-type', 'By system type'], ['laws', 'Failure modes']] },
     { label: 'Anti-patterns', views: [['program-antipattern', 'Construction anti-patterns'], ['program-laundry', 'Phrase laundry']] },
+    { label: 'Method & skills', views: [['skills', 'Method and skills']] },
     { label: 'Mitigations', views: [['mitigations', 'Mitigation patterns']] }, { label: 'Incidents', views: [['incidents', 'Incident library']] },
     { label: 'Packs', views: [['packs', 'Assurance packs']] }] },
   { key: 'assurance', label: 'Assurance', icon: '◈', lead: 'Assess, observe, test and establish evidence.', domains: true, tabs: [
@@ -1194,6 +1238,7 @@ window.assuranceShow = function (v) {
   if (v === 'registry-sources') return asSources();
   if (v === 'proposals') return asProposals();
   if (v === 'agent-access') return asMcp();
+  if (v === 'skills') return asSkills();
   if (v === 'ladder') return asLadder();
   if (v === 'modes-by-type') return asModesByType();
   if (v === 'about') return asAbout();

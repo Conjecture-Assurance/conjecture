@@ -29,7 +29,7 @@ own law to you: **you propose, a person approves.**
 
 ```bash
 pip install conjecture-behaviour-runner      # (+ [platform] for the database)
-conjecture skill install                    # .claude/skills/conjecture/SKILL.md — the procedure
+conjecture skill install                    # .claude/skills/conjecture-*/SKILL.md — the method's skills (conjecture skill list)
 claude mcp add conjecture -- conjecture mcp # the tools (any MCP client works)
 conjecture agent                            # the same operations as a JSON CLI
 ```

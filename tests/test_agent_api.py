@@ -165,3 +165,29 @@ def test_the_console_inspector_uses_the_real_handler_and_never_writes(tmp_path):
     refused = mcp_server.console_exchange("tools/call", {"name": "propose", "arguments": {"kind": "rule", "payload": {}, "project": p}})
     assert refused["ok"] is False and not (tmp_path / ".conjecture" / "proposals").exists()
     assert mcp_server.console_exchange("notifications/anything")["ok"] is False
+
+
+def test_the_method_and_its_shipped_skills():
+    from conjecture_behaviour_runner.skills import list_skills, method
+    shipped = [s for s in list_skills() if s["provenance"] == "conjecture"]
+    assert shipped and all(not s["problems"] for s in shipped), [(s["name"], s["problems"]) for s in shipped]
+    m = method()
+    assert [s["key"] for s in m["stages"]] == ["frame", "baseline", "diagnose", "seal", "evidence", "adjudicate", "recommend"]
+    # a foundation skill (reading the engineering discipline) never closes a stage's gap on its own
+    diagnose = next(s for s in m["stages"] if s["key"] == "diagnose")
+    assert diagnose["gap"] is True
+    assert "get_method" in agent_api.OPERATIONS and "get_skill" in agent_api.OPERATIONS
+
+
+def test_a_skill_arrives_as_a_proposal_and_is_applied_into_the_project(tmp_path):
+    from conjecture_behaviour_runner.apply import apply_proposal
+    from conjecture_behaviour_runner.skills import list_skills
+    p = _project(tmp_path)
+    bad = _accepted(p, "skill", {"name": "triage", "description": "d", "stages": ["nowhere"], "body": "steps"})
+    assert apply_proposal(bad, project=p)["ok"] is False and not (tmp_path / "assurance").exists()
+    good = _accepted(p, "skill", {"name": "conjecture-diagnose", "description": "Diagnose a reported failure.",
+                                  "stages": ["diagnose"], "body": "1. Read the live state.", "draws_on": ["remediation"]})
+    assert apply_proposal(good, dry_run=True, project=p)["ok"] and not (tmp_path / "assurance").exists()
+    assert apply_proposal(good, project=p)["ok"]
+    local = [s for s in list_skills(p) if s["provenance"] == "local"]
+    assert [(s["name"], s["stages"], s["problems"]) for s in local] == [("conjecture-diagnose", ["diagnose"], [])]

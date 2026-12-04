@@ -7,7 +7,7 @@ project did not have, the file is restored and the apply is refused.
 
 Applied automatically: ``guards`` (a rule's guards list), ``rule`` (a new constitution rule),
 ``verified_by`` (a rule's enforced_by, or a failure mode's verified_by) and ``failure_mode`` (a new
-entry in the project's own registry). ``project_file`` and ``host`` are shown, never written: they
+entry in the project's own registry) and ``skill`` (a SKILL.md in the project's skills folder). ``project_file`` and ``host`` are shown, never written: they
 change what the project IS, and a person edits them by hand.
 """
 from __future__ import annotations
@@ -154,6 +154,23 @@ def _edit(proj, kind: str, pl: dict[str, Any]) -> tuple[Optional[Path], Optional
                   ("failure_family", pl.get("family") or pl.get("failure_family")),
                   ("requires", pl.get("requires")), ("verified_by", pl.get("verified_by"))]
         return f, _append_item(text, mid, fields), None
+    if kind == "skill":
+        from conjecture_behaviour_runner.skills import _parse, project_skills_dir, render, stages
+        name = str(pl.get("name") or "")
+        st = [str(x) for x in pl.get("stages") or []]
+        known = {s["key"] for s in stages()}
+        if not re.fullmatch(r"[a-z][a-z0-9-]*", name) or not pl.get("description") or not pl.get("body") \
+                or not st or any(x not in known for x in st):
+            return None, None, ("a skill needs a name (lower-case words joined by hyphens), a description, "
+                                f"a body and stages from: {', '.join(sorted(known))}")
+        d = project_skills_dir(str(proj.file) if proj.file else None)
+        if d is None:
+            return None, None, "the project has no project file"
+        f = d / name / "SKILL.md"
+        version = str(pl.get("version") or "1")
+        if f.exists() and _parse(f, "local")["version"] == version:
+            return f, None, f"skill {name!r} version {version} already exists; propose a new version"
+        return f, render(name, str(pl["description"]), st, str(pl["body"]), version, pl.get("draws_on")), None
     return None, None, f"a {kind} proposal is applied by hand: it changes what the project is"
 
 
@@ -173,18 +190,26 @@ def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = N
     f, new, why = _edit(proj, rec.get("kind"), rec.get("payload") or {})
     if why or f is None or new is None:
         return {"ok": False, "error": why or "nothing to apply", "payload": rec.get("payload")}
-    old = f.read_text(encoding="utf-8")
+    existed = f.exists()
+    old = f.read_text(encoding="utf-8") if existed else ""
     rel = str(f.relative_to(proj.root)) if f.is_relative_to(proj.root) else str(f)
     if old.endswith("\n") and not new.endswith("\n"):
         new += "\n"
     diff = "".join(difflib.unified_diff(old.splitlines(True), new.splitlines(True), fromfile=f"a/{rel}", tofile=f"b/{rel}"))
     if dry_run:
         return {"ok": True, "dry_run": True, "file": rel, "diff": diff}
+    f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(new, encoding="utf-8")
     after = load_project(Path(project) if project else None)
     introduced = [p for p in after.problems if p not in before]
+    if rec.get("kind") == "skill":
+        from conjecture_behaviour_runner.skills import _parse
+        introduced += _parse(f, "local")["problems"]
     if introduced:
-        f.write_text(old, encoding="utf-8")
+        if existed:
+            f.write_text(old, encoding="utf-8")
+        else:
+            f.unlink()
         return {"ok": False, "error": "the edit would introduce problems; the file is unchanged", "problems": introduced}
     rec.update(status="applied", applied_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), applied_to=rel)
     pf.write_text(json.dumps(rec, indent=2), encoding="utf-8")

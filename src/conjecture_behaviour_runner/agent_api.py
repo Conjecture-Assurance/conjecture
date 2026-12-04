@@ -30,6 +30,8 @@ PROPOSAL_KINDS = {
     "guards": "Link a rule to the failure modes it prevents (payload: rule, failure_modes[])",
     "verified_by": "Link a failure mode or rule to the checks that prove it (payload: target, checks[])",
     "host": "The host block: driver, extensions, reports (payload: the mapping)",
+    "skill": "A procedure for one stage of the assurance method, learned from practice (payload: name, "
+             "description, stages[], body — the steps in markdown; draws_on[] — the engineering-context kinds it reads)",
     "verdict": "Adjudicate a subject (payload: subject_type finding|failure_mode|rule, subject_key, "
                "disposition confirmed_weakness|false_positive|inconclusive|verified_mitigation)",
 }
@@ -248,6 +250,20 @@ def decide_proposal(id: str, decision: str, note: str = "", project: Optional[st
             "next": "Accepted proposals are applied by editing the named files (the console shows the change)."}
 
 
+def op_get_method(project: Optional[str] = None) -> dict[str, Any]:
+    """The assurance method: its stages (frame, baseline, diagnose, seal, evidence, adjudicate,
+    recommend), the skills that serve each, and the stages that have no skill yet."""
+    from conjecture_behaviour_runner.skills import method
+    return method(project)
+
+
+def op_get_skill(name: str, project: Optional[str] = None) -> dict[str, Any]:
+    """One skill in full: its stages and the procedure to follow."""
+    from conjecture_behaviour_runner.skills import get_skill
+    s = get_skill(name, project)
+    return s if s else {"ok": False, "error": f"no skill {name!r}"}
+
+
 # ── catalog ──────────────────────────────────────────────────────────────────────────
 
 _S, _I = {"type": "string"}, {"type": "integer"}
@@ -264,6 +280,8 @@ OPERATIONS: dict[str, dict[str, Any]] = {
     "list_categories": {"fn": op_list_categories, "params": {**_PROJ}, "required": []},
     "list_rules": {"fn": op_list_rules, "params": {"section": _S, "status": _S, **_PROJ}, "required": []},
     "get_rule": {"fn": op_get_rule, "params": {"id": _S, **_PROJ}, "required": ["id"]},
+    "get_method": {"fn": op_get_method, "params": {**_PROJ}, "required": []},
+    "get_skill": {"fn": op_get_skill, "params": {"name": _S, **_PROJ}, "required": ["name"]},
     "list_packs": {"fn": op_list_packs, "params": {}, "required": []},
     "propose": {"fn": op_propose, "required": ["kind", "payload"],
                 "params": {"kind": {"type": "string", "enum": list(PROPOSAL_KINDS)},

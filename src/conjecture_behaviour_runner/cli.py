@@ -215,18 +215,32 @@ def _cmd_proposals(args: argparse.Namespace) -> int:
 
 
 def _cmd_skill(args: argparse.Namespace) -> int:
-    """Install the adoption skill for a coding agent (never overwrites)."""
-    src = Path(__file__).resolve().parent / "skills" / "conjecture" / "SKILL.md"
+    """The assurance method's skills: list (stages and gaps) | show <name> | install [<name>] (never overwrites)."""
+    from .skills import list_skills, method
+    if args.action == "list":
+        print(json.dumps(method(), indent=1))
+        return 0
+    shipped = {s["name"]: s for s in list_skills() if s["provenance"] == "conjecture"}
     if args.action == "show":
-        print(src.read_text(encoding="utf-8"))
+        s = shipped.get(args.name or "") or next((x for x in list_skills() if x["name"] == args.name), None)
+        if s is None:
+            print(f"no skill {args.name!r}; skills: {', '.join(sorted(shipped))}", file=sys.stderr)
+            return 2
+        print(Path(s["path"]).read_text(encoding="utf-8"))
         return 0
-    dest = Path(args.dir) / ".claude" / "skills" / "conjecture" / "SKILL.md"
-    if dest.exists():
-        print(f"exists, not overwritten: {dest}")
-        return 0
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
-    print(f"wrote {dest}\nRegister the tools too: claude mcp add conjecture -- conjecture mcp")
+    names = [args.name] if args.name else sorted(shipped)
+    for n in names:
+        if n not in shipped:
+            print(f"no shipped skill {n!r}", file=sys.stderr)
+            return 2
+        dest = Path(args.dir) / ".claude" / "skills" / n / "SKILL.md"
+        if dest.exists():
+            print(f"exists, not overwritten: {dest}")
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(Path(shipped[n]["path"]).read_text(encoding="utf-8"), encoding="utf-8")
+        print(f"wrote {dest}")
+    print("Register the tools too: claude mcp add conjecture -- conjecture mcp")
     return 0
 
 
@@ -514,8 +528,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_pr.add_argument("--note", default=None)
     p_pr.add_argument("--status", default=None)
     p_pr.set_defaults(func=_cmd_proposals)
-    p_sk = sub.add_parser("skill", help="The adoption skill for coding agents: install | show")
-    p_sk.add_argument("action", choices=["install", "show"])
+    p_sk = sub.add_parser("skill", help="The assurance method's skills for coding agents: list | show <name> | install [<name>]")
+    p_sk.add_argument("action", choices=["list", "show", "install"])
+    p_sk.add_argument("name", nargs="?", default="")
     p_sk.add_argument("--dir", default=".")
     p_sk.set_defaults(func=_cmd_skill)
     p_db = sub.add_parser("db", help="Conjecture's own database: upgrade")
