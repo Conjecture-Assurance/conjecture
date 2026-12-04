@@ -244,8 +244,27 @@ function asCover(modes) {
   return {s, p, e, any: s + p, cells: s + p + e};
 }
 function asModeName(m) {
-  return '<strong>' + escapeHtml(m.failure_mode || m.registry_id) + '</strong> <span class="muted mono" style="font-size:.7rem">' + escapeHtml(m.registry_id) + '</span>';
+  // The friendly name is what a reader sees; the stable id stays available on hover.
+  return '<strong data-tooltip="' + escapeHtml(m.registry_id) + '">' + escapeHtml(m.failure_mode || asHumanize(m.registry_id)) + '</strong>';
 }
+function asHumanize(id) { const t = String(id || '').replace(/_/g, ' ').trim(); return t ? t[0].toUpperCase() + t.slice(1) : ''; }
+window._asModeNames = window._asModeNames || {};
+window.asModeLabel = function (id) { return window._asModeNames[id] || asHumanize(id); };
+window._asPatchNote = window._asPatchNote || null;
+// Engineering guidance resolved from the ACTIVE engineering context (spec §25): the remediation and
+// verification rules of the project's own constitution, never a fixed text of ours.
+(async function asLoadContextGuidance() {
+  const reg = await asRegistry().catch(() => null);
+  if (!reg || !reg.available) return;
+  (reg.failure_modes || []).forEach(m => { window._asModeNames[m.key] = m.name; });
+  const rules = (reg.constitution || []).filter(r => r.section === 'remediation' || r.section === 'verification');
+  if (!rules.length) return;
+  const src = Array.from(new Set(rules.map(r => r.source))).join(', ');
+  window._asPatchNote = 'From ' + src + ': ' + rules.map(r => asHumanize(r.key)).join(' · ');
+  const el = document.getElementById('homePatchShort');
+  if (el) el.textContent = window._asPatchNote;
+  document.querySelectorAll('[data-as-mode]').forEach(e => { e.textContent = window.asModeLabel(e.getAttribute('data-as-mode')); });
+})();
 function asNoData(box, msg) { box.innerHTML = '<div class="card"><p class="muted">' + escapeHtml(msg) + '</p></div>'; }
 
 async function asPosture() {

@@ -611,8 +611,8 @@ __ASSURANCE_NAV__
   </div>
 
   <div class="patch-banner" id="homePatchBanner" role="note">
-    <strong>Coding-agent patching note</strong> (mandatory on every diagnostic) —
-    <span class="mono" id="homePatchShort">loading AGENTS.md banner…</span>
+    <strong>Engineering guidance</strong> (from the active engineering context) —
+    <span id="homePatchShort">loading…</span>
   </div>
   <div class="card">
     <div class="view-title">Map · what this console is for</div>
@@ -972,7 +972,7 @@ python -m regression_suite.conjecture_expansion daily_seek --registry-id owner_s
       <table class="mode-table">
         <thead>
           <tr>
-            <th>registry_id</th>
+            <th>Failure mode</th>
             <th>lifecycle</th>
             <th>soak</th>
             <th>matrix</th>
@@ -2418,7 +2418,7 @@ function renderInventoryTables(invProg, catId) {
     html += '<p style="margin:1rem 0 .35rem"><strong>Related failure modes</strong> '
       + '<span class="muted">(failure modes — click for detail)</span></p>';
     html += '<div style="overflow:auto;max-height:16rem"><table class="mode-table"><thead><tr>'
-      + '<th>registry_id</th><th>title</th><th>plane</th><th>lifecycle</th><th></th>'
+      + '<th>id</th><th>Failure mode</th><th>plane</th><th>lifecycle</th><th></th>'
       + '</tr></thead><tbody>';
     related.forEach(r => {
       const orphan = r.in_registry === false;
@@ -2515,15 +2515,15 @@ function renderVoiceProofBoard(board) {
     if (fps.length) {
       html += '<p style="margin:.65rem 0 .3rem;font-weight:600;font-size:.82rem">Related FMs (flip)</p>';
       html += '<div style="overflow:auto;max-height:12rem"><table class="mode-table"><thead><tr>'
-        + '<th>registry_id</th><th>static</th><th>dynamic</th><th>LLM seek</th><th>lifecycle</th>'
+        + '<th>Failure mode</th><th>static</th><th>dynamic</th><th>LLM seek</th><th>lifecycle</th>'
         + '</tr></thead><tbody>';
       fps.forEach(fp => {
         const st = (fp.static || {});
         const dy = (fp.dynamic || {});
         const lv = (fp.llm_vector || {});
         html += '<tr>'
-          + '<td class="mono"><a href="#/laws/' + encodeURIComponent(fp.registry_id || '') + '">'
-          + escapeHtml(fp.registry_id || '') + '</a></td>'
+          + '<td><a href="#/laws/' + encodeURIComponent(fp.registry_id || '') + '">'
+          + '<span data-as-mode="' + escapeHtml(fp.registry_id || '') + '" data-tooltip="' + escapeHtml(fp.registry_id || '') + '">' + escapeHtml(window.asModeLabel ? window.asModeLabel(fp.registry_id || '') : (fp.registry_id || '')) + '</span>' + '</a></td>'
           + '<td>' + healthBadge(st.health)
           + ' <span class="muted mono" style="font-size:.7rem">'
           + escapeHtml(String(st.count_ok ?? 0) + '/' + String(st.count_total ?? 0))
@@ -2547,11 +2547,11 @@ function renderVoiceProofBoard(board) {
     html += '<p style="margin:1rem 0 .35rem"><strong>All CAQ modes — static vs dynamic proof</strong> '
       + '<span class="muted">(honest: not every FM has a multi-turn soak)</span></p>';
     html += '<div style="overflow:auto;max-height:16rem"><table class="mode-table"><thead><tr>'
-      + '<th>registry_id</th><th>static</th><th>dynamic</th><th>soak?</th><th>plane</th>'
+      + '<th>Failure mode</th><th>static</th><th>dynamic</th><th>soak?</th><th>plane</th>'
       + '</tr></thead><tbody>';
     allp.forEach(fp => {
-      html += '<tr><td class="mono"><a href="#/laws/' + encodeURIComponent(fp.registry_id || '') + '">'
-        + escapeHtml(fp.registry_id || '') + '</a></td>'
+      html += '<tr><td><a href="#/laws/' + encodeURIComponent(fp.registry_id || '') + '">'
+        + '<span data-as-mode="' + escapeHtml(fp.registry_id || '') + '" data-tooltip="' + escapeHtml(fp.registry_id || '') + '">' + escapeHtml(window.asModeLabel ? window.asModeLabel(fp.registry_id || '') : (fp.registry_id || '')) + '</span>' + '</a></td>'
         + '<td>' + healthBadge((fp.static || {}).health) + '</td>'
         + '<td>' + healthBadge((fp.dynamic || {}).health) + '</td>'
         + '<td class="mono">' + (fp.needs_generative_soak ? 'yes' : 'no') + '</td>'
@@ -2622,7 +2622,7 @@ function renderLensCard(lens) {
           + healthBadge(s.risk === 'high' ? 'gap' : (s.risk || 'partial'))
           + (s.already_ratcheted ? ' <span class="badge pass">ratcheted</span>' : '')
           + '<br><span class="muted">' + escapeHtml((s.why || '').slice(0, 140))
-          + ' · ' + escapeHtml(s.source || '') + ' · ' + escapeHtml(s.registry_id || '')
+          + ' · ' + escapeHtml(s.source || '') + ' · ' + modeLabelHtml(s.registry_id)
           + '</span></li>';
       });
       body += '</ul>';
@@ -2642,7 +2642,7 @@ function renderLensCard(lens) {
       fms.forEach(f => {
         body += '<li><a class="deep-link" href="#/laws/'
           + encodeURIComponent(f.registry_id || '') + '">'
-          + escapeHtml(f.registry_id || '') + '</a> '
+          + modeLabelHtml(f.registry_id) + '</a> '
           + healthBadge(f.seek_health || f.lifecycle || 'unknown')
           + ' <span class="muted">' + escapeHtml(f.lifecycle || '') + '</span></li>';
       });
@@ -2652,7 +2652,7 @@ function renderLensCard(lens) {
       body += '<p style="margin:.4rem 0 .2rem;font-weight:600">Surface empty/partial (sample)</p><ul class="compact">';
       cells.forEach(c => {
         body += '<li><span class="mono">' + escapeHtml(c.surface || '') + '</span> × '
-          + escapeHtml(c.registry_id || '') + ' '
+          + modeLabelHtml(c.registry_id) + ' '
           + healthBadge(c.status || 'empty') + '</li>';
       });
       body += '</ul>';
@@ -2660,7 +2660,7 @@ function renderLensCard(lens) {
     if (sketches.length) {
       body += '<p style="margin:.4rem 0 .2rem;font-weight:600">Path sketches</p><ul class="compact">';
       sketches.forEach(s => {
-        body += '<li><span class="mono">' + escapeHtml(s.registry_id || '') + '</span><br>'
+        body += '<li><strong>' + '<span data-as-mode="' + escapeHtml(s.registry_id || '') + '" data-tooltip="' + escapeHtml(s.registry_id || '') + '">' + escapeHtml(window.asModeLabel ? window.asModeLabel(s.registry_id || '') : (s.registry_id || '')) + '</span>' + '</strong><br>'
           + '<span class="muted">' + escapeHtml((s.path_sketch || '').slice(0, 220))
           + '</span></li>';
       });
@@ -2924,7 +2924,7 @@ async function loadHome() {
     const note = snap.agent_patching_note || {};
     const patchEl = document.getElementById('homePatchShort');
     if (patchEl) {
-      patchEl.textContent = note.short || note.full || 'AGENTS.md: do not invent · hotfix · break-fix · regress · follow laws · no laundry';
+      patchEl.textContent = window._asPatchNote || note.short || note.full || 'No engineering context declared (conjecture.yaml: engineering_context).';
     }
     // lifecycle sealed ≠ surface proven — never collapse those grades
     const cards = [
@@ -2954,7 +2954,7 @@ async function loadHome() {
       ow.innerHTML = '<ul style="margin:0;padding-left:1.1rem">' + open.slice(0, 20).map(w => {
         const rid = w.registry_id || w.check_id || '';
         const link = rid
-          ? ' <a class="deep-link" href="#/laws/' + encodeURIComponent(rid) + '">' + escapeHtml(rid) + '</a>'
+          ? ' <a class="deep-link" href="#/laws/' + encodeURIComponent(rid) + '">' + modeLabelHtml(rid) + '</a>'
           : '';
         return '<li><span class="mono">' + escapeHtml(w.kind || '') + '</span>'
           + link + ' ' + escapeHtml(JSON.stringify(w).slice(0, 120)) + '</li>';
@@ -3125,7 +3125,7 @@ function renderLawsTable(focusId) {
       ? '<span class="badge partial">' + escapeHtml(r.plane) + '</span>'
       : '<span class="mono">' + escapeHtml(r.plane || '—') + '</span>';
     return '<tr class="' + sel + '" data-rid="' + escapeHtml(rid) + '">'
-      + '<td class="mono"><a href="#/laws/' + encodeURIComponent(rid) + '">' + escapeHtml(rid) + '</a></td>'
+      + '<td><a href="#/laws/' + encodeURIComponent(rid) + '">' + modeLabelHtml(rid) + '</a></td>'
       + '<td>' + (catBadges || '—') + '</td>'
       + '<td>' + planeBadge + '</td>'
       + '<td title="Doctrine/unit claim only — not surface board">' + escapeHtml(r.lifecycle || '') + '</td>'
@@ -3203,11 +3203,11 @@ function showLawDetail(rid) {
   html += '<p class="muted" style="margin:.5rem 0 0;font-size:.82rem">'
     + '<a class="deep-link" href="#/candidates?mode=' + encodeURIComponent(rid) + '">Author from this mode</a> · '
     + '<a class="deep-link" href="#/seek?registry=' + encodeURIComponent(rid) + '">Observe this mode</a></p>';
-  const note = ((window._qcSnapshot || {}).agent_patching_note || {}).short
-    || 'AGENTS.md: do not invent · hotfix · break-fix · regress · follow laws · no laundry';
+  const note = window._asPatchNote || ((window._qcSnapshot || {}).agent_patching_note || {}).short
+    || 'No engineering context declared (conjecture.yaml: engineering_context).';
   html += '<div class="patch-banner" style="margin-top:.75rem">'
-    + '<strong>When mitigating</strong> — contract + ratchet + path-faithful proof; coding-agent note: '
-    + '<span class="mono">' + escapeHtml(note) + '</span></div>';
+    + '<strong>When mitigating</strong>, engineering guidance from the active engineering context: '
+    + '<span>' + escapeHtml(note) + '</span> <a class="deep-link" href="#/constitution-remediation">Remediation protocol</a></div>';
   document.getElementById('lawDetailBody').innerHTML = html;
 }
 async function loadSeek(filterReg) {
@@ -3251,8 +3251,8 @@ function renderSeek(data, filterReg) {
   document.getElementById('seekModeBody').innerHTML = mb.map(r => {
     const rid = r.registry_id || '';
     const miss = (r.ratchets_missing || []).length;
-    return '<tr><td class="mono"><a href="#/laws/' + encodeURIComponent(rid) + '">'
-      + escapeHtml(rid) + '</a></td>'
+    return '<tr><td><a href="#/laws/' + encodeURIComponent(rid) + '">'
+      + modeLabelHtml(rid) + '</a></td>'
       + '<td>' + escapeHtml(r.lifecycle || '') + '</td>'
       + '<td>' + (r.needs_generative_soak ? 'yes' : 'no') + '</td>'
       + '<td class="mono">' + (r.matrix_modes || []).length + '</td>'
@@ -3275,7 +3275,7 @@ function renderSeek(data, filterReg) {
     ow.innerHTML = '<ul style="margin:0;padding-left:1.1rem">' + open.slice(0, 40).map(w => {
       const rid = w.registry_id || '';
       return '<li><span class="mono">' + escapeHtml(w.kind || '') + '</span> '
-        + (rid ? '<a class="deep-link" href="#/laws/' + encodeURIComponent(rid) + '">' + escapeHtml(rid) + '</a> ' : '')
+        + (rid ? '<a class="deep-link" href="#/laws/' + encodeURIComponent(rid) + '">' + modeLabelHtml(rid) + '</a> ' : '')
         + escapeHtml(JSON.stringify(w).slice(0, 140)) + '</li>';
     }).join('') + '</ul>';
   }
@@ -3323,7 +3323,7 @@ function renderSeekChecks() {
       + '<span class="layer-pill">' + escapeHtml(c.layer || '') + '</span> '
       + '<span class="mono">' + escapeHtml(c.check_id || '') + '</span> — '
       + escapeHtml(c.title || '')
-      + (rid ? ' · <a href="#/laws/' + encodeURIComponent(rid) + '">' + escapeHtml(rid) + '</a>' : '')
+      + (rid ? ' · <a href="#/laws/' + encodeURIComponent(rid) + '">' + modeLabelHtml(rid) + '</a>' : '')
       + (c.detail ? '<div class="muted" style="margin-top:.25rem;font-size:.8rem">' + escapeHtml(String(c.detail).slice(0, 280)) + '</div>' : '')
       + '</div>';
   }).join('');
@@ -4425,6 +4425,12 @@ function sealBadge(s) {
   if (s === 'open') return 'open';
   if (s === 'partial') return 'partial';
   return 'reg';
+}
+// A failure mode is shown by its friendly name; the stable id is on hover (Walid 12-04).
+function modeLabelHtml(id) {
+  id = String(id || '');
+  const label = window.asModeLabel ? window.asModeLabel(id) : id;
+  return '<span data-as-mode="' + escapeHtml(id) + '" data-tooltip="' + escapeHtml(id) + '">' + escapeHtml(label) + '</span>';
 }
 function escapeHtml(s) {
   return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
