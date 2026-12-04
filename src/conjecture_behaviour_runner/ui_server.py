@@ -5727,6 +5727,7 @@ if ((parseHash().view || 'home') === 'demo') loadStory();
 
     html = html.replace("__ASSURANCE_NAV__", _ac.NAV_HTML)
     html = html.replace("<head>", "<head>\n" + _ac.HEAD_SCRIPT, 1)
+    html = html.replace("<main>", "<main>\n" + _ac.SECTION_BAR_HTML, 1)
     html = html.replace("</main>", _ac.SECTIONS_HTML + "\n</main>", 1)
     html = html.replace("</body>", _ac.SCRIPT + "\n</body>", 1)
     html = html.replace("__SESSION_AGENT_LABEL__", safe)

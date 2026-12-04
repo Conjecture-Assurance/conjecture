@@ -22,6 +22,7 @@ VIEWS = (
     "release-readiness", "integrations", "about", "families", "packs", "system-context",
     "engineering-context", "constitution-principles", "constitution-constraints", "constitution-remediation",
     "constitution-verification", "constitution-history", "registry-sources",
+    "library", "applicability", "remediation",
 )
 
 
@@ -148,6 +149,19 @@ SECTIONS_HTML = "\n".join([
     _page("constitution-history", "Version history",
           "<strong>How the constitution and the registry changed.</strong> Every sync from Git is recorded: "
           "rule versions that moved, and the digest of each source file.", "asHistory"),
+    _page("library", "Knowledge library",
+          "<strong>Search the engineering knowledge this project holds.</strong> Failure modes from "
+          "adopted packs and your own registry, their families, and your constitution's rules, in one "
+          "place. Filter by type or by architectural domain.", "asLibrary"),
+    _page("applicability", "Applicability",
+          "<strong>Which knowledge applies to this system, and where.</strong> Packs adopted and the "
+          "project's own registry decide which failure modes are in scope; each mode then applies only "
+          "to the execution surfaces it can occur on. Cells where a mode cannot occur are not counted.",
+          "asApplicability"),
+    _page("remediation", "Remediation",
+          "<strong>What needs structural correction.</strong> Failure modes with a missing mitigation or "
+          "no proven surface, and the remediation protocol this project's constitution sets for fixing "
+          "them.", "asRemediation"),
     _page("registry-sources", "Registry sources",
           "<strong>Where this project's knowledge comes from.</strong> Git owns the declarative files "
           "(conjecture.yaml, registries, categories, constitution); the database holds the applied copy. "
@@ -253,7 +267,9 @@ window.asModeLabel = function (id) { return window._asModeNames[id] || asHumaniz
 window._asPatchNote = window._asPatchNote || null;
 // Engineering guidance resolved from the ACTIVE engineering context (spec §25): the remediation and
 // verification rules of the project's own constitution, never a fixed text of ours.
-(async function asLoadContextGuidance() {
+// Deferred: it reads the registry cache declared further down this script.
+setTimeout(async function asLoadContextGuidance() {
+  asProjectPicker();
   const reg = await asRegistry().catch(() => null);
   if (!reg || !reg.available) return;
   (reg.failure_modes || []).forEach(m => { window._asModeNames[m.key] = m.name; });
@@ -264,7 +280,7 @@ window._asPatchNote = window._asPatchNote || null;
   const el = document.getElementById('homePatchShort');
   if (el) el.textContent = window._asPatchNote;
   document.querySelectorAll('[data-as-mode]').forEach(e => { e.textContent = window.asModeLabel(e.getAttribute('data-as-mode')); });
-})();
+}, 0);
 function asNoData(box, msg) { box.innerHTML = '<div class="card"><p class="muted">' + escapeHtml(msg) + '</p></div>'; }
 
 async function asPosture() {
@@ -488,13 +504,64 @@ async function asRelease() {
     + '<tr style="border-top:1px solid #f4f4f5"><td>Governance conformance</td><td class="muted">not assessed (roadmap)</td></tr></table>'
     + '<p class="muted" style="font-size:.78rem;margin:.5rem 0 0">No release verdict is computed: a verdict needs a stated rule for each input, which is not defined yet.</p></div>';
 }
+// Small stroke icons (inline SVG: emoji fonts are not on every machine).
+const AS_SVG = {
+  chat: '<path d="M4 5h11v8H8l-4 3z"/><path d="M15 9h5v8l-3-2h-6v-2"/>',
+  code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
+  bot: '<rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 4v4M9 13h.01M15 13h.01"/>',
+  flow: '<rect x="3" y="4" width="7" height="6" rx="1"/><rect x="14" y="14" width="7" height="6" rx="1"/><path d="M10 7h4v7"/>',
+  net: '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-6 5M12 12l6 5"/>',
+  screen: '<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8M12 16v4"/>',
+  chart: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 15l3-4 3 3 4-6"/>',
+  brain: '<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 3 5 3 3 0 0 0 5 1V5a3 3 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-3 5 3 3 0 0 1-5 1"/>',
+  cubes: '<path d="M12 3l4 2v4l-4 2-4-2V5zM6 11l4 2v4l-4 2-4-2v-4zM18 11l4 2v4l-4 2-4-2v-4z"/>',
+  tubes: '<path d="M7 3v14a2 2 0 0 0 4 0V3M13 3v14a2 2 0 0 0 4 0V3M6 3h6M12 3h6"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  key: '<circle cx="8" cy="14" r="4"/><path d="M11 11l9-9M17 5l2 2"/>',
+  scale: '<path d="M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0zM19 7l-3 7a4 4 0 0 0 6 0z"/>',
+};
+function asIcon(name, color) {
+  return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="' + (color || '#3f3f46') + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex:none;vertical-align:-3px">' + (AS_SVG[name] || '') + '</svg>';
+}
+const AS_INT_ICON = ['chart', 'brain', 'cubes', 'tubes', 'shield', 'key', 'net', 'scale'];
+const AS_INT_WHERE = ['', 'content', 'journeys', 'regressions', 'security', '', 'laws', 'backlog'];
 function asIntegrations() {
-  document.getElementById('asIntegrations').innerHTML = '<div class="card"><table style="width:100%;font-size:.82rem;border-collapse:collapse">'
-    + '<tr class="muted"><th align="left">Category</th><th align="left">Providers</th><th align="left">Status</th><th align="left">With us</th></tr>'
-    + AS_INTEGRATIONS.map(r => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td><strong>' + escapeHtml(r[0]) + '</strong></td><td>' + escapeHtml(r[1]) + '</td><td>'
-      + asStatus(r[2]) + '</td><td class="muted">' + escapeHtml(r[3]) + '</td></tr>').join('') + '</table></div>';
+  const box = document.getElementById('asIntegrations');
+  const open = window._asIntOpen == null ? -1 : window._asIntOpen;
+  box.innerHTML = '<div class="card" style="padding:.4rem 1rem"><div class="muted" style="font-size:12px;padding:.5rem 0">Category first, vendor independent. Status says what is connected here today.</div>'
+    + AS_INTEGRATIONS.map((r, i) => {
+      const on = i === open;
+      return '<div style="border-top:1px solid #f4f4f5"><button type="button" class="asIntRow" data-i="' + i + '" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:.9rem;width:100%;padding:.8rem 0">'
+        + '<span style="width:1.6rem;text-align:center">' + asIcon(AS_INT_ICON[i]) + '</span><span style="flex:1"><span style="display:block;font-size:14px;font-weight:600">' + escapeHtml(r[0]) + '</span>'
+        + '<span class="muted" style="font-size:12px">' + escapeHtml(r[1]) + '</span></span>' + asStatus(r[2]) + '<span class="muted" style="font-size:16px;transform:rotate(' + (on ? 90 : 0) + 'deg)">›</span></button>'
+        + (on ? '<div style="padding:0 0 .8rem 2.5rem;font-size:13px">' + escapeHtml(r[3]) + (AS_INT_WHERE[i] ? ' <a href="#/' + AS_INT_WHERE[i] + '">See the evidence</a>' : '') + '</div>' : '') + '</div>';
+    }).join('')
+    + '<p class="muted" style="font-size:12px;border-top:1px solid #f4f4f5;padding-top:.6rem;margin:0">Evidence providers are replaceable. Architectural laws, failure classifications and assurance judgments remain independent of individual vendors.</p></div>';
+  box.querySelectorAll('.asIntRow').forEach(b => { b.onclick = () => { const i = +b.getAttribute('data-i'); window._asIntOpen = window._asIntOpen === i ? -1 : i; asIntegrations(); }; });
 }
 
+// The library is navigable by type of agentic system (spec §16, §22). A type is a context; a pack
+// supplies its knowledge. A type with no pack yet shows its scope and says no knowledge is loaded.
+const AS_SYSTEM_TYPES = [
+  { key: 'conversational_stateful', label: 'Conversational systems', icon: 'chat', concerns: ['Turn ownership', 'Intent continuity', 'Memory hydration', 'Conversation state integrity'] },
+  { key: 'coding_agents', label: 'Coding agents', icon: 'code', concerns: ['Unintended code mutation', 'Architectural degradation', 'Test manipulation', 'Unauthorised scope expansion'] },
+  { key: 'autonomous_task', label: 'Autonomous task agents', icon: 'bot', concerns: ['Goal drift', 'Runaway execution', 'False completion', 'Unbounded resource consumption'] },
+  { key: 'agentic_workflows', label: 'Agentic workflows', icon: 'flow', concerns: ['Invalid state transitions', 'Duplicate side effects', 'Approval bypass', 'Partial transaction failure'] },
+  { key: 'multi_agent', label: 'Multi-agent coordination', icon: 'net', concerns: ['Delegation escalation', 'Conflicting commitments', 'Coordination deadlocks', 'Uncontrolled agent proliferation'] },
+  { key: 'computer_use', label: 'Computer-use agents', icon: 'screen', concerns: ['Incorrect interface interpretation', 'Unintended actions', 'Session loss', 'Sensitive information exposure'] },
+];
+function asSystemTypeCards(reg, st) {
+  const byCtx = {}; (reg.failure_modes || []).forEach(m => { const c = m.context || 'unassigned'; byCtx[c] = (byCtx[c] || 0) + 1; });
+  return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><strong>Browse by type of agentic system</strong> <span class="muted" style="font-size:12px">types overlap; applicability is decided by capability</span>'
+    + (st.ctx ? '<a href="#/library" id="asLibCtxClear" style="font-size:12px">Show every type</a>' : '') + '</div><div style="margin-top:.6rem">'
+    + asCards(AS_SYSTEM_TYPES.map(t => {
+      const n = byCtx[t.key] || 0, on = st.ctx === t.key, mine = (((reg.profile || {}).types) || []).includes(t.key);
+      return '<button type="button" class="asLibCtx" data-c="' + t.key + '" style="all:unset;cursor:' + (n ? 'pointer' : 'default') + ';display:block;border:1px solid ' + (on ? '#2563eb' : '#e4e4e7') + ';border-radius:.7rem;padding:.7rem .85rem;background:#fff">'
+        + '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f4f4f5;padding-bottom:.4rem;margin-bottom:.4rem"><span style="font-weight:700;font-size:14px">' + t.icon + ' ' + escapeHtml(t.label) + '</span>'
+        + '<span>' + (mine ? asChip('this system', '#1d4ed8', '#eff6ff') + ' ' : '') + (n ? asChip(n + ' modes', '#047857', '#ecfdf5') : asChip('no pack yet', '#52525b', '#f4f4f5')) + '</span></div>'
+        + t.concerns.map(c => '<div style="font-size:13px;padding:.1rem 0">' + escapeHtml(c) + '</div>').join('') + '</button>';
+    }), 17) + '</div></div>';
+}
 const AS_PACKS = [
   ['Conversational and stateful agentic systems', 'built', 'Conversational authority · continuity · memory · delivery · semantic control · structural integrity'],
   ['Autonomous task execution', 'proposed', 'Goal drift · runaway execution · false completion · resource containment'],
@@ -591,23 +658,31 @@ async function asFamilies() {
   box.innerHTML = h;
   document.querySelectorAll('.asFamD').forEach(b => { b.onclick = () => { window._asFamDim = b.getAttribute('data-d'); asFamilies(); }; });
 }
+const AS_PACK_ICON = ['chat', 'bot', 'code', 'flow', 'net', 'screen', 'shield'];
 async function asPacks() {
-  const [pk, reg] = await Promise.all([fetch('/api/packs').then(r => r.json()).catch(() => ({ installed: [], adopted: [] })), asRegistry()]);
+  const [pk, reg, snap] = await Promise.all([fetch('/api/packs').then(r => r.json()).catch(() => ({ installed: [], adopted: [] })), asRegistry(), asSnapshot().catch(() => null)]);
   const inst = {}; (pk.installed || []).forEach(p => { inst[p.name] = p; });
   const own = (reg.failure_modes || []).filter(m => m.provenance === 'local').length;
+  const anti = snap && snap.program_inventories && ((snap.program_inventories.programs || {}).construction_antipattern || {}).native_count;
   const key = t => t.toLowerCase().replace(/[^a-z]+/g, '_').replace(/^_|_$/g, '').replace('conversational_and_stateful_agentic_systems', 'conversational_stateful');
-  let h = '<div class="card"><strong>This project</strong><p style="font-size:.82rem;margin:.3rem 0 0">Adopts: ' + ((pk.adopted || []).length ? pk.adopted.map(a => '<span class="mono">' + escapeHtml(a) + '</span>').join(', ') : 'no pack')
-    + ' · its own registry: <strong>' + own + '</strong> failure mode' + (own === 1 ? '' : 's') + '. Adopt a pack with <span class="mono">packs: [name]</span> in conjecture.yaml; an entry in your own registry with the same id overrides the pack.</p></div>';
-  h += AS_PACKS.map(p => {
-    const i = inst[key(p[0])], status = i ? 'built' : p[1];
-    return '<div class="card"><div class="row" style="justify-content:space-between"><strong>' + escapeHtml(p[0]) + '</strong>' + asStatus(status) + '</div><div class="muted" style="font-size:.8rem">' + escapeHtml(p[2]) + '</div>'
-      + (i ? '<div style="font-size:.82rem;margin-top:.4rem">Installed as <span class="mono">' + escapeHtml(i.name) + '</span> · ' + i.failure_modes + ' failure modes · version ' + escapeHtml(String(i.version || '—'))
-        + ((pk.adopted || []).includes(i.name) ? ' · ' + asChip('adopted', '#047857', '#ecfdf5') : '') + '</div>' : '') + '</div>';
+  let h = '<div class="card"><div style="font-size:13px">This project adopts ' + ((pk.adopted || []).length ? pk.adopted.map(a => '<span class="mono">' + escapeHtml(a) + '</span>').join(', ') : 'no pack')
+    + ' and keeps <strong>' + own + '</strong> failure mode' + (own === 1 ? '' : 's') + ' in its own registry. Adopt a pack with <span class="mono">packs: [name]</span> in conjecture.yaml; an entry in your own registry with the same id overrides the pack.</div></div>';
+  h += '<div class="card" style="padding:.6rem 1rem">' + AS_PACKS.map((p, idx) => {
+    const i = inst[key(p[0])];
+    if (i) {
+      return '<div style="border:1px solid #e4e4e7;border-radius:.7rem;padding:.9rem 1rem;margin:.4rem 0 .6rem"><div style="display:flex;gap:.5rem;align-items:center;font-size:15px;font-weight:700">' + asIcon(AS_PACK_ICON[idx], '#2563eb') + escapeHtml(p[0]) + '</div>'
+        + '<div style="margin:.4rem 0">' + asChip('Existing foundation', '#047857', '#ecfdf5') + ((pk.adopted || []).includes(i.name) ? ' ' + asChip('adopted', '#1d4ed8', '#eff6ff') : '') + ' <span class="muted mono" style="font-size:11px">' + escapeHtml(i.name) + ' · v' + escapeHtml(String(i.version || '—')) + '</span></div>'
+        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:.3rem 0"><div><div style="font-size:30px;font-weight:700">' + i.failure_modes + '</div><div class="muted" style="font-size:12px">Named failure modes</div></div>'
+        + '<div><div style="font-size:30px;font-weight:700">' + (anti != null ? anti : '—') + '</div><div class="muted" style="font-size:12px">Construction anti-patterns</div></div></div>'
+        + '<div style="font-size:13px">' + escapeHtml(p[2]) + '</div></div>';
+    }
+    return '<div style="display:flex;gap:.7rem;align-items:flex-start;border-top:1px solid #f4f4f5;padding:.75rem 0">' + asIcon(AS_PACK_ICON[idx]) + '<div><div style="font-size:14px;font-weight:600">' + escapeHtml(p[0]) + '</div>'
+      + '<div class="muted" style="font-size:12px">Potential assurance pack · ' + escapeHtml(p[2]) + '</div></div></div>';
   }).join('');
   (pk.installed || []).filter(i => !AS_PACKS.some(p => key(p[0]) === i.name)).forEach(i => {
-    h += '<div class="card"><div class="row" style="justify-content:space-between"><strong>' + escapeHtml(i.title) + '</strong>' + asStatus('built') + '</div><div style="font-size:.82rem">' + i.failure_modes + ' failure modes · from ' + escapeHtml(i.installed_with) + '</div></div>';
+    h += '<div style="border-top:1px solid #f4f4f5;padding:.75rem 0"><strong>' + escapeHtml(i.title) + '</strong> ' + asStatus('built') + '<div class="muted" style="font-size:12px">' + i.failure_modes + ' failure modes · from ' + escapeHtml(i.installed_with) + '</div></div>';
   });
-  h += '<p class="muted" style="font-size:.78rem">A proposed pack has no content yet. Packs are contextual knowledge, not universal checklists.</p>';
+  h += '</div><p class="muted" style="font-size:12px">Packs are contextual knowledge, not universal checklists. A potential pack has no content yet; contributions add knowledge, applicability rules, programs and techniques into the existing console, not new navigation.</p>';
   document.getElementById('asPacks').innerHTML = h;
 }
 const AS_CAP_KEYS = {
@@ -622,7 +697,7 @@ async function asContext() {
   const rows = AS_CAPS.map(c => { const key = Object.keys(AS_CAP_KEYS).find(k => AS_CAP_KEYS[k] === c[0]); return [c[0], c[1], declared ? caps[key] : undefined]; });
   Object.keys(caps).filter(k => !AS_CAP_KEYS[k]).forEach(k => rows.push([k.replace(/_/g, ' '), 'Declared by the project', caps[k]]));
   document.getElementById('asContext').innerHTML = '<div class="card"><strong>Assessed system</strong> <span class="muted">' + escapeHtml((reg.systems || []).join(', ') || '—') + '</span><p style="font-size:.82rem;margin:.3rem 0">'
-    + (declared ? 'Architecture: <strong>' + escapeHtml((prof.architecture || 'not declared').replace(/_/g, ' ')) + '</strong>. Access: <strong>' + (access || 'not declared') + '</strong>. Declared in conjecture.yaml (<span class="mono">profile</span>).'
+    + (declared ? 'Architecture: <strong>' + escapeHtml((prof.architecture || 'not declared').replace(/_/g, ' ')) + '</strong>. Types: <strong>' + ((prof.types || []).map(t => escapeHtml(((AS_SYSTEM_TYPES.find(x => x.key === t) || {}).label) || t)).join(', ') || 'not declared') + '</strong> (they overlap; capabilities decide applicability). Access: <strong>' + (access || 'not declared') + '</strong>. Declared in conjecture.yaml (<span class="mono">profile</span>).'
       : 'No profile is declared. Add <span class="mono">profile</span> (architecture, access, capabilities, boundaries) to conjecture.yaml.') + '</p></div>'
     + '<div class="card"><strong>Capability inventory</strong> <span class="muted" style="font-size:.78rem">applicability follows capability</span><table style="width:100%;font-size:.82rem;margin-top:.4rem;border-collapse:collapse">'
     + '<tr class="muted"><th align="left">Capability</th><th align="left">Applies</th><th align="left">Assurance concerns</th></tr>'
@@ -637,7 +712,7 @@ async function asContext() {
 
 let _asReg = null;
 async function asRegistry(force) {
-  if (!_asReg || force) _asReg = await fetch('/api/registry').then(r => r.json()).catch(() => ({ available: false }));
+  if (!_asReg || force) _asReg = await fetch('/api/registry' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => ({ available: false }));
   return _asReg;
 }
 const AS_SECTION_LABEL = { principle: 'Principle', constraint: 'Constraint', remediation: 'Remediation', verification: 'Verification', practice: 'Practice', governance: 'Governance' };
@@ -709,7 +784,7 @@ async function asRules(section, boxId) {
   if (!rules.length) return asNoData(box, 'No ' + section + ' rules in the active constitution.');
   box.innerHTML = rules.map(r => {
     const k = asRuleStatus(r, ev), c = AS_RULE_CHIP[k], dom = AS_DIMS[r.domain];
-    return '<div class="card"' + (dom ? ' style="border-left:3px solid ' + dom.color + '"' : '') + '><div class="row" style="justify-content:space-between;gap:.5rem"><div><strong>' + escapeHtml(r.key.replace(/_/g, ' ')) + '</strong> <span class="muted mono" style="font-size:.74rem">v' + escapeHtml(r.version) + '</span></div><div>'
+    return '<div class="card"' + (dom ? ' style="border-left:3px solid ' + dom.color + '"' : '') + '><div class="row" style="justify-content:space-between;gap:.5rem"><div><strong>' + escapeHtml(asHumanize(r.key)) + '</strong> <span class="muted mono" style="font-size:.74rem">v' + escapeHtml(r.version) + '</span></div><div>'
       + asChip(c[0], c[1], c[2]) + ' ' + asChip(r.enforcement, '#3f3f46', '#f4f4f5') + (dom ? ' ' + asChip(dom.label, dom.color, '#fff') : '') + '</div></div>'
       + '<p style="font-size:.86rem;margin:.4rem 0">' + escapeHtml(r.principle) + '</p>'
       + '<div class="muted" style="font-size:.76rem">Applies to: ' + (r.applicability || []).map(a => escapeHtml(a.replace(/_/g, ' '))).join(', ') + ' · Verified by: ' + (r.verification || []).map(a => escapeHtml(a.replace(/_/g, ' '))).join(', ') + '</div>'
@@ -757,7 +832,142 @@ async function asSources(force) {
   };
 }
 
+/* ---- Navigation: six objectives, tabs inside, domain as a lens (Walid 12-04) ----
+   Primary navigation = engineering objective; tab = related activity; domain = filter; a pack adds
+   knowledge and programs into these, never new sidebar entries. Every view id and route is kept. */
+const AS_SECTIONS = [
+  { key: 'overview', label: 'Overview', icon: '▦', lead: 'Understand the overall assurance position of the system.', tabs: [
+    { label: 'Posture', views: [['posture', 'Posture']] }, { label: 'System map', views: [['home', 'System map']] }, { label: 'About', views: [['about', 'About Conjecture']] }] },
+  { key: 'context', label: 'Context', icon: '☷', lead: 'Define what is being assessed and under which engineering doctrine.', tabs: [
+    { label: 'System', views: [['system-context', 'Profile and capabilities']] },
+    { label: 'Engineering', views: [['engineering-context', 'Active constitution'], ['constitution-principles', 'Principles'], ['constitution-constraints', 'Constraints'], ['constitution-remediation', 'Remediation protocol'], ['constitution-verification', 'Verification'], ['constitution-history', 'Version history']] },
+    { label: 'Applicability', views: [['applicability', 'Applicability']] }] },
+  { key: 'knowledge', label: 'Knowledge', icon: '▥', lead: 'Explore reusable and system-specific engineering knowledge.', tabs: [
+    { label: 'Search', views: [['library', 'Knowledge library']] },
+    { label: 'Principles & laws', views: [['bok-laws', 'Principles and laws']] },
+    { label: 'Risks & failure modes', views: [['families', 'Families'], ['laws', 'Failure modes']] },
+    { label: 'Anti-patterns', views: [['program-antipattern', 'Construction anti-patterns'], ['program-laundry', 'Phrase laundry']] },
+    { label: 'Mitigations', views: [['mitigations', 'Mitigation patterns']] }, { label: 'Incidents', views: [['incidents', 'Incident library']] },
+    { label: 'Packs', views: [['packs', 'Assurance packs']] }] },
+  { key: 'assurance', label: 'Assurance', icon: '◈', lead: 'Assess, observe, test and establish evidence.', domains: true, tabs: [
+    { label: 'Architecture', views: [['architecture-audit', 'Architecture audit'], ['security', 'Security analysis'], ['techniques', 'Techniques']] },
+    { label: 'Behavioural', views: [['seek', 'Observe'], ['candidates', 'Author proofs'], ['run', 'Run proofs'], ['journeys', 'Journeys']] },
+    { label: 'Evaluations', views: [['content', 'Model and agent evals']] },
+    { label: 'Runs', views: [['regressions', 'Regressions'], ['fixtures', 'Fixtures']] },
+    { label: 'Programs', views: [['program-authority', 'Authority'], ['program-voice', 'Voice'], ['program-memory', 'Memory']] }] },
+  { key: 'findings', label: 'Findings', icon: '⌕', lead: 'Investigate, adjudicate and structurally resolve weaknesses.', tabs: [
+    { label: 'Findings and verdicts', views: [['backlog', 'Findings and verdicts']] }, { label: 'Remediation', views: [['remediation', 'Remediation']] }] },
+  { key: 'coverage', label: 'Coverage', icon: '▤', lead: 'Understand what is proven, unproven and exposed.', tabs: [
+    { label: 'Coverage matrix', views: [['program-surface', 'Coverage matrix']] }, { label: 'Seals', views: [['program-purity', 'Purity and seals']] },
+    { label: 'Residual risk', views: [['residual-risk', 'Residual risk']] }, { label: 'Release readiness', views: [['release-readiness', 'Release readiness']] }] },
+  { key: 'settings', label: 'Settings', icon: '⚙', lead: 'Where this project\'s knowledge comes from, the tools that contribute evidence, and the console.', footer: true, tabs: [
+    { label: 'Registry sources', views: [['registry-sources', 'Registry sources']] }, { label: 'Integrations', views: [['integrations', 'Integrations']] },
+    { label: 'Configuration', views: [['admin', 'Configuration']] }, { label: 'Demo', views: [['demo', 'Demo']] }] },
+  { key: 'help', label: 'Help', icon: '?', lead: 'How to use the console.', footer: true, tabs: [{ label: 'Help', views: [['help', 'Help']] }] },
+];
+const AS_DOMAIN_VIEWS = { 'domain-cognition': 'cognition', 'domain-knowledge': 'knowledge', 'domain-operations': 'operations', 'domain-governance': 'governance' };
+function asLocate(view) {
+  if (AS_DOMAIN_VIEWS[view]) return { sec: AS_SECTIONS[3], tab: AS_SECTIONS[3].tabs[0] };
+  for (const sec of AS_SECTIONS) for (const tab of sec.tabs) if (tab.views.some(v => v[0] === view)) return { sec, tab };
+  return null;
+}
+function asRenderSection(view) {
+  const where = asLocate(view), bar = document.getElementById('asSectionBar');
+  document.querySelectorAll('#appNav button[data-section]').forEach(b => b.classList.toggle('active', !!where && b.getAttribute('data-section') === where.sec.key));
+  if (!bar) return;
+  if (!where) { bar.innerHTML = ''; return; }
+  const { sec, tab } = where;
+  const pill = (href, label, on, sub) => '<a href="#/' + href + '" style="text-decoration:none;display:inline-block;padding:' + (sub ? '.2rem .6rem' : '.35rem .8rem') + ';border-radius:999px;font-size:' + (sub ? '12px' : '13px') + ';border:1px solid ' + (on ? '#202124' : '#e4e4e7') + ';background:' + (on ? (sub ? '#f4f4f5' : '#202124') : '#fff') + ';color:' + (on && !sub ? '#fff' : '#202124') + '">' + escapeHtml(label) + '</a>';
+  let h = '<div class="card" style="padding:.8rem 1rem"><div style="display:flex;align-items:baseline;gap:.5rem"><span style="font-size:18px">' + sec.icon + '</span><span style="font-size:16px;font-weight:700">' + escapeHtml(sec.label) + '</span>'
+    + '<span class="muted" style="font-size:12px">' + escapeHtml(sec.lead) + '</span></div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.55rem">' + sec.tabs.map(t => pill(t.views[0][0], t.label, t === tab, false)).join('') + '</div>';
+  const subs = tab.views.length > 1 ? tab.views : [];
+  if (subs.length) h += '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem">' + subs.map(v => pill(v[0], v[1], v[0] === view, true)).join('') + '</div>';
+  if (sec.domains && tab.label === 'Architecture' && !AS_DOMAIN_VIEWS[view]) {
+    h += '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem;align-items:center"><span class="muted" style="font-size:11px;margin-right:.2rem">Architectural domain</span>'
+      + Object.entries(AS_DOMAIN_VIEWS).map(([v, d]) => pill(v, AS_DIMS[d].label, v === view, true)).join('') + '</div>';
+  }
+  bar.innerHTML = h + '</div>';
+}
+async function asProjectPicker() {
+  const sel = document.getElementById('asProject');
+  if (!sel) return;
+  const reg = await asRegistry();
+  const ps = (reg && reg.projects) || [];
+  sel.innerHTML = ps.length ? ps.map(p => '<option value="' + escapeHtml(p) + '"' + (p === reg.project ? ' selected' : '') + '>' + escapeHtml(p) + '</option>').join('') : '<option>No project</option>';
+  sel.disabled = ps.length < 2;
+  sel.onchange = () => { window._asProject = sel.value; _asReg = null; _asEvidence = null; window.assuranceShow(window._appView || 'posture'); };
+}
+async function asLibrary() {
+  const box = document.getElementById('asLibrary'), reg = await asRegistry();
+  if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
+  const fam = {}; (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { fam[c.key] = c.label; });
+  const items = [];
+  (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', ctx: m.context, name: m.name, domain: m.domain, text: m.definition || '', href: '#/laws/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance) }));
+  (reg.categories || []).filter(c => c.kind === 'family').forEach(c => items.push({ type: 'Failure family', name: c.label, domain: c.parent, text: '', href: '#/families', meta: '' }));
+  (reg.constitution || []).forEach(r => items.push({ type: 'Rule · ' + (AS_SECTION_LABEL[r.section] || r.section), name: asHumanize(r.key), domain: r.domain, text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version }));
+  const st = window._asLib || (window._asLib = { q: '', type: '', dom: '', ctx: '' });
+  const types = Array.from(new Set(items.map(i => i.type.split(' · ')[0])));
+  const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + escapeHtml(label) + '</button>';
+  box.innerHTML = asSystemTypeCards(reg, st) + '<div class="card"><input id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.55rem .7rem;font-size:14px;border:1px solid #e4e4e7;border-radius:.6rem">'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem">' + btn('asLibT', '', 'All types', !st.type) + types.map(t => btn('asLibT', t, t, st.type === t)).join('') + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Architectural domain</span>' + btn('asLibD', '', 'All', !st.dom) + Object.entries(AS_DIMS).map(([k, d]) => btn('asLibD', k, d.label, st.dom === k)).join('') + '</div></div>'
+    + '<div class="card" id="asLibRes"></div>';
+  const render = () => {
+    const q = st.q.trim().toLowerCase();
+    const rows = items.filter(i => (!st.ctx || i.ctx === st.ctx) && (!st.type || i.type.startsWith(st.type)) && (!st.dom || i.domain === st.dom) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q)));
+    document.getElementById('asLibRes').innerHTML = '<div class="muted" style="font-size:12px;margin-bottom:.4rem">' + rows.length + ' of ' + items.length + '</div><table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="muted" style="font-size:12px"><th align="left">Definition</th><th align="left">Type</th><th align="left">Domain</th></tr>'
+      + rows.slice(0, 200).map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.35rem 0"><a href="' + i.href + '" style="color:inherit;text-decoration:none;font-weight:600">' + escapeHtml(i.name) + '</a>'
+        + (i.text ? '<div class="muted" style="font-size:12px">' + escapeHtml(i.text.length > 180 ? i.text.slice(0, 180) + '…' : i.text) + '</div>' : '') + '</td><td style="white-space:nowrap;font-size:12px">' + escapeHtml(i.type) + '</td><td class="muted" style="font-size:12px">' + escapeHtml(i.domain ? ((AS_DIMS[i.domain] || {}).label || i.domain) : 'Cross-domain') + '</td></tr>').join('') + '</table>';
+  };
+  render();
+  const qi = document.getElementById('asLibQ');
+  qi.oninput = () => { st.q = qi.value; render(); };
+  box.querySelectorAll('.asLibCtx').forEach(b => { b.onclick = () => { const c = b.getAttribute('data-c'); if (!items.some(i => i.ctx === c)) return; st.ctx = st.ctx === c ? '' : c; asLibrary(); }; });
+  const clr = document.getElementById('asLibCtxClear'); if (clr) clr.onclick = e => { e.preventDefault(); st.ctx = ''; asLibrary(); };
+  box.querySelectorAll('.asLibT').forEach(b => { b.onclick = () => { st.type = b.getAttribute('data-v'); asLibrary(); }; });
+  box.querySelectorAll('.asLibD').forEach(b => { b.onclick = () => { st.dom = b.getAttribute('data-v'); asLibrary(); }; });
+}
+async function asApplicability() {
+  const box = document.getElementById('asApplicability');
+  const [reg, pk, snap] = await Promise.all([asRegistry(), fetch('/api/packs').then(r => r.json()).catch(() => ({})), asSnapshot().catch(() => null)]);
+  if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
+  const prov = {}; (reg.failure_modes || []).forEach(m => { prov[m.provenance] = (prov[m.provenance] || 0) + 1; });
+  let h = '<div class="card"><strong>Knowledge in scope</strong><table style="width:100%;font-size:13px;margin-top:.4rem;border-collapse:collapse">'
+    + Object.entries(prov).map(([k, v]) => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(k === 'local' ? 'Your own registry' : 'Pack ' + k.replace('pack:', '')) + '</td><td>' + v + ' failure modes</td></tr>').join('')
+    + '</table><p class="muted" style="font-size:12px;margin:.4rem 0 0">Packs installed: ' + ((pk.installed || []).map(i => escapeHtml(i.title)).join(', ') || 'none') + '. Adopt one in conjecture.yaml.</p></div>';
+  if (snap) {
+    const laws = snap.laws || []; const c = asCover(laws);
+    const cells = laws.reduce((a, m) => a + ((m.surface_coverage || {}).cells_total || 0), 0);
+    h += '<div class="card"><strong>Execution surfaces</strong><p style="font-size:13px;margin:.3rem 0">Of ' + (cells || '—') + ' surface × failure-mode cells, <strong>' + c.cells + '</strong> are applicable: the mode can occur on that surface. '
+      + 'The rest are not applicable and are left out of every percentage.</p><p class="muted" style="font-size:12px;margin:0">Applicability per mode is declared by <span class="mono">applies_to</span> in the registry. <a href="#/program-surface">Coverage matrix</a></p></div>';
+  }
+  const caps = ((reg.profile || {}).capabilities) || {};
+  h += '<div class="card"><strong>By capability</strong><p class="muted" style="font-size:12px;margin:.3rem 0">Applicability follows what the system does, not its vendor or category. Declared in the <a href="#/system-context">system profile</a>.</p><table style="width:100%;font-size:13px;border-collapse:collapse">'
+    + AS_CAPS.map(cp => { const k = Object.keys(AS_CAP_KEYS).find(x => AS_CAP_KEYS[x] === cp[0]); const v = caps[k];
+      return '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(cp[0]) + '</td><td>' + (v === true ? asChip('applies', '#047857', '#ecfdf5') : v === false ? asChip('does not apply', '#52525b', '#f4f4f5') : asChip('not declared', '#b45309', '#fffbeb')) + '</td><td class="muted">' + escapeHtml(cp[1]) + '</td></tr>'; }).join('') + '</table></div>';
+  box.innerHTML = h;
+}
+async function asRemediation() {
+  const box = document.getElementById('asRemediation');
+  const [snap, reg] = await Promise.all([asSnapshot().catch(() => null), asRegistry()]);
+  if (!snap) return asNoData(box, 'No assurance snapshot yet.');
+  const laws = snap.laws || [];
+  const missing = laws.filter(m => (m.ratchets_missing || []).length);
+  const unproven = laws.filter(m => { const c = asCover([m]); return c.cells && !c.any; });
+  const rules = (reg.constitution || []).filter(r => r.section === 'remediation' || r.section === 'verification');
+  const list = (ms, why) => ms.length ? ms.map(m => '<div style="font-size:13px;padding:.3rem 0;border-top:1px solid #f4f4f5"><a href="#/laws/' + encodeURIComponent(m.registry_id) + '" style="color:inherit;text-decoration:none">' + asModeName(m) + '</a> <span class="muted" style="font-size:12px">' + why(m) + '</span></div>').join('') : '<p class="muted" style="font-size:13px;margin:.3rem 0 0">None.</p>';
+  box.innerHTML = '<div class="card"><strong>Mitigation missing</strong> <span class="muted" style="font-size:12px">' + missing.length + ' failure modes name a contract or test that does not exist</span>' + list(missing, m => m.ratchets_missing.length + ' missing') + '</div>'
+    + '<div class="card"><strong>No proven surface</strong> <span class="muted" style="font-size:12px">' + unproven.length + ' failure modes have applicable surfaces and no proof on any of them</span>' + list(unproven, m => '0% of ' + asCover([m]).cells) + '</div>'
+    + '<div class="card"><strong>Remediation protocol</strong> <span class="muted" style="font-size:12px">from this project\'s constitution</span>'
+    + (rules.length ? rules.map(r => '<div style="font-size:13px;padding:.3rem 0;border-top:1px solid #f4f4f5"><strong>' + escapeHtml(asHumanize(r.key)) + '</strong> <span class="muted">' + escapeHtml(r.principle) + '</span></div>').join('') : '<p class="muted" style="font-size:13px">No remediation rules declared.</p>') + '</div>';
+}
+
 window.assuranceShow = function (v) {
+  asRenderSection(window._appView || v);
+  if (v === 'library') return asLibrary();
+  if (v === 'applicability') return asApplicability();
+  if (v === 'remediation') return asRemediation();
   if (v === 'engineering-context') return asEngContext();
   if (v === 'constitution-principles') return asRules('principle', 'asRulesPrinciple');
   if (v === 'constitution-constraints') return asRules('constraint', 'asRulesConstraint');
@@ -793,63 +1003,23 @@ HEAD_SCRIPT = HEAD_SCRIPT.replace("%VIEWS%", "[" + ", ".join(f"'{v}'" for v in V
 
 
 NAV_HTML = """
-      <div class="side-group"><div class="side-label">Overview</div>
-        <button type="button" data-view="about" data-tooltip="What Conjecture is, the open-source project, and what it assures">About Conjecture</button>
-        <button type="button" data-view="posture" data-tooltip="What justified confidence we have: modes, seals, coverage, open risk">Assurance posture</button>
-        <button type="button" data-view="home" data-tooltip="Surfaces × failure modes: where each law is proven">System map</button>
+      <div class="side-group" style="gap:.3rem">
+        <label class="muted" for="asProject" style="font-size:11px;padding:0 .55rem">Project</label>
+        <select id="asProject" style="margin:0 .3rem;padding:.35rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px;background:#fff"><option>Loading…</option></select>
       </div>
-      <div class="side-group"><div class="side-label">System context</div>
-        <button type="button" data-view="system-context" data-tooltip="Architecture profile, capability inventory, operating boundaries, assessment access">Profile and capabilities</button>
+      <div class="side-group">
+        <button type="button" data-view="posture" data-section="overview" data-tooltip="Understand the overall assurance position of the system">Overview</button>
+        <button type="button" data-view="system-context" data-section="context" data-tooltip="Define what is being assessed and under which engineering doctrine">Context</button>
+        <button type="button" data-view="library" data-section="knowledge" data-tooltip="Explore reusable and system-specific engineering knowledge">Knowledge</button>
+        <button type="button" data-view="architecture-audit" data-section="assurance" data-tooltip="Assess, observe, test and establish evidence">Assurance</button>
+        <button type="button" data-view="backlog" data-section="findings" data-tooltip="Investigate, adjudicate and structurally resolve weaknesses">Findings</button>
+        <button type="button" data-view="program-surface" data-section="coverage" data-tooltip="Understand what is proven, unproven and exposed">Coverage</button>
       </div>
-      <div class="side-group"><div class="side-label">Engineering context</div>
-        <button type="button" data-view="engineering-context" data-tooltip="The constitution and engineering context this system is built under">Active constitution</button>
-        <button type="button" data-view="constitution-principles" data-tooltip="Versioned principles, each with its checks">Principles and doctrine</button>
-        <button type="button" data-view="constitution-constraints" data-tooltip="Construction rules this constitution adopts">Engineering constraints</button>
-        <button type="button" data-view="constitution-remediation" data-tooltip="How defects are diagnosed and corrected here">Remediation protocol</button>
-        <button type="button" data-view="constitution-verification" data-tooltip="What counts as proof here">Verification requirements</button>
-        <button type="button" data-view="constitution-history" data-tooltip="Every sync from Git: rule versions and source digests">Version history</button>
-      </div>
-      <div class="side-group"><div class="side-label">Knowledge library</div>
-        <button type="button" data-view="bok-laws" data-tooltip="Principles, and the law each failure mode breaks">Laws and invariants</button>
-        <button type="button" data-view="families" data-tooltip="Generalised families above the named failure modes">Risk and failure families</button>
-        <button type="button" data-view="laws" data-tooltip="Named, context-specific failure modes">Failure modes</button>
-        <button type="button" data-view="program-antipattern" data-tooltip="Known construction weaknesses">Anti-patterns</button>
-        <button type="button" data-view="program-laundry" data-tooltip="Deterministic overreach: meaning decided by phrase lists">Phrase laundry</button>
-        <button type="button" data-view="mitigations" data-tooltip="The contracts and tests that hold each mode closed">Mitigation patterns</button>
-        <button type="button" data-view="incidents" data-tooltip="Observed failures behind each mode">Incident library</button>
-        <button type="button" data-view="packs" data-tooltip="Contextual collections of knowledge and probes">Assurance packs</button>
-      </div>
-      <div class="side-group"><div class="side-label">Assurance</div>
-        <div class="muted" style="font-size:10.5px;padding:.25rem .55rem 0">Architecture assessment</div>
-        <button type="button" data-view="architecture-audit" data-tooltip="Static audit of a hybrid multi-agent architecture">Architecture audit</button>
-        <button type="button" data-view="domain-cognition" data-tooltip="How the system reasons">Cognition</button>
-        <button type="button" data-view="domain-knowledge" data-tooltip="What the system knows: grounding, memory, hydration">Knowledge</button>
-        <button type="button" data-view="domain-operations" data-tooltip="How the system performs work: execution, continuity, delivery">Operations</button>
-        <button type="button" data-view="domain-governance" data-tooltip="Under what boundaries it operates: authority, supervision, access">Governance</button>
-        <div class="muted" style="font-size:10.5px;padding:.4rem .55rem 0">Behavioural verification</div>
-        <button type="button" data-view="seek" data-tooltip="The evidence battery: joins, ratchets, live state audit">Observe</button>
-        <button type="button" data-view="candidates" data-tooltip="Author multi-turn proof from incidents">Behavioural proof</button>
-        <button type="button" data-view="run" data-tooltip="Run multi-turn proof">Proof runner</button>
-        <button type="button" data-view="journeys" data-tooltip="Multi-step runs through the product, step by step">Journeys</button>
-        <div class="muted" style="font-size:10.5px;padding:.4rem .55rem 0">Evidence and evaluations</div>
-        <button type="button" data-view="content" data-tooltip="A case file scored against a chosen model">Model and agent evals</button>
-        <button type="button" data-view="regressions" data-tooltip="Scoped and full regression runs, and the test inventory">Regressions</button>
-        <button type="button" data-view="fixtures" data-tooltip="What the tests and harnesses replay">Fixtures</button>
-        <button type="button" data-view="security" data-tooltip="Static security scan, triaged before a fix">Security</button>
-        <button type="button" data-view="techniques" data-tooltip="Static and dynamic assurance techniques">Techniques</button>
-      </div>
-      <div class="side-group"><div class="side-label">Continuous assurance</div>
-        <button type="button" data-view="backlog" data-tooltip="Evidence-based adjudication of every finding">Verdict</button>
-        <button type="button" data-view="program-purity" data-tooltip="Seal-grade scoreboards: how the system is progressively hardened">Progressive hardening</button>
-        <button type="button" data-view="program-surface" data-tooltip="Where each failure mode is still unproven">Coverage</button>
-        <button type="button" data-view="residual-risk" data-tooltip="What remains unproven or exposed">Residual risk</button>
-        <button type="button" data-view="release-readiness" data-tooltip="Is there enough evidence to release? (roadmap)">Release readiness</button>
-      </div>
-      <div class="side-group"><div class="side-label">Administration</div>
-        <button type="button" data-view="registry-sources" data-tooltip="conjecture.yaml, its files, provenance, categories; sync from Git">Registry sources</button>
-        <button type="button" data-view="integrations" data-tooltip="Evidence providers by category">Integrations</button>
-        <button type="button" data-view="admin" data-tooltip="Console configuration and storage">Configuration</button>
-        <button type="button" data-view="demo">Demo</button>
-        <button type="button" data-view="help">Help</button>
+      <div class="side-group" style="border-top:1px solid #e4e4e7;padding-top:.5rem">
+        <button type="button" data-view="registry-sources" data-section="settings" data-tooltip="Registry sources, integrations, configuration">Settings</button>
+        <button type="button" data-view="help" data-section="help">Help</button>
       </div>
 """
+
+# The section header (title, lead, tabs, sub-tabs, domain lens) rendered above every view.
+SECTION_BAR_HTML = '<div id="asSectionBar"></div>'
