@@ -244,6 +244,37 @@ def _cmd_skill(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_gate(args: argparse.Namespace) -> int:
+    """Release gate (spec §38): exit 0 met · 1 refuted · 2 usage · 3 insufficient · 4 undecidable."""
+    import datetime as _dt
+
+    from . import gate
+    try:
+        if args.action == "requirements":
+            out = gate.requirements(args.gate, project=args.project, criteria=args.criteria)
+            if args.format == "paths" and out.get("ok"):
+                print("\n".join(c["check"] for c in out["checks"]))
+            else:
+                print(json.dumps(out, indent=1))
+            return int(out.get("exit_code", 0))
+        now = _dt.datetime.fromisoformat(args.now.replace("Z", "+00:00")) if args.now else None
+        if now is not None and now.tzinfo is None:
+            now = now.astimezone()
+        r = gate.evaluate(args.gate, evidence=args.evidence, run_records=args.run_record, commit=args.commit,
+                          now=now, project=args.project, criteria=args.criteria)
+        if args.json:
+            Path(args.json).write_text(json.dumps(r, indent=1, default=str), encoding="utf-8")
+        md = gate.markdown(r)
+        if args.summary:
+            with open(args.summary, "a", encoding="utf-8") as fh:  # $GITHUB_STEP_SUMMARY is appended to
+                fh.write(md)
+        print(md if args.format != "json" else json.dumps(r, indent=1, default=str))
+        return int(r["exit_code"])
+    except Exception as e:  # noqa: BLE001 — never let a crash exit 1, which means "refuted"
+        print(f"conjecture gate: undecidable — internal error: {type(e).__name__}: {e}", file=sys.stderr)
+        return 4
+
+
 def _cmd_db(args: argparse.Namespace) -> int:
     from .store import upgrade
     upgrade()
@@ -528,6 +559,23 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_pr.add_argument("--note", default=None)
     p_pr.add_argument("--status", default=None)
     p_pr.set_defaults(func=_cmd_proposals)
+    p_gt = sub.add_parser("gate", help="Release gate for a pipeline: check | requirements (spec §38). "
+                          "Exit 0 met, 1 refuted, 2 usage, 3 insufficient evidence, 4 undecidable")
+    p_gt.add_argument("action", choices=["check", "requirements"])
+    p_gt.add_argument("--gate", required=True, help="a gate declared in the release criteria (e.g. merge, deploy)")
+    p_gt.add_argument("--evidence", action="append", default=[],
+                      help="JUnit XML (repeatable; a glob; file@sha names the commit it was produced at)")
+    p_gt.add_argument("--run-record", action="append", default=[], help="a host run record (JSON; repeatable; a glob)")
+    p_gt.add_argument("--commit", help="the commit being judged (default: git HEAD). On a GitHub pull_request "
+                                       "event pass the head SHA, not GITHUB_SHA (a synthetic merge commit)")
+    p_gt.add_argument("--now", help="judge as of this time (ISO 8601; for reproducing a decision)")
+    p_gt.add_argument("--criteria", help="release criteria file (default: release: in the project file)")
+    p_gt.add_argument("--project", help="path to conjecture.yaml (default: search upward)")
+    p_gt.add_argument("--json", help="write the full report here")
+    p_gt.add_argument("--summary", help="append the Markdown summary here (e.g. $GITHUB_STEP_SUMMARY)")
+    p_gt.add_argument("--format", choices=["text", "json", "paths"], default="text")
+    p_gt.set_defaults(func=_cmd_gate)
+
     p_sk = sub.add_parser("skill", help="The assurance method's skills for coding agents: list | show <name> | install [<name>]")
     p_sk.add_argument("action", choices=["list", "show", "install"])
     p_sk.add_argument("name", nargs="?", default="")

@@ -316,6 +316,8 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
                            "section": section, "principle": " ".join(str(r["principle"]).split()),
                            "applicability": r.get("applicability") or [], "enforcement": enforcement,
                            "verification": r.get("verification") or [], "enforced_by": present,
+                           # named but absent: the release gate reports these as missing evidence
+                           "enforced_by_missing": missing,
                            "status": "enforced" if present else "documented", "source": ref,
                            "guards": [g for g in guards if g in known],
                            "source_section": r.get("source_section")})

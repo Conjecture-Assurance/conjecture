@@ -866,7 +866,7 @@ async function asSources(force) {
 }
 
 const AS_RUNG = { named: ['named', '#52525b', '#f4f4f5'], governed: ['governed', '#6d28d9', '#f5f3ff'], verified: ['verified', '#1d4ed8', '#eff6ff'],
-  evidenced: ['evidenced', '#047857', '#ecfdf5'], failing: ['check failing', '#b91c1c', '#fef2f2'] };
+  evidenced: ['evidenced', '#047857', '#ecfdf5'], inferred: ['inferred only', '#b45309', '#fffbeb'], failing: ['check failing', '#b91c1c', '#fef2f2'] };
 const AS_DISPOSITION = { confirmed_weakness: ['confirmed weakness', '#b91c1c', '#fef2f2'], false_positive: ['false positive', '#52525b', '#f4f4f5'],
   inconclusive: ['inconclusive', '#b45309', '#fffbeb'], verified_mitigation: ['verified mitigation', '#047857', '#ecfdf5'] };
 let _asTypeOpen = '';
@@ -901,12 +901,12 @@ async function asLadder() {
   if (!d.available) return asNoData(box, d.hint || 'No project registry yet.');
   const c = d.counts || {}, n = d.total || 0, dm = d.dimensions || {};
   // Each dimension on its own (a mode with checks but no rule is still verified); the rung column is the ladder.
-  const atLeast = { named: n, governed: dm.governed || 0, verified: dm.verified || 0, evidenced: dm.evidenced || 0 };
-  let h = '<div class="card" data-testid="assurance-ladder"><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:.75rem">'
-    + [['named', 'Named'], ['governed', 'Governed'], ['verified', 'Verified'], ['evidenced', 'Evidenced'], ['adjudicated', 'Adjudicated']].map(([k, l]) =>
+  const atLeast = { named: n, governed: dm.governed || 0, verified: dm.verified || 0, evidenced: dm.evidenced || 0, inferred: dm.inferred || 0 };
+  let h = '<div class="card" data-testid="assurance-ladder"><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:.75rem">'
+    + [['named', 'Named'], ['governed', 'Governed'], ['verified', 'Verified'], ['evidenced', 'Evidenced'], ['inferred', 'Inferred only'], ['adjudicated', 'Adjudicated']].map(([k, l]) =>
       '<button type="button" class="secondary" data-rung="' + (k === 'adjudicated' || k === 'named' ? '' : k) + '" style="text-align:left;padding:.6rem .7rem;border-radius:.75rem"><div class="muted" style="font-size:.75rem">' + l + '</div><div style="font-size:1.35rem;font-weight:600">'
       + (k === 'adjudicated' ? (dm.adjudicated || 0) : atLeast[k]) + '<span class="muted" style="font-size:.8rem;font-weight:400"> / ' + n + '</span></div></button>').join('') + '</div>'
-    + '<p class="muted" style="font-size:.78rem;margin:.5rem 0 0">' + (d.evidence_run ? 'Evidence: the latest full regression run (' + escapeHtml((d.evidence_run.ran_at || '').slice(0, 10)) + ', ' + d.evidence_run.tests_run + ' tests).' : 'No complete full regression run is recorded, so nothing is evidenced yet.')
+    + '<p class="muted" style="font-size:.78rem;margin:.5rem 0 0">' + (d.evidence_run ? 'Evidence: the newest complete full regression run (' + escapeHtml((d.evidence_run.ran_at || '').slice(0, 10)) + ', ' + d.evidence_run.tests_run + ' tests). It lists only failures, so a check that did not fail is <strong>inferred</strong>, not evidenced: positive evidence needs a test report that names the check\'s cases.' : 'No complete full regression run is recorded, so nothing is evidenced yet.')
     + ((dm.failing || 0) ? ' <span style="color:#b91c1c">' + dm.failing + ' with a failing check.</span>' : '')
     + ' The rung needs each step below it: checks without a governing rule stay at named.' + '</p></div>';
   const s = d.security || {};
@@ -915,14 +915,14 @@ async function asLadder() {
       + ' · ' + (s.total || 0) + ' candidates ' + Object.entries(s.by_severity || {}).map(([k, v]) => asChip(k + ' ' + v, '#3f3f46', '#f4f4f5')).join(' ')
       + ' <a href="#/security" data-view="security" style="font-size:.8rem">Open →</a>'
       : '<span class="muted">No scan recorded. ' + escapeHtml(s.hint || '') + '</span>') + '</div></div>';
-  const has = { governed: i => i.governed_by.length, verified: i => i.verified_by.length, evidenced: i => i.evidenced };
+  const has = { governed: i => i.governed_by.length, verified: i => i.verified_by.length, evidenced: i => i.evidenced, inferred: i => i.inferred };
   const rows = (d.items || []).filter(i => !_asLadderRung || (has[_asLadderRung] ? has[_asLadderRung](i) : i.rung === _asLadderRung));
   h += '<div class="card"><div class="row" style="justify-content:space-between"><strong>Failure modes</strong><span class="muted" style="font-size:.78rem">' + rows.length + ' shown' + (_asLadderRung ? ' · ' + _asLadderRung + ' <a href="#" id="asLadderAll">show all</a>' : '') + '</span></div>'
     + '<table style="width:100%;font-size:.8rem;border-collapse:collapse;margin-top:.4rem"><tr class="muted"><th align="left">Failure mode</th><th align="left">Rung</th><th align="left">Governed by</th><th align="left">Checks</th><th align="left">Verdict</th></tr>'
     + rows.map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + escapeHtml(i.name) + '<div class="muted mono" style="font-size:.7rem">' + escapeHtml(i.key) + '</div></td>'
       + '<td>' + asChip(...AS_RUNG[i.rung]) + (i.checks_without_rule ? '<div class="muted" style="font-size:.7rem;margin-top:.2rem">checks, no rule</div>' : '') + '</td>'
       + '<td style="font-size:.75rem">' + (i.governed_by.length ? i.governed_by.map(escapeHtml).join('<br>') : '<span class="muted">—</span>') + '</td>'
-      + '<td style="font-size:.75rem">' + (i.verified_by.length ? i.verified_by.length + ' check' + (i.verified_by.length > 1 ? 's' : '') + (i.evidenced ? ' · passed' : '') : '<span class="muted">—</span>') + (i.failing_checks.length ? '<div style="color:#b91c1c">' + i.failing_checks.length + ' failing</div>' : '') + '</td>'
+      + '<td style="font-size:.75rem">' + (i.verified_by.length ? i.verified_by.length + ' check' + (i.verified_by.length > 1 ? 's' : '') + (i.evidenced ? ' · passed' : i.inferred ? ' · inferred' : '') : '<span class="muted">—</span>') + (i.failing_checks.length ? '<div style="color:#b91c1c">' + i.failing_checks.length + ' failing</div>' : '') + '</td>'
       + '<td>' + (i.verdict ? asChip(...AS_DISPOSITION[i.verdict.disposition]) + '<div class="muted" style="font-size:.7rem">' + escapeHtml((i.verdict.at || '').slice(0, 10)) + (i.verdict.proposed_by ? ' · proposed by ' + escapeHtml(i.verdict.proposed_by) : '') + '</div>' : '')
       + '<select data-verdict-for="' + escapeHtml(i.key) + '" style="font-size:.75rem;margin-top:.2rem"><option value="">Record verdict…</option>' + Object.entries(AS_DISPOSITION).map(([k, v]) => '<option value="' + k + '">' + v[0] + '</option>').join('') + '</select></td></tr>').join('')
     + '</table></div>';
@@ -939,7 +939,8 @@ async function asLadder() {
 }
 
 const AS_PROPOSAL_KIND = { project_file: 'Project file', failure_mode: 'Failure mode', rule: 'Constitution rule',
-  guards: 'Rule guards failure modes', verified_by: 'Verified by checks', host: 'Host bindings', verdict: 'Verdict' };
+  guards: 'Rule guards failure modes', verified_by: 'Verified by checks', host: 'Host bindings', verdict: 'Verdict', skill: 'Skill',
+  release_criteria: 'Release criteria' };
 async function asProposals() {
   const box = document.getElementById('asProposals');
   const r = await fetch('/api/proposals').then(x => x.json()).catch(() => ({ items: [] }));
@@ -955,7 +956,7 @@ async function asProposals() {
       + (p.status === 'proposed' ? '<div class="row" style="gap:.4rem"><button type="button" class="secondary" data-prop-decide="rejected" data-prop-id="' + escapeHtml(p.id) + '">Reject</button><button type="button" data-prop-decide="accepted" data-prop-id="' + escapeHtml(p.id) + '">Accept</button></div>' : '') + '</div>'
       + (p.rationale ? '<p style="font-size:.85rem;margin:.5rem 0 .3rem">' + escapeHtml(p.rationale) + '</p>' : '')
       + ((p.evidence || []).length ? '<div class="muted" style="font-size:.75rem">Rests on: ' + p.evidence.map(e => '<span class="mono">' + escapeHtml(e) + '</span>').join(', ') + '</div>' : '')
-      + '<pre class="mono" style="font-size:.72rem;color:#27272a;opacity:1;background:#fafafa;border-radius:.5rem;padding:.5rem;max-height:16rem;overflow:auto;margin:.4rem 0 0">' + escapeHtml(p.kind === 'project_file' ? (p.payload || {}).content || '' : JSON.stringify(p.payload, null, 2)) + '</pre>'
+      + '<pre class="mono" style="font-size:.72rem;color:#27272a;opacity:1;background:#fafafa;border-radius:.5rem;padding:.5rem;max-height:16rem;overflow:auto;margin:.4rem 0 0">' + escapeHtml((p.kind === 'project_file' || p.kind === 'release_criteria') ? (p.payload || {}).content || '' : JSON.stringify(p.payload, null, 2)) + '</pre>'
       + (p.note ? '<div class="muted" style="font-size:.75rem;margin-top:.3rem">Note: ' + escapeHtml(p.note) + '</div>' : '') + '</div>').join('');
   box.innerHTML = h;
   box.querySelectorAll('[data-prop-decide]').forEach(b => b.onclick = async () => {

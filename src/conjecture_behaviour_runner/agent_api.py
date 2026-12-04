@@ -29,6 +29,8 @@ PROPOSAL_KINDS = {
     "rule": "An engineering-constitution rule (payload: id, principle, section, enforcement, …)",
     "guards": "Link a rule to the failure modes it prevents (payload: rule, failure_modes[])",
     "verified_by": "Link a failure mode or rule to the checks that prove it (payload: target, checks[])",
+    "release_criteria": "The release criteria a pipeline's gate judges against (payload.content: the YAML text). "
+                        "A person's standard: shown for review, applied by hand",
     "host": "The host block: driver, extensions, reports (payload: the mapping)",
     "skill": "A procedure for one stage of the assurance method, learned from practice (payload: name, "
              "description, stages[], body — the steps in markdown; draws_on[] — the engineering-context kinds it reads)",

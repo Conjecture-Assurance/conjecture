@@ -7,8 +7,9 @@ project did not have, the file is restored and the apply is refused.
 
 Applied automatically: ``guards`` (a rule's guards list), ``rule`` (a new constitution rule),
 ``verified_by`` (a rule's enforced_by, or a failure mode's verified_by) and ``failure_mode`` (a new
-entry in the project's own registry) and ``skill`` (a SKILL.md in the project's skills folder). ``project_file`` and ``host`` are shown, never written: they
-change what the project IS, and a person edits them by hand.
+entry in the project's own registry) and ``skill`` (a SKILL.md in the project's skills folder). ``project_file``, ``host`` and ``release_criteria`` are shown,
+never written: they change what the project IS, or the standard its own changes are judged against,
+and a person edits them by hand.
 """
 from __future__ import annotations
 
