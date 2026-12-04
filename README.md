@@ -68,7 +68,7 @@ decision is deterministic code and never a model's opinion.
 | Content evaluation: retrieve · select · answer | built |
 | Local console (web UI) | built: local use only, see [Console](#the-console) |
 | Optional PostgreSQL store for operational records | built |
-| Risks as a registry · waivers · SARIF and eval-result evidence · evidence environments | proposed |
+| Risks as a registry · waivers · SARIF and eval-result evidence · evidence stamped with its environment (the environments are named; stamping is not built) | proposed |
 | Release readiness (gate decision plus residual risk) on one page | proposed |
 | Conjecture as an agent other agents can talk to (A2A) | proposed |
 | Architecture audit and security scans | need a host extension (`host:` block) |

@@ -326,7 +326,7 @@ def description(name: str) -> str:
 
 
 def call(name: str, args: Optional[dict[str, Any]] = None, door: str = "cli") -> dict[str, Any]:
-    """Run one operation and log it (spec §34 observability: operation, door, outcome, duration)."""
+    """Run one operation and log it (operation, door, outcome, duration)."""
     t0 = time.monotonic()
     out = _call(name, args)
     from conjecture_behaviour_runner.ledger import record_operation

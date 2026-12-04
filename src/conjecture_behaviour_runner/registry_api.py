@@ -1,4 +1,4 @@
-"""The console's view of the project registry (spec §28, §31).
+"""The console's view of the project registry.
 
 With ``CONJECTURE_DATABASE_URL`` set, the console reads the applied copy from the database;
 without it, it reads the Git files directly (the open-source single-user mode). Either way the
@@ -12,7 +12,7 @@ from typing import Any, Optional
 def registry(project: Optional[str] = None) -> dict[str, Any]:
     """``project`` is a slug (database) or a path to a conjecture.yaml (read from its files).
     Every failure mode carries its applicability: the system types it applies to and whether it
-    applies to this system (spec §36)."""
+    applies to this system."""
     return _with_applicability(_registry(project))
 
 

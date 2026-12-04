@@ -130,7 +130,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
 
 
 def _cmd_registry(args: argparse.Namespace) -> int:
-    """Your own failure modes and categories (spec §28, §31): init, check, sync."""
+    """Your own failure modes and categories: init, check, sync."""
     import json
     from pathlib import Path
 
@@ -272,7 +272,7 @@ def _cmd_skill(args: argparse.Namespace) -> int:
 
 
 def _cmd_gate(args: argparse.Namespace) -> int:
-    """Release gate (spec §38): exit 0 met · 1 refuted · 2 usage · 3 insufficient · 4 undecidable."""
+    """Release gate: exit 0 met · 1 refuted · 2 usage · 3 insufficient · 4 undecidable."""
     import datetime as _dt
 
     from . import gate

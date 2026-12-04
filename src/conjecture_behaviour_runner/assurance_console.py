@@ -307,7 +307,7 @@ function asHumanize(id) { const t = String(id || '').replace(/_/g, ' ').trim(); 
 window._asModeNames = window._asModeNames || {};
 window.asModeLabel = function (id) { return window._asModeNames[id] || asHumanize(id); };
 window._asPatchNote = window._asPatchNote || null;
-// Engineering guidance resolved from the ACTIVE engineering context (spec §25): the remediation and
+// Engineering guidance resolved from the ACTIVE engineering context: the remediation and
 // verification rules of the project's own constitution, never a fixed text of ours.
 // Deferred: it reads the registry cache declared further down this script.
 setTimeout(async function asLoadContextGuidance() {
@@ -582,7 +582,7 @@ function asIntegrations() {
   box.querySelectorAll('.asIntRow').forEach(b => { b.onclick = () => { const i = +b.getAttribute('data-i'); window._asIntOpen = window._asIntOpen === i ? -1 : i; asIntegrations(); }; });
 }
 
-// The library is navigable by type of agentic system (spec §16, §22). A type is a context; a pack
+// The library is navigable by type of agentic system. A type is a context; a pack
 // supplies its knowledge. A type with no pack yet shows its scope and says no knowledge is loaded.
 const AS_SYSTEM_TYPES = [
   { key: 'conversational_stateful', label: 'Conversational systems', icon: 'chat', concerns: ['Turn ownership', 'Intent continuity', 'Memory hydration', 'Conversation state integrity'] },

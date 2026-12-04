@@ -41,10 +41,10 @@ The class list: [incidents/CATALOG.md](../incidents/CATALOG.md).
 | Doctrine: *LLM proposes · code enforces*; the sibling [Conversation Control Plane](https://github.com/walidnegm/conversation-control-plane) SDK (ledger, `decide_turn`, anti-patterns A1–A22, roots M/E/S/D) | [CAQ](conversational-authority-quality.md) · the SDK | principle · anti-pattern |
 | 55 failure modes, each with its law, domain, family, plane and context | the pack `conversational_stateful` | failure mode · failure family · pack |
 | The portable registry: which modes have a runnable seed in this package | [incidents/registry.yaml](../incidents/registry.yaml) | (the bindings from failure mode to check) |
-| The **golden turn**: the stages of one correct turn, used as the first place to look | [below](#the-golden-turn-where-to-look-first) · the CATALOG's stage column | (stage model, not yet a concept) |
+| The **golden turn**: the stages of one correct turn, used as the first place to look | [below](#the-golden-turn-where-to-look-first) · the CATALOG's stage column | stage model (a proposed concept) |
 | Incident patterns: one folder per runnable seed, an `INCIDENT.md` and a `script.json` | [incidents/patterns/](../incidents/patterns/) | incident · check |
-| Behavioural checks under pinned cognition: Script · Turn · Driver · Observation · Invariant | the runner, [SPEC.md](SPEC.md) | scenario · invariant · check |
-| Freezes: cognition recorded once and replayed, so a check is repeatable and cheap | `cognition.py` (`stub`, `freeze`, `record`) | (part of the runner) |
+| Behavioural checks under pinned cognition: Script · Turn · Driver · Observation · Invariant | the runner, [SPEC.md](SPEC.md) | script · turn · driver · observation · invariant |
+| Freezes: cognition recorded once and replayed, so a check is repeatable and cheap | `cognition.py` (`stub`, `freeze`, `record`) | pinned decision (a fixture) · evidence environment |
 | Discovery: invent and expand candidate scenarios from the host's geometry | [SPEC.md §2.2](SPEC.md) · `candidate_author/` | proposal |
 | Observe battery, surface × failure-mode matrix, seal grades | a host extension (`host:` block) | evidence · assurance ladder |
 

@@ -1,4 +1,4 @@
-"""Release gates — does the evidence satisfy the declared release criteria? (spec §38)
+"""Release gates — does the evidence satisfy the declared release criteria?
 
 A pipeline runs its tests, evals and scanners, then asks the gate. The gate reads the project's
 knowledge (rules, failure modes) and its release criteria from Git, binds the pipeline's evidence to
@@ -6,7 +6,7 @@ the checks those name (``evidence.py``), and returns one decision with the chain
 
     principle (rule) → [risk, slice 2] → failure mode → check → evidence → status → decision
 
-It runs nothing, deploys nothing and calls no model. Decisions and exit codes (§38.4):
+It runs nothing, deploys nothing and calls no model. Decisions and exit codes:
 
     MET 0 · MET_WITH_WARNINGS 0 · NOT_MET 1 (refuted) · usage 2 · INSUFFICIENT 3 (not known) ·
     UNDECIDABLE 4 (invalid inputs or an internal error — a crash never exits 1)
@@ -120,7 +120,7 @@ def load_criteria(proj, override: Optional[str] = None) -> tuple[dict[str, Any],
 
 def _trusted(proj) -> None:
     """A gate judges only a project that loads cleanly. A missing or unreadable source, a dropped rule
-    or an unknown guard changes what is judged, so the decision could not be trusted (§38.4). A
+    or an unknown guard changes what is judged, so the decision could not be trusted. A
     reference to a check that does not exist is the exception: the gate reports it as missing evidence."""
     if proj.file is None or not Path(proj.file).is_file():
         raise CriteriaError(proj.problems[0] if proj.problems else "no project file")

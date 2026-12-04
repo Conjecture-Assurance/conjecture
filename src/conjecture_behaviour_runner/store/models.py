@@ -72,7 +72,7 @@ class FailureMode(Base):
 
 
 class ConstitutionRule(Base):
-    """An engineering-constitution rule as applied from Git (spec §26). Stable key + version."""
+    """An engineering-constitution rule as applied from Git. Stable key + version."""
     __tablename__ = "constitution_rules"
     __table_args__ = (UniqueConstraint("project_id", "key"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -113,7 +113,7 @@ class SyncEvent(Base):
 
 
 class VerdictEvent(Base):
-    """Append-only: a person's adjudication of a finding, failure mode or rule (spec §31 P5)."""
+    """Append-only: a person's adjudication of a finding, failure mode or rule."""
     __tablename__ = "verdict_events"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)

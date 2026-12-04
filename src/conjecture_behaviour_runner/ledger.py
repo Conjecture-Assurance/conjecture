@@ -1,4 +1,4 @@
-"""Append-only assurance records (spec §31 P5): verdicts and operations.
+"""Append-only assurance records: verdicts and operations.
 
 * **Verdict** — a person's adjudication of a subject (a finding or a failure mode), with one of four
   dispositions and the evidence it rests on. An agent may *propose* a verdict; it becomes a record

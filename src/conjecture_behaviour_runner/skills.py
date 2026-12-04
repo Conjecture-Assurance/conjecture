@@ -1,4 +1,4 @@
-"""Skills — the assurance method, as procedures a coding agent can follow (spec §37).
+"""Skills — the assurance method, as procedures a coding agent can follow.
 
 A skill is a ``SKILL.md`` (the format coding agents already load: frontmatter ``name`` and
 ``description``, then the procedure). Conjecture adds a ``metadata`` block: the method ``stages`` it

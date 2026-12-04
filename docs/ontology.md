@@ -50,6 +50,14 @@ A line the system's design says must never be crossed — model output proposes 
 The documents that state how the team builds — agent instructions, the constitution, practices, guidance, governance, remediation and verification rules. The project's engineering discipline, read locally and cited, never copied.
 
 
+### reference system · _built_
+
+A small system of one system type, built to behave correctly and to take a planted fault on demand — used to prove that checks can fail and to show a pack working end to end.
+
+- is a kind of **system**
+- is classified by **system type**
+- _Not system:_ The system is the one being assured; a reference system exists only to prove the checks, and passing against it proves nothing about the system.
+
 ### change · _built_
 
 A modification to the system under assurance — code, prompt, model, configuration or data — judged by a gate before it is released. Today a change is identified by its commit; a candidate configuration (a model swap on one hop) is proposed.
@@ -150,6 +158,22 @@ A reusable set of failure modes for a kind of system, shipped without anyone's t
 Where a piece of knowledge came from — a library pack, the project's own registry — so a local entry that overrides a pack's says so.
 
 
+### stage model · _proposed_
+
+The stages of one correct unit of work for a system type — for conversational systems, the golden turn from cognition through authority and delivery to execution — used to place each failure mode at the stage where it breaks, and to say where to look first when one occurs.
+
+- is part of **pack**
+- is about **system type**
+- _Not domain:_ The domain places a failure mode on the reference model shared by every system type; a stage places it within one system type's unit of work.
+
+### maturity · _proposed_
+
+How far the knowledge and techniques for a system type, or a technique itself, have been carried — proposed, seeded, maturing, mature — computed from a stated checklist and never claimed. For a system type the checklist is doctrine, failure modes, a stage model, a reference system with sensitivity proofs, static and behavioural checks, an observe battery, a catalog of failure classes, and evidence a gate has bound.
+
+- is about **system type**
+- is about **technique**
+- _Not assurance ladder:_ The ladder says how far each failure mode of one project has been carried; maturity says how complete the knowledge and techniques for a whole system type are.
+
 ## Verification
 
 ### verification requirement · _built_
@@ -162,7 +186,7 @@ What evidence is sufficient to say a failure mode is held or a principle is enfo
 
 ### check · _built_
 
-The unit a verification requirement names — a test file, one test, a scenario, an eval or a scanner rule — bound exactly to the evidence that is about it.
+The unit a verification requirement names — a test file, one test, a script or scenario, an eval or a scanner rule — bound exactly to the evidence that is about it.
 
 - _Not test case:_ A check may hold many test cases; the requirement names the check, the evidence reports the cases.
 
@@ -214,19 +238,93 @@ A fixture with its expected outcome — the decision a router must make for this
 
 - is a kind of **fixture**
 
-### scenario · _built_
+### script · _built_
 
-A multi-turn behaviour script run through the system's real surface, asserting state laws over the whole trajectory rather than the wording of replies.
+The runnable form of a multi-turn behavioural check — its turns, each with a stimulus, an optional pinned decision and the invariants to hold after it — played back through the system's real surface by a driver, asserting state laws over the whole trajectory rather than the wording of replies.
 
-Also called: journey, behavioural script, golden.
+Also called: behavioural script, golden.
 
 - is a kind of **check**
 
+### scenario · _built_
+
+A described multi-turn path through the system — the authored trajectory of twists that could break a state law, its scope and the outcomes it must reach. Conjecture compiles one into a script to run it; another tool's journey (a browser scenario) is a scenario that tool's driver runs.
+
+Also called: journey.
+
+- is a kind of **check**
+- produces **script**
+- has **trajectory**
+- _Not script:_ A scenario describes the path; a script is the runnable form Conjecture's runner plays back. Conjecture's scenario language is experimental; its scripts are the stable form.
+
+### turn · _built_
+
+One step of a script — a stimulus (a person's message today; agent and system events are designed for), optionally a pinned decision and the effects that arrange its state, and the invariants that must hold after it.
+
+- is part of **script**
+- reads **pinned decision**
+
+### driver · _built_
+
+How Conjecture's runner acts on the system through its real surface — calling its handler in process, or over HTTP — and reads back what happened.
+
+Also called: adapter, host adapter.
+
+- produces **observation**
+- _Not evidence provider:_ A driver is how the runner reaches the system; a provider is the tool whose output becomes evidence. The runner is a provider; its drivers are not.
+
+### observation · _built_
+
+What a driver reads back after a turn — who owns the turn, the active kind of work, the pins, the outcome and any extras the project projects. Invariants are checked against it.
+
+- is part of **trajectory**
+
+### trajectory · _built_
+
+The ordered turns of one path with what was observed after each. Authored, it is what a scenario intends; observed, it is what one run did, and the record evidence is made from.
+
+- has **turn**
+
 ### invariant · _built_
 
-A state law asserted over a scenario's trajectory — the owner of the turn did not change, the pin survived — checked by code, never by judging prose.
+A state law asserted after a turn or over a script's whole trajectory — the owner of the turn did not change, the pin survived — checked by code against the observations, never by judging prose.
 
-- is part of **scenario**
+- is part of **script**
+- reads **observation**
+- _Not eval:_ A script's invariant list may also hold content criteria. Those that compare what was retrieved or selected are checked by code. judged_at_least is not an invariant: a model scores the answer against a threshold, so it is an eval's criterion, its evidence is live-cognition evidence, and it fails closed when no judge is bound.
+
+### pinned decision · _built_
+
+A model's decision for one turn — the label a classifier or router chose — recorded once, with where it came from, and replayed, so a check proves what the code does with that decision repeatably and without calling the model.
+
+Also called: cognition pin, freeze.
+
+- is a kind of **fixture**
+- is classified by **evidence environment**
+- _Not golden case:_ A golden case states what the model must decide; a pinned decision replays what was decided, and says nothing about whether the model would decide it again — only an eval shows that.
+
+### run budget · _built_
+
+The declared ceiling on what one run may spend — model calls and seconds — checked before every step. A run over it stops with the reason; a run that cannot measure its spending refuses to start. The default is zero.
+
+- is part of **run**
+
+### sensitivity proof · _built_
+
+The proof that a check can fail — the same check, run against a reference system with a fault planted in it, goes red. A check that passes on a planted fault proves nothing.
+
+Also called: planted fault, planted bug.
+
+- is about **check**
+- reads **reference system**
+
+### technique · _proposed_
+
+A way of producing evidence — static analysis, tests with the model frozen, behavioural scripts under pinned decisions, evals with a live model, security scanning — with the evidence format it yields and the environment its evidence comes from.
+
+- produces **evidence**
+- is classified by **evidence environment**
+- _Not evidence provider:_ A technique is the method; a provider is the tool that carries it out. One technique can have several providers.
 
 ## Evidence
 
@@ -254,16 +352,18 @@ A check that ran in a complete run that lists only its failures, and is not amon
 
 ### evidence provider · _built_
 
-A tool that produces evidence — pytest and Playwright (test reports), evaluation frameworks and MLflow (eval results), security scanners (SARIF), the CI system that runs them. Replaceable; the judgement is not.
+A tool that produces evidence — pytest and Playwright (test reports), evaluation frameworks and MLflow (eval results), security scanners (SARIF), the CI system that runs them, and Conjecture's own behaviour runner. Replaceable; the judgement is not.
 
 Also called: integration, provider.
 
 - produces **evidence**
+- serves **technique**
 
-### evidence environment · _proposed_
+### evidence environment · _built_
 
-How close to the real path the evidence was produced — stub, pinned cognition, live cognition, operational. A requirement can demand a minimum.
+How close to the real path the evidence was produced — stub (the decision is written into the check), pinned cognition (recorded model decisions replayed), live cognition (a model decided during the run), operational (observed in real use). Each run mode has a default environment; stamping it on evidence, and a requirement demanding a minimum, are proposed.
 
+- Values: `stub`, `pinned_cognition`, `live_cognition`, `operational`
 
 ### run · _built_
 
@@ -302,6 +402,13 @@ A person's adjudication of a finding, a failure mode or a principle, kept append
 - judges **finding**
 - _Not gate decision:_ A verdict is a person's; a gate decision is computed by code from the evidence and the criteria.
 - Values: `confirmed_weakness`, `false_positive`, `inconclusive`, `verified_mitigation`
+
+### proposed classification · _built_
+
+A model's reading of a run or a finding — pass, fail or inconclusive, with its reasons and the failure mode it suspects — offered to a person, who records the verdict.
+
+- is about **finding**
+- _Not verdict:_ A proposed classification is a model's; a verdict is a person's, and only a verdict stands. Some older code names the model's field verdict; it is the model's proposal all the same.
 
 ### release criteria · _declared_
 

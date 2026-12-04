@@ -1,4 +1,4 @@
-"""Conjecture's ontology — its own vocabulary, held as data and checked against the code (spec §39).
+"""Conjecture's ontology — its own vocabulary, held as data and checked against the code.
 
 ``knowledge/ontology.yaml`` names every concept of agentic engineering assurance with a definition,
 typed relations to the others, and **boundaries**: the sentence that separates a concept from the

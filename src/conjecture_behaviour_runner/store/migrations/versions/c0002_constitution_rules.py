@@ -1,4 +1,4 @@
-"""Engineering-constitution rules, applied from Git (spec §26, slice E4).
+"""Engineering-constitution rules, applied from Git.
 
 Revision ID: c0002_constitution_rules
 """

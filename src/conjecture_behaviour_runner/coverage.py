@@ -1,4 +1,4 @@
-"""The assurance ladder — coverage as a projection (spec §31 P5, §35).
+"""The assurance ladder — coverage as a projection.
 
 For every failure mode, how far up it has been carried. Each rung needs the one below:
 
@@ -8,7 +8,7 @@ For every failure mode, how far up it has been carried. Each rung needs the one 
 4. **evidenced** — every check has positive evidence (a test report naming its cases) from the
    newest complete full run. A run that lists only failures gives **inferred** instead — "it ran
    and is not in the failure list" — which is shown, never counted as evidenced. A failing check
-   puts the mode at ``failing``. The binder is the release gate's (spec §38), so they agree.
+   puts the mode at ``failing``. The binder is the release gate's, so they agree.
 5. **adjudicated** — the verdict that stands (newest), with its disposition.
 
 Nothing here is stored: it is recomputed from the registry, the run records and the verdicts, so it
@@ -26,7 +26,7 @@ RUNGS = ("named", "governed", "verified", "evidenced")
 def latest_full_run() -> dict[str, Any]:
     """The newest COMPLETE full regression run, by when it ran (not by file time), as an evidence
     source. A host run record lists only failures, so what it shows for a check that did not fail
-    is *inferred*, never passed (spec §38.7)."""
+    is *inferred*, never passed."""
     from conjecture_behaviour_runner.catalog import regression_runs, runs_dir
     from conjecture_behaviour_runner.evidence import read_run_record
     full = [r for r in regression_runs().get("items") or []

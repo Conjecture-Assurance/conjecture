@@ -1,4 +1,4 @@
-# Conjecture's ontology — the vocabulary of agentic engineering assurance (spec §39).
+# Conjecture's ontology — the vocabulary of agentic engineering assurance.
 #
 # One row per concept: what it means, how it relates to the others, and the boundary that separates
 # it from the word it is most often confused with. A person, a coding agent and a model all speak
@@ -55,6 +55,15 @@ concepts:
     status: declared
     where: "conjecture.yaml: engineering_context"
     definition: The documents that state how the team builds — agent instructions, the constitution, practices, guidance, governance, remediation and verification rules. The project's engineering discipline, read locally and cited, never copied.
+  - key: reference_system
+    band: system
+    status: built
+    where: path_faithful.py
+    symbol: MiniChatApp
+    definition: A small system of one system type, built to behave correctly and to take a planted fault on demand — used to prove that checks can fail and to show a pack working end to end.
+    relations: [{type: is_a, to: system}, {type: classified_by, to: system_type}]
+    boundaries:
+      - {term: system, says: "The system is the one being assured; a reference system exists only to prove the checks, and passing against it proves nothing about the system."}
   - key: change
     band: system
     status: built
@@ -157,6 +166,20 @@ concepts:
     where: registry.py
     symbol: provenance
     definition: Where a piece of knowledge came from — a library pack, the project's own registry — so a local entry that overrides a pack's says so.
+  - key: stage_model
+    band: knowledge
+    status: proposed
+    definition: The stages of one correct unit of work for a system type — for conversational systems, the golden turn from cognition through authority and delivery to execution — used to place each failure mode at the stage where it breaks, and to say where to look first when one occurs.
+    relations: [{type: part_of, to: pack}, {type: about, to: system_type}]
+    boundaries:
+      - {term: domain, says: "The domain places a failure mode on the reference model shared by every system type; a stage places it within one system type's unit of work."}
+  - key: maturity
+    band: knowledge
+    status: proposed
+    definition: How far the knowledge and techniques for a system type, or a technique itself, have been carried — proposed, seeded, maturing, mature — computed from a stated checklist and never claimed. For a system type the checklist is doctrine, failure modes, a stage model, a reference system with sensitivity proofs, static and behavioural checks, an observe battery, a catalog of failure classes, and evidence a gate has bound.
+    relations: [{type: about, to: system_type}, {type: about, to: technique}]
+    boundaries:
+      - {term: assurance_ladder, says: "The ladder says how far each failure mode of one project has been carried; maturity says how complete the knowledge and techniques for a whole system type are."}
 
   # ── verification ───────────────────────────────────────────────────────────────────────
   - key: verification_requirement
@@ -171,7 +194,7 @@ concepts:
     status: built
     where: evidence.py
     symbol: check_module
-    definition: The unit a verification requirement names — a test file, one test, a scenario, an eval or a scanner rule — bound exactly to the evidence that is about it.
+    definition: The unit a verification requirement names — a test file, one test, a script or scenario, an eval or a scanner rule — bound exactly to the evidence that is about it.
     boundaries:
       - {term: test_case, says: "A check may hold many test cases; the requirement names the check, the evidence reports the cases."}
   - key: test_case
@@ -227,19 +250,95 @@ concepts:
     symbol: GoldenCase
     definition: A fixture with its expected outcome — the decision a router must make for this message, what must never appear — used by evals and behavioural scripts.
     relations: [{type: is_a, to: fixture}]
-  - key: scenario
+  - key: script
     band: verification
     status: built
     where: script.py
-    also_called: [journey, behavioural script, golden]
-    definition: A multi-turn behaviour script run through the system's real surface, asserting state laws over the whole trajectory rather than the wording of replies.
+    symbol: ConjectureScript
+    also_called: [behavioural script, golden]
+    definition: The runnable form of a multi-turn behavioural check — its turns, each with a stimulus, an optional pinned decision and the invariants to hold after it — played back through the system's real surface by a driver, asserting state laws over the whole trajectory rather than the wording of replies.
     relations: [{type: is_a, to: check}]
+  - key: scenario
+    band: verification
+    status: built
+    where: experimental/scenario_models.py
+    symbol: Scenario
+    also_called: [journey]
+    definition: A described multi-turn path through the system — the authored trajectory of twists that could break a state law, its scope and the outcomes it must reach. Conjecture compiles one into a script to run it; another tool's journey (a browser scenario) is a scenario that tool's driver runs.
+    relations: [{type: is_a, to: check}, {type: produces, to: script}, {type: has, to: trajectory}]
+    boundaries:
+      - {term: script, says: "A scenario describes the path; a script is the runnable form Conjecture's runner plays back. Conjecture's scenario language is experimental; its scripts are the stable form."}
+  - key: turn
+    band: verification
+    status: built
+    where: script.py
+    symbol: DialogueTurn
+    definition: One step of a script — a stimulus (a person's message today; agent and system events are designed for), optionally a pinned decision and the effects that arrange its state, and the invariants that must hold after it.
+    relations: [{type: part_of, to: script}, {type: reads, to: pinned_decision}]
+  - key: driver
+    band: verification
+    status: built
+    where: protocol.py
+    symbol: ControlPlaneAdapter
+    also_called: [adapter, host adapter]
+    definition: How Conjecture's runner acts on the system through its real surface — calling its handler in process, or over HTTP — and reads back what happened.
+    relations: [{type: produces, to: observation}]
+    boundaries:
+      - {term: evidence_provider, says: "A driver is how the runner reaches the system; a provider is the tool whose output becomes evidence. The runner is a provider; its drivers are not."}
+  - key: observation
+    band: verification
+    status: built
+    where: protocol.py
+    symbol: TurnObservation
+    definition: What a driver reads back after a turn — who owns the turn, the active kind of work, the pins, the outcome and any extras the project projects. Invariants are checked against it.
+    relations: [{type: part_of, to: trajectory}]
+  - key: trajectory
+    band: verification
+    status: built
+    where: experimental/trajectory.py
+    symbol: Trajectory
+    definition: The ordered turns of one path with what was observed after each. Authored, it is what a scenario intends; observed, it is what one run did, and the record evidence is made from.
+    relations: [{type: has, to: turn}]
   - key: invariant
     band: verification
     status: built
     where: invariants.py
-    definition: A state law asserted over a scenario's trajectory — the owner of the turn did not change, the pin survived — checked by code, never by judging prose.
-    relations: [{type: part_of, to: scenario}]
+    definition: A state law asserted after a turn or over a script's whole trajectory — the owner of the turn did not change, the pin survived — checked by code against the observations, never by judging prose.
+    relations: [{type: part_of, to: script}, {type: reads, to: observation}]
+    boundaries:
+      - {term: eval, says: "A script's invariant list may also hold content criteria. Those that compare what was retrieved or selected are checked by code. judged_at_least is not an invariant: a model scores the answer against a threshold, so it is an eval's criterion, its evidence is live-cognition evidence, and it fails closed when no judge is bound."}
+  - key: pinned_decision
+    band: verification
+    status: built
+    where: cognition.py
+    symbol: CognitionDecision
+    also_called: [cognition pin, freeze]
+    definition: A model's decision for one turn — the label a classifier or router chose — recorded once, with where it came from, and replayed, so a check proves what the code does with that decision repeatably and without calling the model.
+    relations: [{type: is_a, to: fixture}, {type: classified_by, to: evidence_environment}]
+    boundaries:
+      - {term: golden_case, says: "A golden case states what the model must decide; a pinned decision replays what was decided, and says nothing about whether the model would decide it again — only an eval shows that."}
+  - key: run_budget
+    band: verification
+    status: built
+    where: budget.py
+    symbol: RunBudget
+    definition: The declared ceiling on what one run may spend — model calls and seconds — checked before every step. A run over it stops with the reason; a run that cannot measure its spending refuses to start. The default is zero.
+    relations: [{type: part_of, to: run}]
+  - key: sensitivity_proof
+    band: verification
+    status: built
+    where: path_faithful.py
+    symbol: prove_planted_bugs
+    also_called: [planted fault, planted bug]
+    definition: The proof that a check can fail — the same check, run against a reference system with a fault planted in it, goes red. A check that passes on a planted fault proves nothing.
+    relations: [{type: about, to: check}, {type: reads, to: reference_system}]
+  - key: technique
+    band: verification
+    status: proposed
+    definition: A way of producing evidence — static analysis, tests with the model frozen, behavioural scripts under pinned decisions, evals with a live model, security scanning — with the evidence format it yields and the environment its evidence comes from.
+    relations: [{type: produces, to: evidence}, {type: classified_by, to: evidence_environment}]
+    boundaries:
+      - {term: evidence_provider, says: "A technique is the method; a provider is the tool that carries it out. One technique can have several providers."}
 
   # ── evidence ───────────────────────────────────────────────────────────────────────────
   - key: evidence
@@ -272,12 +371,15 @@ concepts:
     where: assurance_console.py
     symbol: AS_INTEGRATIONS
     also_called: [integration, provider]
-    definition: A tool that produces evidence — pytest and Playwright (test reports), evaluation frameworks and MLflow (eval results), security scanners (SARIF), the CI system that runs them. Replaceable; the judgement is not.
-    relations: [{type: produces, to: evidence}]
+    definition: A tool that produces evidence — pytest and Playwright (test reports), evaluation frameworks and MLflow (eval results), security scanners (SARIF), the CI system that runs them, and Conjecture's own behaviour runner. Replaceable; the judgement is not.
+    relations: [{type: produces, to: evidence}, {type: serves, to: technique}]
   - key: evidence_environment
     band: evidence
-    status: proposed
-    definition: How close to the real path the evidence was produced — stub, pinned cognition, live cognition, operational. A requirement can demand a minimum.
+    status: built
+    where: modes.py
+    symbol: EVIDENCE_ENVIRONMENTS
+    definition: How close to the real path the evidence was produced — stub (the decision is written into the check), pinned cognition (recorded model decisions replayed), live cognition (a model decided during the run), operational (observed in real use). Each run mode has a default environment; stamping it on evidence, and a requirement demanding a minimum, are proposed.
+    domain: evidence_environment
   - key: run
     band: evidence
     status: built
@@ -320,6 +422,15 @@ concepts:
     domain: disposition
     boundaries:
       - {term: gate_decision, says: "A verdict is a person's; a gate decision is computed by code from the evidence and the criteria."}
+  - key: proposed_classification
+    band: judgement
+    status: built
+    where: findings_author.py
+    symbol: VERDICTS
+    definition: A model's reading of a run or a finding — pass, fail or inconclusive, with its reasons and the failure mode it suspects — offered to a person, who records the verdict.
+    relations: [{type: about, to: finding}]
+    boundaries:
+      - {term: verdict, says: "A proposed classification is a model's; a verdict is a person's, and only a verdict stands. Some older code names the model's field verdict; it is the model's proposal all the same."}
   - key: release_criteria
     band: judgement
     status: declared
@@ -450,3 +561,4 @@ domains:
   method_stage: {source: "skills.stages()", values: [frame, baseline, diagnose, seal, evidence, adjudicate, recommend]}
   proposal_kind: {source: "agent_api.PROPOSAL_KINDS", values: [project_file, failure_mode, rule, guards, verified_by, release_criteria, host, skill, verdict]}
   access: {source: "registry.ACCESS", values: [white_box, grey_box, black_box]}
+  evidence_environment: {source: "modes.EVIDENCE_ENVIRONMENTS", values: [stub, pinned_cognition, live_cognition, operational]}

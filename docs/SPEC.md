@@ -774,7 +774,12 @@ Patterns inventory: [incidents/CATALOG.md](../incidents/CATALOG.md).
 Behaviour invariants prove *who* acted and *what state* the system holds. They pass a
 turn that lands in the right place and says something wrong. Content invariants grade
 *what was said* for retrieval-backed answers, **one stage at a time**, so a failure names
-the stage that broke:
+the stage that broke.
+
+*In the platform's vocabulary* ([ontology.md](ontology.md)): the retrieve and select kinds are
+checked by code over what was observed. `judged_at_least` sits in the same list but is not an
+invariant: a model scores the answer, so it is an **eval** criterion and its evidence is
+live-cognition evidence. Scripts keep the kind names.
 
 | Stage | Question | Checked by | Kinds |
 |---|---|---|---|

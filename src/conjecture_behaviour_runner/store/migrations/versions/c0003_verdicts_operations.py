@@ -1,4 +1,4 @@
-"""Append-only verdict and operation events (spec §31 P5, §34).
+"""Append-only verdict and operation events.
 
 Revision ID: c0003_verdicts_operations
 """

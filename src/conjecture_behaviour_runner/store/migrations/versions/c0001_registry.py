@@ -1,4 +1,4 @@
-"""Projects, systems, categories, failure modes, sources, sync events (spec §31 P1-P2).
+"""Projects, systems, categories, failure modes, sources, sync events.
 
 Revision ID: c0001_registry
 """

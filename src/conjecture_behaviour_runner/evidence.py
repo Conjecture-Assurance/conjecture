@@ -1,4 +1,4 @@
-"""Evidence — what a pipeline's tools observed, bound EXACTLY to the checks a project names (spec §38).
+"""Evidence — what a pipeline's tools observed, bound EXACTLY to the checks a project names.
 
 Conjecture runs nothing. A pipeline runs its tests, evals and scanners and hands over their output;
 this module reads it into **sources** (one per file or run) of **observations** (one per test case),
@@ -11,7 +11,7 @@ A directory binds only observations whose ``file`` lies under it; a check nothin
 missing — "nothing failed under that name" is never evidence.
 
 Judging one check against a gate's evidence rules gives exactly one status, the first that
-applies (§38.3): missing · other_commit · stale · incomplete · failed · inferred · passed.
+applies: missing · other_commit · stale · incomplete · failed · inferred · passed.
 
 Formats read here: JUnit XML (pytest, Playwright, Jest, most CI tools) and a host's run record
 (the JSON catalog.py documents: a run that lists only its failures, so a check absent from a
@@ -129,7 +129,7 @@ def read_junit(path: Path, *, commit: Optional[str] = None, commit_label: str = 
         elif case.find("skipped") is not None:
             outcome = "skipped"
         # pytest-rerunfailures / flaky reporters: a recorded earlier failure is an observed failure.
-        # A retry that later passed never overturns it (§38.3).
+        # A retry that later passed never overturns it.
         flaky = any(case.find(t) is not None for t in ("rerunFailure", "rerunError", "flakyFailure", "flakyError"))
         if flaky and outcome == "passed":
             outcome = "failed"
@@ -293,7 +293,7 @@ def judge(check: str, sources: list[Source], *, commit: str, now: _dt.datetime, 
                 "needs": "the failing cases to pass (a retry does not overturn an observed failure)"}
 
     # A failure observed at the commit being judged stands: no retry, later run, older run or
-    # ancestor's pass overturns it, however old or incomplete the run that observed it (§38.3).
+    # ancestor's pass overturns it, however old or incomplete the run that observed it.
     here = [b for b in acceptable if _same_commit(b["s"].commit, commit)]
     refuted = failed(here)
     if refuted:

@@ -1,6 +1,6 @@
 """A project's assurance sources, read from Git: ``conjecture.yaml`` and the files it names.
 
-Git owns declarative knowledge (spec §31). Each Conjecture user keeps their own failure modes and
+Git owns declarative knowledge. Each Conjecture user keeps their own failure modes and
 their own categories; the packs they adopt from the library sit beside them with provenance. This
 module only READS and validates the files. ``store.sync`` applies them to the database.
 
@@ -39,7 +39,7 @@ _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 _KNOWN_KEYS = {"id", "failure_mode", "name", "law", "definition", "dimension", "domain",
                "failure_family", "context", "verified_by", "requires"}
 ACCESS = ("white_box", "grey_box", "black_box")
-# The default parts of an engineering context (spec §25). A project may relabel them or add its own
+# The default parts of an engineering context. A project may relabel them or add its own
 # under `engineering_context_parts` in conjecture.yaml; a source's `kind` names one of the parts.
 DEFAULT_CONTEXT_PARTS = [
     {"key": "constitution", "label": "Engineering constitution", "description": "Principles, doctrine, architectural laws and non-negotiable constraints", "rule_section": "principle"},
@@ -159,7 +159,7 @@ def _load_modes(proj: Project, path: Path, provenance: str, kind: str, ref: str)
         if not name:
             proj.problems.append(f"{ref}: {key} has no name (failure_mode or name)")
             continue
-        # verified_by (spec §32 O4): the checks that prove the mode is held — any kind of check
+        # verified_by: the checks that prove the mode is held — any kind of check
         # (a test file, an eval, a scenario). A registry's own `regressions:` list is read as the same.
         checks = [str(c) for c in (e.get("verified_by") or e.get("regressions") or []) if c]
         mode = {"key": key, "name": str(name), "definition": e.get("law") or e.get("definition"),
@@ -285,7 +285,7 @@ ENFORCEMENT = ("required", "recommended", "advisory")
 
 
 def _load_rules(proj: Project, path: Path, ref: str) -> int:
-    """Constitution rules (spec §26). A rule is DOCUMENTED until a named check exists for it,
+    """Constitution rules. A rule is DOCUMENTED until a named check exists for it,
     then ENFORCED; EVIDENCED is decided later, from evidence records, never from this file."""
     try:
         doc, _ = _read(path)
@@ -311,7 +311,7 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
             proj.problems.append(f"{ref}: {r['id']} names a check that does not exist: {c}")
             proj.dangling.append(proj.problems[-1])
         present = [c for c in checks if c not in missing]
-        # guards (spec §32 O3): the failure modes this rule prevents — ids in the project's registry.
+        # guards: the failure modes this rule prevents — ids in the project's registry.
         known = {m["key"] for m in proj.modes}
         guards = [str(g) for g in (r.get("guards") or [])]
         for g in guards:
