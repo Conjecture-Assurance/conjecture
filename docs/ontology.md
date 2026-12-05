@@ -558,7 +558,7 @@ A check that ran in a complete run that lists only its failures, and is not amon
 
 ### evidence provider · _built_
 
-A tool that produces evidence — pytest and Playwright (test reports), evaluation frameworks and MLflow (eval results), security scanners (SARIF), the CI system that runs them, and Conjecture's own behaviour runner. Replaceable; the judgement is not.
+A tool that produces evidence — pytest and Playwright (test reports), evaluation frameworks and MLflow (eval results), security scanners (SARIF), the CI system that runs them, and Conjecture's own runner for behavioural verification. Replaceable; the judgement is not.
 
 Also called: integration, provider.
 
@@ -588,7 +588,7 @@ How far each failure mode has been carried — named, governed by a principle, v
 
 ### assurance · _built_
 
-Justified confidence that a system satisfies its requirements and operates within acceptable risk — established by evidence against stated criteria, and by a person's judgement where the evidence ends. What Conjecture, an assurance platform, exists to establish.
+Justified confidence that a system satisfies its requirements and operates within acceptable risk — established by evidence against stated criteria, and by a person's judgement where the evidence ends. What Conjecture exists to establish for agentic systems.
 
 - rests on **evidence**
 - rests on **release criteria**

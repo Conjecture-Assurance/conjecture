@@ -731,10 +731,12 @@ function asBox(title, body, color) {
 async function asAbout() {
   const snap = await asSnapshot().catch(() => null);
   const n = snap ? (snap.laws || []).length : null;
-  let h = '<div class="card"><p style="font-size:.95rem;line-height:1.55;margin:0">Conjecture is an extensible methodology, engineering knowledge library and supporting '
-    + 'assurance platform for systems that combine <strong>probabilistic cognition</strong> with <strong>deterministic execution</strong>. It provides reusable architectural '
-    + 'principles, engineering risk patterns, failure modes, construction anti-patterns, mitigation strategies and verification techniques across Cognition, Knowledge, '
-    + 'Operations and Governance.</p><p style="font-size:.9rem;line-height:1.55">Rather than prescribing a single architecture or a universal checklist, Conjecture builds a '
+  let h = '<div class="card"><p style="font-size:1.05rem;font-weight:700;margin:0 0 .35rem">Agentic Engineering Assurance</p>'
+    + '<p style="font-size:.95rem;line-height:1.55;margin:0">Conjecture is an open-source engineering assurance platform for AI agents and agentic systems. '
+    + 'Agentic systems combine <strong>probabilistic cognition</strong>, <strong>knowledge</strong>, <strong>deterministic execution</strong> and <strong>governed autonomy</strong>. '
+    + 'Traditional software testing and model evaluation are necessary but insufficient to establish confidence in how these components operate together. '
+    + 'Conjecture provides reusable architectural principles, engineering risk patterns, failure modes, construction anti-patterns, mitigation strategies and verification '
+    + 'techniques across Cognition, Knowledge, Operations and Governance, and does not prescribe one architecture.</p><p style="font-size:.9rem;line-height:1.55">Rather than prescribing a single architecture or a universal checklist, Conjecture builds a '
     + '<strong>contextual assurance registry</strong> for each system: the risks, invariants, controls and evidence that apply to it, given its architecture, capabilities, '
     + 'operating boundaries and the evidence available. Through architectural assessment, behavioural verification, evidence-based verdicts and systematic coverage, '
     + 'engineering teams progressively harden their systems and establish justified confidence in them.</p>'

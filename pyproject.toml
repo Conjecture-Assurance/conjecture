@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "conjecture-behaviour-runner"
 version = "0.1.7"
-description = "Conjecture — an assurance platform for agentic systems: justified confidence that a system satisfies its requirements and operates within acceptable risk"
+description = "Conjecture — Agentic Engineering Assurance: an open-source engineering assurance platform for AI agents and agentic systems"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

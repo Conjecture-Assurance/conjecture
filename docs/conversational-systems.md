@@ -252,4 +252,4 @@ a coding agent's stages are not a conversation's.
   `patterns/`. Most modes are named, or proved only inside a host.
 - **Host extensions.** The observe battery, the surface × failure-mode matrix and seal grades need
   the adopting project's own code (the `host:` block). Without it, those pages say *not configured*.
-- **Maturity of the codebase.** [MATURITY.md](MATURITY.md) discloses the runner's readiness.
+- **Maturity of the codebase.** [MATURITY.md](MATURITY.md) says what is mature today, and the runnable battery.

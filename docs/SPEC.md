@@ -1,9 +1,11 @@
-# Conjecture Behaviour Runner Specification
+# Conjecture Behavioural Verification Specification
 
-> **Scope.** This specifies the **behaviour runner**: Conjecture's first-party evidence provider for
-> multi-turn behaviour (Script, Turn, Driver, Observation, Invariant, the verifier, freezes and
-> candidate discovery). It was written for 0.1.x, when the runner was the whole project, and §0
-> is kept as the runner's own claim. Conjecture is now an assurance platform: its concepts
+> **Scope.** This specifies **behavioural verification**: Conjecture's runner, the first-party
+> evidence provider that plays multi-turn scripts against a system (Script, Turn, Driver,
+> Observation, Invariant, the verifier, freezes and candidate discovery). It is a technique, not a
+> lens: what a script challenges and asserts decides which lens its evidence serves. It was written
+> for 0.1.x, when the runner was the whole project, and §0 is kept as the runner's own claim.
+> Conjecture is now Agentic Engineering Assurance: its concepts
 > (failure mode, verification requirement, evidence, gate, assurance ladder, verdict) are defined
 > in [ontology.md](ontology.md), and its face is the [README](../README.md). This document does not
 > outrank them, and they do not outrank it on the runner's contracts. A conflict is a defect, fixed
@@ -12,13 +14,13 @@
 | Field | Value |
 |---|---|
 | **Document type** | **Specification** (normative) |
-| **Document ID** | `CBR-SPEC` |
+| **Document ID** | `CBV-SPEC` (in 0.1.7: `CBR-SPEC`) |
 | **Canonical path** | [`docs/SPEC.md`](./SPEC.md) |
-| **Title** | Conjecture Behaviour Runner Specification |
+| **Title** | Conjecture Behavioural Verification Specification |
 | **Version** | **0.1.7** (alpha) — content evaluation: stage-by-stage content invariants + optional DeepEval judge |
 | **Status** | **Active** for the runner: its claim, Script and verifier contracts, and scope. The platform's concepts live in [ontology.md](ontology.md) |
 | **Audience** | Integrators, contributors, agent authors of goldens |
-| **Companion face** | [README](../README.md) — the assurance platform; this runner is one of its techniques |
+| **Companion face** | [README](../README.md) — Agentic Engineering Assurance; behavioural verification is one of its techniques |
 | **Agent coder guide** | [AGENTS.md](../AGENTS.md) — integrate host + author goldens |
 | **Prompt seed** | [prompts/conjecture_script_author.seed.md](../prompts/conjecture_script_author.seed.md) — trajectory + ODD → Script |
 | **Candidate discovery** | [templates/candidate_author/README.md](../templates/candidate_author/README.md) — expand · invent · propose (§2.2) |
@@ -281,7 +283,7 @@ human-owned; the agent **encodes** them into Conjecture Scenario and/or Script.
 
 ### Doc balance (README vs this Specification)
 
-| | **README** | **This Specification (`CBR-SPEC`)** |
+| | **README** | **This Specification (`CBV-SPEC`)** |
 |---|---|---|
 | **Document type** | Project face / getting started | **Specification** (normative) |
 | **Job** | Why / how to start / friendly script language | Design, tables, field contracts, scope |
@@ -810,7 +812,7 @@ confident wrong pick is the dangerous failure.
 
 ## 2.1 Pipeline and ecosystem
 
-Short face: [README](../README.md). **This section is normative (`CBR-SPEC`).**
+Short face: [README](../README.md). **This section is normative (`CBV-SPEC`).**
 
 Differentiation lives in **§0** (job + green bar). This section is **flow and plugins** —
 not a feature bake-off against named sim/eval vendors.
@@ -933,7 +935,7 @@ The portable core is **pin-driven**. It does not call an LLM factory.
 
 ## 4.1 Script structure (Slice 0 + multi-turn design)
 
-Friendly intro + mini-story: [README — Behavioural proof](../README.md#behavioural-proof-the-runner).  
+Friendly intro + mini-story: [README — Behavioural verification](../README.md#behavioural-verification).  
 This section is the **formal shape** and **why multi-turn needs more than a single assert**.
 
 ### Why multi-turn scripts (not one-shot checks)
@@ -1386,7 +1388,7 @@ MIT. Alpha.
 
 Host adapters and host-private goldens stay in host repos; this package keeps a portable, leak-free surface.
 
-**Document type / ID:** Specification · `CBR-SPEC` · canonical path `docs/SPEC.md`.
+**Document type / ID:** Specification · `CBV-SPEC` · canonical path `docs/SPEC.md`.
 
 ---
 

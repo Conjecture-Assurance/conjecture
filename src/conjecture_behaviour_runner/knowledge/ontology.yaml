@@ -545,7 +545,7 @@ concepts:
     where: assurance_console.py
     symbol: AS_INTEGRATIONS
     also_called: [integration, provider]
-    definition: A tool that produces evidence — pytest and Playwright (test reports), evaluation frameworks and MLflow (eval results), security scanners (SARIF), the CI system that runs them, and Conjecture's own behaviour runner. Replaceable; the judgement is not.
+    definition: A tool that produces evidence — pytest and Playwright (test reports), evaluation frameworks and MLflow (eval results), security scanners (SARIF), the CI system that runs them, and Conjecture's own runner for behavioural verification. Replaceable; the judgement is not.
     relations: [{type: produces, to: evidence}, {type: serves, to: technique}]
   - key: evidence_environment
     band: evidence
@@ -576,7 +576,7 @@ concepts:
     status: built
     where: gate.py
     symbol: evaluate
-    definition: Justified confidence that a system satisfies its requirements and operates within acceptable risk — established by evidence against stated criteria, and by a person's judgement where the evidence ends. What Conjecture, an assurance platform, exists to establish.
+    definition: Justified confidence that a system satisfies its requirements and operates within acceptable risk — established by evidence against stated criteria, and by a person's judgement where the evidence ends. What Conjecture exists to establish for agentic systems.
     relations: [{type: rests_on, to: evidence}, {type: rests_on, to: release_criteria}, {type: rests_on, to: verdict}]
     boundaries:
       - {term: testing, says: "Testing produces observations; assurance is the argument from principle to risk to failure mode to evidence that those observations are sufficient."}

@@ -3,15 +3,15 @@
 Thanks for considering a contribution. **You do not need the full architecture
 philosophy to land useful work.**
 
-Conjecture is an assurance platform: it keeps the argument from a principle to a release decision
-connected (principle → risk → failure mode → verification requirement → check → evidence → gate →
+Conjecture is Agentic Engineering Assurance: it keeps the argument from a principle to a release
+decision connected (principle → risk → failure mode → verification requirement → check → evidence → gate →
 gate decision), and agents propose while a person decides. A contribution lands at one of four
 levels:
 
 | Level | What lives there | Good first contributions |
 |-------|------------------|--------------------------|
 | **Platform core** | The registry, the vocabulary, evidence binding, the release gate, the assurance ladder, proposals and verdicts, the agent doors, the console | An evidence reader for another tool's output; a console view over data the core already holds |
-| **Evidence providers** | The behaviour runner (Conjecture's own, held to the same evidence contract as any other tool), its drivers and observers | A Driver or Observer; a new invariant kind; an example with a planted bug |
+| **Evidence providers** | The runner for behavioural verification (Conjecture's own, held to the same evidence contract as any other tool), its drivers and observers | A Driver or Observer; a new invariant kind; an example with a planted bug |
 | **Packs** | One system type's knowledge: failure modes, doctrine, stage model, checks. Conversational systems are the reference ([docs/conversational-systems.md](docs/conversational-systems.md)) | An incident pattern; a first pack for another system type, filling the same table |
 | **Docs** | The README, the ontology, the runner's spec, the history | A worked example; a broken link |
 

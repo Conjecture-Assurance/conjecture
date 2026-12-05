@@ -349,8 +349,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="conjecture",
         description=(
-            "Conjecture — an assurance platform: justified confidence that a system satisfies its "
-            "requirements and operates within acceptable risk"
+            "Conjecture — Agentic Engineering Assurance: justified confidence in the architecture, "
+            "behaviour and operation of agentic systems"
         ),
     )
     parser.add_argument("--version", action="store_true")

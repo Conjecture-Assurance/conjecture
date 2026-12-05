@@ -285,7 +285,7 @@ reuse the *proof shape* and, when a law is general, a public seed.
 
 Same as the opener: durable workflows + real records + real handoffs. Free-form Q&A:
 skip. Prefer **one** sealed law over a large aspirational catalog. Battery:
-[MATURITY.md](./MATURITY.md) (~six runnable public seeds; [CATALOG](../incidents/CATALOG.md)).
+[MATURITY.md](./MATURITY.md) (the runnable battery; [CATALOG](../incidents/CATALOG.md)).
 
 ---
 

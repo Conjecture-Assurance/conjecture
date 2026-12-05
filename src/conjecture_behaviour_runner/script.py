@@ -180,7 +180,7 @@ class DialogueTurn:
 class ConjectureScript:
     """Conjecture Script — runnable play-back form for a chosen runner (golden).
 
-    Product naming (CBR-SPEC):
+    Product naming (CBV-SPEC):
       - **Conjecture Scenario** — flexible trajectory *description* (twists + envelopes);
         see ``experimental.Scenario``.
       - **Conjecture Script** — *this* type: play-back form a runner executes (pins + expected).

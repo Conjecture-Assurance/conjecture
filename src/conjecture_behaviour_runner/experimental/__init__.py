@@ -1,6 +1,6 @@
 """Experimental — **Conjecture Scenario** language (+ observed trajectory shape).
 
-Product naming (CBR-SPEC):
+Product naming (CBV-SPEC):
 
 - **Conjecture Scenario** (this package) — flexible *description* of twists & turns,
   scope/ODD, nondeterminism envelopes, waits, evidence, profiles. Not tied to one driver.

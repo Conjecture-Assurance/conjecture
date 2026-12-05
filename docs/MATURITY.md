@@ -1,79 +1,37 @@
-# Package maturity (readiness disclosure)
+# Maturity
 
-Honest status for Conjecture Behaviour Runner and the public CAQ-FM companion.  
-**Category thesis lives in** [conversational-authority-quality.md](./conversational-authority-quality.md) — not here.
+Scope is what Conjecture is designed to assure. Maturity is what it can assure today. The README
+states both, and gives the status of every capability (built, experimental or proposed):
+[Scope and maturity](../README.md#scope-and-maturity). This page holds what that table does not.
 
-This file is the place for “how ready is the *codebase*,” not the problem statement.
+## When a system type is called mature
 
----
+Conversational systems are the only mature system type. The bar the next one must meet before it
+is called mature is set out in
+[Conversational systems: what "mature" means](conversational-systems.md#what-mature-means-the-bar-for-the-next-system-type).
+The other five types have their capabilities and typical concerns named, but no pack.
 
-## Stage
+## The runnable battery (measured 2026-12-05)
 
-**Early / OSS alpha (v0.1.x).** Credible doctrine, portable observation shape, mini-app
-proofs, thin runnable battery. Not yet a broad enterprise regression product you drop in
-for full coverage.
+The conversational pack's incident registry, [`incidents/registry.yaml`](../incidents/registry.yaml),
+has 32 entries: 8 marked runnable, 1 partial, 13 with a seed pending, 9 host-only, and 1 not
+applicable. Seven runnable entries have a pattern folder under [`incidents/patterns/`](../incidents/patterns/)
+with a script and an incident write-up. One entry, `repair_claims_unearned_progress`, is marked
+runnable with no seed. `tests/test_portable_failure_registry.py` fails on it until its seed is
+written or its status is corrected.
 
-| You get today | You should not expect today |
-|---------------|-----------------------------|
-| Philosophy + vocabulary (Failure → Law → Proof) | Comprehensive wall of every authority failure |
-| Harness + drivers + planted-bug demos | Drop-in coverage for arbitrary free-form agents |
-| ~**6 runnable** portable seeds · **25+** named registry modes | Most production long-tail sealed in public CI |
-| Full **catalog map** with status honesty | Every row `runnable` |
-| **Quality Console** (`conjecture ui`) — Map · All modes · programs (Authority / Laundry / Antipatterns=SDK A# / Voice / Purity / Surface×law) · multi-lens laundry · coverage · Author→Runner→Verdict | Host-dense laundry multi-lens board / full surface×law matrix without a host snapshot join |
-| **Two offers in one UI** — (1) Multi-turn Proof & Seal · (2) Architecture Audit front door | Portable full Architecture Audit without a host inventory plug-in (v0.1 dogfood is host-dense) |
-| **Sibling Control Plane SDK** alignment (adopt + prove) | This package replacing the ownership ledger |
-| Candidate discovery (invent · expand · optional LLM propose) | Fully autonomous “find every burn in my product” |
+## Known gaps
 
-Catalog statuses: **runnable** · **seed_pending** · **host_only**. Hosts (product
-codebases) still own most seals. The **Quality Console** is first-class navigation
-for Conversational Agentic Quality (see [Conversational systems · the original stack](conversational-systems.md#the-original-stack-and-where-it-sits-now));
-dense inventories and the laundry **multi-lens gap board** (static · LLM/vector ·
-behaviour) are richest when the host provides the quality snapshot APIs.
+- Five of the six system types have no pack.
+- Behavioural verification records the environment its decisions came from, but not whether a
+  script challenged the system ordinarily or adversarially. A security requirement therefore
+  cannot yet demand adversarial evidence (proposed).
+- Release gates read JUnit and run-record evidence. SARIF and evaluation results are proposed.
+- Playwright's JUnit reporter writes no `file` attribute, so a check bound to a spec file reads
+  *missing* until the report carries one.
+- The console is for local use. Its HTTP API, including deciding proposals and recording verdicts,
+  is not authenticated.
 
-**Pair with** [Conversation Control Plane](https://github.com/walidnegm/conversation-control-plane):
-SDK = ownership SoR + adjudicate shape · Conjecture = prove + console.
+## Earlier
 
----
-
-## Architectural fit
-
-Pays rent when the system has (or will have) **exclusive owner**, **entity pins**, and
-**yield/handoff** rules. Free-form RAG / prompt-chain bots without that shape need
-structure first — or only take the doctrine.
-
-Projection into Observation, multi-turn scripts, and driver maintenance are real work.
-SI/vendor/AI can perform the grind; the party accountable for outcomes **accepts** the
-law (see CAQ § *Who does the work*).
-
----
-
-## Explicit non-goals (package)
-
-| Not Conjecture’s job | Elsewhere |
-|----------------------|-----------|
-| Classifier / prompt quality | Cognition evals, monitoring |
-| Prose tone | LLM eval |
-| Domain math | Product tests |
-| Deep concurrency / multi-writer races | Host fencing; future multi-actor seeds (gap) |
-
-Green enforce goldens + wrong live labels is still a bad product.
-
----
-
-## Meaningful next proofs (not more doctrine)
-
-The next credibility milestones are path-faithful, not essay-length:
-
-1. One **external host** integration beyond the mini-app  
-2. One implementation by **someone other than the author**  
-3. One defect found that **surface eval missed**  
-4. One portable contract **rerun across two stacks**  
-5. One **SI-style handoff** where the client keeps the same tests after changing implementer  
-
----
-
-## See also
-
-- [conversational-authority-quality.md](./conversational-authority-quality.md) — thesis  
-- [incidents/CATALOG.md](../incidents/CATALOG.md) — map vs battery  
-- [README](../README.md) — install and demos  
+The readiness disclosure written for 0.1.x: [history/maturity-0.1.7.md](history/maturity-0.1.7.md).

@@ -1,7 +1,8 @@
-"""Conjecture Behaviour Runner — public package surface.
+"""Conjecture — Agentic Engineering Assurance: the public package surface.
 
-Portable multi-turn behaviour eval: script model, cognition providers,
-invariant + trajectory verifiers, adapter protocol. Hosts bind a
+The import name is the historical one (0.1.x was a behaviour runner). Behavioural
+verification lives here: script model, cognition providers, invariant +
+trajectory verifiers, adapter protocol. Hosts bind a
 ``ControlPlaneAdapter`` (or path-faithful driver) to their system.
 """
 from __future__ import annotations

@@ -3,16 +3,17 @@
 **Audience:** coding agents (and humans) working on Conjecture, adopting it in a repository, or
 authoring behavioural checks with its runner.
 
-**What Conjecture is:** an assurance platform. It establishes justified confidence that a system
-satisfies its requirements and operates within acceptable risk, by keeping one argument connected:
-principle → risk → failure mode → verification requirement → check → evidence → release gate → gate
-decision. Agents propose; a person decides.
+**What Conjecture is:** Agentic Engineering Assurance, an open-source engineering assurance
+platform for AI agents and agentic systems. It establishes justified confidence in their
+architecture, behaviour and operation across Cognition, Knowledge, Operations and Governance, by
+keeping one argument connected: principle → risk → failure mode → verification requirement → check →
+evidence → release gate → gate decision. Agents propose; a person decides.
 
 | Where meaning lives | |
 |---|---|
 | The platform's vocabulary | [docs/ontology.md](docs/ontology.md), generated from the ontology registry (`conjecture ontology check`) |
 | The first and most mature system type: conversational systems (CAQ) | [docs/conversational-systems.md](docs/conversational-systems.md) |
-| The behaviour runner, the platform's first-party evidence provider | [docs/SPEC.md](docs/SPEC.md) (**CBR-SPEC**), normative for the runner only |
+| Behavioural verification: a technique, not a lens. Its **runner** is code, the platform's first-party evidence provider: it plays multi-turn scripts against a system and writes the evidence the gate reads | Its specification: [docs/SPEC.md](docs/SPEC.md) (**CBV-SPEC**), normative for the runner's contracts only. Agents author scripts with the [script-author prompt seed](prompts/conjecture_script_author.seed.md), which is not yet a skill |
 | What 0.1.7 published, and where each path went | [docs/history/](docs/history/runner-era.md) · [lineage.yaml](docs/history/lineage.yaml) |
 
 No document outranks another. A conflict between them is a defect, fixed where it is wrong.
@@ -22,9 +23,10 @@ Face demo: [examples/e2e_multi_turn.py](examples/e2e_multi_turn.py) (path-faithf
 planted bugs). Prompt seed: [prompts/conjecture_script_author.seed.md](prompts/conjecture_script_author.seed.md).
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-**The runner's face (plain):** catch agent bugs that **still look fine in chat**. Principle:
-**LLM proposes · code enforces** — CI fails when the coded **ledger + handoff**
-rule-set breaks (wrong exclusive owner, dropped pin, illegal restart / steal),
+**What the runner checks (plain):** agent bugs that **still look fine in chat**. It was built
+on systems where a model proposes and code commits (**LLM proposes · code enforces**), one
+arrangement among several; a script asserts whatever laws its system declares. CI fails when the
+coded **ledger + handoff** rule-set breaks (wrong exclusive owner, dropped pin, illegal restart / steal),
 not when wording changes. Pin/freeze the classification so checks are repeatable;
 pair with separate classifier tests for cognition drift. Ledger store is
 interchangeable (DB, LangGraph, Temporal, …) if Observation projects the rule-set.
@@ -246,7 +248,7 @@ Load: `load_script_json(path)` → `run_script(script, adapter=..., llm_mode=Llm
 `observed_outcome` · `always_true`  
 
 Trajectory: `eventually_exclusive_owner` · `never_exclusive_owner` · `pin_stable` ·  
-`owner_changes_at_most` · … — see `temporal.py` / CBR-SPEC §4.1.
+`owner_changes_at_most` · … — see `temporal.py` / CBV-SPEC §4.1.
 
 ---
 
@@ -272,7 +274,7 @@ invent product rules; they **encode** stated rules into a Script. If the law is 
 ## 5. Agent coder workflow (recommended)
 
 ```text
-1. Read CBR-SPEC §0 (claim) + this AGENTS.md
+1. Read CBV-SPEC §0 (claim) + this AGENTS.md
 2. Read host control-plane / ledger / graph state (what is authoritative)
 3. Pick scenario class + expected laws (product rules, not model vibes)
 4. Use prompts/conjecture_script_author.seed.md:
@@ -353,7 +355,7 @@ Prompt file: `candidate_author/prompts/geometry_propose.md` (override via env).
 
 | Path | Why |
 |------|-----|
-| [docs/SPEC.md](docs/SPEC.md) | Normative CBR-SPEC (incl. §2.2 candidate discovery) |
+| [docs/SPEC.md](docs/SPEC.md) | Normative CBV-SPEC (incl. §2.2 candidate discovery) |
 | [prompts/conjecture_script_author.seed.md](prompts/conjecture_script_author.seed.md) | Seed prompt for script authoring agents |
 | [examples/e2e_multi_turn.py](examples/e2e_multi_turn.py) | Full E2E multi-turn conversation |
 | [src/conjecture_behaviour_runner/protocol.py](src/conjecture_behaviour_runner/protocol.py) | Adapter + observation contract |

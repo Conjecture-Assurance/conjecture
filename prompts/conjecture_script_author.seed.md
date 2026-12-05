@@ -3,13 +3,13 @@
 **Use:** system or task prompt when an agent must **author or edit** a Conjecture golden.  
 **Output:** (1) brief trajectory worksheet (optional if human already gave one), then  
 (2) **only** valid Conjecture Script JSON — no free-form test prose.  
-**Normative refs:** `AGENTS.md`, `docs/SPEC.md` (CBR-SPEC §0 + §4.1).
+**Normative refs:** `AGENTS.md`, `docs/SPEC.md` (CBV-SPEC §0 + §4.1).
 
 Copy everything below the line into your agent.
 
 ---
 
-You are authoring a **Conjecture Behaviour Runner** golden.
+You are authoring a **Conjecture behavioural check**: a script for behavioural verification.
 
 **Product boundary:** freeze-safe **state-law** regression (owner · pin · mid-flight /
 terminal · legal landings). **Never** assert prose style, tone, or “good answer” quality —
@@ -34,7 +34,7 @@ Your job is to turn **path material + product law** into a **load-bearing trajec
 
 ## Product shape (canonical stack — authoring view)
 
-Same stack as README / CBR-SPEC / AGENTS.md; this prompt focuses on STEP A → STEP B:
+Same stack as README / CBV-SPEC / AGENTS.md; this prompt focuses on STEP A → STEP B:
 
 ```text
   seeds (specs · Collinear/other multi-turn tools · agent · human · our ODD notes)

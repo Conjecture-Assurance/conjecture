@@ -1,6 +1,6 @@
 # Conjecture Scenario — flexible *description* of a load-bearing trajectory.
 #
-# Product role (CBR-SPEC):
+# Product role (CBV-SPEC):
 #   Scenario  = describe twists + envelopes (not tied to one driver)
 #   Script    = play-back form a runner executes (compile from here, or author directly)
 #   Observed  = evidence of one run

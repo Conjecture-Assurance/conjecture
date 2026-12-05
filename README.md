@@ -1,25 +1,96 @@
 # Conjecture
 
-**An assurance platform.** Conjecture establishes justified confidence that a system satisfies its
-requirements and operates within acceptable risk. It is built for agentic systems, where a
-probabilistic model proposes and deterministic code executes. Correct answers on a test set are not
-enough evidence that such a system is correct.
+**Agentic Engineering Assurance**
 
-> **Lineage.** Conjecture began as a multi-turn behaviour runner for conversational agents, which is
-> why the package is still named `conjecture-behaviour-runner`. That work is all still here: the
-> runner (see [Behavioural proof](#behavioural-proof-the-runner)) and CAQ, the failure-mode practice
-> for conversational systems, which is the platform's first and most mature system type (see
-> [System types](#system-types-conversational-systems-first)). Around it has grown the platform this
-> README describes: registries, a vocabulary, an assurance method, verdicts and release gates. The
-> commit history records how it got here.
+Conjecture is an open-source engineering assurance platform for AI agents and agentic systems.
+
+Agentic systems combine probabilistic cognition, knowledge, deterministic execution and governed
+autonomy. Traditional software testing and model evaluation are necessary but insufficient to
+establish confidence in how these components operate together.
+
+Conjecture connects engineering principles, architectural invariants, failure modes, risks, controls
+and verification evidence to establish justified confidence in the architecture, behaviour and
+operation of agentic systems throughout their engineering lifecycle.
 
 ---
 
-## The argument Conjecture keeps connected
+## What Conjecture assures
 
-A test runner tells you which tests passed. Conjecture answers four further questions: why a check
-is necessary, which risk it addresses, what evidence it produced, and whether that evidence is
-sufficient to release. It keeps one chain connected:
+| Domain | What it covers |
+|---|---|
+| **Cognition** | Interpretation, reasoning, planning and decision integrity |
+| **Knowledge** | Grounding, memory, context and information integrity |
+| **Operations** | Execution, orchestration, continuity and resilience |
+| **Governance** | Authority, autonomy, supervision, access and behavioural boundaries |
+
+Conjecture does not prescribe one architecture. Agentic systems differ in how they orchestrate
+work, how much autonomy they grant and where authority sits. One example is keeping a model's
+proposal apart from the code that commits a consequential act. That is a strong principle where a
+probabilistic decision leads to an irreversible action, but it is one arrangement among several.
+Conjecture assures the arrangement a system declares: its orchestration, its autonomy levels and
+who holds authority over what.
+
+---
+
+## Scope and maturity
+
+Scope is what Conjecture is designed to assure. Maturity is what it can assure today. They are
+stated separately, so the scope is never read as a claim of coverage.
+
+| System type | Typical concerns (scope) | Maturity today |
+|---|---|---|
+| **Conversational systems** | Turn ownership · intent continuity · memory hydration · conversation state integrity | **Most mature.** A pack of 55 failure modes (`conversational_stateful`), behavioural verification, and the method as first practised (CAQ, see [docs/conversational-systems.md](docs/conversational-systems.md)) |
+| Coding agents | Unintended code mutation · architectural degradation · test manipulation · unauthorised scope expansion | Identified: capabilities and concerns named; no pack yet |
+| Autonomous task agents | Goal drift · runaway execution · false completion · unbounded resource consumption | Identified; no pack yet |
+| Agentic workflows | Invalid state transitions · duplicate side effects · approval bypass · partial transaction failure | Identified; no pack yet |
+| Multi-agent coordination | Delegation escalation · conflicting commitments · coordination deadlocks · uncontrolled agent proliferation | Identified; no pack yet |
+| Computer-use agents | Incorrect interface interpretation · unintended actions · session loss · sensitive information exposure | Identified; no pack yet |
+
+Types overlap, and a type is a way to browse. What decides whether a piece of knowledge applies to
+a system is the system's declared capabilities, never its type. When a type counts as mature, the
+runnable battery and the known gaps: [docs/MATURITY.md](docs/MATURITY.md).
+
+### What is built, what is experimental, what is proposed
+
+| Capability | Status |
+|---|---|
+| Project file (`conjecture.yaml`) and your own failure-mode registry | built |
+| Packs of reusable failure modes (one ships: `conversational_stateful`, 55 modes) | built |
+| System types and capabilities: a capability decides whether a mode applies | built |
+| Engineering context and a versioned constitution of rules | built |
+| The vocabulary (ontology registry, 91 concepts), checked against the code | built |
+| The assurance ladder (named → governed → verified → evidenced) | built |
+| Verdicts: a person's adjudications, append-only | built |
+| Agent doors: one operation catalog over a JSON CLI and an MCP server | built |
+| Proposals, and applying an accepted proposal as a reviewable diff | built |
+| The assurance method (7 stages) and its skills | built; 3 of 7 stages have a skill so far |
+| Release gates for CI/CD (JUnit and run-record evidence) | built (first slice) |
+| Behavioural verification: multi-turn scripts, invariants, pinned cognition | built |
+| Content evaluation: retrieve · select · answer | built |
+| Local console (web UI) | built: local use only, see [Console](#the-console) |
+| Optional PostgreSQL store for operational records | built |
+| The scenario language (described paths compiled into scripts) and candidate discovery | experimental |
+| Risks as a registry · waivers · SARIF and eval-result evidence · evidence stamped with its environment (the environments are named; stamping is not built) | proposed |
+| Release readiness (gate decision plus residual risk) on one page | proposed |
+| Packs for the other five system types | proposed |
+| Conjecture as an agent other agents can talk to (A2A) | proposed |
+| Architecture audit and security scans | need a host extension (`host:` block) |
+
+"Experimental" means built and usable, but its shape may still change. "Proposed" means designed and
+named but not built. The vocabulary marks each concept the same way.
+
+---
+
+## Knowledge-directed engineering assurance
+
+Conjecture's knowledge comes in many kinds: principles, architectural invariants, laws, failure
+modes, anti-patterns, threats, hazards, risks, controls and mitigation patterns. Assurance can start
+from any of them: an invariant that must hold, a threat to resist, a hazard to contain, a failure
+mode to prevent. No single kind is the centre. Each is connected to the checks and evidence that show
+it is handled.
+
+Whatever the starting point, one argument stays connected, from what must remain true to a release
+decision:
 
 | | Concept | The question it answers |
 |---|---|---|
@@ -49,64 +120,14 @@ decision is deterministic code and never a model's opinion.
 
 ---
 
-## What is built, and what is not yet
+## Continuous architectural and behavioural assurance
 
-| Capability | Status |
-|---|---|
-| Project file (`conjecture.yaml`) and your own failure-mode registry | built |
-| Packs of reusable failure modes (one ships: `conversational_stateful`, 55 modes) | built |
-| System types and capabilities: a capability decides whether a mode applies | built |
-| Engineering context and a versioned constitution of rules | built |
-| The vocabulary (ontology registry), checked against the code | built |
-| The assurance ladder (named → governed → verified → evidenced) | built |
-| Verdicts: a person's adjudications, append-only | built |
-| Agent doors: one operation catalog over a JSON CLI and an MCP server | built |
-| Proposals, and applying an accepted proposal as a reviewable diff | built |
-| The assurance method (7 stages) and its skills | built; 3 of 7 stages have a skill so far |
-| Release gates for CI/CD (JUnit and run-record evidence) | built (first slice) |
-| Behavioural runner: multi-turn scripts, invariants, pinned cognition | built |
-| Content evaluation: retrieve · select · answer | built |
-| Local console (web UI) | built: local use only, see [Console](#the-console) |
-| Optional PostgreSQL store for operational records | built |
-| Risks as a registry · waivers · SARIF and eval-result evidence · evidence stamped with its environment (the environments are named; stamping is not built) | proposed |
-| Release readiness (gate decision plus residual risk) on one page | proposed |
-| Conjecture as an agent other agents can talk to (A2A) | proposed |
-| Architecture audit and security scans | need a host extension (`host:` block) |
-
-"Proposed" means designed and named but not built. The vocabulary marks each concept the same way.
-
----
-
-## System types: conversational systems first
-
-What applies to a system depends on what kind of system it is. Conjecture's taxonomy names six
-system types: conversational and stateful systems, coding agents, autonomous task agents, agentic
-workflows, multi-agent coordination and computer-use agents. They mature one at a time.
-
-**Conversational systems are the first and the most mature.** Conjecture was born on them, as CAQ
-(Conversational Authority Quality): catching multi-turn agents whose reply looks fine while the state
-law underneath broke (the wrong owner holds the turn, a locked record changed, finished work
-restarted). Everything the platform now does in general, it first did there:
-
-| What CAQ built | What it is in the platform |
-|---|---|
-| Doctrine (*LLM proposes · code enforces*, the Control Plane SDK's anti-patterns) | principles and anti-patterns |
-| The failure-mode registry, and a catalog of incident patterns | the `conversational_stateful` pack (55 modes) and `incidents/` |
-| Unit ratchets and contracts | static checks |
-| Scripts, freezes and candidate scenarios | behavioural checks: the runner |
-| The coverage battery and the surface × failure-mode matrix | evidence on the assurance ladder |
-| Author → Runner → Verdict | proposal → run → finding → verdict |
-| The Quality Console | the assurance console |
-| The golden turn (stages 0–6 + 5b) | where to look first when a conversational mode burns |
-
-The method it practised (start from a failure mode; diagnose by root and stage before patching;
-carry a path from open trajectory to sealed pattern; turn every real failure into a pattern) is the
-platform's method. The full account, including where each Quality Console view now lives and what
-the next system type needs before it is called mature:
-[docs/conversational-systems.md](docs/conversational-systems.md).
-
-The other five system types are named, with their capabilities and typical concerns, but none has a
-pack yet.
+Assurance is not a single test pass. Conjecture assesses a system's architecture: its declared
+capabilities, boundaries, engineering context and constitution of rules. It verifies the system's
+behaviour with multi-turn checks, evaluations and scans. And it keeps both current as the system
+changes: each finding gets a person's verdict, each verdict rests on evidence, and a release gate
+binds that evidence to the commit being shipped. A gate is where continuous assurance meets your
+pipeline. It is one point in that assurance, not the whole of it.
 
 ---
 
@@ -115,14 +136,18 @@ pack yet.
 Conjecture is not published to a package index yet. Install it from a clone:
 
 ```bash
-git clone https://github.com/walidnegm/conjecture-behaviour-runner.git
-cd conjecture-behaviour-runner
+git clone https://github.com/Conjecture-Assurance/conjecture.git
+cd conjecture
 pip install -e ".[platform]"
 ```
 
+The command is `conjecture`. The Python distribution and import names (`conjecture-behaviour-runner`
+and `conjecture_behaviour_runner`) are still those of the project's first release. Renaming them is
+planned for the relaunch, with the old import name kept working.
+
 Python 3.11 or later. The base install (`pydantic` and `PyYAML`) runs everything except the
 database: the registries, the gate, the vocabulary, skills, proposals, the agent doors, the console
-and the behavioural runner. A release gate in CI needs nothing more. The `[platform]` extra adds the
+and behavioural verification. A release gate in CI needs nothing more. The `[platform]` extra adds the
 optional PostgreSQL store (`conjecture db`, `conjecture registry sync`); without it those commands
 say how to install it. The other extras are `[scenarios]` (experimental scenario models),
 `[deepeval]` (an LLM judge for content evaluation), `[control-plane]` (the conversation-control-plane
@@ -191,7 +216,7 @@ and `host` (extensions for checks that need your code; see [Host extensions](#ho
 ## The vocabulary
 
 People, coding agents and models all speak through one vocabulary. Conjecture holds it as data:
-50 concepts, each with a definition, typed relations and a **boundary** that separates it from the
+91 concepts, each with a definition, typed relations and a **boundary** that separates it from the
 word it is most often confused with. Some examples: a ratchet is not a regression test, a risk is
 not a failure mode, and a verdict is a person's while a gate decision is computed by code. Each
 concept is marked *built*, *declared by a project* or *proposed*, and tests check the vocabulary
@@ -236,7 +261,7 @@ weakness*, *false positive*, *inconclusive* or *verified mitigation*. Verdicts a
 
 A gate is a named point in your pipeline (merge, deploy) where Conjecture decides whether the
 evidence satisfies your release criteria. It runs nothing and calls no model. Conjecture does ship
-one first-party evidence provider, the behavioural runner, held to the same contract as any other
+one first-party evidence provider, behavioural verification, held to the same contract as any other
 tool: its JUnit names each script's file, states when it ran and the
 environment its decisions came from, and binds a requirement that names the script. A worked
 example: [examples/gate/](examples/gate/README.md).
@@ -340,13 +365,23 @@ works, an agent proposes it as a skill and a person decides.
 
 ---
 
-## Behavioural proof (the runner)
+## Behavioural verification
 
-**Catch state-law breaks that still look fine in chat.** For agentic products with durable work
-(claims, tickets, cases, multi-step operations), the question after each turn is whether the coded
-rules still held: who owns the turn, what is pinned, and when ownership may yield. Getting the
-wording right is not the question. Cognition is pinned or frozen so the check is repeatable. Test
-the classifier separately; the runner asks whether, *given these labels*, the code kept the law.
+Behavioural verification checks what a system did across a multi-turn interaction, not only what it
+said. Conjecture's runner plays a script against your system through its real surface and checks,
+after each turn, that the stated rules still held. It catches failures that still look fine in the
+conversation: for agentic products with durable work (claims, tickets, cases, multi-step operations),
+the question after each turn is who owns the work, what is pinned, and when ownership may yield.
+Getting the wording right is not the question. The model's decisions can be pinned or frozen so the
+check is repeatable. Test the model's classification separately; the runner asks whether, *given
+these decisions*, the system kept its rules.
+
+Behavioural verification is a technique, not a lens. What a script challenges and asserts decides
+which lens its evidence serves. Today's scripts assert authority and continuity laws (who owns the
+work, what stays pinned) on conversational systems. A script whose turn attempts an injection that
+must be refused would serve the security lens, once evidence records that its challenge was
+adversarial (proposed). Driving a product through its UI is a different technique: Conjecture
+defines the step grammar and the run budget, and the browser driver (Playwright, Cypress) is yours.
 
 Five concepts: **Script · Turn · Driver · Observation · Invariant.**
 
@@ -434,7 +469,7 @@ Or, from a clone of this repository, run PostgreSQL and the console together (th
 `127.0.0.1:8765`, your repository mounted read-only):
 
 ```bash
-PROJECT_DIR=/path/to/your/repo docker compose -f /path/to/conjecture-behaviour-runner/deploy/docker-compose.yml up -d
+PROJECT_DIR=/path/to/your/repo docker compose -f /path/to/conjecture/deploy/docker-compose.yml up -d
 ```
 
 ---
@@ -449,13 +484,41 @@ whose extension is not declared say *not configured*.
 
 ---
 
+## Where Conjecture came from
+
+Conjecture began as a multi-turn behaviour runner for conversational agents, published as
+`conjecture-behaviour-runner` 0.1.7 on 2026-11-12. That work is all still here: behavioural
+verification, and CAQ (Conversational Authority Quality), the practice for conversational systems
+that became the platform's first and most mature pack. Everything the platform now does in general,
+it first did there:
+
+| What CAQ built | What it is in the platform |
+|---|---|
+| Doctrine for conversational systems (the Control Plane SDK's anti-patterns) | principles and anti-patterns |
+| The failure-mode registry, and a catalog of incident patterns | the `conversational_stateful` pack (55 modes) and `incidents/` |
+| Unit ratchets and contracts | static checks |
+| Scripts, freezes and candidate scenarios | behavioural verification |
+| The coverage battery and the surface × failure-mode matrix | evidence on the assurance ladder |
+| Author → Runner → Verdict | proposal → run → finding → verdict |
+| The Quality Console | the assurance console |
+| The golden turn (stages 0–6 + 5b) | where to look first when a conversational mode burns |
+
+The method it practised is the platform's method: start from a failure mode; diagnose by root and
+stage before patching; carry a path from open trajectory to sealed pattern; turn every real failure
+into a pattern. The full account, including where each Quality Console view now lives and what the
+next system type needs before it is called mature, is
+[docs/conversational-systems.md](docs/conversational-systems.md). The 0.1.7 README and a record of
+where each of its files went are in [docs/history/](docs/history/runner-era.md).
+
+---
+
 ## Where to go
 
 | Need | Path |
 |---|---|
 | The vocabulary | [docs/ontology.md](docs/ontology.md) |
 | Conversational systems: CAQ, the golden turn, the method as first practised | [docs/conversational-systems.md](docs/conversational-systems.md) · [docs/conversational-authority-quality.md](docs/conversational-authority-quality.md) |
-| The behavioural runner's specification | [docs/SPEC.md](docs/SPEC.md) |
+| Behavioural verification: scripts, invariants and the runner | [docs/SPEC.md](docs/SPEC.md) |
 | Working on Conjecture with a coding agent | [AGENTS.md](AGENTS.md) |
 | Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Failure patterns and how to land one | [incidents/README.md](incidents/README.md) · [incidents/CATALOG.md](incidents/CATALOG.md) |
@@ -463,8 +526,7 @@ whose extension is not declared say *not configured*.
 | Script and candidate templates | [templates/](templates/) |
 
 The platform's design specification (registries, method, ladder, gates, vocabulary) is maintained
-alongside its first adopting project and is not yet published here. The code's docstrings cite its
-sections.
+alongside its first adopting project and is not yet published here.
 
 ## License
 

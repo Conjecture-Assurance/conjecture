@@ -37,7 +37,7 @@ Built-in verifier kinds (`conjecture_behaviour_runner.invariants`, free via
 - `extra_equals` / `extra_true` / `extra_false` / `extra_missing` — host flags (e.g. `blocks_resolve`)  
 - `always_true` — no-op (null adapter demos)  
 
-Trajectory-level kinds: see `temporal.py` / CBR-SPEC §4.1.
+Trajectory-level kinds: see `temporal.py` / CBV-SPEC §4.1.
 
 ### Cognition pin vs entity pin
 
@@ -52,4 +52,4 @@ Trajectory-level kinds: see `temporal.py` / CBR-SPEC §4.1.
 Do not publish host-private goldens into this repository. Keep host-specific Scripts in
 your app repo; depend on this package for harness + verifier only.
 
-See: [AGENTS.md](../AGENTS.md) · [examples/e2e_multi_turn.py](../examples/e2e_multi_turn.py) · [CBR-SPEC](../docs/SPEC.md).
+See: [AGENTS.md](../AGENTS.md) · [examples/e2e_multi_turn.py](../examples/e2e_multi_turn.py) · [CBV-SPEC](../docs/SPEC.md).
