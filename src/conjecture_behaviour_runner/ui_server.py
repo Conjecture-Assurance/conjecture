@@ -2168,9 +2168,15 @@ function renderInventoryTables(invProg, catId) {
   // Native inventory (A#, laundry class, purity board, …)
   if (native.length) {
     const isA = catId === 'construction_antipattern';
-    const col3 = isA ? 'root' : (catId === 'code_poison_laundry' ? 'ratchets' : 'status');
+    // A program whose unit is a failure mode does not keep its own status: the registry's
+    // lifecycle is shown, and a copy the inventory still states is flagged where it disagrees.
+    const fromRegistry = invProg.status_source === 'registry';
+    const col3 = isA ? 'root' : (catId === 'code_poison_laundry' ? 'ratchets' : (fromRegistry ? 'lifecycle (registry)' : 'status'));
     html += '<p style="margin:.75rem 0 .35rem"><strong>Program inventory</strong> '
       + '<span class="muted">(not a second FM registry)</span>'
+      + (fromRegistry ? ' <span class="muted" data-testid="inv-status-source">· each row\'s lifecycle is read from the registry'
+        + (invProg.status_drift_count ? '; <strong>' + escapeHtml(String(invProg.status_drift_count)) + '</strong> inventory row(s) state something different' : '')
+        + '</span>' : '')
       + (catId === 'code_poison_laundry'
         ? ' · click a row → multi-lens gaps below'
         : '')
@@ -2185,6 +2191,13 @@ function renderInventoryTables(invProg, catId) {
       let mid = '';
       if (isA) mid = escapeHtml(r.root || '');
       else if (catId === 'code_poison_laundry') mid = escapeHtml((r.ratchets || []).slice(0, 2).join(', ') || '—');
+      else if (fromRegistry) {
+        mid = '<span data-testid="inv-status-' + escapeHtml(r.id || '') + '">'
+          + escapeHtml(r.in_registry === false ? 'not in the registry' : (r.status || '—')) + '</span>'
+          + (r.status_drift ? ' <span class="badge fail" data-tooltip="The program inventory states a different status; the registry is the source.">inventory says '
+            + escapeHtml(r.stated_status || '') + '</span>' : '')
+          + (r.ratchets_drift ? ' <span class="badge fail" data-tooltip="The program inventory lists different regressions from the registry.">regressions differ</span>' : '');
+      }
       else mid = escapeHtml(r.status || r.notes || '—').slice(0, 80);
       const rowId = r.id || '';
       const jump = catId === 'code_poison_laundry' && rowId
@@ -2227,14 +2240,18 @@ function renderInventoryTables(invProg, catId) {
 function healthBadge(h) {
   const key = String(h || 'unknown');
   // ok is join-only — not full Seek pass (was mis-painted as green pass).
+  // present / declared / searched name a declaration or a search, never a run, so none is green.
   const map = {
     ok: 'reg', thin: 'partial', pass: 'pass', sealed: 'pass',
     partial: 'partial', mixed: 'partial', n_a: 'reg',
     gap: 'open', fail: 'fail', error: 'fail', open: 'open',
+    present: 'reg', declared: 'reg', searched: 'reg', not_searched: 'reg',
+    missing: 'open', undeclared: 'open',
     unknown: 'reg',
   };
   const cls = map[key] || 'reg';
-  return '<span class="badge ' + cls + '">' + escapeHtml(key) + '</span>';
+  const label = { not_searched: 'not searched', n_a: 'n/a' }[key] || key;
+  return '<span class="badge ' + cls + '">' + escapeHtml(label) + '</span>';
 }
 function renderVoiceProofBoard(board) {
   if (!board || board.error) {
@@ -2250,16 +2267,19 @@ function renderVoiceProofBoard(board) {
     + escapeHtml(board.doctrine || '')
     + '</p>';
   html += '<p class="muted" style="margin:.4rem 0 0;font-size:.78rem">'
-    + 'Registry honesty: <span class="mono">' + escapeHtml(String(sum.registry_fm_count ?? '—'))
-    + '</span> FMs · static gaps '
-    + escapeHtml(String(sum.registry_static_gap ?? '—'))
-    + ' · dynamic (soak) gaps '
-    + escapeHtml(String(sum.registry_dynamic_gap ?? '—'))
-    + ' · needs_soak '
-    + escapeHtml(String(sum.registry_needs_soak ?? '—'))
-    + ' · daily_seek modes cached '
-    + escapeHtml(String(sum.seek_modes_cached ?? '—'))
-    + '</p></div>';
+    + 'Declared, not run: of <span class="mono">' + escapeHtml(String(sum.registry_fm_count ?? '—'))
+    + '</span> failure modes, '
+    + escapeHtml(String(sum.registry_needs_soak ?? '—')) + ' need a multi-turn soak; '
+    + escapeHtml(String(sum.registry_soak_declared ?? '—')) + ' have one declared and '
+    + escapeHtml(String(sum.registry_soak_undeclared ?? '—')) + ' have none. '
+    + escapeHtml(String(sum.registry_static_missing ?? '—')) + ' name a ratchet file that is missing. '
+    + 'daily_seek modes cached: ' + escapeHtml(String(sum.seek_modes_cached ?? '—'))
+    + '</p>';
+  // A declared soak or ratchet is a plan, not a result: this board reads no runs (spec F2).
+  html += '<p data-testid="voice-board-evidence" style="margin:.4rem 0 0;font-size:.8rem">'
+    + '<strong>Executed evidence is not read on this board.</strong> Whether a declared soak or ratchet '
+    + 'ran and passed is shown per failure mode on the '
+    + '<a class="deep-link" href="#/ladder" data-testid="voice-board-ladder-link">Assurance ladder</a>.</p></div>';
   if (!rows.length) {
     html += '<p class="muted">No voice inventory rows.</p></div>';
     return html;
@@ -2299,7 +2319,7 @@ function renderVoiceProofBoard(board) {
     if (fps.length) {
       html += '<p style="margin:.65rem 0 .3rem;font-weight:600;font-size:.82rem">Related FMs (flip)</p>';
       html += '<div style="overflow:auto;max-height:12rem"><table class="mode-table"><thead><tr>'
-        + '<th>Failure mode</th><th>static</th><th>dynamic</th><th>LLM seek</th><th>lifecycle</th>'
+        + '<th>Failure mode</th><th>ratchet files</th><th>soak</th><th>LLM seek</th><th>lifecycle</th>'
         + '</tr></thead><tbody>';
       fps.forEach(fp => {
         const st = (fp.static || {});
@@ -2313,10 +2333,10 @@ function renderVoiceProofBoard(board) {
           + escapeHtml(String(st.count_ok ?? 0) + '/' + String(st.count_total ?? 0))
           + '</span></td>'
           + '<td>' + healthBadge(dy.health)
-          + (dy.in_matrix ? ' <span class="badge pass">matrix</span>' : '')
+          + (dy.in_matrix ? ' <span class="badge reg">matrix row</span>' : '')
           + (dy.portable_seed ? ' <span class="badge reg">seed</span>' : '')
           + '</td>'
-          + '<td>' + healthBadge(lv.in_last_seek ? 'ok' : 'gap')
+          + '<td>' + healthBadge(lv.in_last_seek ? 'searched' : 'not_searched')
           + (lv.suspect_count ? ' <span class="muted">' + escapeHtml(String(lv.suspect_count)) + ' suspects</span>' : '')
           + '</td>'
           + '<td class="mono">' + escapeHtml(fp.lifecycle || '—') + '</td></tr>';
@@ -2328,10 +2348,10 @@ function renderVoiceProofBoard(board) {
   // Compact all-FM proof honesty table
   const allp = board.all_failure_mode_proof || [];
   if (allp.length) {
-    html += '<p style="margin:1rem 0 .35rem"><strong>All CAQ modes — static vs dynamic proof</strong> '
-      + '<span class="muted">(honest: not every FM has a multi-turn soak)</span></p>';
+    html += '<p style="margin:1rem 0 .35rem"><strong>All failure modes — declared proof</strong> '
+      + '<span class="muted">(what is declared, not what ran; not every mode needs a multi-turn soak)</span></p>';
     html += '<div style="overflow:auto;max-height:16rem"><table class="mode-table"><thead><tr>'
-      + '<th>Failure mode</th><th>static</th><th>dynamic</th><th>soak?</th><th>plane</th>'
+      + '<th>Failure mode</th><th>ratchet files</th><th>soak</th><th>needs soak</th><th>plane</th>'
       + '</tr></thead><tbody>';
     allp.forEach(fp => {
       html += '<tr><td><a href="#/laws/' + encodeURIComponent(fp.registry_id || '') + '">'
@@ -2365,7 +2385,7 @@ function renderLensCard(lens) {
       body += '<p style="margin:0 0 .2rem;font-weight:600">Ratchets</p><ul class="compact">';
       rats.forEach(r => {
         body += '<li><span class="mono">' + escapeHtml(r.path || '') + '</span> '
-          + (r.exists ? healthBadge('ok') : healthBadge('gap'))
+          + (r.exists ? healthBadge('present') : healthBadge('missing'))
           + ' <span class="muted">' + escapeHtml(r.kind || '') + '</span></li>';
       });
       body += '</ul>';
