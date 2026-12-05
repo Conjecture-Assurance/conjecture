@@ -57,7 +57,7 @@ def sync_project(s, files: Files) -> dict[str, Any]:
                                section=r["section"], principle=r["principle"], enforcement=r["enforcement"],
                                status=r["status"], source=r["source"], synced_at=now,
                                detail={k: r.get(k) for k in ("applicability", "verification", "enforced_by", "guards", "source_section",
-                                                               "scope", "properties", "placement")}))
+                                                               "related_domains", "scope", "properties", "placement")}))
     rule_changes = [{"key": r["key"], "from": prior.get(r["key"]), "to": r["version"]} for r in files.rules
                     if prior.get(r["key"]) != r["version"]]
     rule_changes += [{"key": k, "from": v, "to": None} for k, v in prior.items() if k not in {r["key"] for r in files.rules}]

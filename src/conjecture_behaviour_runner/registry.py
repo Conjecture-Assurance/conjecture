@@ -500,11 +500,11 @@ def _family(proj: Project, c: dict[str, Any], key: str) -> dict[str, Any]:
     if c.get("scope") and c["scope"] not in SCOPES:
         proj.problems.append(f"categories.families: {key} scope {c['scope']!r} is not one of {', '.join(SCOPES)}")
     distinct = [d for d in (c.get("distinct_from") or []) if isinstance(d, dict) and d.get("family")]
-    for field in ("includes", "excludes", "manifestations"):
+    for part in ("includes", "excludes", "manifestations"):
         # YAML reads an unquoted item holding ': ' as a mapping, and str() of it reads as text.
-        for x in c.get(field) or []:
+        for x in c.get(part) or []:
             if not isinstance(x, str):
-                proj.problems.append(f"categories.families: {key} {field} item {x!r} is not text"
+                proj.problems.append(f"categories.families: {key} {part} item {x!r} is not text"
                                      " (quote an item that contains ': ')")
     props = _properties(proj, "categories.families", key, c.get("properties"))
     stated = {"primary_domain": bool(c.get("domain")), "scope": bool(c.get("scope")), "properties": bool(props)}
@@ -695,7 +695,12 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
         for g in guards:
             if g not in known:
                 proj.problems.append(f"{ref}: {r['id']} guards an unknown failure mode: {g}")
+        related = r.get("related_domains") or []
+        if not isinstance(related, list):
+            proj.problems.append(f"{ref}: {r['id']} related_domains must be a list")
+            related = []
         proj.rules.append({"key": r["id"], "version": str(r.get("version") or "1"), "domain": r.get("domain"),
+                           "related_domains": [str(d) for d in related],
                            "section": section, "principle": " ".join(str(r["principle"]).split()),
                            "applicability": r.get("applicability") or [], "enforcement": enforcement,
                            "verification": r.get("verification") or [], "enforced_by": present,
@@ -710,7 +715,8 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
                            "placement": None})
         rule = proj.rules[-1]
         rule["placement"] = _placement(proj, ref, r["id"], r.get("placement"),
-                                       {"primary_domain": bool(r.get("domain")), "scope": bool(rule["scope"]),
+                                       {"primary_domain": bool(r.get("domain")), "related_domains": bool(related),
+                                        "scope": bool(rule["scope"]),
                                         "properties": bool(rule["properties"])})
         n += 1
     return n

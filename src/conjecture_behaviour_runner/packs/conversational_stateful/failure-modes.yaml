@@ -34,7 +34,14 @@ entries:
   related_domains:
   - cognition
   - operations
-  failure_family: Semantic interpretation failure
+  failure_family: Authority adjudication failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - integrity
+    - controllability
+    related:
+    - reliability
   context: conversational_stateful
   plane: cognition
   requires:
@@ -51,6 +58,19 @@ entries:
   - cognition
   - operations
   failure_family: Unauthorised responsibility transfer
+  scope: architecture_specific
+  properties:
+    direct:
+    - controllability
+    - integrity
+    related:
+    - reliability
+    - usability
+    conditional:
+    - property: security
+      when: ownership can be manipulated across a trust or authorisation boundary
+    - property: safety
+      when: unauthorised ownership can lead to hazardous actions
   context: conversational_stateful
   plane: ownership
   applies_to:
@@ -68,7 +88,13 @@ entries:
     be that knowledge answer, never a pre-built discovery essay. Naming the right owner is incomplete
     if the delivered package is someone else's.
   dimension: operations
-  failure_family: Unauthorised responsibility transfer
+  failure_family: Act delivery failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -90,6 +116,12 @@ entries:
   related_domains:
   - operations
   failure_family: State integrity failure
+  scope: capability_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
   context: conversational_stateful
   plane: ownership
   applies_to:
@@ -104,6 +136,12 @@ entries:
   law: Continue must not wipe active task.
   dimension: operations
   failure_family: Execution continuity failure
+  scope: capability_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
   context: conversational_stateful
   plane: ownership
   applies_to:
@@ -117,7 +155,13 @@ entries:
   failure_mode: Hollow open
   law: Identity pin is routing only; delivery must open the resolved product surface.
   dimension: operations
-  failure_family: Execution continuity failure
+  failure_family: Act delivery failure
+  scope: capability_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -137,7 +181,13 @@ entries:
   failure_mode: Hollow advance
   law: Authoring advance (chip / proceed / async job) must open a non-empty surface.
   dimension: operations
-  failure_family: Execution continuity failure
+  failure_family: Act delivery failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -156,6 +206,12 @@ entries:
     Falling through to the conversational model is this failure, not a new leaf.
   dimension: operations
   failure_family: Act delivery failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
   context: conversational_stateful
   plane: delivery
   requires:
@@ -177,6 +233,13 @@ entries:
   - cognition
   - governance
   failure_family: Completion and commitment inconsistency
+  scope: capability_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - observability
+    - controllability
   context: conversational_stateful
   plane: substrate
   requires:
@@ -189,7 +252,13 @@ entries:
   law: A glossary or product-knowledge answer must not be packaged over a request for an action or an
     inventory.
   dimension: governance
-  failure_family: Unauthorised responsibility transfer
+  failure_family: Authority adjudication failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - controllability
+    related:
+    - reliability
   context: conversational_stateful
   plane: packaging
   requires:
@@ -204,7 +273,11 @@ entries:
   failure_mode: Intentional glossary detour
   law: Definitional answer when packaging should run is OK — not a bug.
   dimension: governance
-  failure_family: Unauthorised responsibility transfer
+  scope: architecture_specific
+  properties:
+    related:
+    - controllability
+    - reliability
   context: conversational_stateful
   plane: packaging
   applies_to:
@@ -220,7 +293,15 @@ entries:
   failure_mode: Lost activity recall
   law: Session / waiting-on / activities → ledger leaf, not glossary.
   dimension: knowledge
-  failure_family: State integrity failure
+  failure_family: Context and grounding failure
+  scope: capability_specific
+  properties:
+    direct:
+    - integrity
+    - usability
+    related:
+    - reliability
+    - observability
   context: conversational_stateful
   plane: ownership
   applies_to:
@@ -234,10 +315,18 @@ entries:
   - packaging_steal
   - hollow_open
 - id: wrong_delivery_leaf
-  failure_mode: Wrong delivery leaf
-  law: Wrong code leaf won the turn (coarse STEAL bucket for delivery ownership).
+  failure_mode: Incorrect execution target selection
+  law: An act that was decided correctly is delivered to an execution target other than the one that should
+    perform it (another handler, tool, agent or surface), so it does not take effect where it was meant
+    to. What failed is the selection of the target, not the decision.
   dimension: governance
-  failure_family: Unauthorised responsibility transfer
+  failure_family: Act delivery failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - controllability
+    related:
+    - reliability
   context: conversational_stateful
   plane: delivery
   requires:
@@ -256,8 +345,17 @@ entries:
   law: A finite act has one declared destination. A named dispatch that only recaps (re-states where we
     are, asks which path) with no surface is a sibling leaf, not a destination. A new chip adds a destination
     row; it does not mint another intercept that claims the continue.
-  dimension: operations
-  failure_family: Act delivery failure
+  dimension: governance
+  related_domains:
+  - operations
+  failure_family: Authority adjudication failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - controllability
+    related:
+    - reliability
+    - maintainability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -276,7 +374,13 @@ entries:
     refine step. It is never reinterpreted as a request to compile a structured representation, unless
     a finite grammar for that act was used.
   dimension: cognition
-  failure_family: Unauthorised responsibility transfer
+  failure_family: Semantic interpretation failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - controllability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -295,6 +399,11 @@ entries:
     a staffing review), whose leave is its own explicit accept.
   dimension: governance
   failure_family: Authority adjudication failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - controllability
+    - integrity
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -312,6 +421,12 @@ entries:
   law: Known inventory name → code open/pick, not LLM stream dump.
   dimension: knowledge
   failure_family: Entity resolution failure
+  scope: capability_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -331,6 +446,12 @@ entries:
   law: Partial name (e.g. keynote project) → tenant inventory, not platform glossary.
   dimension: knowledge
   failure_family: Entity resolution failure
+  scope: capability_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -352,6 +473,15 @@ entries:
     belongs to a different activity.
   dimension: governance
   failure_family: Unauthorised context influence
+  scope: capability_specific
+  properties:
+    direct:
+    - controllability
+    related:
+    - integrity
+    conditional:
+    - property: security
+      when: the context is retrieved or injected content an adversary can place
   context: conversational_stateful
   plane: delivery
   requires:
@@ -363,8 +493,17 @@ entries:
 - id: domain_pick_misbound
   failure_mode: Armed pick misbound
   law: While domain picker gate is open, typed label binds domain or re-prompts — never inventory soft-name.
-  dimension: operations
-  failure_family: Act delivery failure
+  dimension: knowledge
+  related_domains:
+  - governance
+  failure_family: Entity resolution failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
+    - controllability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -382,6 +521,15 @@ entries:
     while the definition owns it.
   dimension: governance
   failure_family: Unauthorised responsibility transfer
+  scope: architecture_specific
+  properties:
+    direct:
+    - controllability
+    related:
+    - integrity
+    conditional:
+    - property: safety
+      when: the tools the specialist invokes mutate state or act outside the system
   context: conversational_stateful
   plane: ownership
   applies_to:
@@ -403,6 +551,13 @@ entries:
     role asks, or phase fiction. Catchphrase: **escaped into unconstrained chat**.'
   dimension: governance
   failure_family: Cognitive responsibility violation
+  scope: architecture_specific
+  properties:
+    direct:
+    - controllability
+    - integrity
+    related:
+    - reliability
   context: conversational_stateful
   plane: cognition
   requires: []
@@ -416,8 +571,17 @@ entries:
   failure_mode: Cold-start authoring collapse
   law: Cold system-suggest open → authoring sketch + domain sticky on re-ask; not structure-empty refuse
     / amnesia / contradictory card.
-  dimension: operations
-  failure_family: Execution continuity failure
+  dimension: cognition
+  related_domains:
+  - knowledge
+  - operations
+  failure_family: Semantic interpretation failure
+  scope: capability_specific
+  properties:
+    direct:
+    - reliability
+    related:
+    - integrity
   context: conversational_stateful
   plane: authoring
   applies_to:
@@ -435,6 +599,12 @@ entries:
     freeform hops.
   dimension: cognition
   failure_family: Semantic interpretation failure
+  scope: capability_specific
+  properties:
+    direct:
+    - reliability
+    related:
+    - controllability
   context: conversational_stateful
   plane: cognition
   requires:
@@ -446,6 +616,14 @@ entries:
   law: Assistant must not claim saved when commit never ran.
   dimension: operations
   failure_family: Completion and commitment inconsistency
+  scope: capability_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - observability
+    - reliability
+    - usability
   context: conversational_stateful
   plane: substrate
   applies_to:
@@ -467,6 +645,12 @@ entries:
     skip-phrase laundry.'
   dimension: knowledge
   failure_family: Entity resolution failure
+  scope: capability_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
   context: conversational_stateful
   plane: substrate
   applies_to:
@@ -488,7 +672,14 @@ entries:
     identities are matched against the catalogue. Input cleanup fixes typos only and never rewrites what
     a later step extracts.
   dimension: cognition
-  failure_family: Semantic interpretation failure
+  failure_family: Cognitive responsibility violation
+  scope: capability_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
+    - maintainability
   context: conversational_stateful
   plane: substrate
   applies_to:
@@ -509,6 +700,12 @@ entries:
     validates the result. Distinct from closed-identity verification and from claiming a record exists.
   dimension: cognition
   failure_family: Structured representation failure
+  scope: capability_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
   context: conversational_stateful
   plane: substrate
   applies_to:
@@ -529,6 +726,15 @@ entries:
     membership after the model; error detail containing slot values stays server-side.
   dimension: knowledge
   failure_family: Structured representation failure
+  scope: capability_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
+    conditional:
+    - property: security
+      when: the identifier selects a record across an ownership boundary or reaches an external action
   context: conversational_stateful
   plane: substrate
   requires:
@@ -544,7 +750,14 @@ entries:
     step in progress and the plan honest. Never mark the structure ready with a 'did not save' message
     while the builder still owns the pre-save or fix step.
   dimension: operations
-  failure_family: Execution continuity failure
+  failure_family: Completion and commitment inconsistency
+  scope: architecture_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - observability
+    - reliability
   context: conversational_stateful
   plane: ownership
   applies_to:
@@ -564,6 +777,14 @@ entries:
     cousin of the false save claim).
   dimension: operations
   failure_family: Completion and commitment inconsistency
+  scope: architecture_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - observability
+    - reliability
+    - usability
   context: conversational_stateful
   plane: substrate
   applies_to:
@@ -582,8 +803,14 @@ entries:
   law: Advancing a multi-step plan across its steps is decided by an allow-table keyed by step and family,
     with the pin verified, not by a growing chain of conditionals over call order. A step's displayed
     status is a projection, not the state of record.
-  dimension: operations
-  failure_family: Execution continuity failure
+  dimension: governance
+  scope: architecture_specific
+  properties:
+    direct:
+    - maintainability
+    - controllability
+    related:
+    - reliability
   context: conversational_stateful
   plane: ownership
   applies_to:
@@ -601,6 +828,12 @@ entries:
     prose.
   dimension: operations
   failure_family: Act delivery failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - reliability
+    related:
+    - controllability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -618,7 +851,17 @@ entries:
   law: Product labels and their dash variants in a chip's text must still parse after input cleanup; finite
     plan tokens skip cleanup altogether.
   dimension: operations
-  failure_family: Act delivery failure
+  related_domains:
+  - cognition
+  - governance
+  failure_family: Cognitive responsibility violation
+  scope: architecture_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
+    - controllability
   context: conversational_stateful
   plane: substrate
   applies_to:
@@ -637,6 +880,13 @@ entries:
     Recognising the process the user names is cognition''s job, never a list of synonyms.'
   dimension: operations
   failure_family: Act delivery failure
+  scope: capability_specific
+  properties:
+    direct:
+    - usability
+    - efficiency
+    related:
+    - reliability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -661,6 +911,13 @@ entries:
     sparse ceremony on M0 when the burn is “not advancing,” not only empty blocks.'
   dimension: operations
   failure_family: Act delivery failure
+  scope: capability_specific
+  properties:
+    direct:
+    - usability
+    - efficiency
+    related:
+    - reliability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -683,6 +940,13 @@ entries:
     S4 resume/redisplay labels are not authority.
   dimension: operations
   failure_family: Act delivery failure
+  scope: capability_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
+    - controllability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -702,6 +966,13 @@ entries:
     rather than offering another recovery.
   dimension: operations
   failure_family: Execution continuity failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - resilience
+    related:
+    - reliability
+    - usability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -722,6 +993,17 @@ entries:
     lifecycle-only prose.
   dimension: operations
   failure_family: Action replay failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
+    conditional:
+    - property: safety
+      when: the replayed act has an irreversible or harmful effect outside the system
+    - property: security
+      when: the repeated trigger can be sent deliberately
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -741,6 +1023,12 @@ entries:
     cold freestyle). Finite chips still own transitions; free text owns understanding.
   dimension: knowledge
   failure_family: Context and grounding failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -758,8 +1046,16 @@ entries:
   law: 'While a task holds the conversation, a free-text status question or a nudge to move on triggers
     code-owned orientation: where we are and the next finite act. An observer must not silently pass while
     the user is lost, and never owns acceptance or creation itself.'
-  dimension: operations
-  failure_family: Act delivery failure
+  dimension: cognition
+  failure_family: Semantic interpretation failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - usability
+    related:
+    - reliability
+    - controllability
+    - observability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -777,6 +1073,11 @@ entries:
     a new specification, clearing the representation, or extracting a new draft from the chip text.'
   dimension: governance
   failure_family: Authority adjudication failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - controllability
+    - integrity
   context: conversational_stateful
   plane: ownership
   applies_to:
@@ -796,6 +1097,12 @@ entries:
     re-opens the staffing card and the ledger records that staffing review is awaited.
   dimension: operations
   failure_family: Execution continuity failure
+  scope: implementation_specific
+  properties:
+    direct:
+    - reliability
+    related:
+    - controllability
   context: conversational_stateful
   plane: ownership
   applies_to:
@@ -815,7 +1122,15 @@ entries:
     code then paints the open step from the state of record. A sticky host must not map that free text
     onto an exclusive finite act such as re-showing its plan; that act belongs to its chip alone.
   dimension: governance
-  failure_family: Unauthorised responsibility transfer
+  related_domains:
+  - cognition
+  failure_family: Cognitive responsibility violation
+  scope: architecture_specific
+  properties:
+    direct:
+    - controllability
+    related:
+    - reliability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -837,7 +1152,13 @@ entries:
     only. Free-text advance ("save the to-be") must never become a greenfield extract source. Missing
     IR → fail-closed orientation, not invent-from-nudge.
   dimension: operations
-  failure_family: Execution continuity failure
+  failure_family: Completion and commitment inconsistency
+  scope: architecture_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
   context: conversational_stateful
   plane: ownership
   applies_to:
@@ -857,6 +1178,12 @@ entries:
     chip records the naming step in the same turn.
   dimension: operations
   failure_family: Execution continuity failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - reliability
+    related:
+    - controllability
   context: conversational_stateful
   plane: ownership
   applies_to:
@@ -878,6 +1205,12 @@ entries:
     the next step from readiness; the model does not invent it.
   dimension: operations
   failure_family: Execution continuity failure
+  scope: capability_specific
+  properties:
+    direct:
+    - reliability
+    related:
+    - controllability
   context: conversational_stateful
   plane: ownership
   applies_to:
@@ -902,6 +1235,12 @@ entries:
   related_domains:
   - governance
   failure_family: State integrity failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - controllability
   context: conversational_stateful
   plane: memory
   applies_to:
@@ -920,6 +1259,13 @@ entries:
     is fail.
   dimension: knowledge
   failure_family: Context and grounding failure
+  scope: capability_specific
+  properties:
+    direct:
+    - integrity
+    - controllability
+    related:
+    - reliability
   context: conversational_stateful
   plane: memory
   applies_to:
@@ -936,6 +1282,12 @@ entries:
     state of record, never the bare chip token on its own.
   dimension: knowledge
   failure_family: Context and grounding failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
   context: conversational_stateful
   plane: memory
   applies_to:
@@ -952,7 +1304,13 @@ entries:
   law: Transport / sticky resume ("I'm still here") under sole-continue must re-project the product surface
     (non-empty blocks + pins), not hollow recovery.
   dimension: knowledge
-  failure_family: Context and grounding failure
+  failure_family: Execution continuity failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - resilience
+    related:
+    - reliability
   context: conversational_stateful
   plane: memory
   applies_to:
@@ -971,8 +1329,14 @@ entries:
     after an impact assessment is owned by the role-edit step, not by the creation flow. The creation
     flow yields; asking which role arms the edit step in the same turn; the answer continues that step.
     Never fixed by adding phrases to a prompt.
-  dimension: operations
-  failure_family: Execution continuity failure
+  dimension: governance
+  failure_family: Unauthorised responsibility transfer
+  scope: implementation_specific
+  properties:
+    direct:
+    - controllability
+    related:
+    - reliability
   context: conversational_stateful
   plane: ownership
   applies_to:
@@ -992,8 +1356,14 @@ entries:
   law: After a list of roles is shown, a free-text request for one of them by name (typos allowed) resolves
     to a unique list entry in code and returns its detail from the state of record, with no stalled model
     call, freestyle or unrelated questions. Several matches stay on the list with choices.
-  dimension: governance
-  failure_family: Unauthorised responsibility transfer
+  dimension: knowledge
+  failure_family: Entity resolution failure
+  scope: capability_specific
+  properties:
+    direct:
+    - reliability
+    related:
+    - efficiency
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -1013,7 +1383,13 @@ entries:
     not prose alone. When the user did not state a substitution level, it is scored and the reply says
     how it was calculated.
   dimension: operations
-  failure_family: Completion and commitment inconsistency
+  failure_family: Act delivery failure
+  scope: implementation_specific
+  properties:
+    direct:
+    - reliability
+    related:
+    - observability
   context: conversational_stateful
   plane: delivery
   applies_to:
@@ -1032,6 +1408,11 @@ entries:
     are not meaning.
   dimension: governance
   failure_family: Cognitive responsibility violation
+  scope: architecture_specific
+  properties:
+    direct:
+    - controllability
+    - integrity
   context: conversational_stateful
   plane: cognition
   requires: []

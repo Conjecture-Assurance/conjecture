@@ -245,9 +245,11 @@ def test_a_family_records_who_decided_its_scope(tmp_path):
 def test_a_rule_carries_its_scope_and_properties(tmp_path):
     p = _load(tmp_path, "  - {id: a, failure_mode: A}\n", "engineering_context: [{path: rules.yaml, kind: constitution}]\n",
               {"rules.yaml": "rules:\n  - id: separation\n    principle: The model proposes; code decides.\n"
+                             "    domain: governance\n    related_domains: [cognition]\n"
                              "    scope: foundational\n    properties: {direct: [integrity]}\n"
                              "    placement: {scope: {by: Jane, date: '2026-12-05'}}\n"})
     assert p.problems == []
     rule = p.rules[0]
     assert rule["scope"] == "foundational" and rule["properties"] == {"direct": ["integrity"]}
+    assert rule["related_domains"] == ["cognition"] and rule["placement"]["related_domains"] == {"status": "draft"}
     assert rule["placement"]["scope"]["status"] == "accepted" and rule["placement"]["properties"] == {"status": "draft"}
