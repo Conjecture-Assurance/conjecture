@@ -2599,10 +2599,29 @@ async function loadProgram(catId) {
       html += '<p style="margin:.5rem 0 0;font-size:.8rem" class="muted">Runtime layers: '
         + '<span class="mono">' + escapeHtml(c.runtime_layers.join(' · ')) + '</span></p>';
     }
-    if (c.carries_whole_registry) {
-      html += '<p style="margin:.55rem 0 0;font-size:.82rem;color:#3f3f46">This program lists the whole failure-mode registry, which it began as. '
-        + 'The complete list belongs to the body of knowledge (<a class="deep-link" href="#/laws">Knowledge → Failure modes</a>); '
-        + 'which of the modes this program keeps has not been decided.</p>';
+    // A program may declare the failure families it assures; its rows are then the registry's
+    // modes in those families, and the complete inventory stays the body of knowledge's.
+    // A program may declare which areas of a generalised assurance grid it addresses, and how far.
+    // That is the program's scope; it never says an area is verified.
+    const areaDecl = c.addresses_areas && Array.isArray(c.addresses_areas.areas) ? c.addresses_areas : null;
+    if (areaDecl && areaDecl.areas.length) {
+      html += '<div data-testid="program-areas" style="margin:.6rem 0 0">'
+        + '<p style="margin:0 0 .3rem;font-size:.82rem"><strong>Areas addressed</strong>'
+        + (areaDecl.grid ? ' <span class="muted">· ' + escapeHtml(areaDecl.grid) + '</span>' : '') + '</p>'
+        + '<table class="mode-table"><thead><tr><th>area</th><th>program scope</th><th>mechanisms</th></tr></thead><tbody>'
+        + areaDecl.areas.map(a => '<tr><td>' + escapeHtml(a.area || '') + '</td>'
+          + '<td><span class="badge ' + (a.scope === 'substantial' ? 'reg' : 'partial') + '">' + escapeHtml(a.scope || 'not stated') + '</span></td>'
+          + '<td style="font-size:.78rem">' + escapeHtml((a.mechanisms || []).join(' · ')) + '</td></tr>').join('')
+        + '</tbody></table>'
+        + '<p class="muted" style="margin:.3rem 0 0;font-size:.78rem" data-testid="program-areas-caption">This maps the program\'s scope. It does not say that any area is verified or sealed; that is what evidence and the assurance ladder show.</p>'
+        + '</div>';
+    }
+    if (Array.isArray(c.member_families) && c.member_families.length) {
+      const draft = c.membership_status === 'draft';
+      html += '<p data-testid="program-membership" style="margin:.55rem 0 0;font-size:.82rem;color:#3f3f46">'
+        + 'Rows: the registry\'s failure modes whose family is <strong>' + escapeHtml(c.member_families.join(' · ')) + '</strong>. '
+        + (draft ? 'Those family placements are <span class="badge partial">draft</span> until a person accepts them, so this membership is draft too. ' : '')
+        + 'The complete list is the body of knowledge\'s (<a class="deep-link" href="#/laws">Knowledge → Failure modes</a>).</p>';
     }
     html += '</div>';
     html += '<div class="prog-tools">';
