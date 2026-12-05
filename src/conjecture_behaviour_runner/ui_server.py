@@ -2183,13 +2183,17 @@ function renderInventoryTables(invProg, catId) {
         ? ' · click a row → multi-lens gaps below'
         : '')
       + '</p>';
-    html += '<div style="overflow:auto;max-height:18rem"><table class="mode-table"><thead><tr>'
-      + '<th>id</th><th>title</th><th>' + escapeHtml(col3) + '</th><th>related FMs</th>'
+    // Members chosen by objective carry their role (direct or supporting) and what each contributes.
+    const byObjective = native.some(r => r.membership);
+    html += '<div style="overflow:auto;max-height:24rem"><table class="mode-table"' + (byObjective ? ' data-testid="inv-by-objective"' : '') + '><thead><tr>'
+      + '<th>id</th><th>title</th><th>' + escapeHtml(col3) + '</th><th>' + (byObjective ? 'role in this program' : 'related FMs') + '</th>'
       + '</tr></thead><tbody>';
     native.forEach(r => {
-      const rel = (r.related_fms || []).slice(0, 6).map(id =>
-        '<a class="deep-link" href="#/laws/' + encodeURIComponent(id) + '">' + escapeHtml(id) + '</a>'
-      ).join(' ');
+      const rel = byObjective
+        ? '<span class="badge ' + (r.membership === 'direct' ? 'pass' : 'partial') + '">' + escapeHtml(r.membership || '') + '</span> ' + escapeHtml(r.authority_role || '')
+        : (r.related_fms || []).slice(0, 6).map(id =>
+          '<a class="deep-link" href="#/laws/' + encodeURIComponent(id) + '">' + escapeHtml(id) + '</a>'
+        ).join(' ');
       let mid = '';
       if (isA) mid = escapeHtml(r.root || '');
       else if (catId === 'code_poison_laundry') mid = escapeHtml((r.ratchets || []).slice(0, 2).join(', ') || '—');
@@ -2211,6 +2215,14 @@ function renderInventoryTables(invProg, catId) {
         + '<td style="font-size:.75rem">' + (rel || '—') + '</td></tr>';
     });
     html += '</tbody></table></div>';
+  }
+  const kept = invProg.not_failure_modes || [];
+  if (kept.length) {
+    html += '<p style="margin:.75rem 0 .35rem" data-testid="inv-not-failure-modes"><strong>Kept beside the failure modes</strong> '
+      + '<span class="muted">(registry entries this program keeps for another reason; not counted as failure modes)</span></p>'
+      + '<ul style="margin:0;font-size:.8rem">' + kept.map(k => '<li><a class="deep-link mono" href="#/laws/' + encodeURIComponent(k.id) + '">' + escapeHtml(k.id) + '</a> — '
+        + escapeHtml(k.treatment || '') + (k.note ? '. <span class="muted">' + escapeHtml(k.note) + '</span>' : '')
+        + (k.in_registry === false ? ' <span class="badge fail">not in the registry</span>' : '') + '</li>').join('') + '</ul>';
   }
   // Related failure modes from collective registry
   if (related.length) {
@@ -2618,12 +2630,24 @@ async function loadProgram(catId) {
         + '<p class="muted" style="margin:.3rem 0 0;font-size:.78rem" data-testid="program-areas-caption">This maps the program\'s scope. It does not say that any area is verified or sealed; that is what evidence and the assurance ladder show.</p>'
         + '</div>';
     }
-    if (Array.isArray(c.member_families) && c.member_families.length) {
-      const draft = c.membership_status === 'draft';
+    // A program may declare its members by its assurance objective: direct failures of what it
+    // assures, and supporting failures whose evidence bears on it. Membership only selects from
+    // the registry and is many-to-many; the complete list stays the body of knowledge's.
+    const mem = c.membership && typeof c.membership === 'object' ? c.membership : null;
+    if (c.objective || mem) {
+      const nDirect = mem && Array.isArray(mem.direct) ? mem.direct.length : 0;
+      const nSupport = mem && Array.isArray(mem.supporting) ? mem.supporting.length : 0;
       html += '<p data-testid="program-membership" style="margin:.55rem 0 0;font-size:.82rem;color:#3f3f46">'
-        + 'Rows: the registry\'s failure modes whose family is <strong>' + escapeHtml(c.member_families.join(' · ')) + '</strong>. '
-        + (draft ? 'Those family placements are <span class="badge partial">draft</span> until a person accepts them, so this membership is draft too. ' : '')
+        + (c.objective ? '<strong>Objective.</strong> ' + escapeHtml(String(c.objective).trim()) + '<br>' : '')
+        + (mem ? 'Members are chosen by its assurance objective, not by the domain or family of a failure mode: <strong>'
+          + nDirect + '</strong> direct and <strong>' + nSupport + '</strong> supporting. A failure mode can belong to other programs as well. '
+          + (mem.status ? 'Membership <span class="badge ' + (mem.status === 'accepted' ? 'reg' : 'partial') + '">' + escapeHtml(mem.status) + '</span>'
+            + (mem.caveat ? ', ' + escapeHtml(mem.caveat) : '') + '. ' : '') : '')
         + 'The complete list is the body of knowledge\'s (<a class="deep-link" href="#/laws">Knowledge → Failure modes</a>).</p>';
+      if (c.within && c.within.program) {
+        html += '<p class="muted" style="margin:.3rem 0 0;font-size:.78rem">Within <strong>' + escapeHtml(c.within.program) + '</strong>'
+          + (c.within.capability ? ', part of ' + escapeHtml(c.within.capability) : '') + '.</p>';
+      }
     }
     html += '</div>';
     html += '<div class="prog-tools">';
@@ -2759,7 +2783,8 @@ function _lawCategories(r) {
     return r.categories.map(String);
   }
   if (r.category) return [String(r.category)];
-  return ['authority'];
+  // A mode in no program has no category; it is not an authority mode by default.
+  return [];
 }
 function renderLawsCategoryPills() {
   const el = document.getElementById('lawsCategoryPills');
@@ -2926,7 +2951,7 @@ function showLawDetail(rid) {
   let html = '<table class="kv">';
   const fields = [
     ['1. Failure mode', rid + ' — ' + (row.failure_mode || '')],
-    ['2. Categories (browse)', (_lawCategories(row).join(', ') || 'authority')],
+    ['2. Categories (browse)', (_lawCategories(row).join(', ') || 'none')],
     ['3. Control-plane slice', row.plane || '—'],
     ['4. Incidents we track', (row.incidents || []).join(', ') || '—'],
     ['5. Mitigations in code (ratchets)', (row.ratchet_count != null ? row.ratchet_count : '—')
