@@ -42,10 +42,11 @@ def _page(view: str, title: str, lead: str, body_id: str, extra: str = "") -> st
 
 SECTIONS_HTML = "\n".join([
     _page("posture", "Assurance posture",
-          "<strong>What justified confidence do we have in this system?</strong> The failure modes we "
-          "know, how many are sealed, how much of the applicable surface is proven, what is open, and "
-          "where the next assurance work is. Coverage is over <em>applicable</em> surface × mode cells "
-          "only — a mode that cannot occur on a surface is not counted as a gap.",
+          "<strong>What justified confidence do we have in this system, and where do we have none "
+          "yet?</strong> Posture is shown lens by lens. Functional, architectural, security, safety and "
+          "reliability engineering each discover in their own way; risk allocation works downstream of "
+          "them; intent-relative and trajectory-level behaviour are what no failure-mode count can show. "
+          "Surface coverage is over <em>applicable</em> surface × mode cells only.",
           "asPosture"),
     _page("domain-cognition", "Cognition assurance",
           "<strong>How does the system reason?</strong> Cognitive responsibilities, reasoning and agent "
@@ -351,21 +352,71 @@ setTimeout(async function asLoadContextGuidance() {
 }, 0);
 function asNoData(box, msg) { box.innerHTML = '<div class="card"><p class="muted">' + escapeHtml(msg) + '</p></div>'; }
 
+/* Posture by lens. Every number on the page belongs to a lens, and a lens with no data says it is
+   not assessed and why: no figure reads as the completeness of the whole system. The first five
+   lenses discover; risk allocation works downstream of them; the last two rows are the agentic
+   complications that no failure-mode count can show. */
+const AS_LENS_STATE = { measured: ['Measured', '#047857', '#ecfdf5'], partial: ['Partly measured', '#b45309', '#fffbeb'],
+  declared: ['Declared only', '#1d4ed8', '#eff6ff'], none: ['Not assessed', '#52525b', '#f4f4f5'] };
+function asLensRows(snap, reg, ev, sec) {
+  const laws = (snap && snap.laws) || [], sc = ((snap && snap.surface_coverage) || {}).summary || {};
+  const regOk = !!reg && reg.available !== false;
+  const rules = (regOk && reg.constitution) || [], bounds = (regOk && (reg.profile || {}).boundaries) || [];
+  const rst = {}; rules.forEach(r => { const k = asRuleStatus(r, ev); rst[k] = (rst[k] || 0) + 1; });
+  const board = (snap && Array.isArray(snap.package_path_board)) ? snap.package_path_board : null;
+  const high = sec && sec.summary ? (sec.summary.high || 0) : null;
+  const notRecorded = what => 'Conjecture does not record ' + what + ' yet, so none is declared.';
+  const sealedN = laws.filter(m => m.lifecycle === 'sealed').length, app = sc.applicable_cells || 0;
+  return [
+    ['functional', 'Functional', 'How could intended functionality fail?', laws.length ? 'measured' : 'none',
+      laws.length ? laws.length + ' failure modes · ' + sealedN + ' lifecycle-sealed · ' + asPct((sc.sealed || 0) + (sc.partial || 0), app) + ' of applicable surface cells proven (detail below)'
+        : snap ? 'No failure mode is declared.' : 'No assurance snapshot could be read.', '#/laws'],
+    ['architectural', 'Architectural', 'How could architectural integrity be violated?', rules.length ? 'measured' : 'none',
+      rules.length ? rules.length + ' constitution rules · ' + Object.keys(AS_RULE_CHIP).filter(k => rst[k]).map(k => rst[k] + ' ' + AS_RULE_CHIP[k][0]).join(' · ')
+        + (ev && ev.run ? '' : ' · no complete full regression run is recorded, so none is shown as evidenced')
+        : regOk ? 'No constitution rule is declared.' : 'The project registry could not be read.', '#/engineering-context'],
+    ['security', 'Security', 'How could the system be compromised or abused?', high === null ? 'none' : 'partial',
+      (high === null ? 'No security scan is recorded. ' : high + ' open high-severity scan ' + (high === 1 ? 'candidate' : 'candidates') + ' (scan ' + escapeHtml((sec.created_at || '').slice(0, 10)) + '). ')
+        + 'Conjecture does not record threat models, attack surfaces or linguistic attack techniques yet.', '#/security'],
+    ['safety', 'Safety', 'Under what conditions could harm occur?', 'none', notRecorded('hazards, unsafe conditions or harm scenarios'), ''],
+    ['reliability', 'Reliability', 'How could dependable operation deteriorate?', 'none', notRecorded('an operating envelope or operating conditions'), ''],
+    ['risk', 'Risk allocation', 'Downstream of the lenses above: where is assurance deepest, and which residual risk is accepted, and why?', 'none',
+      notRecorded('risks or a per-surface assurance priority') + ' No verdict records accepting a residual risk.', ''],
+    ['intent', 'Intent-relative behaviour', 'Where is an outcome wrong only against what the user wanted?', 'none',
+      (bounds.length ? bounds.length + ' boundaries are declared, none typed as structural or intent-relative. ' : '')
+        + 'Conjecture does not record clarification, blast-radius or human-checkpoint policies yet.', '#/system-map'],
+    ['trajectory', 'Trajectory-level behaviour', 'Where can failure accumulate across steps of a conversation or workflow?', board && board.length ? 'declared' : 'none',
+      (board && board.length ? board.length + ' multi-turn scripts are declared, each asserting state laws across a whole conversation; their run results are not read here. '
+        : board ? 'No multi-turn script is declared. ' : 'The host reports no multi-turn scripts. ')
+        + 'Conjecture does not record cumulative resource or accounting monitors, or workflow-level assertions, yet.', ''],
+  ];
+}
 async function asPosture() {
   const box = document.getElementById('asPosture');
-  const snap = await asSnapshot();
-  if (!snap) return asNoData(box, 'No assurance snapshot yet. The host builds it with its declared snapshot extension.');
+  const [snap, reg] = await Promise.all([asSnapshot().catch(() => null), asRegistry().catch(() => null)]);
+  const ev = await asRuleEvidence().catch(() => ({ run: null, failed: [] }));
+  let sec = null;
+  try { sec = ((await (await fetch('/api/security-scans')).json()).scans || [])[0] || null; } catch (e) {}
+  const rows = asLensRows(snap, reg, ev, sec);
+  let h = '<div class="card" data-testid="posture-lenses"><div class="row" style="justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap"><strong style="font-size:14px">Posture by lens</strong>'
+    + '<span class="muted" style="font-size:12px">' + rows.filter(r => r[3] === 'none').length + ' of ' + rows.length + ' not assessed</span></div>'
+    + '<p class="muted" style="font-size:12px;margin:.25rem 0 .5rem">Each lens asks its own question. A lens shows what is declared and what evidence covers it; with no data it says it is not assessed and why. No figure on this page is the completeness of the whole system.</p>'
+    + '<table style="width:100%;font-size:12px;border-collapse:collapse">'
+    + rows.map(r => { const c = AS_LENS_STATE[r[3]];
+      return '<tr data-testid="lens-' + r[0] + '" data-state="' + r[3] + '" style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.4rem .5rem .4rem 0;width:12rem">'
+        + (r[5] ? '<a href="' + r[5] + '" style="color:inherit;font-weight:700;text-decoration:none">' + escapeHtml(r[1]) + '</a>' : '<strong>' + escapeHtml(r[1]) + '</strong>')
+        + '<div class="muted">' + escapeHtml(r[2]) + '</div></td><td style="padding:.4rem .5rem;white-space:nowrap">' + asChip(c[0], c[1], c[2]) + '</td><td style="padding:.4rem 0">' + r[4] + '</td></tr>'; }).join('')
+    + '</table></div>';
+  if (!snap) { box.innerHTML = h; return; }
   const laws = snap.laws || [], sc = (snap.surface_coverage || {}).summary || {};
   const sealed = laws.filter(m => m.lifecycle === 'sealed').length;
   const app = sc.applicable_cells || 0;
-  let sec = null;
-  try { sec = ((await (await fetch('/api/security-scans')).json()).scans || [])[0] || null; } catch (e) {}
-  const high = sec && sec.summary ? (sec.summary.high || 0) : null;
-  let h = '<div class="row" style="gap:.75rem;flex-wrap:wrap;margin:.75rem 0">'
+  h += '<div data-testid="lens-functional-detail" style="margin-top:.9rem"><strong style="font-size:14px">Functional lens: failure modes</strong> <span class="muted" style="font-size:12px">every figure from here down measures this lens only</span></div>'
+    + '<div class="row" style="gap:.75rem;flex-wrap:wrap;margin:.5rem 0 .75rem">'
     + asTile('Named failure modes', laws.length, 'in the registry')
     + asTile('Lifecycle sealed', sealed + '/' + laws.length, 'law + ratchet registered')
     + asTile('Surface coverage', asPct((sc.sealed || 0) + (sc.partial || 0), app), 'sealed or partial, of ' + app.toLocaleString() + ' applicable cells')
-    + asTile('Open high-severity', high === null ? '—' : high, sec ? 'security candidates, scan ' + escapeHtml((sec.created_at || '').slice(0, 10)) : 'no security scan yet', high > 0)
+    // The security scan's figure is on the Security lens row, not among the functional figures.
     + '</div>';
   const su = snap.summary || {};
   const ctr = [['Modes proven on a surface', su.modes_surface_proven], ['Proven by unit checks only', su.modes_unit_only], ['Seal over-claims', su.modes_lifecycle_overclaim], ['Modes with open seal work', su.modes_gap],

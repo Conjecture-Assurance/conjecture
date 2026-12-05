@@ -702,6 +702,14 @@ Also called: assurance approach.
 - produces **assurance hypothesis**
 - is part of **method stage**
 
+### discovery lens · _built_
+
+An engineering discipline's question about the system — functional (how could intended functionality fail?), architectural, security, safety, reliability — each discovering in its own way; risk allocation works downstream of them, setting priority, depth and the burden of evidence. Posture is drawn by lens, and a lens with no data says it is not assessed.
+
+Also called: lens, analytical starting point.
+
+- uses **assurance direction**
+
 ### operation · _built_
 
 One thing Conjecture can be asked to do, served identically through the command line and the MCP server. Agents have read operations and one write, propose.

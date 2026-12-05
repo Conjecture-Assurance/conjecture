@@ -679,6 +679,15 @@ concepts:
     also_called: [assurance approach]
     definition: Where an assurance effort starts — an invariant, a failure mode, a hazard, a threat, a vulnerability, a risk, an incident or a control. Every direction produces assurance hypotheses for the same method; only failure-mode-directed assurance is built.
     relations: [{type: produces, to: assurance_hypothesis}, {type: part_of, to: method_stage}]
+  - key: discovery_lens
+    band: operation
+    status: built
+    where: assurance_console.py
+    symbol: asLensRows
+    also_called: [lens, analytical starting point]
+    definition: An engineering discipline's question about the system — functional (how could intended functionality fail?), architectural, security, safety, reliability — each discovering in its own way; risk allocation works downstream of them, setting priority, depth and the burden of evidence. Posture is drawn by lens, and a lens with no data says it is not assessed.
+    boundary: An assurance direction names the entry type an effort starts from; a lens names the discipline asking. Two lenses can share a direction — functional and reliability both start from failure modes and ask different questions.
+    relations: [{type: uses, to: assurance_direction}]
   - key: operation
     band: operation
     status: built
