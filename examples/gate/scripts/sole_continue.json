@@ -7,7 +7,7 @@
       "user_text": "cost out the onboarding workflow",
       "actor": "user",
       "effects": [],
-      "invariants": [
+      "invariant_checks": [
         {
           "kind": "exclusive_owner",
           "expected": "cost_out"
@@ -20,7 +20,7 @@
       "allowed_outcomes": [
         "continue_owned"
       ],
-      "outcome_invariants": {},
+      "outcome_invariant_checks": {},
       "pin": {
         "task_intent": "new_task",
         "route_intent": "default",
@@ -35,7 +35,7 @@
       "user_text": "make the volume 10k",
       "actor": "user",
       "effects": [],
-      "invariants": [
+      "invariant_checks": [
         {
           "kind": "exclusive_owner",
           "expected": "cost_out"
@@ -55,7 +55,7 @@
       "allowed_outcomes": [
         "continue_owned"
       ],
-      "outcome_invariants": {
+      "outcome_invariant_checks": {
         "continue_owned": [
           {
             "kind": "active_kind",
@@ -79,7 +79,7 @@
     "path-faithful",
     "sole-continue"
   ],
-  "trajectory_invariants": [
+  "trajectory_invariant_checks": [
     {
       "kind": "eventually_exclusive_owner",
       "expected": "cost_out"

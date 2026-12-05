@@ -1645,7 +1645,7 @@ CLI:
   <div class="card">
     <strong>Contributor first code</strong>
     <pre id="snippet">from conjecture_behaviour_runner import (
-    ConjectureScript, DialogueTurn, InvariantSpec, CognitionPin,
+    ConjectureScript, DialogueTurn, InvariantCheckSpec, CognitionPin,
     run_script, LlmMode,
 )
 from conjecture_behaviour_runner.path_faithful import MiniAppAdapter, MiniChatApp
@@ -1659,16 +1659,16 @@ script = ConjectureScript(
             user_text="cost out the onboarding workflow",
             pin=CognitionPin(task_intent="new_task", read_kind="cost_out"),
             invariants=[
-                InvariantSpec(kind="exclusive_owner", expected="cost_out"),
-                InvariantSpec(kind="pin_present", expected="workflow_id"),
+                InvariantCheckSpec(kind="exclusive_owner", expected="cost_out"),
+                InvariantCheckSpec(kind="pin_present", expected="workflow_id"),
             ],
         ),
         DialogueTurn(
             user_text="make the volume 10k",
             pin=CognitionPin(task_intent="continue"),
             invariants=[
-                InvariantSpec(kind="exclusive_owner", expected="cost_out"),
-                InvariantSpec(kind="pin_equals",
+                InvariantCheckSpec(kind="exclusive_owner", expected="cost_out"),
+                InvariantCheckSpec(kind="pin_equals",
                               expected={"key": "workflow_id", "value": "wf_1"}),
             ],
         ),

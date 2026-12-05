@@ -497,7 +497,8 @@ concepts:
     band: verification
     status: built
     where: invariants.py
-    also_called: [invariant (its name in script files and in the code until the rename; the old names keep working)]
+    symbol: run_standard_invariant_check
+    also_called: [invariant (its name in script files and in the code before the rename; the earlier keys and names keep working)]
     definition: A condition the runner asserts after a turn or over a script's whole trajectory — the owner of the turn did not change, the pin survived — checked by code against the observations, never by judging prose. It operationalises knowledge (an invariant, a law, the law a failure mode breaks); it does not define its meaning.
     relations: [{type: is_a, to: check}, {type: part_of, to: script}, {type: reads, to: observation}, {type: about, to: invariant}]
     boundaries:

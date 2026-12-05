@@ -10,17 +10,17 @@ from typing import Any, Mapping, Optional
 from conjecture_behaviour_runner.script import (
     ConjectureScript,
     DialogueTurn,
-    InvariantSpec,
+    InvariantCheckSpec,
     LedgerEffect,
     ScriptScope,
 )
 
 
-def _invariants_from_payload(payload: Optional[Mapping[str, Any]]) -> tuple[InvariantSpec, ...]:
+def _invariants_from_payload(payload: Optional[Mapping[str, Any]]) -> tuple[InvariantCheckSpec, ...]:
     if not payload:
         return ()
     raw = payload.get("invariants") or []
-    return tuple(InvariantSpec.from_dict(i) for i in raw)
+    return tuple(InvariantCheckSpec.from_dict(i) for i in raw)
 
 
 def _effects_from_payload(payload: Optional[Mapping[str, Any]]) -> tuple[LedgerEffect, ...]:
@@ -91,7 +91,7 @@ def compile_scenario_to_script(
         if isinstance(oi_raw, Mapping):
             for k, specs in oi_raw.items():
                 outcome_invariants[str(k)] = tuple(
-                    InvariantSpec.from_dict(s) for s in (specs or ())
+                    InvariantCheckSpec.from_dict(s) for s in (specs or ())
                 )
 
         turns.append(

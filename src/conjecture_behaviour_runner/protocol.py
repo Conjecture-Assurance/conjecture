@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional, Protocol, runtime_checkable
 
 from conjecture_behaviour_runner.pins import CognitionPin
-from conjecture_behaviour_runner.script import InvariantSpec, LedgerEffect
+from conjecture_behaviour_runner.script import InvariantCheckSpec, LedgerEffect
 
 
 @dataclass
@@ -62,7 +62,7 @@ class ControlPlaneAdapter(Protocol):
         *,
         observation: TurnObservation,
         context: dict[str, Any],
-        spec: InvariantSpec,
+        spec: InvariantCheckSpec,
     ) -> Optional[str]:
         """Return failure message if invariant fails, else None."""
         ...
@@ -105,7 +105,7 @@ class NullControlPlaneAdapter:
         *,
         observation: TurnObservation,
         context: Mapping[str, Any],
-        spec: InvariantSpec,
+        spec: InvariantCheckSpec,
     ) -> Optional[str]:
         if spec.kind == "always_true":
             return None

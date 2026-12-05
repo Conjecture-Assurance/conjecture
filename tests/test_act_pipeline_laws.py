@@ -153,7 +153,7 @@ class TheIncidentSeedIsWellFormed(unittest.TestCase):
             (root / "incidents/patterns/act_reinterpreted_downstream/script.json")
             .read_text(encoding="utf-8"),
         )
-        kinds = {i["kind"] for i in script["trajectory_invariants"]}
+        kinds = {i["kind"] for i in script["trajectory_invariant_checks"]}
         self.assertEqual(kinds, {"act_stable", "never_invented"})
         self.assertTrue(script["turns"])
         for t in script["turns"]:

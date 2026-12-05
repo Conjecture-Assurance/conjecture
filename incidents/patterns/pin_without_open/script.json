@@ -18,7 +18,7 @@
         "task_intent": "detour",
         "read_kind": "inventory_open"
       },
-      "invariants": [
+      "invariant_checks": [
         { "kind": "pin_present", "expected": "scenario_id" },
         {
           "kind": "pin_equals",
@@ -33,7 +33,7 @@
       "pin": {
         "task_intent": "continue"
       },
-      "invariants": [
+      "invariant_checks": [
         { "kind": "pin_present", "expected": "scenario_id" },
         {
           "kind": "owner_not",

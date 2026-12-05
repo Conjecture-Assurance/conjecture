@@ -38,7 +38,7 @@ class ScriptScope:
 
 
 @dataclass(frozen=True)
-class InvariantSpec:
+class InvariantCheckSpec:
     """A required property that must hold after a turn (or whole script).
 
     ``kind`` is a stable code the adapter understands, e.g.:
@@ -59,7 +59,7 @@ class InvariantSpec:
         return d
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, Any]) -> "InvariantSpec":
+    def from_dict(cls, data: Mapping[str, Any]) -> "InvariantCheckSpec":
         return cls(
             kind=str(data["kind"]),
             expected=data.get("expected"),
@@ -99,11 +99,11 @@ class DialogueTurn:
     user_text: str
     pin: Optional[Any] = None  # CognitionPin | dict | None
     effects: Sequence[LedgerEffect] = ()
-    invariants: Sequence[InvariantSpec] = ()
+    invariants: Sequence[InvariantCheckSpec] = ()
     # Optional envelope of legal outcomes when cognition is live.
     allowed_outcomes: Sequence[str] = ()
     # Outcome → extra invariants that apply only when that outcome is observed.
-    outcome_invariants: Mapping[str, Sequence[InvariantSpec]] = field(
+    outcome_invariants: Mapping[str, Sequence[InvariantCheckSpec]] = field(
         default_factory=dict
     )
     freeze_key: str = ""
@@ -126,9 +126,9 @@ class DialogueTurn:
             "user_text": self.user_text,
             "actor": self.actor,
             "effects": [e.to_dict() for e in self.effects],
-            "invariants": [i.to_dict() for i in self.invariants],
+            "invariant_checks": [i.to_dict() for i in self.invariants],
             "allowed_outcomes": list(self.allowed_outcomes),
-            "outcome_invariants": {
+            "outcome_invariant_checks": {
                 k: [inv.to_dict() for inv in v]
                 for k, v in dict(self.outcome_invariants or {}).items()
             },
@@ -155,14 +155,14 @@ class DialogueTurn:
             LedgerEffect.from_dict(e) for e in (data.get("effects") or ())
         )
         invariants = tuple(
-            InvariantSpec.from_dict(i) for i in (data.get("invariants") or ())
+            InvariantCheckSpec.from_dict(i) for i in (_either(data, "invariant_checks", "invariants") or ())
         )
-        oi_raw = data.get("outcome_invariants") or {}
-        outcome_invariants: dict[str, tuple[InvariantSpec, ...]] = {}
+        oi_raw = _either(data, "outcome_invariant_checks", "outcome_invariants") or {}
+        outcome_invariants: dict[str, tuple[InvariantCheckSpec, ...]] = {}
         if isinstance(oi_raw, Mapping):
             for ok, specs in oi_raw.items():
                 outcome_invariants[str(ok)] = tuple(
-                    InvariantSpec.from_dict(s) for s in (specs or ())
+                    InvariantCheckSpec.from_dict(s) for s in (specs or ())
                 )
         return cls(
             user_text=str(data.get("user_text") or ""),
@@ -198,7 +198,7 @@ class ConjectureScript:
     tags: Sequence[str] = ()
     scope: Optional[ScriptScope] = None
     # Cross-turn verifier (evaluated after all turns) — see temporal.py.
-    trajectory_invariants: Sequence[InvariantSpec] = ()
+    trajectory_invariants: Sequence[InvariantCheckSpec] = ()
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {
@@ -208,7 +208,7 @@ class ConjectureScript:
             "turns": [t.to_dict() for t in self.turns],
             "initial_context": dict(self.initial_context),
             "tags": list(self.tags),
-            "trajectory_invariants": [i.to_dict() for i in self.trajectory_invariants],
+            "trajectory_invariant_checks": [i.to_dict() for i in self.trajectory_invariants],
         }
         if self.scope is not None:
             d["scope"] = self.scope.to_dict()
@@ -220,8 +220,8 @@ class ConjectureScript:
         if not turns:
             raise ValueError("ConjectureScript requires at least one turn")
         traj = tuple(
-            InvariantSpec.from_dict(i)
-            for i in (data.get("trajectory_invariants") or ())
+            InvariantCheckSpec.from_dict(i)
+            for i in (_either(data, "trajectory_invariant_checks", "trajectory_invariants") or ())
         )
         return cls(
             script_id=str(data["script_id"]),
@@ -233,6 +233,14 @@ class ConjectureScript:
             scope=ScriptScope.from_dict(data.get("scope")),
             trajectory_invariants=traj,
         )
+
+
+def _either(data: Mapping[str, Any], key: str, old: str) -> Any:
+    """A script file names its invariant checks under ``key``; the name before the rename (``old``)
+    still loads. Both at once is ambiguous and refused, never merged."""
+    if key in data and old in data:
+        raise ValueError(f"a script names both {key!r} and {old!r}; keep {key!r}")
+    return data.get(key) if key in data else data.get(old)
 
 
 def script_from_dict(data: Mapping[str, Any]) -> ConjectureScript:
@@ -297,3 +305,8 @@ class RunResult:
             "script_path": self.script_path,
             "artifact": dict(self.artifact),
         }
+
+
+# The names before the rename to *invariant check* (an invariant is knowledge; the runner
+# checks it). Kept so existing code keeps working.
+InvariantSpec = InvariantCheckSpec

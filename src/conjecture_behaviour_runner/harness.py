@@ -18,10 +18,10 @@ from conjecture_behaviour_runner.protocol import ControlPlaneAdapter, TurnObserv
 from conjecture_behaviour_runner.script import (
     ConjectureScript,
     DialogueTurn,
-    InvariantSpec,
+    InvariantCheckSpec,
     RunResult,
 )
-from conjecture_behaviour_runner.temporal import check_trajectory_invariant
+from conjecture_behaviour_runner.temporal import run_trajectory_invariant_check
 
 
 def _resolve_pin_legacy(turn: DialogueTurn) -> Any:
@@ -146,7 +146,7 @@ def run_script(
         held: list[str] = []
         violated: list[str] = []
 
-        def _check(spec: InvariantSpec, label: str) -> None:
+        def _check(spec: InvariantCheckSpec, label: str) -> None:
             msg = adapter.check_invariant(
                 observation=obs, context=context, spec=spec
             )
@@ -202,7 +202,7 @@ def run_script(
 
     # Trajectory (cross-turn) verifier
     for inv in script.trajectory_invariants:
-        msg = check_trajectory_invariant(observations, inv)
+        msg = run_trajectory_invariant_check(observations, inv)
         if msg:
             failures.append(f"trajectory {inv.kind}: {msg}")
 

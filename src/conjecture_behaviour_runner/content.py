@@ -40,20 +40,20 @@ from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping, Optional, Protocol, Sequence, runtime_checkable
 
 from conjecture_behaviour_runner.protocol import TurnObservation
-from conjecture_behaviour_runner.script import ConjectureScript, DialogueTurn, InvariantSpec
+from conjecture_behaviour_runner.script import ConjectureScript, DialogueTurn, InvariantCheckSpec
 
 __all__ = [
-    "CONTENT_INVARIANT_KINDS",
+    "CONTENT_INVARIANT_CHECK_KINDS",
     "ContentJudge",
     "GoldenCase",
     "JudgeScore",
     "case_script",
-    "check_content_invariant",
+    "run_content_invariant_check",
     "load_golden_cases",
     "summarize",
 ]
 
-CONTENT_INVARIANT_KINDS: tuple[str, ...] = (
+CONTENT_INVARIANT_CHECK_KINDS: tuple[str, ...] = (
     "retrieved_includes",  # expected={"id": X, "k": N}: X in retrieved_ids[:N] (k optional)
     "retrieved_excludes",  # expected={"ids": [...], "k": N}: none of ids in retrieved_ids[:N]
     "selected_in",         # expected=[ids]: selected_id is one of them
@@ -98,9 +98,9 @@ def _ids(value: Any) -> list[str]:
     return [str(v) for v in value]
 
 
-def check_content_invariant(
+def run_content_invariant_check(
     observation: TurnObservation,
-    spec: InvariantSpec,
+    spec: InvariantCheckSpec,
     *,
     judge: Optional[ContentJudge] = None,
     scores: Optional[dict[str, JudgeScore]] = None,
@@ -175,7 +175,7 @@ def check_content_invariant(
 
     return (
         f"unknown content invariant kind={kind!r} — content kinds: "
-        f"{', '.join(CONTENT_INVARIANT_KINDS)}"
+        f"{', '.join(CONTENT_INVARIANT_CHECK_KINDS)}"
     )
 
 
@@ -237,20 +237,20 @@ def case_script(
     stages: Sequence[str] = ("retrieve", "select", "answer"),
 ) -> ConjectureScript:
     """One golden case → a one-turn script carrying its content invariants."""
-    inv: list[InvariantSpec] = []
+    inv: list[InvariantCheckSpec] = []
     if case.expect_abstain:
         if "select" in stages:
-            inv.append(InvariantSpec("abstained", reason="no source answers this"))
+            inv.append(InvariantCheckSpec("abstained", reason="no source answers this"))
     else:
         if "retrieve" in stages:
-            inv.append(InvariantSpec("retrieved_includes", {"id": case.primary, "k": case.retrieve_k}))
+            inv.append(InvariantCheckSpec("retrieved_includes", {"id": case.primary, "k": case.retrieve_k}))
         if "select" in stages:
-            inv.append(InvariantSpec("selected_in", [case.primary, *case.acceptable]))
+            inv.append(InvariantCheckSpec("selected_in", [case.primary, *case.acceptable]))
         if "answer" in stages:
             for metric, threshold in case.judged.items():
-                inv.append(InvariantSpec("judged_at_least", {"metric": metric, "threshold": threshold}))
+                inv.append(InvariantCheckSpec("judged_at_least", {"metric": metric, "threshold": threshold}))
     if case.forbidden and "select" in stages:
-        inv.append(InvariantSpec("selected_not_in", list(case.forbidden),
+        inv.append(InvariantCheckSpec("selected_not_in", list(case.forbidden),
                                  reason="a confident wrong pick is the dangerous failure"))
     return ConjectureScript(
         script_id=f"content:{case.case_id}",
@@ -291,3 +291,9 @@ def summarize(
         "forbidden_cases": forb,
         "abstention_correct": rate(abst, len(abstain)),
     }
+
+
+# The names before the rename to *invariant check* (an invariant is knowledge; the runner
+# checks it). Kept so existing code keeps working.
+CONTENT_INVARIANT_KINDS = CONTENT_INVARIANT_CHECK_KINDS
+check_content_invariant = run_content_invariant_check

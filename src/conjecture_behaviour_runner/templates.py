@@ -22,7 +22,7 @@ from conjecture_behaviour_runner.protocol import TurnObservation
 from conjecture_behaviour_runner.script import (
     ConjectureScript,
     DialogueTurn,
-    InvariantSpec,
+    InvariantCheckSpec,
     LedgerEffect,
     ScriptScope,
 )
@@ -176,8 +176,8 @@ def sole_continue_script(
             ),
             effects=(_begin(open_phase),),
             invariants=(
-                InvariantSpec(kind="exclusive_owner", expected=owner),
-                InvariantSpec(kind="kind_equals", expected=kind),
+                InvariantCheckSpec(kind="exclusive_owner", expected=owner),
+                InvariantCheckSpec(kind="kind_equals", expected=kind),
             ),
         ),
         DialogueTurn(
@@ -197,9 +197,9 @@ def sole_continue_script(
                 ),
             ),
             invariants=(
-                InvariantSpec(kind="exclusive_owner", expected=owner),
-                InvariantSpec(kind="pin_present", expected=pin_key),
-                InvariantSpec(
+                InvariantCheckSpec(kind="exclusive_owner", expected=owner),
+                InvariantCheckSpec(kind="pin_present", expected=pin_key),
+                InvariantCheckSpec(
                     kind="pin_equals",
                     expected={"key": pin_key, "value": pin_value},
                 ),
@@ -212,8 +212,8 @@ def sole_continue_script(
                 reason="bare ordinal continue under sole-continue",
             ),
             invariants=(
-                InvariantSpec(kind="exclusive_owner", expected=owner),
-                InvariantSpec(kind="pin_present", expected=pin_key),
+                InvariantCheckSpec(kind="exclusive_owner", expected=owner),
+                InvariantCheckSpec(kind="pin_present", expected=pin_key),
             ),
         ),
         DialogueTurn(
@@ -223,8 +223,8 @@ def sole_continue_script(
                 reason="steal-shaped continue — owner must stick",
             ),
             invariants=(
-                InvariantSpec(kind="exclusive_owner", expected=owner),
-                InvariantSpec(kind="owner_not", expected="front_door"),
+                InvariantCheckSpec(kind="exclusive_owner", expected=owner),
+                InvariantCheckSpec(kind="owner_not", expected="front_door"),
             ),
         ),
         DialogueTurn(
@@ -235,7 +235,7 @@ def sole_continue_script(
             ),
             invariants=(
                 # CCP-shaped observe: detour → front_door.
-                InvariantSpec(
+                InvariantCheckSpec(
                     kind="exclusive_owner",
                     expected="front_door",
                     reason="detour yields to front door (CCP-shaped hosts)",
@@ -322,9 +322,9 @@ def reorient_keeps_owner_script(
             ),
             effects=(begin,),
             invariants=(
-                InvariantSpec(kind="exclusive_owner", expected=owner),
-                InvariantSpec(kind="kind_equals", expected=kind),
-                InvariantSpec(kind="pin_present", expected=pin_key),
+                InvariantCheckSpec(kind="exclusive_owner", expected=owner),
+                InvariantCheckSpec(kind="kind_equals", expected=kind),
+                InvariantCheckSpec(kind="pin_present", expected=pin_key),
             ),
         ),
         DialogueTurn(
@@ -335,13 +335,13 @@ def reorient_keeps_owner_script(
             ),
             effects=(continue_effect,),
             invariants=(
-                InvariantSpec(
+                InvariantCheckSpec(
                     kind="exclusive_owner",
                     expected=owner,
                     reason="reorient must not COMPLETE the stream",
                 ),
-                InvariantSpec(kind="kind_equals", expected=kind),
-                InvariantSpec(kind="pin_present", expected=pin_key),
+                InvariantCheckSpec(kind="kind_equals", expected=kind),
+                InvariantCheckSpec(kind="pin_present", expected=pin_key),
             ),
         ),
         DialogueTurn(
@@ -352,9 +352,9 @@ def reorient_keeps_owner_script(
             ),
             effects=(continue_effect,),
             invariants=(
-                InvariantSpec(kind="exclusive_owner", expected=owner),
-                InvariantSpec(kind="owner_not", expected="front_door"),
-                InvariantSpec(kind="pin_present", expected=pin_key),
+                InvariantCheckSpec(kind="exclusive_owner", expected=owner),
+                InvariantCheckSpec(kind="owner_not", expected="front_door"),
+                InvariantCheckSpec(kind="pin_present", expected=pin_key),
             ),
         ),
         DialogueTurn(
@@ -365,8 +365,8 @@ def reorient_keeps_owner_script(
             ),
             effects=(continue_effect,),
             invariants=(
-                InvariantSpec(kind="exclusive_owner", expected=owner),
-                InvariantSpec(kind="kind_equals", expected=kind),
+                InvariantCheckSpec(kind="exclusive_owner", expected=owner),
+                InvariantCheckSpec(kind="kind_equals", expected=kind),
             ),
         ),
     )

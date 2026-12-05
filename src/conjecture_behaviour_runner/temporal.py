@@ -7,12 +7,12 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Optional, Sequence
 
-from conjecture_behaviour_runner.script import InvariantSpec
+from conjecture_behaviour_runner.script import InvariantCheckSpec
 
 
-def check_trajectory_invariant(
+def run_trajectory_invariant_check(
     turn_observations: Sequence[Mapping[str, Any]],
-    spec: InvariantSpec,
+    spec: InvariantCheckSpec,
 ) -> Optional[str]:
     """Return failure message or None if the trajectory invariant holds."""
     kind = spec.kind
@@ -198,7 +198,7 @@ def check_trajectory_invariant(
     )
 
 
-TRAJECTORY_INVARIANT_KINDS: tuple[str, ...] = (
+TRAJECTORY_INVARIANT_CHECK_KINDS: tuple[str, ...] = (
     "always_true",
     "eventually_exclusive_owner",
     "never_exclusive_owner",
@@ -212,3 +212,9 @@ TRAJECTORY_INVARIANT_KINDS: tuple[str, ...] = (
     "owner_changes_at_most",
     "active_kind_sequence_prefix",
 )
+
+
+# The names before the rename to *invariant check* (an invariant is knowledge; the runner
+# checks it). Kept so existing code keeps working.
+TRAJECTORY_INVARIANT_KINDS = TRAJECTORY_INVARIANT_CHECK_KINDS
+check_trajectory_invariant = run_trajectory_invariant_check

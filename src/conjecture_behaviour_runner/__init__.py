@@ -18,6 +18,7 @@ from conjecture_behaviour_runner.cognition import (
     provider_for_mode,
 )
 from conjecture_behaviour_runner.content import (
+    CONTENT_INVARIANT_CHECK_KINDS,
     CONTENT_INVARIANT_KINDS,
     ContentJudge,
     GoldenCase,
@@ -25,13 +26,16 @@ from conjecture_behaviour_runner.content import (
     case_script,
     check_content_invariant,
     load_golden_cases,
+    run_content_invariant_check,
     summarize,
 )
 from conjecture_behaviour_runner.harness import run_script
 from conjecture_behaviour_runner.invariants import (
+    STANDARD_INVARIANT_CHECK_KINDS,
     STANDARD_INVARIANT_KINDS,
     BaseControlPlaneAdapter,
     check_standard_invariant,
+    run_standard_invariant_check,
 )
 from conjecture_behaviour_runner.modes import LlmMode
 from conjecture_behaviour_runner.pins import CognitionPin
@@ -43,6 +47,7 @@ from conjecture_behaviour_runner.protocol import (
 from conjecture_behaviour_runner.script import (
     ConjectureScript,
     DialogueTurn,
+    InvariantCheckSpec,
     InvariantSpec,
     LedgerEffect,
     RunResult,
@@ -61,21 +66,31 @@ from conjecture_behaviour_runner.templates import (
 # conjecture_behaviour_runner.candidate_author (host vocabulary stays outside).
 # pipeline_tracker: shared stage ladder for discovery / IR dialogue progress.
 from conjecture_behaviour_runner.temporal import (
+    TRAJECTORY_INVARIANT_CHECK_KINDS,
     TRAJECTORY_INVARIANT_KINDS,
     check_trajectory_invariant,
+    run_trajectory_invariant_check,
 )
 from conjecture_behaviour_runner._version import __version__, get_version
 
 __all__ = [
+    # the names before the rename to invariant check, kept so existing code keeps working
     "STANDARD_INVARIANT_KINDS",
     "TRAJECTORY_INVARIANT_KINDS",
     "CONTENT_INVARIANT_KINDS",
+    "InvariantSpec",
+    "check_standard_invariant",
+    "check_trajectory_invariant",
+    "check_content_invariant",
+    "STANDARD_INVARIANT_CHECK_KINDS",
+    "TRAJECTORY_INVARIANT_CHECK_KINDS",
+    "CONTENT_INVARIANT_CHECK_KINDS",
     "BaseControlPlaneAdapter",
     "ContentJudge",
     "GoldenCase",
     "JudgeScore",
     "case_script",
-    "check_content_invariant",
+    "run_content_invariant_check",
     "load_golden_cases",
     "summarize",
     "CognitionDecision",
@@ -87,7 +102,7 @@ __all__ = [
     "FreezeArtifact",
     "FreezeCognitionProvider",
     "FreezeStore",
-    "InvariantSpec",
+    "InvariantCheckSpec",
     "LedgerEffect",
     "LlmMode",
     "NullControlPlaneAdapter",
@@ -97,8 +112,8 @@ __all__ = [
     "StubCognitionProvider",
     "TemplateStreamAdapter",
     "TurnObservation",
-    "check_standard_invariant",
-    "check_trajectory_invariant",
+    "run_standard_invariant_check",
+    "run_trajectory_invariant_check",
     "demo_scripts",
     "load_script_json",
     "load_script_yaml",

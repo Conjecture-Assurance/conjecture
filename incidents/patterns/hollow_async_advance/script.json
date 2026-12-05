@@ -27,7 +27,7 @@
         "read_kind": "system_suggest_open",
         "extras": { "domain_label": "domain_1" }
       },
-      "invariants": [
+      "invariant_checks": [
         { "kind": "exclusive_owner", "expected": "authoring" },
         { "kind": "extra_true", "expected": "sketch_produced" },
         { "kind": "extra_true", "expected": "blocks_resolve" },
@@ -41,7 +41,7 @@
         "task_intent": "continue",
         "read_kind": "authoring_advance"
       },
-      "invariants": [
+      "invariant_checks": [
         { "kind": "exclusive_owner", "expected": "authoring" },
         { "kind": "extra_true", "expected": "blocks_resolve" },
         { "kind": "extra_true", "expected": "open_surface" },

@@ -39,7 +39,7 @@
           }
         }
       ],
-      "invariants": [
+      "invariant_checks": [
         {
           "kind": "exclusive_owner",
           "expected": "cost_out"
@@ -54,7 +54,7 @@
         "task_intent": "continue"
       },
       "effects": [],
-      "invariants": [
+      "invariant_checks": [
         {
           "kind": "exclusive_owner",
           "expected": "cost_out"

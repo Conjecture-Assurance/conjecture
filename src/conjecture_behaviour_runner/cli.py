@@ -11,7 +11,7 @@ from conjecture_behaviour_runner import (
     CognitionPin,
     ConjectureScript,
     DialogueTurn,
-    InvariantSpec,
+    InvariantCheckSpec,
     LlmMode,
     NullControlPlaneAdapter,
     run_script,
@@ -34,7 +34,7 @@ def _cmd_demo(_: argparse.Namespace) -> int:
             DialogueTurn(
                 user_text="hello",
                 pin=CognitionPin(task_intent="continue", reason="demo"),
-                invariants=[InvariantSpec(kind="always_true")],
+                invariants=[InvariantCheckSpec(kind="always_true")],
             ),
         ],
     )

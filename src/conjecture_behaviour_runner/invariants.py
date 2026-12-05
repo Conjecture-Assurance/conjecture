@@ -15,11 +15,11 @@ from __future__ import annotations
 from typing import Any, Mapping, Optional
 
 from conjecture_behaviour_runner.protocol import TurnObservation
-from conjecture_behaviour_runner.script import InvariantSpec, LedgerEffect
+from conjecture_behaviour_runner.script import InvariantCheckSpec, LedgerEffect
 
 # Stable invariant kinds the standard checker understands. Adapters may add more
 # by overriding ``check_invariant`` and delegating unknown kinds to super().
-STANDARD_INVARIANT_KINDS: tuple[str, ...] = (
+STANDARD_INVARIANT_CHECK_KINDS: tuple[str, ...] = (
     "always_true",
     "exclusive_owner",   # observation.exclusive_owner == expected (str)
     "owner_not",         # observation.exclusive_owner != expected (str)
@@ -72,8 +72,8 @@ def _pin_presence(pins: Mapping[str, Any], key: Any) -> str:
     return "present_value"
 
 
-def check_standard_invariant(
-    observation: TurnObservation, spec: InvariantSpec
+def run_standard_invariant_check(
+    observation: TurnObservation, spec: InvariantCheckSpec
 ) -> Optional[str]:
     """Return a failure message if the invariant fails, else ``None``.
 
@@ -176,7 +176,7 @@ def check_standard_invariant(
 
     return (
         f"unknown invariant kind={kind!r} — standard kinds: "
-        f"{', '.join(STANDARD_INVARIANT_KINDS)} (override check_invariant for custom kinds)"
+        f"{', '.join(STANDARD_INVARIANT_CHECK_KINDS)} (override check_invariant for custom kinds)"
     )
 
 
@@ -211,13 +211,19 @@ class BaseControlPlaneAdapter:
         *,
         observation: TurnObservation,
         context: Mapping[str, Any],
-        spec: InvariantSpec,
+        spec: InvariantCheckSpec,
     ) -> Optional[str]:
         from conjecture_behaviour_runner.content import (
-            CONTENT_INVARIANT_KINDS,
-            check_content_invariant,
+            CONTENT_INVARIANT_CHECK_KINDS,
+            run_content_invariant_check,
         )
 
-        if spec.kind in CONTENT_INVARIANT_KINDS:
-            return check_content_invariant(observation, spec, judge=self.content_judge)
-        return check_standard_invariant(observation, spec)
+        if spec.kind in CONTENT_INVARIANT_CHECK_KINDS:
+            return run_content_invariant_check(observation, spec, judge=self.content_judge)
+        return run_standard_invariant_check(observation, spec)
+
+
+# The names before the rename to *invariant check* (an invariant is knowledge; the runner
+# checks it). Kept so existing code keeps working.
+STANDARD_INVARIANT_KINDS = STANDARD_INVARIANT_CHECK_KINDS
+check_standard_invariant = run_standard_invariant_check

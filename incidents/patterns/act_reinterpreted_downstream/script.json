@@ -24,7 +24,7 @@
         "task_intent": "continue",
         "read_kind": "domain_pick"
       },
-      "invariants": [
+      "invariant_checks": [
         { "kind": "extra_equals", "expected": { "key": "act", "value": "domain_use_recommended" } }
       ]
     },
@@ -34,7 +34,7 @@
       "pin": {
         "task_intent": "continue"
       },
-      "invariants": [
+      "invariant_checks": [
         { "kind": "extra_equals", "expected": { "key": "act", "value": "domain_use_recommended" } }
       ]
     },
@@ -44,12 +44,12 @@
       "pin": {
         "task_intent": "continue"
       },
-      "invariants": [
+      "invariant_checks": [
         { "kind": "extra_equals", "expected": { "key": "act", "value": "domain_use_recommended" } }
       ]
     }
   ],
-  "trajectory_invariants": [
+  "trajectory_invariant_checks": [
     { "kind": "act_stable", "expected": "domain_use_recommended" },
     { "kind": "never_invented", "expected": ["ask", "reject", "defer"] }
   ]

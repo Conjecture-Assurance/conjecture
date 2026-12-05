@@ -31,7 +31,7 @@ from conjecture_behaviour_runner.protocol import TurnObservation
 from conjecture_behaviour_runner.script import (
     ConjectureScript,
     DialogueTurn,
-    InvariantSpec,
+    InvariantCheckSpec,
     LedgerEffect,
 )
 
@@ -205,16 +205,16 @@ def control_plane_golden_scripts() -> list[ConjectureScript]:
                 user_text="cost out the onboarding workflow",
                 pin=CognitionPin(task_intent="continue"),
                 effects=[begin_cost],
-                invariants=[InvariantSpec(kind="exclusive_owner", expected="cost_out")],
+                invariants=[InvariantCheckSpec(kind="exclusive_owner", expected="cost_out")],
             ),
             DialogueTurn(
                 user_text="make the volume 10k",
                 pin=CognitionPin(task_intent="continue"),
                 invariants=[
-                    InvariantSpec(kind="exclusive_owner", expected="cost_out"),
-                    InvariantSpec(kind="active_kind", expected="cost_out"),
-                    InvariantSpec(kind="pin_present", expected="workflow_id"),
-                    InvariantSpec(
+                    InvariantCheckSpec(kind="exclusive_owner", expected="cost_out"),
+                    InvariantCheckSpec(kind="active_kind", expected="cost_out"),
+                    InvariantCheckSpec(kind="pin_present", expected="workflow_id"),
+                    InvariantCheckSpec(
                         kind="extra_true",
                         expected="blocks_resolve",
                         reason="pinned continue phase must not re-resolve (A14)",
@@ -235,15 +235,15 @@ def control_plane_golden_scripts() -> list[ConjectureScript]:
                 user_text="cost out the onboarding workflow",
                 pin=CognitionPin(task_intent="continue"),
                 effects=[begin_cost],
-                invariants=[InvariantSpec(kind="exclusive_owner", expected="cost_out")],
+                invariants=[InvariantCheckSpec(kind="exclusive_owner", expected="cost_out")],
             ),
             DialogueTurn(
                 user_text="wait — what is a scorecard?",
                 pin=CognitionPin(task_intent="detour", discovery_kind="glossary"),
                 invariants=[
-                    InvariantSpec(kind="owner_not", expected="cost_out"),
-                    InvariantSpec(kind="exclusive_owner", expected="front_door"),
-                    InvariantSpec(
+                    InvariantCheckSpec(kind="owner_not", expected="cost_out"),
+                    InvariantCheckSpec(kind="exclusive_owner", expected="front_door"),
+                    InvariantCheckSpec(
                         kind="extra_false",
                         expected="blocks_resolve",
                         reason="detour releases sole-continue; resolve is allowed again",
@@ -267,19 +267,19 @@ def control_plane_golden_scripts() -> list[ConjectureScript]:
                     begin_cost,
                     LedgerEffect(op="set_ambient", payload={"last_read_workflow_id": "wf_2"}),
                 ],
-                invariants=[InvariantSpec(kind="pin_present", expected="workflow_id")],
+                invariants=[InvariantCheckSpec(kind="pin_present", expected="workflow_id")],
             ),
             DialogueTurn(
                 user_text="the keynote workflow",
                 pin=CognitionPin(task_intent="continue"),
                 invariants=[
-                    InvariantSpec(kind="pin_equals", expected={"key": "workflow_id", "value": "wf_1"}),
-                    InvariantSpec(
+                    InvariantCheckSpec(kind="pin_equals", expected={"key": "workflow_id", "value": "wf_1"}),
+                    InvariantCheckSpec(
                         kind="extra_equals",
                         expected={"key": "preferred_workflow_id", "value": "wf_1"},
                         reason="ledger pin wins over ambient last_read_workflow_id=wf_2",
                     ),
-                    InvariantSpec(kind="extra_true", expected="blocks_resolve"),
+                    InvariantCheckSpec(kind="extra_true", expected="blocks_resolve"),
                 ],
                 allowed_outcomes=["continue_owned"],
             ),

@@ -10,6 +10,16 @@
 > in [ontology.md](ontology.md), and its face is the [README](../README.md). This document does not
 > outrank them, and they do not outrank it on the runner's contracts. A conflict is a defect, fixed
 > where it is wrong. The runner era as published: [history/runner-era.md](history/runner-era.md).
+>
+> **Naming.** An *invariant* is knowledge: a property that must always hold within its scope. The
+> runner does not define one; it checks one against what it observed, so its mechanism is an
+> **invariant check**. Script files name their checks `invariant_checks`, `outcome_invariant_checks`
+> and `trajectory_invariant_checks`; the code says `InvariantCheckSpec`,
+> `run_standard_invariant_check`, `run_trajectory_invariant_check`, `run_content_invariant_check` and
+> `*_INVARIANT_CHECK_KINDS`. The earlier names (`invariants`, `InvariantSpec`,
+> `check_standard_invariant`, …) keep working; a script naming both the new and the earlier key for
+> one list is refused. Not yet renamed: the adapter's `check_invariant` method and the
+> `DialogueTurn.invariants` attribute, which hosts build against.
 
 | Field | Value |
 |---|---|
@@ -183,7 +193,7 @@ play-back driver. Put it back:
 | | **Conjecture Scenario** | **Conjecture Script** |
 |---|---|---|
 | Job | Flexible language for *which twists* and *what must hold* | Form a **specific runner** can execute today |
-| Contains | steps, actors, scope, nondeterminism envelopes, waits, evidence | turns, pins, effects, `InvariantSpec`s |
+| Contains | steps, actors, scope, nondeterminism envelopes, waits, evidence | turns, pins, effects, `InvariantCheckSpec`s |
 | Tied to one driver? | **No** | Bound to a runner (today: control-plane `run_script`) |
 | Agent authors | Can write either; Script is the usual CI golden | Yes — and that file *is* the test case |
 
@@ -616,7 +626,7 @@ artifact today: pin + source + freeze_key + optional evidence.
 | `script.py` | Conjecture Script: `ConjectureScript`, turns, scope, expected fields, load/dump |
 | `harness.py` | `run_script` — cognition → effects → observe → verifier |
 | `cognition.py` | `CognitionProvider`, `FreezeStore`, stub/freeze/record |
-| `invariants.py` | Step verifier kinds (`STANDARD_INVARIANT_KINDS`) |
+| `invariants.py` | Step invariant-check kinds (`STANDARD_INVARIANT_CHECK_KINDS`) |
 | `temporal.py` | Trajectory verifier kinds |
 | `protocol.py` | `ControlPlaneAdapter`, `TurnObservation` |
 | `path_faithful.py` | Mini-app Act path + planted-bug proof |
@@ -914,7 +924,7 @@ Normative mapping of **product cores → modules**. If code drifts, fix code or 
 | Conjecture Scenario | `experimental/scenario_models.py`, `schema.json` | `Scenario`, optional `[scenarios]` |
 | Conjecture Script | `script.py`, `pins.py` | `ConjectureScript`, `load_script_json` |
 | Runner | `harness.py`, `cognition.py`, `cli.py` | `run_script`, `conjecture run` |
-| Verifier | `invariants.py`, `temporal.py` | `check_standard_invariant`, trajectory kinds |
+| Verifier | `invariants.py`, `temporal.py` | `run_standard_invariant_check`, trajectory kinds |
 | Host binding | `protocol.py`, `path_faithful.py`, `contrib/*` | `ControlPlaneAdapter` |
 
 **Arrange vs Act (path-faithful):** `LedgerEffect` / seeds **arrange**; Driver
@@ -1020,18 +1030,18 @@ scope = ScriptScope(
 | `actor` | `str` | `user` \| `agent` \| `system` — default `user`; multi-actor later |
 | `pin` | `CognitionPin?` | Stub/freeze labels for this step (`task_intent`, kinds, …) |
 | `effects` | `LedgerEffect[]` | Deterministic **arrange** mutations (not a substitute for Act) |
-| `invariants` | `InvariantSpec[]` | **Expected ground truth** after this step |
+| `invariant_checks` | `InvariantCheckSpec[]` | **Expected ground truth** after this step (earlier key: `invariants`) |
 | `allowed_outcomes` | `str[]` | Legal landing envelope; if set, `observed_outcome` required |
-| `outcome_invariants` | `map[str → InvariantSpec[]]` | Expected rules **given** a specific outcome |
+| `outcome_invariant_checks` | `map[str → InvariantCheckSpec[]]` | Expected rules **given** a specific outcome (earlier key: `outcome_invariants`) |
 | `freeze_key` | `str` | Key for freeze/record cognition replay |
 
-On `ConjectureScript` also: `trajectory_invariants` — cross-turn expected law (see `temporal.py`).
+On `ConjectureScript` also: `trajectory_invariant_checks` — cross-turn expected law (see `temporal.py`; earlier key: `trajectory_invariants`).
 
 **CI rule (product):** a merge-gating golden must declare non-empty expected contracts
 (step and/or trajectory). Exploratory scripts without expected must not gate CI
 (enforcement hardening is slice 1).
 
-#### `InvariantSpec`
+#### `InvariantCheckSpec` (earlier name: `InvariantSpec`)
 
 | Field | Type | Role |
 |-------|------|------|
@@ -1087,11 +1097,11 @@ Invariants read **only** the observation (plus kind rules). Unknown kinds **fail
 | `observed_outcome` | Adapter outcome code |
 | `always_true` | Smoke only |
 
-Full list: `STANDARD_INVARIANT_KINDS` in `invariants.py`.
+Full list: `STANDARD_INVARIANT_CHECK_KINDS` in `invariants.py`.
 
 **Shipped verifier surface:** standard step kinds; trajectory kinds
 (`eventually_exclusive_owner`, `pin_stable`, `owner_changes_at_most`, …);
-`outcome_invariants` per landing.
+`outcome_invariant_checks` per landing.
 
 **Verifier gaps (roadmap):** richer temporal (`until`, `never before`), exactly-once
 side effects, domain ground-truth plugins, first-class observation gold snapshots.
@@ -1193,7 +1203,7 @@ For each turn, roughly:
 1. Resolve cognition (stub pin / freeze / later live)  
 2. Apply `effects` via adapter  
 3. `observe_turn` → `TurnObservation`  
-4. Evaluate each `InvariantSpec` (fail closed on unknown kind)  
+4. Evaluate each `InvariantCheckSpec` (fail closed on unknown kind)  
 5. Record turn result; abort or continue per runner policy  
 6. Carry `context` into the next turn  
 
@@ -1300,7 +1310,7 @@ Abbreviated JSON shape:
           "pins": { "workflow_id": "wf_1" }
         }
       }],
-      "invariants": [
+      "invariant_checks": [
         { "kind": "exclusive_owner", "expected": "cost_out" }
       ]
     },
@@ -1308,7 +1318,7 @@ Abbreviated JSON shape:
       "actor": "user",
       "user_text": "make the volume 10k",
       "pin": { "task_intent": "continue" },
-      "invariants": [
+      "invariant_checks": [
         { "kind": "exclusive_owner", "expected": "cost_out" },
         { "kind": "pin_present", "expected": "workflow_id" },
         { "kind": "extra_true", "expected": "blocks_resolve" }
@@ -1331,14 +1341,14 @@ from conjecture_behaviour_runner import (
     LlmMode,
     CognitionPin,
     DialogueTurn,
-    InvariantSpec,
+    InvariantCheckSpec,
     LedgerEffect,
     ConjectureScript,
     ScriptScope,
     ControlPlaneAdapter,   # Protocol
     NullControlPlaneAdapter,
     BaseControlPlaneAdapter,
-    check_standard_invariant,
+    run_standard_invariant_check,
     run_script,
     script_from_dict,
     load_script_json,

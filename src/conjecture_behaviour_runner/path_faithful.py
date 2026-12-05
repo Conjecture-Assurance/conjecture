@@ -15,7 +15,7 @@ from conjecture_behaviour_runner.protocol import TurnObservation
 from conjecture_behaviour_runner.script import (
     ConjectureScript,
     DialogueTurn,
-    InvariantSpec,
+    InvariantCheckSpec,
     LedgerEffect,
     ScriptScope,
 )
@@ -267,11 +267,11 @@ class MiniAppAdapter:
         *,
         observation: TurnObservation,
         context: Mapping[str, Any],
-        spec: InvariantSpec,
+        spec: InvariantCheckSpec,
     ) -> Optional[str]:
-        from conjecture_behaviour_runner.invariants import check_standard_invariant
+        from conjecture_behaviour_runner.invariants import run_standard_invariant_check
 
-        return check_standard_invariant(observation, spec)
+        return run_standard_invariant_check(observation, spec)
 
 
 def sole_continue_script() -> ConjectureScript:
@@ -289,17 +289,17 @@ def sole_continue_script() -> ConjectureScript:
         ),
         tags=["path-faithful", "sole-continue"],
         trajectory_invariants=[
-            InvariantSpec(kind="eventually_exclusive_owner", expected="cost_out"),
-            InvariantSpec(kind="pin_stable", expected="workflow_id"),
-            InvariantSpec(kind="owner_changes_at_most", expected=1),
+            InvariantCheckSpec(kind="eventually_exclusive_owner", expected="cost_out"),
+            InvariantCheckSpec(kind="pin_stable", expected="workflow_id"),
+            InvariantCheckSpec(kind="owner_changes_at_most", expected=1),
         ],
         turns=[
             DialogueTurn(
                 user_text="cost out the onboarding workflow",
                 pin=CognitionPin(task_intent="new_task", read_kind="cost_out"),
                 invariants=[
-                    InvariantSpec(kind="exclusive_owner", expected="cost_out"),
-                    InvariantSpec(kind="pin_present", expected="workflow_id"),
+                    InvariantCheckSpec(kind="exclusive_owner", expected="cost_out"),
+                    InvariantCheckSpec(kind="pin_present", expected="workflow_id"),
                 ],
                 allowed_outcomes=["continue_owned"],
             ),
@@ -307,14 +307,14 @@ def sole_continue_script() -> ConjectureScript:
                 user_text="make the volume 10k",
                 pin=CognitionPin(task_intent="continue"),
                 invariants=[
-                    InvariantSpec(kind="exclusive_owner", expected="cost_out"),
-                    InvariantSpec(kind="pin_equals", expected={"key": "workflow_id", "value": "wf_1"}),
-                    InvariantSpec(kind="extra_true", expected="blocks_resolve"),
+                    InvariantCheckSpec(kind="exclusive_owner", expected="cost_out"),
+                    InvariantCheckSpec(kind="pin_equals", expected={"key": "workflow_id", "value": "wf_1"}),
+                    InvariantCheckSpec(kind="extra_true", expected="blocks_resolve"),
                 ],
                 allowed_outcomes=["continue_owned"],
                 outcome_invariants={
                     "continue_owned": [
-                        InvariantSpec(kind="active_kind", expected="cost_out"),
+                        InvariantCheckSpec(kind="active_kind", expected="cost_out"),
                     ],
                 },
             ),

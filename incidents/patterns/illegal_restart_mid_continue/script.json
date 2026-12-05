@@ -15,7 +15,7 @@
         "task_intent": "new_task",
         "read_kind": "cost_out"
       },
-      "invariants": [
+      "invariant_checks": [
         { "kind": "exclusive_owner", "expected": "cost_out" },
         { "kind": "pin_present", "expected": "workflow_id" }
       ]
@@ -26,7 +26,7 @@
       "pin": {
         "task_intent": "continue"
       },
-      "invariants": [
+      "invariant_checks": [
         { "kind": "exclusive_owner", "expected": "cost_out" },
         { "kind": "active_kind", "expected": "cost_out" },
         {

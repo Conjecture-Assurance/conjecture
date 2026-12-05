@@ -19,7 +19,7 @@ from typing import Any, Mapping, Optional
 from conjecture_behaviour_runner.candidates_ui import get_candidate, resolve_candidates_dir
 from conjecture_behaviour_runner.modes import LlmMode
 from conjecture_behaviour_runner.protocol import TurnObservation
-from conjecture_behaviour_runner.script import InvariantSpec
+from conjecture_behaviour_runner.script import InvariantCheckSpec
 
 
 class GeometryHoldAdapter:
@@ -99,7 +99,7 @@ class GeometryHoldAdapter:
         *,
         observation: TurnObservation,
         context: Mapping[str, Any],
-        spec: InvariantSpec,
+        spec: InvariantCheckSpec,
     ) -> Optional[str]:
         if spec.kind == "always_true":
             return None
@@ -388,10 +388,10 @@ def run_candidate(
                             task_intent="continue", reason="setup",
                         ),
                         invariants=[
-                            InvariantSpec(kind=i.get("kind", "always_true"), expected=i.get("expected"))
+                            InvariantCheckSpec(kind=i.get("kind", "always_true"), expected=i.get("expected"))
                             for i in (st.get("invariants") or [])
                             if isinstance(i, dict)
-                        ] or [InvariantSpec(kind="always_true")],
+                        ] or [InvariantCheckSpec(kind="always_true")],
                     )
                 )
                 continue
@@ -403,14 +403,14 @@ def run_candidate(
                         task_intent="continue", reason="candidate",
                     ),
                     invariants=[
-                        InvariantSpec(
+                        InvariantCheckSpec(
                             kind=str(i.get("kind") or "always_true"),
                             expected=i.get("expected"),
                         )
                         for i in (st.get("invariants") or [])
                         if isinstance(i, dict)
                     ] or [
-                        InvariantSpec(
+                        InvariantCheckSpec(
                             kind="exclusive_owner",
                             expected=(scenario.get("geometry") or {}).get("surface") or "default",
                         )

@@ -5,7 +5,7 @@ from conjecture_behaviour_runner import (
     CognitionPin,
     ConjectureScript,
     DialogueTurn,
-    InvariantSpec,
+    InvariantCheckSpec,
     LlmMode,
     NullControlPlaneAdapter,
     run_script,
@@ -21,7 +21,7 @@ def main() -> None:
             DialogueTurn(
                 user_text="continue",
                 pin=CognitionPin(task_intent="continue", reason="example"),
-                invariants=[InvariantSpec(kind="always_true")],
+                invariants=[InvariantCheckSpec(kind="always_true")],
             ),
         ],
     )

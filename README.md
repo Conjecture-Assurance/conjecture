@@ -67,7 +67,7 @@ runnable battery and the known gaps: [docs/MATURITY.md](docs/MATURITY.md).
 | Proposals, and applying an accepted proposal as a reviewable diff | built |
 | The assurance method (7 stages) and its skills | built; 3 of 7 stages have a skill so far |
 | Release gates for CI/CD (JUnit and run-record evidence) | built (first slice) |
-| Behavioural verification: multi-turn scripts, invariants, pinned cognition | built |
+| Behavioural verification: multi-turn scripts, invariant checks, pinned cognition | built |
 | Content evaluation: retrieve · select · answer | built |
 | Local console (web UI) | built: local use only, see [Console](#the-console) |
 | Optional PostgreSQL store for operational records | built |
@@ -396,7 +396,9 @@ must be refused would serve the security lens, once evidence records that its ch
 adversarial (proposed). Driving a product through its UI is a different technique: Conjecture
 defines the step grammar and the run budget, and the browser driver (Playwright, Cypress) is yours.
 
-Five concepts: **Script · Turn · Driver · Observation · Invariant.**
+Five concepts: **Script · Turn · Driver · Observation · Invariant check.** An invariant check is how
+the runner checks an invariant (knowledge) against what it observed; script files list them under
+`invariant_checks`, and the earlier `invariants` key and names keep working.
 
 ```bash
 conjecture path-faithful --prove-bugs                     # a healthy run passes; three planted bugs fail
@@ -405,7 +407,7 @@ PYTHONPATH=src python proofs/run_external_http_proof.py --prove-bugs   # the sys
 
 ```python
 from conjecture_behaviour_runner import (
-    ConjectureScript, DialogueTurn, InvariantSpec, CognitionPin, run_script, LlmMode,
+    ConjectureScript, DialogueTurn, InvariantCheckSpec, CognitionPin, run_script, LlmMode,
 )
 from conjecture_behaviour_runner.path_faithful import MiniAppAdapter, MiniChatApp
 
@@ -415,11 +417,11 @@ script = ConjectureScript(
     turns=[
         DialogueTurn(user_text="cost out the onboarding workflow",
                      pin=CognitionPin(task_intent="new_task", read_kind="cost_out"),
-                     invariants=[InvariantSpec(kind="exclusive_owner", expected="cost_out"),
-                                 InvariantSpec(kind="pin_present", expected="workflow_id")]),
+                     invariants=[InvariantCheckSpec(kind="exclusive_owner", expected="cost_out"),
+                                 InvariantCheckSpec(kind="pin_present", expected="workflow_id")]),
         DialogueTurn(user_text="make the volume 10k", pin=CognitionPin(task_intent="continue"),
-                     invariants=[InvariantSpec(kind="exclusive_owner", expected="cost_out"),
-                                 InvariantSpec(kind="pin_equals", expected={"key": "workflow_id", "value": "wf_1"})]),
+                     invariants=[InvariantCheckSpec(kind="exclusive_owner", expected="cost_out"),
+                                 InvariantCheckSpec(kind="pin_equals", expected={"key": "workflow_id", "value": "wf_1"})]),
     ],
 )
 assert run_script(script, adapter=MiniAppAdapter(MiniChatApp()), llm_mode=LlmMode.STUB).passed
@@ -427,7 +429,7 @@ assert run_script(script, adapter=MiniAppAdapter(MiniChatApp()), llm_mode=LlmMod
 
 Drive your own app over HTTP with `contrib.http_json.HttpJsonAdapter` (dotted JSON paths for owner,
 pins and outcome). The ledger can live anywhere (your database, LangGraph, Temporal), as long as
-an adapter can project owner, pins and outcome after the turn. Step and trajectory invariant kinds,
+an adapter can project owner, pins and outcome after the turn. Step and trajectory invariant-check kinds,
 cognition modes (`stub`, `freeze`, `record`) and candidate-scenario authoring are specified in
 [docs/SPEC.md](docs/SPEC.md).
 

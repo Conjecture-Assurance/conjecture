@@ -27,7 +27,7 @@
         "read_kind": "system_suggest_open",
         "extras": { "domain_label": "domain_1" }
       },
-      "invariants": [
+      "invariant_checks": [
         { "kind": "exclusive_owner", "expected": "authoring" },
         { "kind": "active_kind", "expected": "authoring" },
         {
@@ -45,7 +45,7 @@
         "task_intent": "continue",
         "read_kind": "system_suggest_insist"
       },
-      "invariants": [
+      "invariant_checks": [
         { "kind": "exclusive_owner", "expected": "authoring" },
         { "kind": "active_kind", "expected": "authoring" },
         {

@@ -520,7 +520,7 @@ The ordered turns of one path with what was observed after each. Authored, it is
 
 A condition the runner asserts after a turn or over a script's whole trajectory — the owner of the turn did not change, the pin survived — checked by code against the observations, never by judging prose. It operationalises knowledge (an invariant, a law, the law a failure mode breaks); it does not define its meaning.
 
-Also called: invariant (its name in script files and in the code until the rename; the old names keep working).
+Also called: invariant (its name in script files and in the code before the rename; the earlier keys and names keep working).
 
 - is a kind of **check**
 - is part of **script**
