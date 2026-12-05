@@ -58,7 +58,7 @@ runnable battery and the known gaps: [docs/MATURITY.md](docs/MATURITY.md).
 | Packs of reusable failure modes (one ships: `conversational_stateful`, 55 modes) | built |
 | System types and capabilities: a capability decides whether a mode applies | built |
 | Engineering context and a versioned constitution of rules | built |
-| The vocabulary (ontology registry, 91 concepts), checked against the code | built |
+| The vocabulary (ontology registry, 94 concepts), checked against the code | built |
 | The assurance ladder (named → governed → verified → evidenced) | built |
 | Verdicts: a person's adjudications, append-only | built |
 | Agent doors: one operation catalog over a JSON CLI and an MCP server | built |
@@ -216,7 +216,7 @@ and `host` (extensions for checks that need your code; see [Host extensions](#ho
 ## The vocabulary
 
 People, coding agents and models all speak through one vocabulary. Conjecture holds it as data:
-91 concepts, each with a definition, typed relations and a **boundary** that separates it from the
+94 concepts, each with a definition, typed relations and a **boundary** that separates it from the
 word it is most often confused with. Some examples: a ratchet is not a regression test, a risk is
 not a failure mode, and a verdict is a person's while a gate decision is computed by code. Each
 concept is marked *built*, *declared by a project* or *proposed*, and tests check the vocabulary

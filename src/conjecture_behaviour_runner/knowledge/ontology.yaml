@@ -126,7 +126,7 @@ concepts:
     symbol: _load_rules
     also_called: [rule, constitution rule, engineering rule]
     definition: A statement of what must remain true, held in the constitution with an id, a version, a section, an enforcement level and the checks that enforce it.
-    relations: [{type: part_of, to: constitution}, {type: classified_by, to: enforcement_level}, {type: classified_by, to: knowledge_scope}, {type: adopts, to: principle}, {type: addresses, to: risk}, {type: guards, to: failure_mode}, {type: verified_by, to: check}]
+    relations: [{type: part_of, to: constitution}, {type: classified_by, to: enforcement_level}, {type: classified_by, to: knowledge_scope}, {type: classified_by, to: ownership_level}, {type: adopts, to: principle}, {type: addresses, to: risk}, {type: guards, to: failure_mode}, {type: verified_by, to: check}]
     boundaries:
       - {term: boundary, says: "A boundary is the system's own design line; a principle is the engineering rule the team holds itself to, which may state a boundary."}
   - key: constitution
@@ -155,7 +155,7 @@ concepts:
     where: registry.py
     symbol: _load_modes
     definition: A class of way the system can fail, named by what goes wrong and stated as the law it breaks — never a single incident and never a fix.
-    relations: [{type: part_of, to: failure_family}, {type: part_of, to: pack}, {type: classified_by, to: domain}, {type: classified_by, to: assurance_property}, {type: classified_by, to: knowledge_scope}, {type: classified_by, to: assurance_ladder}, {type: has, to: provenance}, {type: requires, to: capability}, {type: specialises, to: failure_mode}, {type: results_in, to: effect}, {type: verified_by, to: check}]
+    relations: [{type: part_of, to: failure_family}, {type: part_of, to: pack}, {type: classified_by, to: domain}, {type: classified_by, to: assurance_property}, {type: classified_by, to: knowledge_scope}, {type: classified_by, to: ownership_level}, {type: classified_by, to: assurance_ladder}, {type: has, to: provenance}, {type: requires, to: capability}, {type: specialises, to: failure_mode}, {type: results_in, to: effect}, {type: verified_by, to: check}]
     boundaries:
       - {term: incident, says: "An incident is one occurrence; the failure mode is the class it belongs to."}
       - {term: bug, says: "A bug is a defect in particular code that may realise a failure mode; fixing the bug without sealing the mode lets the class return."}
@@ -301,15 +301,24 @@ concepts:
     also_called: [business impact]
     definition: The broader adverse consequence — financial loss, contractual liability. Contextual input; Conjecture reads it from the people who own it and never computes it.
     relations: [{type: part_of, to: risk}]
-  - key: architectural_invariant
+  - key: invariant
     band: knowledge
     status: proposed
-    also_called: [law]
-    definition: A property that must hold within the architecture it applies to — transactions above delegated authority require approval. A failure mode is stated as the invariant it breaks; a principle may state one.
-    relations: [{type: guards, to: failure_mode}, {type: verified_by, to: check}]
+    also_called: [architectural invariant]
+    definition: A property or condition that must always hold within its declared scope — every persisted workflow graph conforms to the declared ontology; one tenant never reads another tenant's records. Stated as what must always be true or what must never be. Knowledge, not a check, so several verification mechanisms can evaluate the same invariant.
+    relations: [{type: guards, to: failure_mode}, {type: classified_by, to: knowledge_scope}, {type: classified_by, to: ownership_level}, {type: specialises, to: law}, {type: verified_by, to: check}]
     boundaries:
-      - {term: invariant, says: "An architectural invariant is the law; a script's invariant is one assertion a check makes after a turn to see whether the law held."}
-      - {term: principle, says: "A principle says what must remain true in general; an architectural invariant is the property that makes it checkable in one architecture."}
+      - {term: invariant_check, says: "The invariant is the knowledge; an invariant check is one mechanism that asserts it. The runner operationalises an invariant and never defines what it means."}
+      - {term: law, says: "A law prescribes how a system is built or behaves; an invariant is a property that must hold. A law can be made checkable through an invariant that specialises it: delegated authority must not exceed granting authority, specialised as an agent's configured limits staying within its governing team's."}
+      - {term: principle, says: "A principle says what must remain true in general; an invariant is the property, within a declared scope, that makes it checkable."}
+  - key: law
+    band: knowledge
+    status: proposed
+    definition: A normative rule governing how a system is constructed or how it behaves — only authorised components may commit state; delegated authority must not exceed granting authority. Its breach is a failure mode.
+    relations: [{type: guards, to: failure_mode}, {type: classified_by, to: knowledge_scope}, {type: classified_by, to: ownership_level}, {type: verified_by, to: check}]
+    boundaries:
+      - {term: principle, says: "A principle is foundational engineering doctrine; a law is a rule specific enough that its breach can be named as a failure mode."}
+      - {term: failure_mode, says: "Today a failure mode carries the law it breaks as a field. As an entry of its own, one law can guard several failure modes."}
   - key: assurance_property
     band: knowledge
     status: proposed
@@ -320,6 +329,22 @@ concepts:
     band: knowledge
     status: proposed
     definition: How far a definition travels — foundational (any engineered agentic system), capability-specific (wherever a capability exists), architecture-specific (only under a construction pattern), implementation-specific (one system). Narrow scope is not low value, and it is never presented as a requirement for every adopter.
+    boundaries:
+      - {term: ownership_level, says: "Scope says where a definition applies; the ownership level says which library holds it. They are independent: knowledge an organization owns can apply across many systems."}
+  - key: ownership_level
+    band: knowledge
+    status: proposed
+    definition: Which of three logical libraries holds a definition — public (Conjecture's body of knowledge, such as unauthorised tool execution or unbounded agent loops), organization (reusable across one organization's systems, such as mandatory human approval or approved model providers) or system (one system under assurance, such as its own graph-integrity invariants). Logical libraries, not three databases.
+    relations: [{type: about, to: pack}]
+    boundaries:
+      - {term: owner, says: "The level classifies a definition; the owner names who is responsible for it, where anyone is."}
+  - key: owner
+    band: knowledge
+    status: proposed
+    definition: The identity of the entity responsible for a definition, where one applies — a team, a component, an organization. A project's registry may already record it on each failure mode.
+    relations: [{type: about, to: failure_mode}]
+    boundaries:
+      - {term: ownership_level, says: "The owner is an identity; the ownership level is public, organization or system."}
   - key: applicability
     band: knowledge
     status: proposed
@@ -415,7 +440,7 @@ concepts:
     where: script.py
     symbol: ConjectureScript
     also_called: [behavioural script, golden]
-    definition: The runnable form of a multi-turn behavioural check — its turns, each with a stimulus, an optional pinned decision and the invariants to hold after it — played back through the system's real surface by a driver, asserting state laws over the whole trajectory rather than the wording of replies.
+    definition: The runnable form of a multi-turn behavioural check — its turns, each with a stimulus, an optional pinned decision and the invariant checks to hold after it — played back through the system's real surface by a driver, asserting state laws over the whole trajectory rather than the wording of replies.
     relations: [{type: is_a, to: check}]
   - key: scenario
     band: verification
@@ -442,7 +467,7 @@ concepts:
     status: built
     where: script.py
     symbol: DialogueTurn
-    definition: One step of a script — a stimulus (a person's message today; agent and system events are designed for), optionally a pinned decision and the effects that arrange its state, and the invariants that must hold after it.
+    definition: One step of a script — a stimulus (a person's message today; agent and system events are designed for), optionally a pinned decision and the effects that arrange its state, and the invariant checks that must hold after it.
     relations: [{type: part_of, to: script}, {type: reads, to: pinned_decision}]
   - key: driver
     band: verification
@@ -468,14 +493,15 @@ concepts:
     symbol: Trajectory
     definition: The ordered turns of one path with what was observed after each. Authored, it is what a scenario intends; observed, it is what one run did, and the record evidence is made from.
     relations: [{type: has, to: turn}]
-  - key: invariant
+  - key: invariant_check
     band: verification
     status: built
     where: invariants.py
-    definition: A state law asserted after a turn or over a script's whole trajectory — the owner of the turn did not change, the pin survived — checked by code against the observations, never by judging prose.
-    relations: [{type: part_of, to: script}, {type: reads, to: observation}]
+    also_called: [invariant (its name in script files and in the code until the rename; the old names keep working)]
+    definition: A condition the runner asserts after a turn or over a script's whole trajectory — the owner of the turn did not change, the pin survived — checked by code against the observations, never by judging prose. It operationalises knowledge (an invariant, a law, the law a failure mode breaks); it does not define its meaning.
+    relations: [{type: is_a, to: check}, {type: part_of, to: script}, {type: reads, to: observation}, {type: about, to: invariant}]
     boundaries:
-      - {term: eval, says: "A script's invariant list may also hold content criteria. Those that compare what was retrieved or selected are checked by code. judged_at_least is not an invariant: a model scores the answer against a threshold, so it is an eval's criterion, its evidence is live-cognition evidence, and it fails closed when no judge is bound."}
+      - {term: eval, says: "A script's invariant checks may also hold content criteria. Those that compare what was retrieved or selected are checked by code. judged_at_least is not an invariant check: a model scores the answer against a threshold, so it is an eval's criterion, its evidence is live-cognition evidence, and it fails closed when no judge is bound."}
   - key: pinned_decision
     band: verification
     status: built
@@ -733,7 +759,7 @@ relation_types:
   results_in: {says: "results in", inverse: "results from", definition: "Has the target as its consequence."}
   prevents: {says: "prevents", inverse: "is prevented by", definition: "Stops the target from occurring."}
   detects: {says: "detects", inverse: "is detected by", definition: "Reveals that the target is occurring or has occurred."}
-  specialises: {says: "specialises", inverse: "is specialised by", definition: "Is one architecture's or one system's form of the target, which is the portable definition; the two are not the same failure."}
+  specialises: {says: "specialises", inverse: "is specialised by", definition: "Is one architecture's or one system's narrower form of the target, which is the more general definition; both stay valid and separately identified, and provenance is kept. It may change type: a public law specialised as one system's invariant."}
   adopts: {says: "adopts", inverse: "is adopted by", definition: "Takes the target, a library entry, into a project's own doctrine. A library entry never adopts a project's rule."}
 
 # The assurance argument — the chain Conjecture exists to keep connected: why a check is necessary,

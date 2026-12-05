@@ -123,6 +123,7 @@ Also called: rule, constitution rule, engineering rule.
 - is part of **constitution**
 - is classified by **enforcement level**
 - is classified by **knowledge scope**
+- is classified by **ownership level**
 - adopts **principle**
 - addresses **risk**
 - guards against **failure mode**
@@ -157,6 +158,7 @@ A class of way the system can fail, named by what goes wrong and stated as the l
 - is classified by **domain**
 - is classified by **assurance property**
 - is classified by **knowledge scope**
+- is classified by **ownership level**
 - is classified by **assurance ladder**
 - has **provenance**
 - requires **capability**
@@ -308,16 +310,31 @@ Also called: business impact.
 
 - is part of **risk**
 
-### architectural invariant · _proposed_
+### invariant · _proposed_
 
-A property that must hold within the architecture it applies to — transactions above delegated authority require approval. A failure mode is stated as the invariant it breaks; a principle may state one.
+A property or condition that must always hold within its declared scope — every persisted workflow graph conforms to the declared ontology; one tenant never reads another tenant's records. Stated as what must always be true or what must never be. Knowledge, not a check, so several verification mechanisms can evaluate the same invariant.
 
-Also called: law.
+Also called: architectural invariant.
 
 - guards against **failure mode**
+- is classified by **knowledge scope**
+- is classified by **ownership level**
+- specialises **law**
 - is verified by **check**
-- _Not invariant:_ An architectural invariant is the law; a script's invariant is one assertion a check makes after a turn to see whether the law held.
-- _Not principle:_ A principle says what must remain true in general; an architectural invariant is the property that makes it checkable in one architecture.
+- _Not invariant check:_ The invariant is the knowledge; an invariant check is one mechanism that asserts it. The runner operationalises an invariant and never defines what it means.
+- _Not law:_ A law prescribes how a system is built or behaves; an invariant is a property that must hold. A law can be made checkable through an invariant that specialises it: delegated authority must not exceed granting authority, specialised as an agent's configured limits staying within its governing team's.
+- _Not principle:_ A principle says what must remain true in general; an invariant is the property, within a declared scope, that makes it checkable.
+
+### law · _proposed_
+
+A normative rule governing how a system is constructed or how it behaves — only authorised components may commit state; delegated authority must not exceed granting authority. Its breach is a failure mode.
+
+- guards against **failure mode**
+- is classified by **knowledge scope**
+- is classified by **ownership level**
+- is verified by **check**
+- _Not principle:_ A principle is foundational engineering doctrine; a law is a rule specific enough that its breach can be named as a failure mode.
+- _Not failure mode:_ Today a failure mode carries the law it breaks as a field. As an entry of its own, one law can guard several failure modes.
 
 ### assurance property · _proposed_
 
@@ -329,6 +346,21 @@ A quality at stake that cuts across every domain — safety, security, reliabili
 
 How far a definition travels — foundational (any engineered agentic system), capability-specific (wherever a capability exists), architecture-specific (only under a construction pattern), implementation-specific (one system). Narrow scope is not low value, and it is never presented as a requirement for every adopter.
 
+- _Not ownership level:_ Scope says where a definition applies; the ownership level says which library holds it. They are independent: knowledge an organization owns can apply across many systems.
+
+### ownership level · _proposed_
+
+Which of three logical libraries holds a definition — public (Conjecture's body of knowledge, such as unauthorised tool execution or unbounded agent loops), organization (reusable across one organization's systems, such as mandatory human approval or approved model providers) or system (one system under assurance, such as its own graph-integrity invariants). Logical libraries, not three databases.
+
+- is about **pack**
+- _Not owner:_ The level classifies a definition; the owner names who is responsible for it, where anyone is.
+
+### owner · _proposed_
+
+The identity of the entity responsible for a definition, where one applies — a team, a component, an organization. A project's registry may already record it on each failure mode.
+
+- is about **failure mode**
+- _Not ownership level:_ The owner is an identity; the ownership level is public, organization or system.
 
 ### applicability · _proposed_
 
@@ -426,7 +458,7 @@ A fixture with its expected outcome — the decision a router must make for this
 
 ### script · _built_
 
-The runnable form of a multi-turn behavioural check — its turns, each with a stimulus, an optional pinned decision and the invariants to hold after it — played back through the system's real surface by a driver, asserting state laws over the whole trajectory rather than the wording of replies.
+The runnable form of a multi-turn behavioural check — its turns, each with a stimulus, an optional pinned decision and the invariant checks to hold after it — played back through the system's real surface by a driver, asserting state laws over the whole trajectory rather than the wording of replies.
 
 Also called: behavioural script, golden.
 
@@ -458,7 +490,7 @@ What could fail, under which conditions, and with what consequences — the comm
 
 ### turn · _built_
 
-One step of a script — a stimulus (a person's message today; agent and system events are designed for), optionally a pinned decision and the effects that arrange its state, and the invariants that must hold after it.
+One step of a script — a stimulus (a person's message today; agent and system events are designed for), optionally a pinned decision and the effects that arrange its state, and the invariant checks that must hold after it.
 
 - is part of **script**
 - reads **pinned decision**
@@ -484,13 +516,17 @@ The ordered turns of one path with what was observed after each. Authored, it is
 
 - has **turn**
 
-### invariant · _built_
+### invariant check · _built_
 
-A state law asserted after a turn or over a script's whole trajectory — the owner of the turn did not change, the pin survived — checked by code against the observations, never by judging prose.
+A condition the runner asserts after a turn or over a script's whole trajectory — the owner of the turn did not change, the pin survived — checked by code against the observations, never by judging prose. It operationalises knowledge (an invariant, a law, the law a failure mode breaks); it does not define its meaning.
 
+Also called: invariant (its name in script files and in the code until the rename; the old names keep working).
+
+- is a kind of **check**
 - is part of **script**
 - reads **observation**
-- _Not eval:_ A script's invariant list may also hold content criteria. Those that compare what was retrieved or selected are checked by code. judged_at_least is not an invariant: a model scores the answer against a threshold, so it is an eval's criterion, its evidence is live-cognition evidence, and it fails closed when no judge is bound.
+- is about **invariant**
+- _Not eval:_ A script's invariant checks may also hold content criteria. Those that compare what was retrieved or selected are checked by code. judged_at_least is not an invariant check: a model scores the answer against a threshold, so it is an eval's criterion, its evidence is live-cognition evidence, and it fails closed when no judge is bound.
 
 ### pinned decision · _built_
 
@@ -751,7 +787,7 @@ The way a request reached Conjecture — the command line, the MCP server, the c
 - **results in** (`results_in`) — Has the target as its consequence.
 - **prevents** (`prevents`) — Stops the target from occurring.
 - **detects** (`detects`) — Reveals that the target is occurring or has occurred.
-- **specialises** (`specialises`) — Is one architecture's or one system's form of the target, which is the portable definition; the two are not the same failure.
+- **specialises** (`specialises`) — Is one architecture's or one system's narrower form of the target, which is the more general definition; both stay valid and separately identified, and provenance is kept. It may change type: a public law specialised as one system's invariant.
 - **adopts** (`adopts`) — Takes the target, a library entry, into a project's own doctrine. A library entry never adopts a project's rule.
 
 Everyday words this vocabulary does not adopt as concepts: bug, regression, testing. A boundary above says what Conjecture calls the thing instead.
