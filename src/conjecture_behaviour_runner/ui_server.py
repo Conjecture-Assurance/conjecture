@@ -1087,9 +1087,11 @@ python -m __HOST_QUALITY__ daily_seek --registry-id owner_steal --llm</pre>
         <p class="view-lead" style="margin:0">
           <strong>A case file scored against one model.</strong> Every suite shows each case: the question,
           the expected answer, what the model said, and the failure modes the case guards. A miss
-          <strong>re-burns</strong> those modes. The same report goes to MLflow for comparing models.
-          Content suites (the glossary) also go stage by stage: <strong>retrieve</strong> and
-          <strong>select</strong> are checked by code, and the <strong>answer</strong> is judged by DeepEval.
+          <strong>re-burns</strong> those modes. Content suites (the glossary) also go stage by stage:
+          <strong>retrieve</strong> and <strong>select</strong> are graded by code, and the
+          <strong>answer</strong>, when a run includes it, is graded by DeepEval. Each report says which
+          graders took part, which model was asked for and which one answered, and whether it was published
+          to MLflow. The report is the result; MLflow, when used, receives a copy for comparing runs.
         </p>
       </div>
       <button type="button" class="secondary" id="btnContentRefresh">Refresh</button>
@@ -3663,6 +3665,55 @@ async function loadContentReports() {
     box.innerHTML = '<div class="card"><p class="muted">Could not load reports: ' + escapeHtml(String(e)) + '</p></div>';
   }
 }
+// Who graded each stage, which model was asked for and which answered, and where the report was
+// published. Read from the report only: a field an older report does not carry is said to be
+// not recorded, never inferred, so no grader or publication is implied that did not happen.
+function ceServed(m) {
+  const e = Object.entries(m || {});
+  return e.length ? e.map(([k, n]) => escapeHtml(k) + ' (' + n + ')').join(', ') : '<span class="muted">no calls recorded</span>';
+}
+function ceProvenance(d) {
+  const nr = '<span class="muted">not recorded by this report</span>';
+  let h = '<div data-testid="ce-provenance" style="margin-top:.75rem;font-size:.8rem;border-top:1px solid #f4f4f5;padding-top:.6rem">';
+  h += '<div style="margin:.2rem 0"><strong>Graded by</strong> ';
+  if (d.graders) {
+    h += (d.stages || []).map(st => {
+      const g = d.graders[st];
+      if (!g) return '<span class="ce-stage">' + escapeHtml(st) + ': not graded</span>';
+      const label = g.kind === 'deterministic' ? 'code (deterministic)'
+        : escapeHtml(g.by || 'a model') + ' (probabilistic' + ((g.metrics || []).length ? ': ' + g.metrics.map(escapeHtml).join(', ') : '') + ')';
+      return '<span class="ce-stage" data-grader-kind="' + escapeHtml(g.kind || '') + '">' + escapeHtml(st) + ': ' + label + '</span>';
+    }).join(' ');
+  } else {
+    h += nr;
+  }
+  h += '</div>';
+  if (d.requested || d.effective) {
+    const req = d.requested || {}, eff = d.effective || {};
+    const svcs = Array.from(new Set(Object.keys(req).concat(Object.keys(eff))));
+    h += '<table style="font-size:.78rem;border-collapse:collapse;margin:.3rem 0"><tr><th align="left" style="padding-right:1rem">service</th><th align="left" style="padding-right:1rem">asked for</th><th align="left">answered by</th></tr>'
+      + svcs.map(sv => '<tr><td class="mono" style="padding-right:1rem">' + escapeHtml(sv) + '</td><td class="mono" style="padding-right:1rem">' + escapeHtml(String(req[sv] || '—')) + '</td><td class="mono">' + ceServed(eff[sv]) + '</td></tr>').join('')
+      + '</table>';
+  } else {
+    h += '<div style="margin:.2rem 0"><strong>Asked for</strong> ' + nr
+      + (d.binder_served_by ? ' · <strong>binder answered by</strong> <span class="mono">' + ceServed(d.binder_served_by) + '</span>' : '') + '</div>';
+  }
+  const pub = (d.publication || {}).mlflow;
+  h += '<div style="margin:.2rem 0"><strong>MLflow</strong> ';
+  if (!pub) {
+    h += nr;
+  } else if (pub.status === 'published') {
+    const base = String(pub.uri || '').replace(/\/$/, '');
+    const link = /^https?:/.test(base) && pub.experiment_id && pub.run_id
+      ? ' <a href="' + escapeHtml(base + '/#/experiments/' + pub.experiment_id + '/runs/' + pub.run_id) + '" target="_blank" rel="noopener">open run ↗</a>' : '';
+    h += 'published to experiment <span class="mono">' + escapeHtml(pub.experiment || '') + '</span>, run <span class="mono">' + escapeHtml(pub.run_id || '') + '</span>' + link;
+  } else if (pub.status === 'failed') {
+    h += '<span style="color:#b45309">publication failed</span> (' + escapeHtml(pub.reason || 'no reason recorded') + '). The result above is unaffected.';
+  } else {
+    h += 'not published';
+  }
+  return h + '</div></div>';
+}
 async function openContentReport(file) {
   window._ceFile = file;
   document.querySelectorAll('#contentRuns .ce-run').forEach(el => el.classList.toggle('active', el.getAttribute('data-file') === file));
@@ -3693,9 +3744,12 @@ async function openContentReport(file) {
       + ((v.failed || []).length ? ' · <span class="muted">failed ' + v.failed.map(escapeHtml).join(', ') + '</span>' : '') + '</div>';
   });
   html += '</div>';
+  html += ceProvenance(d);
+  // A pin that names a model is dropped: older reports pinned each service's configured default,
+  // which is not what ran. Which model was asked for and which answered is the provenance above.
   const pins = d.pins || {};
   html += '<p class="muted mono" style="font-size:.72rem;margin:.6rem 0 0">'
-    + Object.entries(pins).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => escapeHtml(k) + '=' + escapeHtml(String(v))).join(' · ')
+    + Object.entries(pins).filter(([k, v]) => v !== null && v !== undefined && !/_model$/.test(k)).map(([k, v]) => escapeHtml(k) + '=' + escapeHtml(String(v))).join(' · ')
     + (d.budget && d.budget.stopped ? ' · <span style="color:#b91c1c">STOPPED: ' + escapeHtml(d.budget.stopped) + '</span>' : '')
     + '</p></div>';
   const rb = d.reburned || {};

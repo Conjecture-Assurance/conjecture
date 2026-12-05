@@ -287,8 +287,8 @@ const AS_GOV_QUESTIONS = [
   ['Operating design domain', 'Does it recognise and respond when outside its defined conditions?'],
 ];
 const AS_INTEGRATIONS = [
-  ['Observability and tracing', 'MLflow · LangSmith · OpenTelemetry', 'partial', 'MLflow receives a summary of every eval report; tracing is not adopted.'],
-  ['Model and agent evaluation', 'DeepEval · MLflow Evaluate', 'built', 'DeepEval judges answer faithfulness and relevancy in content evals.'],
+  ['Observability and tracing', 'MLflow · LangSmith · OpenTelemetry', 'partial', 'A model eval run can publish a summary of its report to MLflow when asked, and the report records whether it was published. The report stays the result. Tracing is not adopted.'],
+  ['Model and agent evaluation', 'DeepEval', 'built', 'DeepEval grades the answer stage of content evals (faithfulness and relevancy) when a run includes that stage. Retrieval and selection are graded by code. MLflow Evaluate is not used.'],
   ['Simulation and scenario testing', 'Collinear AI · custom environments', 'roadmap', 'Not integrated. Scenario geometry runs on the built-in stub.'],
   ['Regression and integration testing', 'pytest · Playwright', 'built', 'The regression suite (scoped and full) and the headless UI driver.'],
   ['Security and vulnerability analysis', 'Semgrep · Bandit · pip-audit · npm audit · gitleaks · osv-scanner', 'built', 'Run in their own container; candidates are triaged before a fix.'],
