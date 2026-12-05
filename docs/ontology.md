@@ -37,7 +37,7 @@ Something the system can do that makes a class of failure possible — keeps sta
 
 ### characteristic · _proposed_
 
-Something true of a system that a definition's applicability can require — a capability (what the system can do) or an architectural condition (how it is built). A project declares each as present, absent or not yet known, and not yet known is never read as absent.
+Something true of a system that a definition's applicability can require — a capability (what the system can do) or an architectural condition (how it is built). Drawn from a governed, versioned vocabulary with stable identifiers, definitions and stated predicate meaning. A project declares each as present, absent or not yet known, and not yet known is never read as absent.
 
 - is about **system**
 - _Not system type:_ A system type is a browsing preset over characteristics; applicability reads the characteristics, never the type.
@@ -112,6 +112,12 @@ A modification to the system under assurance — code, prompt, model, configurat
 
 - _Not proposal:_ A proposal changes Conjecture's knowledge about the system (a rule, a failure mode, a link); a change changes the system itself.
 
+### minimal agentic baseline · _proposed_
+
+The least system foundational knowledge is measured against — one that interprets input with a model and acts through code, with no conversation, no persistent memory, no delegation and no external actuation. A definition is foundational only if it can occur in such a system. Proposed for acceptance.
+
+- is a kind of **system**
+
 ## Assurance knowledge
 
 ### principle · _built_
@@ -170,12 +176,14 @@ A class of way the system can fail, named by what goes wrong and stated as the l
 
 ### failure family · _built_
 
-The generalised kind above a failure mode that carries across architectures — semantic interpretation failure, state integrity failure.
+A group of related failures that carries across architectures — semantic interpretation failure, state integrity failure. Membership is semantic, not inherited; a mode does not take its family's domain or properties, and a family's domain and scope come from its own definition, never from its members. Each family states its boundary, and its status is decided while its population, incident backing and verification readiness are computed.
 
+- has **family boundary**
+- is classified by **family status**
 
 ### domain · _built_
 
-Where a failure mode sits on the reference model — cognition, knowledge, operations or governance.
+Where a failure mode sits on the reference model — cognition, knowledge, operations or governance. A definition is classified by the responsibility it violates (its primary domain) and may name related domains; where a particular incident's cause originated is diagnosed on the incident, never written onto the definition. Principles, controls and methods may apply across domains and need no primary domain.
 
 
 ### incident · _built_
@@ -273,12 +281,14 @@ Also called: exploit technique, attack technique.
 
 ### condition · _proposed_
 
-The circumstances under which a failure becomes possible — the agent holds transaction access and receives untrusted external content.
+The circumstances under which a failure becomes possible — the agent holds transaction access and receives untrusted external content. It belongs to scenarios and the operating envelope, which decide when a failure manifests or needs testing.
 
-Also called: unsafe condition.
+Also called: operating condition, unsafe condition.
 
 - enables **failure mode**
+- is part of **scenario**
 - _Not applicability:_ Applicability says whether a system is built so that a failure can occur at all; a condition says when, in such a system, it becomes possible.
+- _Not trigger:_ A condition is a state of affairs that makes the failure possible; a trigger is the event that sets it off.
 
 ### trigger · _proposed_
 
@@ -338,14 +348,16 @@ A normative rule governing how a system is constructed or how it behaves — onl
 
 ### assurance property · _proposed_
 
-A quality at stake that cuts across every domain — safety, security, reliability, integrity, controllability, resilience, observability, efficiency, maintainability. An entry may bear on several.
+A quality at stake that cuts across every domain — safety, security, reliability, integrity, controllability, resilience, observability, efficiency, maintainability, usability. An entry may bear on several, each at a stated strength.
 
+- is classified by **property strength**
 - _Not domain:_ A domain says where in the architecture a failure sits; a property says which quality it puts at stake. Safety and security are properties, not domains.
 
 ### knowledge scope · _proposed_
 
-How far a definition travels — foundational (any engineered agentic system), capability-specific (wherever a capability exists), architecture-specific (only under a construction pattern), implementation-specific (one system). Narrow scope is not low value, and it is never presented as a requirement for every adopter.
+How far a definition travels — foundational (any agentic system, measured against the minimal agentic baseline), capability-specific (wherever a capability exists), architecture-specific (only under a construction pattern), implementation-specific (one system, stated explicitly). Scope is set by the conditions a failure necessarily needs; an architectural condition that is only one alternative among several does not make a definition architecture-specific. Narrow scope is not low value, and it is never presented as a requirement for every adopter.
 
+- reads **minimal agentic baseline**
 - _Not ownership level:_ Scope says where a definition applies; the ownership level says which library holds it. They are independent: knowledge an organization owns can apply across many systems.
 
 ### ownership level · _proposed_
@@ -364,7 +376,7 @@ The identity of the entity responsible for a definition, where one applies — a
 
 ### applicability · _proposed_
 
-When a definition applies — the characteristics every system must have and the alternatives one of which it must have — resolved for one system as applicable, potentially applicable, not applicable or unknown. Read from the system's characteristics, never from its type, and kept apart from whether the failure can be verified there.
+When a definition applies — the characteristics every system must have and the alternatives one of which it must have — resolved for one system as applicable, potentially applicable, not applicable or unknown. Read from the system's capabilities and architectural characteristics, never from its type, and kept apart from whether the failure can be verified there. Operating conditions and triggers decide when a failure manifests or needs testing; they belong to scenarios and the operating envelope, not to applicability.
 
 - reads **characteristic**
 - is about **failure mode**
@@ -382,6 +394,82 @@ Where a definition was first derived — the architecture, and inside a project 
 An external body of knowledge brought in as a versioned source — its identifiers, provenance, applicability mappings and licence — mapped onto entries, never adopted as a competing classification. Its version and terms of use are read from the source itself before anything is brought in.
 
 - has **provenance**
+
+### primary domain · _proposed_
+
+The architectural responsibility a defined failure directly violates, answered by the domain's deciding questions asked of that responsibility. One per failure definition; optional for principles, controls and methods, which may apply across domains.
+
+- is classified by **domain**
+- is about **failure mode**
+- _Not causal domain:_ Classify the failure by the responsibility violated; diagnose the incident by the causal mechanism. The primary domain is on the definition, the causal domain on the incident.
+
+### related domain · _proposed_
+
+Another domain a failure definition implicates besides its primary domain. A definition may name several.
+
+- is classified by **domain**
+- is about **failure mode**
+
+### causal domain · _proposed_
+
+The domain where the cause of a particular incident originated, set during incident analysis with the causal pathway. It is recorded on the incident or finding, never on the reusable definition, because one failure can arise from causes in different domains.
+
+- is classified by **domain**
+- is about **incident**
+- is about **finding**
+
+### property strength · _proposed_
+
+How strongly an entry bears on an assurance property — direct (the property the failure itself breaches), related (implicated), or conditional (applies only under a condition written beside it, such as security when ownership can be manipulated across a trust boundary). Lets a reader find the security-relevant failures without claiming every functional failure is a vulnerability.
+
+- is about **assurance property**
+- _Not impact:_ A downstream consequence is an impact of an incident, not an inherent property of the failure.
+
+### family boundary · _proposed_
+
+What a failure family's own definition states to decide membership — inclusion criteria, exclusion criteria, and how it differs from each neighbouring family. A mode belongs by meeting the criteria; it inherits nothing from the family.
+
+- is part of **failure family**
+
+### family status · _proposed_
+
+Whether a failure family is proposed (a candidate awaiting review) or established (semantically accepted and supported by engineering knowledge) — a decision a person makes. It may rest on an incident, a documented threat or vulnerability, an invariant that could be violated, established external knowledge, a prospective safety or security analysis, or a demonstrated governance gap; an incident is not required.
+
+- is about **failure family**
+- _Not maturity:_ Status is decided by a person. Whether a family is populated, incident-backed or verification-ready is computed, and none of them decides its status.
+
+### generalised failure mode · _proposed_
+
+A failure mode that defines one mechanism in terms any architecture can use, such as unauthorised ownership transfer. Added only where it gives real portability, never as an intermediate layer for every mode.
+
+- is a kind of **failure mode**
+- is part of **failure family**
+- _Not failure family:_ A family groups related failures; a generalised failure mode defines one mechanism. They are kept distinct even when their names are close.
+
+### contextual failure mode · _proposed_
+
+A failure mode stated for one architecture's terms, such as a conversational turn's ownership taken by another handler. It specialises a generalised failure mode where one exists, and keeps its own identifier.
+
+- is a kind of **failure mode**
+- specialises **generalised failure mode**
+
+### accepted behaviour · _proposed_
+
+Behaviour that resembles a failure but is permitted, stated so that a check does not flag it — answering a definition question with the glossary when that was asked. Never counted as a failure.
+
+Also called: counterexample.
+
+- is about **failure mode**
+- _Not failure mode:_ A failure mode states what must not happen; accepted behaviour states what may happen although it looks like one.
+
+### normalisation · _proposed_
+
+Splitting an entry that bundles a failure, the law it breaks, the construction rule, the fix and the check into separate entries — failure mode, invariant, constraint, anti-pattern, control, remediation and verification — related by typed relations. The legacy identifier stays on the failure mode, and every new entry records where it came from.
+
+- is about **failure mode**
+- produces **invariant**
+- produces **control**
+- produces **anti pattern**
 
 ## Verification
 
@@ -567,6 +655,13 @@ How to conduct one kind of assessment — its steps, its inputs and what counts 
 
 - uses **technique**
 - is part of **method stage**
+
+### negative verification scenario · _proposed_
+
+A scenario that verifies the system does not fail where an accepted behaviour applies, so that a check for a failure mode is not satisfied by refusing permitted behaviour. Its passes are not counted as failures prevented.
+
+- is a kind of **scenario**
+- is about **accepted behaviour**
 
 ## Evidence
 

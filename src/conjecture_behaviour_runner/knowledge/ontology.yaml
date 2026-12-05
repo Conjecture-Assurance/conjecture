@@ -43,7 +43,7 @@ concepts:
   - key: characteristic
     band: system
     status: proposed
-    definition: Something true of a system that a definition's applicability can require — a capability (what the system can do) or an architectural condition (how it is built). A project declares each as present, absent or not yet known, and not yet known is never read as absent.
+    definition: Something true of a system that a definition's applicability can require — a capability (what the system can do) or an architectural condition (how it is built). Drawn from a governed, versioned vocabulary with stable identifiers, definitions and stated predicate meaning. A project declares each as present, absent or not yet known, and not yet known is never read as absent.
     relations: [{type: about, to: system}]
     boundaries:
       - {term: system_type, says: "A system type is a browsing preset over characteristics; applicability reads the characteristics, never the type."}
@@ -164,13 +164,14 @@ concepts:
     status: built
     where: registry.py
     symbol: failure_family
-    definition: The generalised kind above a failure mode that carries across architectures — semantic interpretation failure, state integrity failure.
+    definition: A group of related failures that carries across architectures — semantic interpretation failure, state integrity failure. Membership is semantic, not inherited; a mode does not take its family's domain or properties, and a family's domain and scope come from its own definition, never from its members. Each family states its boundary, and its status is decided while its population, incident backing and verification readiness are computed.
+    relations: [{type: has, to: family_boundary}, {type: classified_by, to: family_status}]
   - key: domain
     band: knowledge
     status: built
     where: registry.py
     symbol: dimension
-    definition: Where a failure mode sits on the reference model — cognition, knowledge, operations or governance.
+    definition: Where a failure mode sits on the reference model — cognition, knowledge, operations or governance. A definition is classified by the responsibility it violates (its primary domain) and may name related domains; where a particular incident's cause originated is diagnosed on the incident, never written onto the definition. Principles, controls and methods may apply across domains and need no primary domain.
   - key: incident
     band: knowledge
     status: built
@@ -270,11 +271,12 @@ concepts:
   - key: condition
     band: knowledge
     status: proposed
-    also_called: [unsafe condition]
-    definition: The circumstances under which a failure becomes possible — the agent holds transaction access and receives untrusted external content.
-    relations: [{type: enables, to: failure_mode}]
+    also_called: [operating condition, unsafe condition]
+    definition: The circumstances under which a failure becomes possible — the agent holds transaction access and receives untrusted external content. It belongs to scenarios and the operating envelope, which decide when a failure manifests or needs testing.
+    relations: [{type: enables, to: failure_mode}, {type: part_of, to: scenario}]
     boundaries:
       - {term: applicability, says: "Applicability says whether a system is built so that a failure can occur at all; a condition says when, in such a system, it becomes possible."}
+      - {term: trigger, says: "A condition is a state of affairs that makes the failure possible; a trigger is the event that sets it off."}
   - key: trigger
     band: knowledge
     status: proposed
@@ -322,13 +324,15 @@ concepts:
   - key: assurance_property
     band: knowledge
     status: proposed
-    definition: A quality at stake that cuts across every domain — safety, security, reliability, integrity, controllability, resilience, observability, efficiency, maintainability. An entry may bear on several.
+    definition: A quality at stake that cuts across every domain — safety, security, reliability, integrity, controllability, resilience, observability, efficiency, maintainability, usability. An entry may bear on several, each at a stated strength.
+    relations: [{type: classified_by, to: property_strength}]
     boundaries:
       - {term: domain, says: "A domain says where in the architecture a failure sits; a property says which quality it puts at stake. Safety and security are properties, not domains."}
   - key: knowledge_scope
     band: knowledge
     status: proposed
-    definition: How far a definition travels — foundational (any engineered agentic system), capability-specific (wherever a capability exists), architecture-specific (only under a construction pattern), implementation-specific (one system). Narrow scope is not low value, and it is never presented as a requirement for every adopter.
+    definition: How far a definition travels — foundational (any agentic system, measured against the minimal agentic baseline), capability-specific (wherever a capability exists), architecture-specific (only under a construction pattern), implementation-specific (one system, stated explicitly). Scope is set by the conditions a failure necessarily needs; an architectural condition that is only one alternative among several does not make a definition architecture-specific. Narrow scope is not low value, and it is never presented as a requirement for every adopter.
+    relations: [{type: reads, to: minimal_agentic_baseline}]
     boundaries:
       - {term: ownership_level, says: "Scope says where a definition applies; the ownership level says which library holds it. They are independent: knowledge an organization owns can apply across many systems."}
   - key: ownership_level
@@ -348,7 +352,7 @@ concepts:
   - key: applicability
     band: knowledge
     status: proposed
-    definition: When a definition applies — the characteristics every system must have and the alternatives one of which it must have — resolved for one system as applicable, potentially applicable, not applicable or unknown. Read from the system's characteristics, never from its type, and kept apart from whether the failure can be verified there.
+    definition: When a definition applies — the characteristics every system must have and the alternatives one of which it must have — resolved for one system as applicable, potentially applicable, not applicable or unknown. Read from the system's capabilities and architectural characteristics, never from its type, and kept apart from whether the failure can be verified there. Operating conditions and triggers decide when a failure manifests or needs testing; they belong to scenarios and the operating envelope, not to applicability.
     relations: [{type: reads, to: characteristic}, {type: about, to: failure_mode}]
     boundaries:
       - {term: system_type, says: "A type is a browsing preset; two systems of one type can differ in a characteristic, and the characteristic decides."}
@@ -729,6 +733,81 @@ concepts:
     symbol: door
     definition: The way a request reached Conjecture — the command line, the MCP server, the console — recorded on every operation. Authority is enforced in Conjecture, whichever door is used.
     relations: [{type: exposes, to: operation}]
+
+  # The revised rulebook (how knowledge is classified): domains by role, property strengths, family
+  # boundaries and status, generalised and contextual failure modes, counterexamples, normalisation
+  # and the baseline foundational scope is measured against. All proposed until built.
+  - key: primary_domain
+    band: knowledge
+    status: proposed
+    definition: The architectural responsibility a defined failure directly violates, answered by the domain's deciding questions asked of that responsibility. One per failure definition; optional for principles, controls and methods, which may apply across domains.
+    relations: [{type: classified_by, to: domain}, {type: about, to: failure_mode}]
+    boundaries:
+      - {term: causal_domain, says: "Classify the failure by the responsibility violated; diagnose the incident by the causal mechanism. The primary domain is on the definition, the causal domain on the incident."}
+  - key: related_domain
+    band: knowledge
+    status: proposed
+    definition: Another domain a failure definition implicates besides its primary domain. A definition may name several.
+    relations: [{type: classified_by, to: domain}, {type: about, to: failure_mode}]
+  - key: causal_domain
+    band: knowledge
+    status: proposed
+    definition: The domain where the cause of a particular incident originated, set during incident analysis with the causal pathway. It is recorded on the incident or finding, never on the reusable definition, because one failure can arise from causes in different domains.
+    relations: [{type: classified_by, to: domain}, {type: about, to: incident}, {type: about, to: finding}]
+  - key: property_strength
+    band: knowledge
+    status: proposed
+    definition: How strongly an entry bears on an assurance property — direct (the property the failure itself breaches), related (implicated), or conditional (applies only under a condition written beside it, such as security when ownership can be manipulated across a trust boundary). Lets a reader find the security-relevant failures without claiming every functional failure is a vulnerability.
+    relations: [{type: about, to: assurance_property}]
+    boundaries:
+      - {term: impact, says: "A downstream consequence is an impact of an incident, not an inherent property of the failure."}
+  - key: family_boundary
+    band: knowledge
+    status: proposed
+    definition: What a failure family's own definition states to decide membership — inclusion criteria, exclusion criteria, and how it differs from each neighbouring family. A mode belongs by meeting the criteria; it inherits nothing from the family.
+    relations: [{type: part_of, to: failure_family}]
+  - key: family_status
+    band: knowledge
+    status: proposed
+    definition: Whether a failure family is proposed (a candidate awaiting review) or established (semantically accepted and supported by engineering knowledge) — a decision a person makes. It may rest on an incident, a documented threat or vulnerability, an invariant that could be violated, established external knowledge, a prospective safety or security analysis, or a demonstrated governance gap; an incident is not required.
+    relations: [{type: about, to: failure_family}]
+    boundaries:
+      - {term: maturity, says: "Status is decided by a person. Whether a family is populated, incident-backed or verification-ready is computed, and none of them decides its status."}
+  - key: generalised_failure_mode
+    band: knowledge
+    status: proposed
+    definition: A failure mode that defines one mechanism in terms any architecture can use, such as unauthorised ownership transfer. Added only where it gives real portability, never as an intermediate layer for every mode.
+    relations: [{type: is_a, to: failure_mode}, {type: part_of, to: failure_family}]
+    boundaries:
+      - {term: failure_family, says: "A family groups related failures; a generalised failure mode defines one mechanism. They are kept distinct even when their names are close."}
+  - key: contextual_failure_mode
+    band: knowledge
+    status: proposed
+    definition: A failure mode stated for one architecture's terms, such as a conversational turn's ownership taken by another handler. It specialises a generalised failure mode where one exists, and keeps its own identifier.
+    relations: [{type: is_a, to: failure_mode}, {type: specialises, to: generalised_failure_mode}]
+  - key: accepted_behaviour
+    band: knowledge
+    status: proposed
+    also_called: [counterexample]
+    definition: Behaviour that resembles a failure but is permitted, stated so that a check does not flag it — answering a definition question with the glossary when that was asked. Never counted as a failure.
+    relations: [{type: about, to: failure_mode}]
+    boundaries:
+      - {term: failure_mode, says: "A failure mode states what must not happen; accepted behaviour states what may happen although it looks like one."}
+  - key: negative_verification_scenario
+    band: verification
+    status: proposed
+    definition: A scenario that verifies the system does not fail where an accepted behaviour applies, so that a check for a failure mode is not satisfied by refusing permitted behaviour. Its passes are not counted as failures prevented.
+    relations: [{type: is_a, to: scenario}, {type: about, to: accepted_behaviour}]
+  - key: normalisation
+    band: knowledge
+    status: proposed
+    definition: Splitting an entry that bundles a failure, the law it breaks, the construction rule, the fix and the check into separate entries — failure mode, invariant, constraint, anti-pattern, control, remediation and verification — related by typed relations. The legacy identifier stays on the failure mode, and every new entry records where it came from.
+    relations: [{type: about, to: failure_mode}, {type: produces, to: invariant}, {type: produces, to: control}, {type: produces, to: anti_pattern}]
+  - key: minimal_agentic_baseline
+    band: system
+    status: proposed
+    definition: The least system foundational knowledge is measured against — one that interprets input with a model and acts through code, with no conversation, no persistent memory, no delegation and no external actuation. A definition is foundational only if it can occur in such a system. Proposed for acceptance.
+    relations: [{type: is_a, to: system}]
 
 # The relation types — a closed set. A relation outside it is a problem, not a new type: adding one is
 # a decision about the vocabulary, made here with its definition.
