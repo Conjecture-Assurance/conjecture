@@ -29,7 +29,9 @@ def results_to_json_report(
 
 
 def write_json_report(path: str | Path, report: dict[str, Any]) -> None:
-    Path(path).write_text(json.dumps(report, indent=2), encoding="utf-8")
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, indent=2), encoding="utf-8")
 
 
 def _relative(path: str, root: Optional[Path]) -> str:
@@ -108,4 +110,7 @@ def results_to_junit_xml(
 
 def write_junit_report(path: str | Path, results: Sequence[RunResult], *,
                        root: Optional[str | Path] = None, skipped: Sequence[dict[str, str]] = ()) -> None:
-    Path(path).write_text(results_to_junit_xml(results, root=root, skipped=skipped), encoding="utf-8")
+    # A fresh checkout has no output directory; the path a person names is created, never assumed.
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(results_to_junit_xml(results, root=root, skipped=skipped), encoding="utf-8")

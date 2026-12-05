@@ -64,6 +64,15 @@ def test_a_passing_run_meets_the_gate(project):
     assert (result["decision"], result["exit_code"]) == ("MET", 0)
 
 
+def test_the_readme_command_runs_in_a_fresh_checkout(project):
+    """The example's README names ``--junit out/conjecture.xml``, and a fresh checkout has no
+    ``out/``. A standalone install raised FileNotFoundError there (found installing the package
+    with nothing but its own dependencies); the fixture above had always created the directory."""
+    assert not (project / "out").exists()
+    code = cli.main(["run", "scripts/", "--adapter", "path-faithful", "--junit", "out/conjecture.xml"])
+    assert code == 0 and (project / "out" / "conjecture.xml").is_file()
+
+
 def test_a_planted_fault_does_not_meet_the_gate(project):
     code, junit = _run(project, "--bug", "owner_steal")
     assert code == 1
