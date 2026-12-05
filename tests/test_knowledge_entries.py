@@ -169,3 +169,16 @@ def test_a_rule_records_who_placed_its_domain(tmp_path):
                              "    domain: governance\n"
                              "    placement: {primary_domain: {by: Jane, date: '2026-12-05'}}\n"})
     assert p.rules[0]["placement"]["primary_domain"]["status"] == "accepted"
+
+
+def test_a_boundary_item_that_yaml_read_as_a_mapping_is_a_problem(tmp_path):
+    # An unquoted item holding ': ' is a mapping to YAML; read as text it would carry braces and quotes.
+    p = _load(tmp_path, "  - {id: a, failure_mode: A, failure_family: Replay failure}\n", """categories:
+  families:
+    - label: Replay failure
+      includes:
+        - An act is triggered again: a retry or a resubmission
+        - "Quoted: so it stays text"
+""")
+    assert any("replay_failure includes item" in x and "is not text" in x for x in p.problems), p.problems
+    assert len([x for x in p.problems if "is not text" in x]) == 1

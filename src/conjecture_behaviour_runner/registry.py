@@ -441,6 +441,12 @@ def _family(proj: Project, c: dict[str, Any], key: str) -> dict[str, Any]:
     if c.get("scope") and c["scope"] not in SCOPES:
         proj.problems.append(f"categories.families: {key} scope {c['scope']!r} is not one of {', '.join(SCOPES)}")
     distinct = [d for d in (c.get("distinct_from") or []) if isinstance(d, dict) and d.get("family")]
+    for field in ("includes", "excludes", "manifestations"):
+        # YAML reads an unquoted item holding ': ' as a mapping, and str() of it reads as text.
+        for x in c.get(field) or []:
+            if not isinstance(x, str):
+                proj.problems.append(f"categories.families: {key} {field} item {x!r} is not text"
+                                     " (quote an item that contains ': ')")
     return {"definition": " ".join(str(c.get("definition") or c.get("description") or "").split()) or None,
             "status": status, "scope": c.get("scope"),
             "includes": [str(x) for x in c.get("includes") or []], "excludes": [str(x) for x in c.get("excludes") or []],
