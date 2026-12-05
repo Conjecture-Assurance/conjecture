@@ -16,6 +16,8 @@ operation of agentic systems throughout their engineering lifecycle.
 
 ## What Conjecture assures
 
+![Conjecture: the four domains it assures, and the six types of agentic system in its scope, with the maturity of each](docs/images/what-conjecture-assures.svg)
+
 | Domain | What it covers |
 |---|---|
 | **Cognition** | Interpretation, reasoning, planning and decision integrity |

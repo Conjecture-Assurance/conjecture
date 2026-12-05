@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 452" role="img" aria-labelledby="title desc">
+  <title id="title">Conjecture: what it assures, and the agentic systems in its scope</title>
+  <desc id="desc">Four domains: Cognition, Knowledge, Operations and Governance. Six types of agentic system in scope: Conversational systems, which has a mature pack, and Coding agents, Autonomous task agents, Agentic workflows, Multi-agent coordination and Computer-use agents, which are identified with no pack yet.</desc>
+  <style>
+    text { font-family: Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #27272a; }
+    .h1 { font-size: 22px; font-weight: 700; fill: #18181b; }
+    .lead { font-size: 13px; fill: #52525b; }
+    .h2 { font-size: 13px; font-weight: 700; fill: #18181b; letter-spacing: .02em; }
+    .name { font-size: 15px; font-weight: 700; fill: #18181b; }
+    .body { font-size: 12px; fill: #52525b; }
+    .type { font-size: 13px; font-weight: 600; fill: #18181b; }
+    .tag { font-size: 11px; font-weight: 600; }
+    .note { font-size: 11.5px; fill: #71717a; }
+    .card { fill: #ffffff; stroke: #e4e4e7; stroke-width: 1; }
+  </style>
+  <rect x="0" y="0" width="960" height="452" rx="14" fill="#fafafa"/>
+
+  <text class="h1" x="24" y="44">Conjecture <tspan fill="#a1a1aa">/</tspan> Agentic Engineering Assurance</text>
+  <text class="lead" x="24" y="68">Justified confidence in the architecture, behaviour and operation of agentic systems.</text>
+
+  <text class="h2" x="24" y="108">WHAT CONJECTURE ASSURES</text>
+  <g>
+    <rect class="card" x="24" y="120" width="216" height="112" rx="10"/>
+    <rect x="24" y="120" width="216" height="4" rx="2" fill="#2563eb"/>
+    <text class="name" x="40" y="150">Cognition</text>
+    <text class="body" x="40" y="172">Interpretation, reasoning,</text>
+    <text class="body" x="40" y="189">planning and decision</text>
+    <text class="body" x="40" y="206">integrity</text>
+  </g>
+  <g>
+    <rect class="card" x="256" y="120" width="216" height="112" rx="10"/>
+    <rect x="256" y="120" width="216" height="4" rx="2" fill="#0d9488"/>
+    <text class="name" x="272" y="150">Knowledge</text>
+    <text class="body" x="272" y="172">Grounding, memory,</text>
+    <text class="body" x="272" y="189">context and information</text>
+    <text class="body" x="272" y="206">integrity</text>
+  </g>
+  <g>
+    <rect class="card" x="488" y="120" width="216" height="112" rx="10"/>
+    <rect x="488" y="120" width="216" height="4" rx="2" fill="#52525b"/>
+    <text class="name" x="504" y="150">Operations</text>
+    <text class="body" x="504" y="172">Execution, orchestration,</text>
+    <text class="body" x="504" y="189">continuity and resilience</text>
+  </g>
+  <g>
+    <rect class="card" x="720" y="120" width="216" height="112" rx="10"/>
+    <rect x="720" y="120" width="216" height="4" rx="2" fill="#7c3aed"/>
+    <text class="name" x="736" y="150">Governance</text>
+    <text class="body" x="736" y="172">Authority, autonomy,</text>
+    <text class="body" x="736" y="189">supervision, access and</text>
+    <text class="body" x="736" y="206">behavioural boundaries</text>
+  </g>
+
+  <text class="h2" x="24" y="272">SCOPE OF AGENTIC SYSTEMS</text>
+  <g>
+    <rect class="card" x="24" y="284" width="140" height="104" rx="10" style="stroke:#86efac"/>
+    <text class="type" x="38" y="312">Conversational</text>
+    <text class="type" x="38" y="330">systems</text>
+    <rect x="38" y="352" width="96" height="20" rx="10" fill="#dcfce7"/>
+    <text class="tag" text-anchor="middle" x="86" y="366" style="fill:#15803d">Mature pack</text>
+  </g>
+  <g>
+    <rect class="card" x="178" y="284" width="140" height="104" rx="10"/>
+    <text class="type" x="192" y="312">Coding agents</text>
+    <rect x="192" y="352" width="96" height="20" rx="10" fill="#f4f4f5"/>
+    <text class="tag" text-anchor="middle" x="240" y="366" style="fill:#71717a">No pack yet</text>
+  </g>
+  <g>
+    <rect class="card" x="332" y="284" width="140" height="104" rx="10"/>
+    <text class="type" x="346" y="312">Autonomous</text>
+    <text class="type" x="346" y="330">task agents</text>
+    <rect x="346" y="352" width="96" height="20" rx="10" fill="#f4f4f5"/>
+    <text class="tag" text-anchor="middle" x="394" y="366" style="fill:#71717a">No pack yet</text>
+  </g>
+  <g>
+    <rect class="card" x="486" y="284" width="140" height="104" rx="10"/>
+    <text class="type" x="500" y="312">Agentic</text>
+    <text class="type" x="500" y="330">workflows</text>
+    <rect x="500" y="352" width="96" height="20" rx="10" fill="#f4f4f5"/>
+    <text class="tag" text-anchor="middle" x="548" y="366" style="fill:#71717a">No pack yet</text>
+  </g>
+  <g>
+    <rect class="card" x="640" y="284" width="140" height="104" rx="10"/>
+    <text class="type" x="654" y="312">Multi-agent</text>
+    <text class="type" x="654" y="330">coordination</text>
+    <rect x="654" y="352" width="96" height="20" rx="10" fill="#f4f4f5"/>
+    <text class="tag" text-anchor="middle" x="702" y="366" style="fill:#71717a">No pack yet</text>
+  </g>
+  <g>
+    <rect class="card" x="794" y="284" width="142" height="104" rx="10"/>
+    <text class="type" x="808" y="312">Computer-use</text>
+    <text class="type" x="808" y="330">agents</text>
+    <rect x="808" y="352" width="96" height="20" rx="10" fill="#f4f4f5"/>
+    <text class="tag" text-anchor="middle" x="856" y="366" style="fill:#71717a">No pack yet</text>
+  </g>
+
+  <text class="note" x="24" y="418">Scope is what Conjecture is designed to assure; maturity is what it assures today. Types overlap,</text>
+  <text class="note" x="24" y="434">and a system's declared capabilities, not its type, decide which knowledge applies.</text>
+</svg>
