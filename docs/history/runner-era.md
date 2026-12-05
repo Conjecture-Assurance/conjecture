@@ -1,6 +1,6 @@
 # The runner era: Conjecture 0.1.7, as published
 
-> **A historical record.** This is the README of Conjecture 0.1.7 (published 2026-11-12), kept word for word apart from repointed links and the withdrawn screenshots. It describes the project when it was a behaviour runner with a Quality Console. Conjecture is now an assurance platform: start at the [README](../../README.md). Conversational systems, the runner era's whole subject, are its first and most mature system type: [conversational-systems.md](../conversational-systems.md). Where every published path went: [lineage.yaml](lineage.yaml).
+> **A historical record.** This is the README of Conjecture 0.1.7 (published 2026-11-12), kept word for word apart from repointed links and the withdrawn screenshots. It describes the project when it was a behaviour runner with a Quality Console. Conjecture is now Agentic Engineering Assurance: start at the [README](../../README.md). Conversational systems, the runner era's whole subject, are its first and most mature system type: [conversational-systems.md](../conversational-systems.md). Where every published path went: [lineage.yaml](lineage.yaml).
 
 ---
 

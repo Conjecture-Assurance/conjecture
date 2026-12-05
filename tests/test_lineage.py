@@ -46,6 +46,10 @@ def test_each_status_matches_the_tree():
             succ = r.get("superseded_by")
             if not succ or not (PKG_ROOT / succ).exists():
                 wrong.append(f"{r['path']}: its successor {succ!r} does not exist.")
+        kept = r.get("text_kept_at")
+        if kept is not None and (r["status"] != "present" or not (PKG_ROOT / str(kept)).is_file()):
+            wrong.append(f"{r['path']}: its 0.1.7 text is said to be kept at {kept!r}, which is not a file "
+                         "beside a present path.")
     assert not wrong, "\n".join(wrong)
 
 

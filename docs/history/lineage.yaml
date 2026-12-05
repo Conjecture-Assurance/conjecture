@@ -2,7 +2,8 @@
 #
 # Baseline: the public repository at commit e7494e3 (2026-11-12), version 0.1.7: the behaviour
 # runner, the Quality Console and content evaluation. Each published path is present, superseded
-# by a named successor, or withdrawn with its reason. A `planned` entry records a move the
+# by a named successor, or withdrawn with its reason. A present path whose text was rewritten in
+# place names where its 0.1.7 text is kept (`text_kept_at`). A `planned` entry records a move the
 # rationalisation plan schedules and the step that makes it. tests/test_lineage.py fails on a
 # published path that is unaccounted for, a successor that does not exist, or a status that
 # no longer matches the tree. Nothing published is lost without a record.
@@ -30,9 +31,9 @@ paths:
   - {path: AGENTS.md, status: present}
   - {path: CONTRIBUTING.md, status: present}
   - {path: LICENSE, status: present}
-  - {path: README.md, status: present}
+  - {path: README.md, status: present, text_kept_at: docs/history/runner-era.md}
   - {path: adapters/README.md, status: present}
-  - {path: docs/MATURITY.md, status: present, planned: {step: one-law-book, to: "computed maturity per system type and technique; its next proofs go to the roadmap"}}
+  - {path: docs/MATURITY.md, status: present, text_kept_at: docs/history/maturity-0.1.7.md, planned: {step: one-law-book, to: "computed maturity per system type and technique; its next proofs go to the roadmap"}}
   - {path: docs/README.md, status: present}
   - {path: docs/SPEC.md, status: present}
   - {path: docs/conjecture-behaviour-runner.md, status: present}
