@@ -48,9 +48,12 @@ def _mode_row(m: dict[str, Any], full: bool = False) -> dict[str, Any]:
     row = {k: m.get(k) for k in ("key", "name", "domain", "family", "provenance", "definition")}
     if full:
         md = m.get("metadata") or {}
+        # placement: which classifications a person decided (accepted); the rest are draft
         row.update(context=m.get("context"), source=m.get("source"), overrides=m.get("overrides"),
                    override_reason=m.get("override_reason"), specialises=m.get("specialises"),
-                   attached=m.get("attached") or [],
+                   attached=m.get("attached") or [], type=m.get("type"), related_domains=m.get("related_domains") or [],
+                   scope=m.get("scope"), scope_basis=m.get("scope_basis"), placement=m.get("placement") or {},
+                   relations=m.get("relations") or [], related_from=m.get("related_from") or [],
                    regressions=md.get("regressions") or [], law=md.get("law"),
                    symptom=md.get("symptom") or md.get("failure_mode_internal"))
     return row
@@ -94,6 +97,9 @@ def op_get_failure_mode(id: str, project: Optional[str] = None) -> dict[str, Any
     p = _project(project)
     m = next((m for m in p.modes if m.get("key") == id), None)
     if m is None:
+        other = next((k for k in p.knowledge if k.get("key") == id), None)
+        if other is not None:  # an entry of another type is knowledge of its own, not a failure mode
+            return {"ok": False, "error": f"{id!r} is {other['type'].replace('_', ' ')}, not a failure mode"}
         return {"ok": False, "error": f"no failure mode {id!r}"}
     rules = [r["key"] for r in p.rules if id in (r.get("guards") or [])]
     return {"ok": True, **_mode_row(m, full=True), "guarded_by_rules": rules}

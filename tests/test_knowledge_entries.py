@@ -1,0 +1,171 @@
+"""Knowledge entries of their own kinds, and who decided how each is classified.
+
+A failure mode is one kind of knowledge entry, not the parent of the others: an anti-pattern, an
+invariant or an accepted behaviour is complete without one and is never counted as a failure. A
+classification is a draft until a person decides it. A family is knowledge of its own, with its own
+definition and boundary; it takes no domain from its members, and they take nothing from it. Scope
+follows from the conditions a failure needs. Relations are typed and served from both ends.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("yaml")
+
+from conjecture_behaviour_runner.registry import load_project  # noqa: E402
+
+
+def _w(p: Path, text: str) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+
+
+def _load(tmp_path: Path, entries: str, categories: str = "", files: dict[str, str] | None = None):
+    _w(tmp_path / "mine.yaml", "entries:\n" + entries)
+    for name, text in (files or {}).items():
+        _w(tmp_path / name, text)
+    _w(tmp_path / "conjecture.yaml", "project: acme\nsystem: coder\nregistries: [{path: mine.yaml}]\n" + categories)
+    return load_project(tmp_path / "conjecture.yaml")
+
+
+def test_an_entry_of_another_type_is_knowledge_of_its_own_and_never_counted_as_a_failure(tmp_path):
+    p = _load(tmp_path, """
+  - {id: owner_steal, failure_mode: Owner steal, failure_family: Authority failure}
+  - {id: dispatch_ladder, type: anti_pattern, name: Conditional dispatch proliferation, failure_family: Authority failure}
+  - {id: glossary_detour, type: negative_verification_scenario, name: A definition question answered with the glossary}
+""")
+    assert p.problems == []
+    assert [m["key"] for m in p.modes] == ["owner_steal"]
+    assert {k["key"]: k["type"] for k in p.knowledge} == {"dispatch_ladder": "anti_pattern",
+                                                          "glossary_detour": "negative_verification_scenario"}
+    assert p.summary()["failure_modes"] == 1
+    assert p.summary()["knowledge_entries"] == {"anti_pattern": 1, "negative_verification_scenario": 1}
+    family = next(c for c in p.categories if c["key"] == "authority_failure")
+    assert family["measures"]["members"] == 1  # the anti-pattern is not a member of a failure family
+
+
+def test_an_unknown_entry_type_is_a_problem(tmp_path):
+    p = _load(tmp_path, "  - {id: x, type: rumour, name: X}\n")
+    assert any("type 'rumour' is not one of" in x for x in p.problems)
+
+
+def test_a_placement_is_draft_until_a_person_is_named_with_the_date(tmp_path):
+    p = _load(tmp_path, """
+  - id: owner_steal
+    failure_mode: Owner steal
+    primary_domain: governance
+    related_domains: [cognition]
+    failure_family: Authority failure
+    placement:
+      primary_domain: {by: Jane, date: "2026-12-05", record: review notes}
+""")
+    m = p.modes[0]
+    assert m["placement"]["primary_domain"] == {"status": "accepted", "by": "Jane", "date": "2026-12-05",
+                                                "record": "review notes"}
+    assert m["placement"]["family"] == {"status": "draft"}
+    assert m["placement"]["related_domains"] == {"status": "draft"}
+    assert "type" not in m["placement"]  # not stated, so there is nothing to place
+
+
+def test_a_placement_needs_who_and_when_and_something_to_place(tmp_path):
+    p = _load(tmp_path, """
+  - id: a
+    failure_mode: A
+    primary_domain: governance
+    placement:
+      primary_domain: {by: Jane}
+      family: {by: Jane, date: "2026-12-05"}
+      colour: {by: Jane, date: "2026-12-05"}
+""")
+    assert p.modes[0]["placement"]["primary_domain"] == {"status": "draft"}
+    assert any("placement.primary_domain needs by and date" in x for x in p.problems)
+    assert any("placement.family is accepted, but the entry states no family" in x for x in p.problems)
+    assert any("placement names 'colour'" in x for x in p.problems)
+
+
+def test_the_primary_domain_is_read_before_its_earlier_names(tmp_path):
+    p = _load(tmp_path, "  - {id: a, failure_mode: A, primary_domain: governance, dimension: cognition}\n"
+                        "  - {id: b, failure_mode: B, dimension: knowledge}\n")
+    assert {m["key"]: m["domain"] for m in p.modes} == {"a": "governance", "b": "knowledge"}
+
+
+def test_a_family_takes_no_domain_from_its_members(tmp_path):
+    p = _load(tmp_path, "  - {id: a, failure_mode: A, dimension: governance, failure_family: Authority failure}\n")
+    family = next(c for c in p.categories if c["key"] == "authority_failure")
+    assert family["parent"] is None and family["declared"] is False and family["definition"] is None
+    assert p.modes[0]["domain"] == "governance"  # and the member keeps its own
+
+
+def test_a_declared_family_has_its_own_definition_boundary_and_status(tmp_path):
+    p = _load(tmp_path, """
+  - {id: a, failure_mode: A, dimension: governance, failure_family: Authority failure, verified_by: [t.py], incidents: [one]}
+  - {id: b, failure_mode: B, dimension: operations, failure_family: Authority failure}
+""", """categories:
+  families:
+    - label: Authority failure
+      definition: A party other than the entitled one decides.
+      excludes: [A named owner bypassed]
+      distinct_from: [{family: Delivery failure, says: A decided act that never takes effect is there.}]
+    - {label: Delivery failure, definition: A decided act does not take effect., status: established}
+    - {label: Odd family, status: settled, distinct_from: [{family: Nowhere family}]}
+""")
+    fams = {c["key"]: c for c in p.categories if c["kind"] == "family"}
+    auth = fams["authority_failure"]
+    assert auth["declared"] and auth["status"] == "proposed" and auth["parent"] is None
+    assert auth["definition"] == "A party other than the entitled one decides."
+    assert auth["distinct_from"] == [{"family": "delivery_failure", "says": "A decided act that never takes effect is there."}]
+    assert auth["measures"] == {"members": 2, "incident_backed": 1, "verification_ready": 1}
+    assert fams["delivery_failure"]["status"] == "established" and fams["delivery_failure"]["measures"]["members"] == 0
+    assert any("odd_family status 'settled'" in x for x in p.problems)
+    assert any("distinguished from 'nowhere_family'" in x for x in p.problems)
+
+
+def test_families_can_be_declared_in_a_file_of_their_own(tmp_path):
+    p = _load(tmp_path, "  - {id: a, failure_mode: A, failure_family: Authority failure}\n",
+              "categories:\n  families: {path: families.yaml}\n",
+              {"families.yaml": "families:\n  - {label: Authority failure, definition: Decided by the wrong party.}\n"})
+    assert p.problems == []
+    family = next(c for c in p.categories if c["key"] == "authority_failure")
+    assert family["provenance"] == "local" and family["definition"] == "Decided by the wrong party."
+
+
+def test_scope_follows_the_conditions_a_failure_needs(tmp_path):
+    p = _load(tmp_path, """
+  - {id: needs_state, failure_mode: A, requires: [persistent_task_state]}
+  - {id: needs_nothing, failure_mode: B}
+  - {id: ours_only, failure_mode: C, requires: [persistent_task_state], scope: implementation_specific}
+  - {id: bad, failure_mode: D, scope: universal}
+""")
+    scope = {m["key"]: (m["scope"], m["scope_basis"]) for m in p.modes}
+    assert scope["needs_state"] == ("capability_specific", "computed")
+    assert scope["needs_nothing"] == (None, "undetermined")  # foundational needs the minimal agentic baseline
+    assert scope["ours_only"] == ("implementation_specific", "declared")
+    assert scope["bad"] == (None, "undetermined") and any("scope 'universal'" in x for x in p.problems)
+    assert next(m for m in p.modes if m["key"] == "ours_only")["placement"]["scope"] == {"status": "draft"}
+
+
+def test_relations_are_typed_and_served_from_both_ends(tmp_path):
+    p = _load(tmp_path, """
+  - {id: owner_steal, failure_mode: Owner steal, failure_family: Authority failure,
+     relations: [{type: realised_as, to: dispatch_ladder}, {type: about, to: authority_failure}]}
+  - {id: dispatch_ladder, type: anti_pattern, name: Conditional dispatch proliferation}
+  - {id: narrow_steal, failure_mode: Narrow steal, specialises: owner_steal}
+  - {id: odd, failure_mode: Odd, relations: [{type: loves, to: owner_steal}, {type: about, to: nothing_here}]}
+""")
+    entries = {m["key"]: m for m in [*p.modes, *p.knowledge]}
+    assert entries["dispatch_ladder"]["related_from"] == [{"type": "realised_as", "from": "owner_steal"}]
+    assert entries["owner_steal"]["related_from"] == [{"type": "specialises", "from": "narrow_steal"}]
+    family = next(c for c in p.categories if c["key"] == "authority_failure")
+    assert family["related_from"] == [{"type": "about", "from": "owner_steal"}]
+    assert any("relation type 'loves'" in x for x in p.problems)
+    assert any("names 'nothing_here', which is not an entry or a family" in x for x in p.problems)
+
+
+def test_a_rule_records_who_placed_its_domain(tmp_path):
+    p = _load(tmp_path, "  - {id: a, failure_mode: A}\n", "engineering_context: [{path: rules.yaml, kind: constitution}]\n",
+              {"rules.yaml": "rules:\n  - id: separation\n    principle: The model proposes; code decides.\n"
+                             "    domain: governance\n"
+                             "    placement: {primary_domain: {by: Jane, date: '2026-12-05'}}\n"})
+    assert p.rules[0]["placement"]["primary_domain"]["status"] == "accepted"

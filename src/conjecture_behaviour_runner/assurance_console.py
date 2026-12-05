@@ -117,9 +117,10 @@ SECTIONS_HTML = "\n".join([
           "evidence of a correct system.",
           "asAbout"),
     _page("families", "Risk and failure families",
-          "<strong>Generalised ways agentic systems fail.</strong> A family is what carries across "
-          "architectures; each named failure mode below it keeps its exact, contextual definition and its "
-          "tests. Families are drafted for review; filter by architectural domain.",
+          "<strong>Generalised ways agentic systems fail.</strong> A family groups failures by meaning and "
+          "states its own definition and boundary; each failure mode in it keeps its exact, contextual "
+          "definition and its tests. A family takes no domain from its members, and its status is a "
+          "person's decision.",
           "asFamilies"),
     _page("packs", "Assurance packs",
           "<strong>Contextual collections of knowledge.</strong> A pack holds the laws, failure modes, "
@@ -319,10 +320,48 @@ function asBar(sealed, partial, empty) {
     + seg(sealed, '#0d9488') + seg(partial, '#d97706') + seg(empty, '#ef4444') + '</div>';
 }
 async function asSnapshot() {
-  if (window._qcSnapshot) return window._qcSnapshot;
-  const d = await loadQualitySnapshot({ rebuild: false });
-  return d.snapshot || null;
+  const snap = window._qcSnapshot || (await loadQualitySnapshot({ rebuild: false })).snapshot || null;
+  if (!snap) return null;
+  // An entry the registry types as something other than a failure mode (an anti-pattern, a negative
+  // verification scenario) is knowledge of its own: these pages never count it as a failure mode.
+  const reg = await asRegistry().catch(() => null), other = new Set(((reg && reg.knowledge) || []).map(k => k.key));
+  if (!other.size) return snap;
+  return Object.assign({}, snap, { laws: (snap.laws || []).filter(m => !other.has(m.registry_id)),
+    other_entries: (snap.laws || []).filter(m => other.has(m.registry_id)) });
 }
+// Who decided a classification: a person (accepted, with who and when on hover), or nobody yet (draft).
+function asPlacementChip(pl) {
+  if (!pl) return '';
+  return pl.status === 'accepted'
+    ? '<span data-placement="accepted" data-tooltip="' + escapeHtml('Decided by ' + pl.by + ' on ' + pl.date + (pl.record ? ' · ' + pl.record : '')) + '">' + asChip('accepted', '#047857', '#ecfdf5') + '</span>'
+    : '<span data-placement="draft" data-tooltip="Proposed, not yet decided by a person">' + asChip('draft', '#b45309', '#fffbeb') + '</span>';
+}
+function asEntryOf(reg, key) {
+  return [...((reg && reg.failure_modes) || []), ...((reg && reg.knowledge) || [])].find(m => m.key === key) || null;
+}
+function asPlaced(reg, key, field) { const m = asEntryOf(reg, key); return asPlacementChip(m && (m.placement || {})[field]); }
+function asDraftCount(reg, keys, field) {
+  return keys.filter(k => { const m = asEntryOf(reg, k); return !(m && ((m.placement || {})[field] || {}).status === 'accepted'); }).length;
+}
+const AS_ENTRY_TYPE = { failure_mode: 'Failure mode', invariant: 'Invariant', law: 'Law', principle: 'Principle', anti_pattern: 'Anti-pattern',
+  control: 'Control', threat: 'Threat', vulnerability: 'Vulnerability', exploit: 'Exploit', hazard: 'Hazard',
+  accepted_behaviour: 'Accepted behaviour', negative_verification_scenario: 'Negative verification scenario' };
+// The classification block of one entry, for the failure-mode detail card.
+window.asClassification = async function (key) {
+  const reg = await asRegistry(), m = asEntryOf(reg, key);
+  if (!m) return '';
+  const fam = (reg.categories || []).find(c => c.kind === 'family' && c.key === m.family), pl = m.placement || {};
+  const dom = d => escapeHtml(d ? ((AS_DIMS[d] || {}).label || d) : '—');
+  const row = (label, value, chip) => '<tr><th>' + escapeHtml(label) + '</th><td>' + value + (chip ? ' ' + chip : '') + '</td></tr>';
+  const rel = [...(m.relations || []).map(r => r.type.replace(/_/g, ' ') + ' ' + r.to), ...(m.related_from || []).map(r => r.from + ' ' + r.type.replace(/_/g, ' ') + ' this')];
+  return '<div data-testid="entry-classification" style="margin:.6rem 0"><strong>Classification</strong> <span class="muted" style="font-size:12px">draft until a person decides it</span><table class="kv">'
+    + row('Type', escapeHtml(AS_ENTRY_TYPE[m.type] || m.type), asPlacementChip(pl.type))
+    + row('Primary domain', dom(m.domain), asPlacementChip(pl.primary_domain))
+    + row('Related domains', (m.related_domains || []).map(dom).join(', ') || '—', asPlacementChip(pl.related_domains))
+    + row('Family', fam ? escapeHtml(fam.label) + ' <span class="muted">(' + escapeHtml(fam.status || 'proposed') + ' family)</span>' : '—', asPlacementChip(pl.family))
+    + row('Scope', escapeHtml(m.scope ? m.scope.replace(/_/g, ' ') : 'undetermined') + ' <span class="muted">(' + escapeHtml(m.scope_basis || '') + ')</span>', asPlacementChip(pl.scope))
+    + (rel.length ? row('Related', rel.map(escapeHtml).join('<br>'), '') : '') + '</table></div>';
+};
 function asCover(modes) {
   let s = 0, p = 0, e = 0;
   modes.forEach(m => { s += m.surface_sealed || 0; p += m.surface_partial || 0; e += m.surface_empty || 0; });
@@ -425,13 +464,15 @@ async function asPosture() {
   if (ctr.length) h += '<div class="card" data-testid="posture-counters" style="font-size:12px"><div class="row" style="justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap"><strong style="font-size:13px">Snapshot counters</strong>'
     + '<button type="button" class="secondary" id="asPostureRebuild">Rebuild snapshot</button></div><div style="display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;margin-top:.35rem">'
     + ctr.map(c => '<span><span class="muted">' + escapeHtml(c[0]) + '</span> <strong>' + escapeHtml(String(c[1])) + '</strong></span>').join('') + '</div></div>';
+  const postureReg = await asRegistry().catch(() => null);
   h += '<div class="card"><strong>Architectural domains</strong><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.6rem;margin-top:.6rem">';
   Object.entries(AS_DIMS).forEach(([k, d]) => {
     const ms = laws.filter(m => m.dimension === k), c = asCover(ms);
     h += '<a href="#/domain-' + k + '" style="text-decoration:none;color:inherit"><div class="card" style="margin:0;border-top:3px solid ' + d.color + '">'
       + '<div style="font-weight:700">' + d.label + '</div><div class="muted" style="font-size:.78rem">' + d.q + '</div>'
       + '<div style="font-size:.8rem;margin:.4rem 0">' + ms.length + ' failure modes · ' + ms.filter(m => m.lifecycle === 'sealed').length + ' sealed · '
-      + asPct(c.any, c.cells) + ' surface coverage</div>' + asBar(c.s, c.p, c.e) + '</div></a>';
+      + asPct(c.any, c.cells) + ' surface coverage</div>' + asBar(c.s, c.p, c.e)
+      + '<div class="muted" style="font-size:12px;margin-top:.3rem">' + asDraftCount(postureReg, ms.map(m => m.registry_id), 'primary_domain') + ' of ' + ms.length + ' placed here as a draft</div></div></a>';
   });
   const undim = laws.filter(m => !AS_DIMS[m.dimension]).length;
   h += '</div>' + (undim ? '<p class="muted" style="font-size:.75rem">' + undim + ' failure modes have no domain yet.</p>' : '') + '</div>';
@@ -488,10 +529,11 @@ async function asDomain(dim) {
         ? '<a href="#/program/' + AS_PROGRAMS[p] + '" style="text-decoration:none">' + asChip(p + ' · ' + n, '#3f3f46', '#f4f4f5') + '</a>'
         : asChip(p + ' · ' + n, '#3f3f46', '#f4f4f5')).join('') + '</div></div>';
   }
-  h += '<div class="card"><strong>Failure modes</strong><table style="width:100%;font-size:.8rem;margin-top:.4rem;border-collapse:collapse">'
-    + '<tr class="muted"><th align="left">Failure mode</th><th align="left">Seal</th><th align="left">Surfaces proven</th><th align="left">Mitigations</th><th align="left">Incidents</th></tr>'
+  const reg = await asRegistry().catch(() => null), drafts = asDraftCount(reg, ms.map(m => m.registry_id), 'primary_domain');
+  h += '<div class="card"><strong>Failure modes</strong> <span class="muted" data-testid="domain-placements-' + dim + '" style="font-size:12px">' + (ms.length - drafts) + ' placed here by a person\'s decision, ' + drafts + ' as a draft</span><table style="width:100%;font-size:.8rem;margin-top:.4rem;border-collapse:collapse">'
+    + '<tr class="muted"><th align="left">Failure mode</th><th align="left">Placement</th><th align="left">Seal</th><th align="left">Surfaces proven</th><th align="left">Mitigations</th><th align="left">Incidents</th></tr>'
     + ms.sort((a, b) => (a.surface_any_pct || 0) - (b.surface_any_pct || 0)).map(m => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td><a href="#/laws/' + encodeURIComponent(m.registry_id)
-      + '" style="text-decoration:none;color:inherit">' + asModeName(m) + '</a></td><td>' + asLife(m.lifecycle) + '</td><td>'
+      + '" style="text-decoration:none;color:inherit">' + asModeName(m) + '</a></td><td>' + asPlaced(reg, m.registry_id, 'primary_domain') + '</td><td>' + asLife(m.lifecycle) + '</td><td>'
       + ((m.surface_cells || 0) ? (m.surface_any_pct ?? 0) + '% of ' + m.surface_cells : '—') + '</td><td>' + (m.ratchet_count || 0) + '</td><td>' + (m.incidents || []).length + '</td></tr>').join('')
     + '</table>' + (ms.length ? '' : '<p class="muted">No failure mode is placed in this domain yet.</p>') + '</div>';
   box.innerHTML = h;
@@ -774,27 +816,43 @@ async function asAbout() {
   document.getElementById('asAbout').innerHTML = h;
 }
 async function asFamilies() {
-  const box = document.getElementById('asFamilies'), snap = await asSnapshot();
-  if (!snap) return asNoData(box, 'No assurance snapshot yet.');
-  const laws = snap.laws || [], want = window._asFamDim || '';
-  const reg = await asRegistry(), famLabel = {}, famOf = {};
-  (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { famLabel[c.key] = c.label; });
-  (reg.failure_modes || []).forEach(m => { if (m.family) famOf[m.key] = famLabel[m.family] || m.family; });
-  laws.forEach(m => { if (famOf[m.registry_id]) m.failure_family = famOf[m.registry_id]; });
-  let h = '<div class="card"><div class="row" style="gap:.35rem;flex-wrap:wrap"><button type="button" class="secondary asFamD" data-d="">All domains</button>'
-    + Object.entries(AS_DIMS).map(([k, d]) => '<button type="button" class="secondary asFamD" data-d="' + k + '">' + d.label + '</button>').join('') + '</div></div>';
-  Object.entries(AS_DIMS).forEach(([k, d]) => {
-    if (want && want !== k) return;
-    const fams = {};
-    laws.filter(m => m.dimension === k).forEach(m => { (fams[m.failure_family || 'Unassigned'] = fams[m.failure_family || 'Unassigned'] || []).push(m); });
-    Object.entries(fams).forEach(([f, ms]) => {
-      const c = asCover(ms);
-      h += '<div class="card" style="border-left:3px solid ' + d.color + '"><div class="row" style="justify-content:space-between"><div><strong>' + escapeHtml(f) + '</strong> <span class="muted" style="font-size:.78rem">'
-        + d.label + '</span></div><span class="muted" style="font-size:.78rem">' + ms.length + ' failure mode' + (ms.length === 1 ? '' : 's') + ' · ' + asPct(c.any, c.cells) + ' surface coverage</span></div>'
-        + ms.map(m => '<div style="font-size:.8rem;padding:.25rem 0;border-top:1px solid #f4f4f5"><a href="#/laws/' + encodeURIComponent(m.registry_id) + '" style="text-decoration:none;color:inherit">'
-          + asModeName(m) + '</a> ' + asChip((m.context || 'no context').replace(/_/g, ' '), '#3f3f46', '#f4f4f5') + '</div>').join('') + '</div>';
-    });
+  const box = document.getElementById('asFamilies'), reg = await asRegistry(), snap = await asSnapshot();
+  if (!reg || !reg.available) return asNoData(box, (reg && reg.hint) || 'No conjecture.yaml found.');
+  const want = window._asFamDim || '', lawOf = {};
+  ((snap && snap.laws) || []).forEach(m => { lawOf[m.registry_id] = m; });
+  const fams = (reg.categories || []).filter(c => c.kind === 'family'), label = {}, members = {};
+  fams.forEach(c => { label[c.key] = c.label; });
+  (reg.failure_modes || []).forEach(m => { if (m.family) (members[m.family] = members[m.family] || []).push(m); });
+  const dom = d => d ? ((AS_DIMS[d] || {}).label || d) : 'No domain';
+  let h = '<div class="card"><div class="row" style="gap:.35rem;flex-wrap:wrap"><button type="button" class="secondary asFamD" data-d="">All members</button>'
+    + Object.entries(AS_DIMS).map(([k, d]) => '<button type="button" class="secondary asFamD" data-d="' + k + '">Members in ' + d.label + '</button>').join('') + '</div>'
+    + '<p class="muted" style="font-size:12px;margin:.45rem 0 0">A family is not placed in a domain. The filter keeps the members whose own primary domain is the one chosen. Whether a family is populated, incident-backed or verification-ready is computed; none of these decides its status.</p></div>';
+  fams.forEach(f => {
+    const ms = (members[f.key] || []).filter(m => !want || m.domain === want);
+    if (want && !ms.length) return;
+    const meas = f.measures || {}, cov = asCover(ms.map(m => lawOf[m.key]).filter(Boolean));
+    const drafts = ms.filter(m => ((m.placement || {}).family || {}).status !== 'accepted').length;
+    const st = f.status === 'established' ? asChip('established', '#047857', '#ecfdf5') : asChip('proposed', '#6d28d9', '#f5f3ff');
+    const bound = [...(f.includes || []).map(x => ['Includes', x]), ...(f.excludes || []).map(x => ['Excludes', x]),
+      ...(f.distinct_from || []).map(d => ['Not ' + (label[d.family] || d.family), d.says])];
+    h += '<div class="card" data-family="' + escapeHtml(f.key) + '"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + escapeHtml(f.label) + '</strong> ' + st
+      + (f.declared === false ? ' ' + asChip('no definition yet', '#b45309', '#fffbeb') : '') + '</div><span class="muted" style="font-size:12px">'
+      + (meas.members || 0) + ' member' + (meas.members === 1 ? '' : 's') + ' · ' + (meas.incident_backed || 0) + ' incident-backed · ' + (meas.verification_ready || 0) + ' verification-ready · '
+      + asPct(cov.any, cov.cells) + ' surface coverage</span></div>'
+      + (f.definition ? '<p style="font-size:13px;margin:.35rem 0">' + escapeHtml(f.definition) + '</p>' : '<p class="muted" style="font-size:12px;margin:.35rem 0">Named by its members; no definition is declared.</p>')
+      + (bound.length ? '<div data-testid="family-boundary" style="font-size:12px;margin:.3rem 0">' + bound.map(b => '<div><span class="muted">' + escapeHtml(b[0]) + ':</span> ' + escapeHtml(b[1] || '') + '</div>').join('') + '</div>'
+        : (f.declared ? '<p class="muted" style="font-size:12px;margin:.3rem 0">No boundary stated yet.</p>' : ''))
+      + ((f.manifestations || []).length ? '<div style="font-size:12px;margin:.3rem 0"><span class="muted">Potential manifestations (proposed knowledge, not members):</span><ul style="margin:.2rem 0">'
+        + f.manifestations.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul></div>' : '')
+      + (ms.length ? '<div class="muted" style="font-size:12px;margin-top:.3rem">' + (ms.length - drafts) + ' placed in this family by a person\'s decision, ' + drafts + ' as a draft</div>' : '')
+      + ms.map(m => '<div style="font-size:.8rem;padding:.25rem 0;border-top:1px solid #f4f4f5"><a href="#/laws/' + encodeURIComponent(m.key) + '" style="text-decoration:none;color:inherit"><strong>'
+        + escapeHtml(m.name) + '</strong></a> ' + asChip(dom(m.domain), '#3f3f46', '#f4f4f5') + ' ' + asPlacementChip((m.placement || {}).family) + '</div>').join('') + '</div>';
   });
+  const other = reg.knowledge || [];
+  if (other.length) h += '<div class="card" data-testid="not-failure-modes"><strong>Kept apart: not failure modes</strong> <span class="muted" style="font-size:12px">knowledge of its own, never counted as a failure</span>'
+    + other.map(k => '<div style="font-size:.8rem;padding:.3rem 0;border-top:1px solid #f4f4f5"><strong>' + escapeHtml(k.name) + '</strong> '
+      + asChip(AS_ENTRY_TYPE[k.type] || k.type, '#3f3f46', '#f4f4f5') + ' ' + asPlacementChip((k.placement || {}).type)
+      + (k.definition ? '<div class="muted" style="font-size:12px">' + escapeHtml(k.definition) + '</div>' : '') + '</div>').join('') + '</div>';
   box.innerHTML = h;
   document.querySelectorAll('.asFamD').forEach(b => { b.onclick = () => { window._asFamDim = b.getAttribute('data-d'); asFamilies(); }; });
 }
@@ -969,9 +1027,11 @@ async function asSources(force) {
   h += '<div class="card"><strong>Sources</strong><table style="width:100%;font-size:.8rem;margin-top:.4rem;border-collapse:collapse"><tr class="muted"><th align="left">Kind</th><th align="left">File</th><th align="left">Entries</th><th align="left">Digest</th></tr>'
     + (reg.sources || []).map(x => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(x.kind.replace('engineering_context:', 'context · ').replace(/_/g, ' ')) + '</td><td class="mono" style="font-size:.74rem">' + escapeHtml(x.ref) + (x.present ? '' : ' <span style="color:#b91c1c">missing</span>') + '</td><td>' + (x.entries || '—') + '</td><td class="mono" style="font-size:.72rem">' + escapeHtml(x.digest || '—') + '</td></tr>').join('') + '</table></div>';
   const cats = reg.categories || [];
-  h += '<div class="card"><strong>Categories</strong> <span class="muted" style="font-size:.78rem">your domains and families; derived ones come from the values in your registry</span>'
+  h += '<div class="card"><strong>Categories</strong> <span class="muted" style="font-size:.78rem">your domains and families; a family named by your registry but never declared has no definition</span>'
     + ['domain', 'family'].map(k => '<div style="margin-top:.5rem"><div class="muted" style="font-size:.75rem">' + (k === 'domain' ? 'Domains' : 'Families') + '</div><div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.2rem">'
-      + cats.filter(c => c.kind === k).map(c => asChip(c.label + (c.provenance === 'derived' ? ' · derived' : ''), '#3f3f46', '#f4f4f5')).join('') + '</div></div>').join('') + '</div>';
+      + cats.filter(c => c.kind === k).map(c => asChip(c.label + (k === 'family' ? (c.declared ? ' · ' + (c.status || 'proposed') : ' · no definition') : (c.provenance === 'derived' ? ' · derived' : '')), '#3f3f46', '#f4f4f5')).join('') + '</div></div>').join('')
+    + ((reg.knowledge || []).length ? '<div style="margin-top:.5rem"><div class="muted" style="font-size:.75rem">Entries that are not failure modes</div><div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.2rem">'
+      + reg.knowledge.map(k => asChip(k.name + ' · ' + (AS_ENTRY_TYPE[k.type] || k.type), '#3f3f46', '#f4f4f5')).join('') + '</div></div>' : '') + '</div>';
   h += '<div class="card"><strong>Problems</strong>' + (problems.length ? '<ul style="font-size:.8rem;margin:.3rem 0">' + problems.map(p => '<li>' + escapeHtml(p) + '</li>').join('') + '</ul>' : '<p class="muted" style="font-size:.8rem;margin:.3rem 0 0">None: every file loaded and validated.</p>')
     + '<p class="muted" style="font-size:.78rem;margin:.3rem 0 0">Start a project of your own: <span class="mono">conjecture registry init</span>, edit the files, then <span class="mono">conjecture registry check</span> and <span class="mono">conjecture registry sync</span>.</p></div>';
   box.innerHTML = h;
@@ -1342,7 +1402,8 @@ async function asLibrary() {
   const fam = {}; (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { fam[c.key] = c.label; });
   const items = [];
   (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', types: m.system_types || [], name: m.name, domain: m.domain, text: m.definition || '', href: '#/laws/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance) }));
-  (reg.categories || []).filter(c => c.kind === 'family').forEach(c => items.push({ type: 'Failure family', name: c.label, domain: c.parent, text: '', href: '#/families', meta: '' }));
+  (reg.categories || []).filter(c => c.kind === 'family').forEach(c => items.push({ type: 'Failure family', name: c.label, domain: c.parent, text: c.definition || '', href: '#/families', meta: c.status || '' }));
+  (reg.knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || k.type, name: k.name, domain: k.domain, text: k.definition || '', href: '#/families', meta: '' }));
   (reg.constitution || []).forEach(r => items.push({ type: 'Rule · ' + (AS_SECTION_LABEL[r.section] || r.section), name: asHumanize(r.key), domain: r.domain, text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version }));
   const st = window._asLib || (window._asLib = { q: '', type: '', dom: '', ctx: '' });
   const types = Array.from(new Set(items.map(i => i.type.split(' · ')[0])));

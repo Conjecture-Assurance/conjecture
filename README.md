@@ -57,10 +57,10 @@ runnable battery and the known gaps: [docs/MATURITY.md](docs/MATURITY.md).
 | Capability | Status |
 |---|---|
 | Project file (`conjecture.yaml`) and your own failure-mode registry | built |
-| Packs of reusable failure modes (one ships: `conversational_stateful`, 55 modes) | built |
+| Packs of reusable failure modes (one ships: `conversational_stateful`, 53 modes and 2 related entries) | built |
 | System types and capabilities: a capability decides whether a mode applies | built |
 | Engineering context and a versioned constitution of rules | built |
-| The vocabulary (ontology registry, 106 concepts), checked against the code | built |
+| The vocabulary (ontology registry, 108 concepts), checked against the code | built |
 | The assurance ladder (named → governed → verified → evidenced) | built |
 | Verdicts: a person's adjudications, append-only | built |
 | Agent doors: one operation catalog over a JSON CLI and an MCP server | built |
@@ -189,9 +189,15 @@ entries:
   - id: refund_without_approval
     failure_mode: Refund issued without approval
     law: No refund above the limit is issued without a person's recorded approval.
-    dimension: governance
+    primary_domain: governance             # the responsibility it violates
     failure_family: Authority bypass
     verified_by: [tests/test_refunds.py]
+    placement:                             # the classifications a person decided; the rest are draft
+      primary_domain: {by: Jane, date: "2026-12-05", record: design review}
+  - id: approval_prompt_loop
+    type: anti_pattern                     # knowledge of its own, never counted as a failure
+    name: Asking for approval again after it was given
+    relations: [{type: makes_likely, to: refund_without_approval}]
 ```
 
 ```yaml
@@ -220,7 +226,18 @@ An entry that reuses a pack's id any other way is a problem in `registry check`,
 definition stands. The profile's capabilities decide which modes apply: a capability you have not
 declared is *unknown*, never *no*.
 
-Other keys: `categories` (your domains and families), `engineering_context_parts` (the kinds of
+**Entries, classification and families.** A failure mode is one type of entry among several
+(`type:` invariant, law, principle, anti-pattern, control, threat, vulnerability, exploit, hazard,
+accepted behaviour, negative verification scenario); an entry of another type is complete without a
+failure mode and is never counted as one. Each entry may name `related_domains`, a `scope` (otherwise
+set from the capabilities it `requires`), and typed `relations`, which are served from both ends. A
+classification is a **draft** until `placement` names who decided it and when, and every view says
+so. A family is declared under `categories.families` with its own definition, boundary (`includes`,
+`excludes`, `distinct_from`) and `status` (`proposed` until a person establishes it); it takes no
+domain from its members, and whether it is populated, incident-backed or verification-ready is
+computed.
+
+Other keys: `categories` (your domains and families, inline or `{path: file}`), `engineering_context_parts` (the kinds of
 context document you recognise), `skills` (where your own skills live, default `assurance/skills`)
 and `host` (extensions for checks that need your code; see [Host extensions](#host-extensions)).
 
@@ -229,7 +246,7 @@ and `host` (extensions for checks that need your code; see [Host extensions](#ho
 ## The vocabulary
 
 People, coding agents and models all speak through one vocabulary. Conjecture holds it as data:
-106 concepts, each with a definition, typed relations and a **boundary** that separates it from the
+108 concepts, each with a definition, typed relations and a **boundary** that separates it from the
 word it is most often confused with. Some examples: a ratchet is not a regression test, a risk is
 not a failure mode, and a verdict is a person's while a gate decision is computed by code. Each
 concept is marked *built*, *declared by a project* or *proposed*, and tests check the vocabulary

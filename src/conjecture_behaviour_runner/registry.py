@@ -17,14 +17,44 @@ module only READS and validates the files. ``store.sync`` applies them to the da
       - path: assurance/failure-modes.yaml
     categories:                     # optional: your own domains and families
       domains:  [{key: cognition, label: Cognition}]
-      families: [{key: my_family, label: My family, domain: cognition}]
+      families: [{key: my_family, label: My family, definition: ..., status: proposed}]
+      # or, from a file of their own: families: {path: assurance/families.yaml}
     engineering_context:            # documented guidance (AGENTS.md, CLAUDE.md, OpenSpec, ...)
       - path: AGENTS.md
         kind: agent_instructions
 
 A registry file is ``entries: [...]`` (or a bare list). Each entry needs ``id`` and a name
-(``failure_mode`` or ``name``); everything else is kept as metadata. When categories are not
-declared they are taken from the entries' ``dimension`` and ``failure_family`` values.
+(``failure_mode`` or ``name``); everything else is kept as metadata. An entry is a failure mode
+unless its ``type`` says otherwise (``ENTRY_TYPES``: an invariant, an anti-pattern, an accepted
+behaviour, a negative verification scenario, a threat, a hazard, ...). Entries of other types are
+knowledge of their own: none of them needs a failure mode, and none is counted as one.
+
+How an entry is classified, and who decided it::
+
+    primary_domain: governance        # the responsibility the failure violates (``dimension`` and
+    related_domains: [cognition]      #   ``domain`` are its earlier names)
+    failure_family: Authority adjudication failure
+    scope: implementation_specific    # optional; otherwise set by the conditions it needs (below)
+    relations: [{type: specialises, to: unauthorised_ownership_transfer}]
+    placement:                        # the classifications a person decided; the rest are draft
+      primary_domain: {by: Jane, date: "2026-12-05", record: review notes}
+
+A classification nobody decided is a *draft*, and every reader says so. A relation's type is one
+of the vocabulary's relation types; each relation is served in both directions, so any entry opens
+the entries that point at it.
+
+**Scope** follows from the conditions a failure necessarily needs: ``requires`` lists capabilities
+that must all be present, so an entry that requires one is capability-specific. With nothing
+required, the scope is undetermined until the minimal agentic baseline is settled; a declared
+``scope`` (implementation-specific, say) stands over the computed one.
+
+**Families** are knowledge of their own, declared under ``categories.families`` (inline, or
+``{path: file}``) with a definition, the boundary that decides membership (``includes``,
+``excludes``, ``distinct_from: [{family, says}]``), a ``status`` a person decides (``proposed``
+until ``established``), and optionally a domain and scope of their own. A family never takes a
+domain or a scope from its members, and a member takes nothing from its family. Whether a family
+is populated, incident-backed and verification-ready is computed. A family named by an entry but
+never declared is listed as undeclared, with no definition.
 
 A project never changes a pack's definition silently. Relating its own knowledge to an
 adopted pack is declared, in one of four ways:
@@ -54,11 +84,27 @@ __all__ = ["Project", "load_project", "find_project_file", "init_project", "avai
 PROJECT_FILE = "conjecture.yaml"
 _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 _KNOWN_KEYS = {"id", "failure_mode", "name", "law", "definition", "dimension", "domain",
-               "failure_family", "context", "verified_by", "requires", "specialises", "overrides"}
-# The fields that state what a failure mode IS. An entry that reuses a pack's id with any of them is
+               "failure_family", "context", "verified_by", "requires", "specialises", "overrides",
+               "type", "primary_domain", "related_domains", "scope", "placement", "relations"}
+# The fields that state what an entry IS. An entry that reuses a pack's id with any of them is
 # a competing definition unless it declares the override; with none, it attaches requirements.
 DEFINITION_KEYS = ("failure_mode", "name", "law", "definition", "dimension", "domain",
-                   "failure_family", "context", "requires")
+                   "failure_family", "context", "requires", "type", "primary_domain",
+                   "related_domains", "scope", "placement", "relations")
+# The kinds of knowledge entry a registry holds. Each is a concept of the vocabulary. A failure mode
+# is one kind among them, not the parent of the others.
+ENTRY_TYPES = ("failure_mode", "invariant", "law", "principle", "anti_pattern", "control", "threat",
+               "vulnerability", "exploit", "hazard", "accepted_behaviour", "negative_verification_scenario")
+# How far a definition travels. Set by the conditions a failure necessarily needs; declared to
+# override (implementation-specific is only ever declared).
+SCOPES = ("foundational", "capability_specific", "architecture_specific", "implementation_specific")
+# Who decided a classification: a person (accepted), or nobody yet (draft).
+PLACEMENTS = ("draft", "accepted")
+# The classifications a placement can record a decision on.
+PLACEABLE = ("type", "primary_domain", "related_domains", "family", "scope")
+# A family's status is decided by a person; its population, incident backing and verification
+# readiness are computed and never decide it.
+FAMILY_STATUSES = ("proposed", "established")
 ACCESS = ("white_box", "grey_box", "black_box")
 # The default parts of an engineering context. A project may relabel them or add its own
 # under `engineering_context_parts` in conjecture.yaml; a source's `kind` names one of the parts.
@@ -101,6 +147,8 @@ class Project:
     pack_categories: list[tuple[str, Any]] = field(default_factory=list)
     # A pack's entries this project leaves out, each with its reason (declared in conjecture.yaml).
     exclusions: list[dict[str, Any]] = field(default_factory=list)
+    # Knowledge entries that are not failure modes (invariants, anti-patterns, accepted behaviour, ...).
+    knowledge: list[dict[str, Any]] = field(default_factory=list)
     context_parts: list[dict[str, Any]] = field(default_factory=lambda: [dict(p) for p in DEFAULT_CONTEXT_PARTS])
     problems: list[str] = field(default_factory=list)
     # The problems that name a check which does not exist. They stay in ``problems`` for
@@ -113,6 +161,8 @@ class Project:
             by_prov[m["provenance"]] = by_prov.get(m["provenance"], 0) + 1
         return {"project": self.project, "system": self.system, "file": str(self.file) if self.file else None,
                 "failure_modes": len(self.modes), "by_provenance": by_prov,
+                "knowledge_entries": {t: sum(1 for k in self.knowledge if k["type"] == t)
+                                      for t in sorted({k["type"] for k in self.knowledge})},
                 "categories": {k: sum(1 for c in self.categories if c["kind"] == k) for k in ("domain", "family")},
                 "context_parts": self.context_parts,
                 "constitution_rules": {s: sum(1 for r in self.rules if r["status"] == s) for s in ("documented", "enforced")},
@@ -233,17 +283,89 @@ def _reason(over: Any) -> Optional[str]:
 
 def _mode(proj: Project, ref: str, key: str, e: dict[str, Any], provenance: str, checks: list[str],
           *, overrides: Optional[str] = None) -> dict[str, Any]:
-    mode = {"key": key, "name": str(e.get("failure_mode") or e.get("name")), "definition": e.get("law") or e.get("definition"),
-            "domain": e.get("dimension") or e.get("domain"), "family": e.get("failure_family"),
+    etype = str(e.get("type") or "failure_mode")
+    if etype not in ENTRY_TYPES:
+        proj.problems.append(f"{ref}: {key} type {etype!r} is not one of {', '.join(ENTRY_TYPES)}")
+    related = e.get("related_domains") or []
+    if not isinstance(related, list):
+        proj.problems.append(f"{ref}: {key} related_domains must be a list")
+        related = []
+    mode = {"key": key, "type": etype, "name": str(e.get("failure_mode") or e.get("name")),
+            "definition": e.get("law") or e.get("definition"),
+            "domain": e.get("primary_domain") or e.get("dimension") or e.get("domain"),
+            "related_domains": [str(d) for d in related], "family": e.get("failure_family"),
             "context": e.get("context"), "provenance": provenance, "source": ref,
             "overrides": overrides, "override_reason": _reason(e.get("overrides")) if overrides else None,
             "specialises": str(e["specialises"]) if e.get("specialises") else None, "attached": [],
             "verified_by": checks, "requires": [str(c) for c in (e.get("requires") or [])],
+            "relations": _relations(proj, ref, key, e.get("relations")), "related_from": [],
             "metadata": {k: v for k, v in e.items() if k not in _KNOWN_KEYS}}
     unknown = [c for c in mode["requires"] if c not in taxonomy()["capabilities"]]
     if unknown:
         proj.problems.append(f"{ref}: {key} requires an unknown capability: {', '.join(unknown)}")
+    mode["scope"], mode["scope_basis"] = _scope(proj, ref, key, e.get("scope"), mode["requires"])
+    mode["placement"] = _placement(proj, ref, key, e, mode)
     return mode
+
+
+def _scope(proj: Project, ref: str, key: str, declared: Any, requires: list[str]) -> tuple[Optional[str], str]:
+    """Scope from the conditions a failure necessarily needs. ``requires`` is conjunctive, so each
+    capability it names is necessary and the entry is capability-specific. With none named, whether
+    it is foundational depends on the minimal agentic baseline, which is not settled: undetermined."""
+    if declared:
+        if declared not in SCOPES:
+            proj.problems.append(f"{ref}: {key} scope {declared!r} is not one of {', '.join(SCOPES)}")
+            return None, "undetermined"
+        return str(declared), "declared"
+    if requires:
+        return "capability_specific", "computed"
+    return None, "undetermined"
+
+
+def _placement(proj: Project, ref: str, key: str, e: dict[str, Any], mode: dict[str, Any]) -> dict[str, Any]:
+    """Who decided each classification the entry states. Accepted when a person is named with the
+    date; draft otherwise. A decision on a classification the entry does not state is a problem."""
+    stated = {"type": "type" in e, "primary_domain": bool(mode["domain"]), "related_domains": bool(mode["related_domains"]),
+              "family": bool(mode["family"]), "scope": mode["scope_basis"] == "declared"}
+    out: dict[str, Any] = {f: {"status": "draft"} for f, has in stated.items() if has}
+    raw = e.get("placement") or {}
+    if not isinstance(raw, dict):
+        proj.problems.append(f"{ref}: {key} placement must be a mapping of classification to decision")
+        return out
+    for f, d in raw.items():
+        if f not in PLACEABLE:
+            proj.problems.append(f"{ref}: {key} placement names {f!r}, which is not one of {', '.join(PLACEABLE)}")
+        elif not isinstance(d, dict) or not d.get("by") or not d.get("date"):
+            # ``date``, not ``on``: YAML reads a bare ``on`` key as the boolean true.
+            proj.problems.append(f"{ref}: {key} placement.{f} needs by and date: who decided it, and when")
+        elif not stated[f]:
+            proj.problems.append(f"{ref}: {key} placement.{f} is accepted, but the entry states no {f}")
+        else:
+            out[f] = {"status": "accepted", "by": str(d["by"]), "date": str(d["date"]),
+                      "record": str(d["record"]) if d.get("record") else None}
+    return out
+
+
+def _relations(proj: Project, ref: str, key: str, raw: Any) -> list[dict[str, str]]:
+    """Typed relations to other entries or families. The type is one of the vocabulary's; whether
+    the target exists is checked once everything is loaded."""
+    if not raw:
+        return []
+    if not isinstance(raw, list):
+        proj.problems.append(f"{ref}: {key} relations must be a list of {{type, to}}")
+        return []
+    from conjecture_behaviour_runner.ontology import ontology
+    types = ontology()["relation_types"]
+    out = []
+    for r in raw:
+        t, to = (r.get("type"), r.get("to")) if isinstance(r, dict) else (None, None)
+        if not t or not to:
+            proj.problems.append(f"{ref}: {key} has a relation without a type and a target (to)")
+        elif t not in types:
+            proj.problems.append(f"{ref}: {key} relation type {t!r} is not a relation type of the vocabulary")
+        else:
+            out.append({"type": str(t), "to": str(to)})
+    return out
 
 
 def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior: dict[str, Any], checks: list[str]) -> int:
@@ -274,14 +396,68 @@ def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior:
     return 1
 
 
+# What a reader sees of an entry and a category, the same whether it came from the files or the store.
+ENTRY_FIELDS = ("key", "type", "name", "definition", "domain", "related_domains", "family", "context", "provenance",
+                "overrides", "override_reason", "specialises", "attached", "source", "verified_by", "requires",
+                "scope", "scope_basis", "placement", "relations", "related_from")
+# Fields kept on the entry beyond its own columns, in the store's metadata.
+ENTRY_META_FIELDS = ("related_domains", "override_reason", "specialises", "attached", "verified_by", "requires",
+                     "scope", "scope_basis", "placement", "relations", "related_from")
+CATEGORY_FIELDS = ("kind", "key", "label", "parent", "provenance", "description")
+# A family's own knowledge, kept on its category (empty for a domain).
+FAMILY_FIELDS = ("declared", "definition", "status", "scope", "includes", "excludes", "distinct_from",
+                 "manifestations", "measures", "related_from")
+
+
+def entry_row(m: dict[str, Any]) -> dict[str, Any]:
+    return {k: m.get(k) for k in ENTRY_FIELDS}
+
+
+def category_row(c: dict[str, Any]) -> dict[str, Any]:
+    return {**{k: c.get(k) for k in CATEGORY_FIELDS}, **{k: c[k] for k in FAMILY_FIELDS if k in c}}
+
+
+def _category_items(proj: Project, plural: str, items: Any) -> list[Any]:
+    """A category list, inline or read from ``{path: file}`` (a list, or a mapping holding the list)."""
+    if isinstance(items, dict) and items.get("path"):
+        f = proj.root / str(items["path"])
+        try:
+            doc, _ = _read(f)
+        except (OSError, ValueError) as e:
+            proj.problems.append(f"categories.{plural}: {items['path']}: cannot read ({e.__class__.__name__})")
+            return []
+        items = doc.get(plural) if isinstance(doc, dict) else doc
+    if items and not isinstance(items, list):
+        proj.problems.append(f"categories.{plural}: must be a list, or {{path: file}}")
+        return []
+    return items or []
+
+
+def _family(proj: Project, c: dict[str, Any], key: str) -> dict[str, Any]:
+    """A declared family: its own definition, boundary, status, and (optionally) domain and scope."""
+    status = str(c.get("status") or "proposed")
+    if status not in FAMILY_STATUSES:
+        proj.problems.append(f"categories.families: {key} status {status!r} is not one of {', '.join(FAMILY_STATUSES)}")
+    if c.get("scope") and c["scope"] not in SCOPES:
+        proj.problems.append(f"categories.families: {key} scope {c['scope']!r} is not one of {', '.join(SCOPES)}")
+    distinct = [d for d in (c.get("distinct_from") or []) if isinstance(d, dict) and d.get("family")]
+    return {"definition": " ".join(str(c.get("definition") or c.get("description") or "").split()) or None,
+            "status": status, "scope": c.get("scope"),
+            "includes": [str(x) for x in c.get("includes") or []], "excludes": [str(x) for x in c.get("excludes") or []],
+            "distinct_from": [{"family": _slug(str(d["family"])), "says": " ".join(str(d.get("says") or "").split())}
+                              for d in distinct],
+            "manifestations": [str(x) for x in c.get("manifestations") or []]}
+
+
 def _categories(proj: Project, declared: Any) -> None:
-    """Pack categories first, then the project's own (which override a pack's label), then derived."""
+    """Pack categories first, then the project's own (which override a pack's label), then the values
+    the entries name that nobody declared. A family's domain is its own declaration, never its members'."""
     cats: dict[tuple[str, str], dict[str, Any]] = {}
     for provenance, block in [*proj.pack_categories, ("local", declared)]:
         if not isinstance(block, dict):
             continue
         for kind, plural in (("domain", "domains"), ("family", "families")):
-            for c in block.get(plural) or []:
+            for c in _category_items(proj, plural, block.get(plural)):
                 if isinstance(c, str):
                     c = {"label": c}
                 key = c.get("key") or _slug(c.get("label", ""))
@@ -290,18 +466,50 @@ def _categories(proj: Project, declared: Any) -> None:
                     continue
                 cats[(kind, key)] = {"kind": kind, "key": key, "label": c.get("label") or key,
                                      "parent": c.get("domain"), "description": c.get("description"),
-                                     "provenance": provenance}
-    for m in proj.modes:  # undeclared values become categories, labelled as written
-        if m["domain"] and ("domain", m["domain"]) not in cats:
-            cats[("domain", m["domain"])] = {"kind": "domain", "key": m["domain"], "label": m["domain"].title(),
-                                            "parent": None, "description": None, "provenance": "derived"}
+                                     "provenance": provenance,
+                                     **({"declared": True, **_family(proj, c, key)} if kind == "family" else {})}
+    for m in [*proj.modes, *proj.knowledge]:  # undeclared values become categories, labelled as written
+        for d in [m["domain"], *m["related_domains"]]:
+            if d and ("domain", d) not in cats:
+                cats[("domain", d)] = {"kind": "domain", "key": d, "label": d.title(),
+                                       "parent": None, "description": None, "provenance": "derived"}
         if m["family"]:
             fk = _slug(m["family"])
             if ("family", fk) not in cats:
-                cats[("family", fk)] = {"kind": "family", "key": fk, "label": m["family"], "parent": m["domain"],
-                                        "description": None, "provenance": "derived"}
+                # Undeclared: no definition, no domain. It never takes one from its members.
+                cats[("family", fk)] = {"kind": "family", "key": fk, "label": m["family"], "parent": None,
+                                        "description": None, "provenance": "derived", "declared": False,
+                                        "definition": None, "status": "proposed", "scope": None, "includes": [],
+                                        "excludes": [], "distinct_from": [], "manifestations": []}
             m["family"] = fk
+    families = {k: c for (kind, k), c in cats.items() if kind == "family"}
+    for k, c in families.items():
+        for d in c["distinct_from"]:
+            if d["family"] not in families:
+                proj.problems.append(f"categories.families: {k} is distinguished from {d['family']!r}, which is not a family here")
+        members = [m for m in proj.modes if m["family"] == k]
+        # Computed, never decided: the family's status is a person's call.
+        c["measures"] = {"members": len(members),
+                         "incident_backed": sum(1 for m in members if m["metadata"].get("incidents")),
+                         "verification_ready": sum(1 for m in members if m["verified_by"])}
     proj.categories = list(cats.values())
+
+
+def _resolve_relations(proj: Project) -> None:
+    """Each relation's target must exist; then every relation is served from both ends."""
+    entries = {m["key"]: m for m in [*proj.modes, *proj.knowledge]}
+    families = {c["key"]: c for c in proj.categories if c["kind"] == "family"}
+    for f in families.values():
+        f["related_from"] = []
+    for m in entries.values():
+        out = [*m["relations"], *([{"type": "specialises", "to": m["specialises"]}] if m.get("specialises") else [])]
+        for r in m["relations"]:
+            if r["to"] not in entries and r["to"] not in families:
+                proj.problems.append(f"{m['source']}: {m['key']} relation {r['type']} names {r['to']!r}, which is not an entry or a family here")
+        for r in out:
+            target = entries.get(r["to"]) or families.get(r["to"])
+            if target is not None:
+                target["related_from"].append({"type": r["type"], "from": m["key"]})
 
 
 def load_project(path: Optional[Path] = None) -> Project:
@@ -347,10 +555,14 @@ def load_project(path: Optional[Path] = None) -> Project:
     keys = {m["key"] for m in proj.modes}
     for m in proj.modes:
         if m.get("specialises") and m["specialises"] not in keys:
-            proj.problems.append(f"{m['source']}: {m['key']} specialises {m['specialises']!r}, which is not a failure mode here")
+            proj.problems.append(f"{m['source']}: {m['key']} specialises {m['specialises']!r}, which is not an entry here")
         elif m.get("specialises") == m["key"]:
             proj.problems.append(f"{m['source']}: {m['key']} specialises itself; a specialisation takes its own id")
+    # A failure mode is one kind of entry; the others are knowledge of their own and never counted as failures.
+    proj.knowledge = [m for m in proj.modes if m["type"] != "failure_mode"]
+    proj.modes = [m for m in proj.modes if m["type"] == "failure_mode"]
     _categories(proj, cfg.get("categories"))
+    _resolve_relations(proj)
     parts = {p["key"]: p for p in proj.context_parts}
     for i, part in enumerate(cfg.get("engineering_context_parts") or []):
         if not isinstance(part, dict) or not _ID.match(str(part.get("key") or "")):
@@ -422,7 +634,10 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
                            "enforced_by_missing": missing,
                            "status": "enforced" if present else "documented", "source": ref,
                            "guards": [g for g in guards if g in known],
-                           "source_section": r.get("source_section")})
+                           "source_section": r.get("source_section"),
+                           # a rule's domain is optional (it may apply across domains); who placed it, when stated
+                           "placement": _placement(proj, ref, r["id"], r, {"domain": r.get("domain"), "related_domains": [],
+                                                                           "family": None, "scope_basis": "undetermined"})})
         n += 1
     return n
 

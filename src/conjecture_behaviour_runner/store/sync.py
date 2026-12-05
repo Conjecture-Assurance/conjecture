@@ -7,6 +7,7 @@ from typing import Any
 
 from sqlalchemy import delete, select
 
+from ..registry import ENTRY_FIELDS, ENTRY_META_FIELDS, FAMILY_FIELDS
 from ..registry import Project as Files
 from .models import Category, ConstitutionRule, FailureMode, Project, Source, SyncEvent, System
 
@@ -25,29 +26,29 @@ def sync_project(s, files: Files) -> dict[str, Any]:
     system.profile = {**files.profile, "_context_parts": files.context_parts}
     system.access = files.profile.get("access")
 
-    keys = {m["key"] for m in files.modes}
+    entries = [*files.modes, *files.knowledge]  # every knowledge entry; its type says which are failure modes
+    keys = {m["key"] for m in entries}
     removed = s.execute(delete(FailureMode).where(FailureMode.project_id == proj.id,
                                                   FailureMode.key.notin_(keys) if keys else True)).rowcount
     existing = {fm.key: fm for fm in s.scalars(select(FailureMode).where(FailureMode.project_id == proj.id))}
     added = 0
-    for m in files.modes:
+    for m in entries:
         fm = existing.get(m["key"])
         if fm is None:
             fm = FailureMode(project_id=proj.id, key=m["key"])
             s.add(fm)
             added += 1
-        fm.name, fm.definition = m["name"], m["definition"]
+        fm.entry_type, fm.name, fm.definition = m["type"], m["name"], m["definition"]
         fm.domain_key, fm.family_key, fm.context = m["domain"], m["family"], m["context"]
         fm.provenance, fm.overrides, fm.source = m["provenance"], m["overrides"], m["source"]
-        fm.meta, fm.synced_at = {**m["metadata"], "verified_by": m.get("verified_by") or [], "requires": m.get("requires") or [],
-                                 # the declared relation to an adopted pack, kept with the mode
-                                 "specialises": m.get("specialises"), "override_reason": m.get("override_reason"),
-                                 "attached": m.get("attached") or []}, now
+        # the classification, who placed it, the relations both ways and the declared relation to a pack
+        fm.meta, fm.synced_at = {**m["metadata"], **{k: m.get(k) for k in ENTRY_META_FIELDS}}, now
 
     s.execute(delete(Category).where(Category.project_id == proj.id))
     for c in files.categories:
         s.add(Category(project_id=proj.id, kind=c["kind"], key=c["key"], label=c["label"],
-                       parent_key=c["parent"], description=c["description"], provenance=c["provenance"]))
+                       parent_key=c["parent"], description=c["description"], provenance=c["provenance"],
+                       detail={k: c[k] for k in FAMILY_FIELDS if k in c}))
 
     prior = {r.key: r.version for r in s.scalars(select(ConstitutionRule).where(ConstitutionRule.project_id == proj.id))}
     s.execute(delete(ConstitutionRule).where(ConstitutionRule.project_id == proj.id))
@@ -68,7 +69,7 @@ def sync_project(s, files: Files) -> dict[str, Any]:
         s.add(Source(project_id=proj.id, kind=f"engineering_context:{c['kind']}", ref=c["ref"],
                      digest=c.get("digest"), entries=0, present=c["exists"], synced_at=now))
 
-    summary = {**files.summary(), "added": added, "removed": removed, "updated": len(files.modes) - added,
+    summary = {**files.summary(), "added": added, "removed": removed, "updated": len(entries) - added,
                "rule_changes": rule_changes}
     s.add(SyncEvent(project_id=proj.id, at=now, summary=summary))
     s.commit()
@@ -96,16 +97,11 @@ def read_registry(s, project: str | None = None) -> dict[str, Any]:
         "available": True, "project": proj.slug, "projects": projects, "systems": systems,
         "profile": {k: v for k, v in ((sys_rows[0].profile if sys_rows else {}) or {}).items() if k != "_context_parts"},
         "context_parts": ((sys_rows[0].profile if sys_rows else {}) or {}).get("_context_parts") or [],
-        "failure_modes": [{"key": m.key, "name": m.name, "definition": m.definition, "domain": m.domain_key,
-                           "family": m.family_key, "context": m.context, "provenance": m.provenance,
-                           "overrides": m.overrides, "source": m.source,
-                           "verified_by": (m.meta or {}).get("verified_by") or [],
-                           "requires": (m.meta or {}).get("requires") or [],
-                           "specialises": (m.meta or {}).get("specialises"),
-                           "override_reason": (m.meta or {}).get("override_reason"),
-                           "attached": (m.meta or {}).get("attached") or []} for m in modes],
+        "failure_modes": [_entry(m) for m in modes if m.entry_type == "failure_mode"],
+        # knowledge of its own: invariants, anti-patterns, accepted behaviour; never counted as failures
+        "knowledge": [_entry(m) for m in modes if m.entry_type != "failure_mode"],
         "categories": [{"kind": c.kind, "key": c.key, "label": c.label, "parent": c.parent_key,
-                        "provenance": c.provenance} for c in cats],
+                        "provenance": c.provenance, "description": c.description, **(c.detail or {})} for c in cats],
         "constitution": [{"key": r.key, "version": r.version, "domain": r.domain_key, "section": r.section,
                           "principle": r.principle, "enforcement": r.enforcement, "status": r.status,
                           "source": r.source, **(r.detail or {})} for r in rules],
@@ -121,3 +117,14 @@ def read_registry(s, project: str | None = None) -> dict[str, Any]:
                       "added": (last.summary or {}).get("added"), "removed": (last.summary or {}).get("removed")}
         if last else None,
     }
+
+
+def _entry(m: FailureMode) -> dict[str, Any]:
+    meta = m.meta or {}
+    row = {"key": m.key, "type": m.entry_type, "name": m.name, "definition": m.definition, "domain": m.domain_key,
+           "family": m.family_key, "context": m.context, "provenance": m.provenance, "overrides": m.overrides,
+           "source": m.source, **{k: meta.get(k) for k in ENTRY_META_FIELDS}}
+    for k in ("related_domains", "attached", "verified_by", "requires", "relations", "related_from"):
+        row[k] = row.get(k) or []
+    row["placement"] = row.get("placement") or {}
+    return {k: row.get(k) for k in ENTRY_FIELDS}

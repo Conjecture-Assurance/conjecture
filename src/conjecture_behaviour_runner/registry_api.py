@@ -47,17 +47,15 @@ def _registry(project: Optional[str] = None) -> dict[str, Any]:
 
 
 def _from_files(path=None) -> dict[str, Any]:
-    from .registry import load_project
+    from .registry import category_row, entry_row, load_project
     p = load_project(path)
     if p.file is None:
         return {"available": False, "store": "files", "hint": " ".join(p.problems)}
     return {"available": True, "store": "files", "project": p.project, "projects": [p.project], "systems": [p.system], "profile": p.profile, "context_parts": p.context_parts,
-            "failure_modes": [{k: m[k] for k in ("key", "name", "definition", "domain", "family", "context",
-                                                  "provenance", "overrides", "override_reason", "specialises",
-                                                  "attached", "source", "verified_by", "requires")} for m in p.modes],
+            "failure_modes": [entry_row(m) for m in p.modes],
+            "knowledge": [entry_row(m) for m in p.knowledge],
             "exclusions": p.exclusions,
-            "categories": [{"kind": c["kind"], "key": c["key"], "label": c["label"], "parent": c["parent"],
-                            "provenance": c["provenance"]} for c in p.categories],
+            "categories": [category_row(c) for c in p.categories],
             "constitution": [{k: v for k, v in r.items()} for r in p.rules],
             "sources": [{**x, "present": True} for x in p.sources]
             + [{"kind": f"engineering_context:{c['kind']}", "ref": c["ref"], "digest": c.get("digest"),

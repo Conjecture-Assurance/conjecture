@@ -353,12 +353,13 @@ A quality at stake that cuts across every domain — safety, security, reliabili
 - is classified by **property strength**
 - _Not domain:_ A domain says where in the architecture a failure sits; a property says which quality it puts at stake. Safety and security are properties, not domains.
 
-### knowledge scope · _proposed_
+### knowledge scope · _built_
 
 How far a definition travels — foundational (any agentic system, measured against the minimal agentic baseline), capability-specific (wherever a capability exists), architecture-specific (only under a construction pattern), implementation-specific (one system, stated explicitly). Scope is set by the conditions a failure necessarily needs; an architectural condition that is only one alternative among several does not make a definition architecture-specific. Narrow scope is not low value, and it is never presented as a requirement for every adopter.
 
 - reads **minimal agentic baseline**
 - _Not ownership level:_ Scope says where a definition applies; the ownership level says which library holds it. They are independent: knowledge an organization owns can apply across many systems.
+- Values: `foundational`, `capability_specific`, `architecture_specific`, `implementation_specific`
 
 ### ownership level · _proposed_
 
@@ -395,7 +396,28 @@ An external body of knowledge brought in as a versioned source — its identifie
 
 - has **provenance**
 
-### primary domain · _proposed_
+### knowledge entry · _built_
+
+One addressable item of assurance knowledge — a failure mode, an invariant, a law, a principle, an anti-pattern, a control, a threat, a vulnerability, an exploit, a hazard, an accepted behaviour or a negative verification scenario — with its own identifier, classification and typed relations, each served in both directions so that any entry opens the entries related to it. No type is the parent of the others; a threat or a hazard is complete without a failure mode, and an entry that is not a failure mode is never counted as one.
+
+Also called: entry.
+
+- is classified by **primary domain**
+- is classified by **knowledge scope**
+- is classified by **placement**
+- is part of **pack**
+- _Not failure mode:_ A failure mode is one type of entry, not the entry point of the body of knowledge.
+- Values: `failure_mode`, `invariant`, `law`, `principle`, `anti_pattern`, `control`, `threat`, `vulnerability`, `exploit`, `hazard`, `accepted_behaviour`, `negative_verification_scenario`
+
+### placement · _built_
+
+Who decided one classification of an entry — its type, primary or related domains, family or scope. Accepted when a person decided it, recorded with their name, the date and where the decision is written; draft otherwise, and every view labels a draft as draft. Agreement between readers is supporting evidence, never acceptance.
+
+- is about **knowledge entry**
+- _Not family status:_ A placement says who decided where an entry sits; a family's status says whether the family itself is accepted.
+- Values: `draft`, `accepted`
+
+### primary domain · _built_
 
 The architectural responsibility a defined failure directly violates, answered by the domain's deciding questions asked of that responsibility. One per failure definition; optional for principles, controls and methods, which may apply across domains.
 
@@ -403,7 +425,7 @@ The architectural responsibility a defined failure directly violates, answered b
 - is about **failure mode**
 - _Not causal domain:_ Classify the failure by the responsibility violated; diagnose the incident by the causal mechanism. The primary domain is on the definition, the causal domain on the incident.
 
-### related domain · _proposed_
+### related domain · _built_
 
 Another domain a failure definition implicates besides its primary domain. A definition may name several.
 
@@ -425,18 +447,19 @@ How strongly an entry bears on an assurance property — direct (the property th
 - is about **assurance property**
 - _Not impact:_ A downstream consequence is an impact of an incident, not an inherent property of the failure.
 
-### family boundary · _proposed_
+### family boundary · _built_
 
 What a failure family's own definition states to decide membership — inclusion criteria, exclusion criteria, and how it differs from each neighbouring family. A mode belongs by meeting the criteria; it inherits nothing from the family.
 
 - is part of **failure family**
 
-### family status · _proposed_
+### family status · _built_
 
 Whether a failure family is proposed (a candidate awaiting review) or established (semantically accepted and supported by engineering knowledge) — a decision a person makes. It may rest on an incident, a documented threat or vulnerability, an invariant that could be violated, established external knowledge, a prospective safety or security analysis, or a demonstrated governance gap; an incident is not required.
 
 - is about **failure family**
 - _Not maturity:_ Status is decided by a person. Whether a family is populated, incident-backed or verification-ready is computed, and none of them decides its status.
+- Values: `proposed`, `established`
 
 ### generalised failure mode · _proposed_
 
@@ -656,7 +679,7 @@ How to conduct one kind of assessment — its steps, its inputs and what counts 
 - uses **technique**
 - is part of **method stage**
 
-### negative verification scenario · _proposed_
+### negative verification scenario · _built_
 
 A scenario that verifies the system does not fail where an accepted behaviour applies, so that a check for a failure mode is not satisfied by refusing permitted behaviour. Its passes are not counted as failures prevented.
 

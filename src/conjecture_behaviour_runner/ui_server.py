@@ -2996,6 +2996,10 @@ function showLawDetail(rid) {
     + '<strong>When mitigating</strong>, engineering guidance from the active engineering context: '
     + '<span>' + escapeHtml(note) + '</span> <a class="deep-link" href="#/constitution-remediation">Remediation protocol</a></div>';
   document.getElementById('lawDetailBody').innerHTML = html;
+  // The entry's classification and who decided each part of it (draft until a person does).
+  if (typeof window.asClassification === 'function') window.asClassification(rid).then(c => {
+    if (c && window._lawFocusId === rid) document.getElementById('lawDetailBody').insertAdjacentHTML('afterbegin', c);
+  }).catch(() => {});
 }
 async function loadSeek(filterReg) {
   const st = document.getElementById('status');

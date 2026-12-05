@@ -5,6 +5,8 @@
 # conjecture.yaml (`packs: [conversational_stateful]`). Relate your own knowledge to an entry by
 # declaring it: a new id with `specialises:`, `overrides: {id, reason}`, `exclude:` on the pack, or an
 # entry with only `verified_by` to attach your checks. Reusing an id any other way is a problem.
+# An entry with a `type` is not a failure mode (an anti-pattern, a negative verification scenario) and
+# is never counted as one. Every classification here is a draft until the library decides it.
 pack: conversational_stateful
 title: Conversational and stateful agentic systems
 version: 1
@@ -28,7 +30,10 @@ entries:
   failure_mode: Act reinterpreted downstream
   law: After cognition commits the canonical act, downstream may refine refs, ASK, REJECT, DEFER, DENY
     or FAIL — it may not answer a different act. Unresolved is never a licence to invent prose.
-  dimension: cognition
+  dimension: governance
+  related_domains:
+  - cognition
+  - operations
   failure_family: Semantic interpretation failure
   context: conversational_stateful
   plane: cognition
@@ -42,6 +47,9 @@ entries:
   failure_mode: Owner steal
   law: Sticky multi-turn kind must own continue; packaging/concept must not steal.
   dimension: governance
+  related_domains:
+  - cognition
+  - operations
   failure_family: Unauthorised responsibility transfer
   context: conversational_stateful
   plane: ownership
@@ -59,7 +67,7 @@ entries:
   law: When the turn's exclusive owner is a definitional or knowledge answer, the package delivered must
     be that knowledge answer, never a pre-built discovery essay. Naming the right owner is incomplete
     if the delivered package is someone else's.
-  dimension: governance
+  dimension: operations
   failure_family: Unauthorised responsibility transfer
   context: conversational_stateful
   plane: delivery
@@ -79,6 +87,8 @@ entries:
   failure_mode: Pin drop
   law: Mid-flight continue keeps identity pin.
   dimension: knowledge
+  related_domains:
+  - operations
   failure_family: State integrity failure
   context: conversational_stateful
   plane: ownership
@@ -163,6 +173,9 @@ entries:
   law: Mutative tool success early-returns code message (+ ids/counts/blocks); no LLM post-success essay;
     prompt+worker must match.
   dimension: operations
+  related_domains:
+  - cognition
+  - governance
   failure_family: Completion and commitment inconsistency
   context: conversational_stateful
   plane: substrate
@@ -187,6 +200,7 @@ entries:
   - lost_activity_recall
   - cognition_override
 - id: intentional_glossary
+  type: negative_verification_scenario
   failure_mode: Intentional glossary detour
   law: Definitional answer when packaging should run is OK — not a bug.
   dimension: governance
@@ -261,7 +275,7 @@ entries:
   law: While a prose draft is open, an open-ended request to improve or strengthen it stays in the drafting
     refine step. It is never reinterpreted as a request to compile a structured representation, unless
     a finite grammar for that act was used.
-  dimension: governance
+  dimension: cognition
   failure_family: Unauthorised responsibility transfer
   context: conversational_stateful
   plane: delivery
@@ -387,7 +401,7 @@ entries:
   law: 'When a gate or code-owned leaf owns the turn, code must resolve, re-show the open surface (ContentBlock/chips),
     or typed-refuse. It must never return None / fall through so the conversational LLM freestyles tables,
     role asks, or phase fiction. Catchphrase: **escaped into unconstrained chat**.'
-  dimension: cognition
+  dimension: governance
   failure_family: Cognitive responsibility violation
   context: conversational_stateful
   plane: cognition
@@ -513,7 +527,7 @@ entries:
     supplied invalid text (a default applies only when the value was omitted); partial matching only under
     a short chip grammar, not on arbitrary prose; a tool schema's enum is not authority, so code re-checks
     membership after the model; error detail containing slot values stays server-side.
-  dimension: cognition
+  dimension: knowledge
   failure_family: Structured representation failure
   context: conversational_stateful
   plane: substrate
@@ -563,6 +577,7 @@ entries:
   - soft_existence_claim
   - pack_structure_spine_hollow
 - id: pack_hop_if_ladder_sprawl
+  type: anti_pattern
   failure_mode: Pack hop if-ladder sprawl
   law: Advancing a multi-step plan across its steps is decided by an allow-table keyed by step and family,
     with the pin verified, not by a growing chain of conditionals over call order. A step's displayed
@@ -884,6 +899,8 @@ entries:
     process material and code-owned refinement may write the seed; a chip that hands off rebuilds its
     input from the ledger or history.
   dimension: knowledge
+  related_domains:
+  - governance
   failure_family: State integrity failure
   context: conversational_stateful
   plane: memory
@@ -1013,7 +1030,7 @@ entries:
     gate classifiers, the turn decider, a specialist's own state classifier) must not rewrite them, except
     through finite chip grammar or a declared allow-table. Retrieval, pin presence and armed-gate stamps
     are not meaning.
-  dimension: cognition
+  dimension: governance
   failure_family: Cognitive responsibility violation
   context: conversational_stateful
   plane: cognition

@@ -51,14 +51,19 @@ class Category(Base):
     parent_key: Mapped[str | None] = mapped_column(String(120))
     description: Mapped[str | None] = mapped_column(Text)
     provenance: Mapped[str] = mapped_column(String(80))  # local | derived | pack:<name>
+    # A family's own definition, boundary, status and computed measures; empty for a domain.
+    detail: Mapped[dict] = mapped_column(JSONType, default=dict)
 
 
 class FailureMode(Base):
+    """A knowledge entry. Most are failure modes; ``entry_type`` names the others (an invariant, an
+    anti-pattern, an accepted behaviour, ...), which are never counted as failures."""
     __tablename__ = "failure_modes"
     __table_args__ = (UniqueConstraint("project_id", "key"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     key: Mapped[str] = mapped_column(String(120))
+    entry_type: Mapped[str] = mapped_column(String(40), default="failure_mode")
     name: Mapped[str] = mapped_column(String(300))
     definition: Mapped[str | None] = mapped_column(Text)
     domain_key: Mapped[str | None] = mapped_column(String(120))
