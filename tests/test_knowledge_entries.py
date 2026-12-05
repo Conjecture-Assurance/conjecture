@@ -63,7 +63,7 @@ def test_a_placement_is_draft_until_a_person_is_named_with_the_date(tmp_path):
 """)
     m = p.modes[0]
     assert m["placement"]["primary_domain"] == {"status": "accepted", "by": "Jane", "date": "2026-12-05",
-                                                "record": "review notes"}
+                                                "record": "review notes", "condition": None}
     assert m["placement"]["family"] == {"status": "draft"}
     assert m["placement"]["related_domains"] == {"status": "draft"}
     assert "type" not in m["placement"]  # not stated, so there is nothing to place
@@ -81,7 +81,7 @@ def test_a_placement_needs_who_and_when_and_something_to_place(tmp_path):
 """)
     assert p.modes[0]["placement"]["primary_domain"] == {"status": "draft"}
     assert any("placement.primary_domain needs by and date" in x for x in p.problems)
-    assert any("placement.family is accepted, but the entry states no family" in x for x in p.problems)
+    assert any("placement.family is accepted, but it states no family" in x for x in p.problems)
     assert any("placement names 'colour'" in x for x in p.problems)
 
 
@@ -134,13 +134,16 @@ def test_families_can_be_declared_in_a_file_of_their_own(tmp_path):
 def test_scope_follows_the_conditions_a_failure_needs(tmp_path):
     p = _load(tmp_path, """
   - {id: needs_state, failure_mode: A, requires: [persistent_task_state]}
-  - {id: needs_nothing, failure_mode: B}
+  - {id: not_said, failure_mode: B}
+  - {id: baseline_only, failure_mode: E, requires: []}
   - {id: ours_only, failure_mode: C, requires: [persistent_task_state], scope: implementation_specific}
   - {id: bad, failure_mode: D, scope: universal}
 """)
     scope = {m["key"]: (m["scope"], m["scope_basis"]) for m in p.modes}
     assert scope["needs_state"] == ("capability_specific", "computed")
-    assert scope["needs_nothing"] == (None, "undetermined")  # foundational needs the minimal agentic baseline
+    assert scope["not_said"] == (None, "undetermined")  # nobody has said what it needs
+    # needs nothing beyond the minimal agentic baseline: an agent reasoning within granted authority
+    assert scope["baseline_only"] == ("foundational", "computed")
     assert scope["ours_only"] == ("implementation_specific", "declared")
     assert scope["bad"] == (None, "undetermined") and any("scope 'universal'" in x for x in p.problems)
     assert next(m for m in p.modes if m["key"] == "ours_only")["placement"]["scope"] == {"status": "draft"}
@@ -182,3 +185,69 @@ def test_a_boundary_item_that_yaml_read_as_a_mapping_is_a_problem(tmp_path):
 """)
     assert any("replay_failure includes item" in x and "is not text" in x for x in p.problems), p.problems
     assert len([x for x in p.problems if "is not text" in x]) == 1
+
+
+def test_a_property_carries_a_strength_and_a_conditional_one_its_condition(tmp_path):
+    p = _load(tmp_path, """
+  - id: a
+    failure_mode: A
+    properties:
+      direct: [controllability]
+      related: [reliability]
+      conditional: [{property: safety, when: the act touches an irreversible effect}]
+  - id: b
+    failure_mode: B
+    properties:
+      direct: [controllability, kindness]
+      related: [controllability]
+      conditional: [{property: security}]
+      possible: [usability]
+""")
+    a = next(m for m in p.modes if m["key"] == "a")
+    assert a["properties"] == {"direct": ["controllability"], "related": ["reliability"],
+                               "conditional": [{"property": "safety", "when": "the act touches an irreversible effect"}]}
+    assert a["placement"]["properties"] == {"status": "draft"}
+    assert any("property 'kindness' is not one of" in x for x in p.problems)
+    assert any("property controllability is stated as both direct and related" in x for x in p.problems)
+    assert any("conditional property security states no condition" in x for x in p.problems)
+    assert any("property strength 'possible'" in x for x in p.problems)
+
+
+def test_an_acceptance_keeps_the_condition_its_decider_attached(tmp_path):
+    p = _load(tmp_path, """
+  - id: a
+    failure_mode: A
+    primary_domain: governance
+    placement:
+      primary_domain: {by: Jane, date: "2026-12-05", condition: "provided what it violates is an allocation of authority"}
+""")
+    assert p.problems == []
+    assert p.modes[0]["placement"]["primary_domain"]["condition"] == "provided what it violates is an allocation of authority"
+
+
+def test_a_family_records_who_decided_its_scope(tmp_path):
+    p = _load(tmp_path, "  - {id: a, failure_mode: A, failure_family: Transfer failure}\n", """categories:
+  families:
+    - label: Transfer failure
+      domain: governance
+      scope: capability_specific
+      properties: {direct: [controllability]}
+      placement:
+        scope: {by: Jane, date: "2026-12-05"}
+        family: {by: Jane, date: "2026-12-05"}
+""")
+    family = next(c for c in p.categories if c["key"] == "transfer_failure")
+    assert family["placement"]["scope"]["status"] == "accepted" and family["placement"]["primary_domain"] == {"status": "draft"}
+    assert family["properties"] == {"direct": ["controllability"]} and family["status"] == "proposed"
+    assert any("transfer_failure placement names 'family'" in x for x in p.problems)
+
+
+def test_a_rule_carries_its_scope_and_properties(tmp_path):
+    p = _load(tmp_path, "  - {id: a, failure_mode: A}\n", "engineering_context: [{path: rules.yaml, kind: constitution}]\n",
+              {"rules.yaml": "rules:\n  - id: separation\n    principle: The model proposes; code decides.\n"
+                             "    scope: foundational\n    properties: {direct: [integrity]}\n"
+                             "    placement: {scope: {by: Jane, date: '2026-12-05'}}\n"})
+    assert p.problems == []
+    rule = p.rules[0]
+    assert rule["scope"] == "foundational" and rule["properties"] == {"direct": ["integrity"]}
+    assert rule["placement"]["scope"]["status"] == "accepted" and rule["placement"]["properties"] == {"status": "draft"}

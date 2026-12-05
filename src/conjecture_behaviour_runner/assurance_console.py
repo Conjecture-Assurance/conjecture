@@ -333,7 +333,7 @@ async function asSnapshot() {
 function asPlacementChip(pl) {
   if (!pl) return '';
   return pl.status === 'accepted'
-    ? '<span data-placement="accepted" data-tooltip="' + escapeHtml('Decided by ' + pl.by + ' on ' + pl.date + (pl.record ? ' · ' + pl.record : '')) + '">' + asChip('accepted', '#047857', '#ecfdf5') + '</span>'
+    ? '<span data-placement="accepted" data-tooltip="' + escapeHtml('Decided by ' + pl.by + ' on ' + pl.date + (pl.record ? ' · ' + pl.record : '') + (pl.condition ? ' · on condition: ' + pl.condition : '')) + '">' + asChip(pl.condition ? 'accepted, on condition' : 'accepted', '#047857', '#ecfdf5') + '</span>'
     : '<span data-placement="draft" data-tooltip="Proposed, not yet decided by a person">' + asChip('draft', '#b45309', '#fffbeb') + '</span>';
 }
 function asEntryOf(reg, key) {
@@ -354,12 +354,17 @@ window.asClassification = async function (key) {
   const dom = d => escapeHtml(d ? ((AS_DIMS[d] || {}).label || d) : '—');
   const row = (label, value, chip) => '<tr><th>' + escapeHtml(label) + '</th><td>' + value + (chip ? ' ' + chip : '') + '</td></tr>';
   const rel = [...(m.relations || []).map(r => r.type.replace(/_/g, ' ') + ' ' + r.to), ...(m.related_from || []).map(r => r.from + ' ' + r.type.replace(/_/g, ' ') + ' this')];
+  // Each property at its strength: direct (violated by the failure itself), related, conditional (with its condition).
+  const pr = m.properties || {}, props = [...(pr.direct || []).map(x => escapeHtml(x) + ' <span class="muted">direct</span>'),
+    ...(pr.related || []).map(x => escapeHtml(x) + ' <span class="muted">related</span>'),
+    ...(pr.conditional || []).map(c => escapeHtml(c.property) + ' <span class="muted">only when ' + escapeHtml(c.when) + '</span>')];
   return '<div data-testid="entry-classification" style="margin:.6rem 0"><strong>Classification</strong> <span class="muted" style="font-size:12px">draft until a person decides it</span><table class="kv">'
     + row('Type', escapeHtml(AS_ENTRY_TYPE[m.type] || m.type), asPlacementChip(pl.type))
     + row('Primary domain', dom(m.domain), asPlacementChip(pl.primary_domain))
     + row('Related domains', (m.related_domains || []).map(dom).join(', ') || '—', asPlacementChip(pl.related_domains))
     + row('Family', fam ? escapeHtml(fam.label) + ' <span class="muted">(' + escapeHtml(fam.status || 'proposed') + ' family)</span>' : '—', asPlacementChip(pl.family))
     + row('Scope', escapeHtml(m.scope ? m.scope.replace(/_/g, ' ') : 'undetermined') + ' <span class="muted">(' + escapeHtml(m.scope_basis || '') + ')</span>', asPlacementChip(pl.scope))
+    + '<tr data-testid="entry-properties"><th>Properties</th><td>' + (props.join('<br>') || '—') + (pl.properties ? ' ' + asPlacementChip(pl.properties) : '') + '</td></tr>'
     + (rel.length ? row('Related', rel.map(escapeHtml).join('<br>'), '') : '') + '</table></div>';
 };
 function asCover(modes) {

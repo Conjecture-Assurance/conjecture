@@ -85,23 +85,35 @@ PROJECT_FILE = "conjecture.yaml"
 _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 _KNOWN_KEYS = {"id", "failure_mode", "name", "law", "definition", "dimension", "domain",
                "failure_family", "context", "verified_by", "requires", "specialises", "overrides",
-               "type", "primary_domain", "related_domains", "scope", "placement", "relations"}
+               "type", "primary_domain", "related_domains", "scope", "placement", "relations", "properties"}
 # The fields that state what an entry IS. An entry that reuses a pack's id with any of them is
 # a competing definition unless it declares the override; with none, it attaches requirements.
 DEFINITION_KEYS = ("failure_mode", "name", "law", "definition", "dimension", "domain",
                    "failure_family", "context", "requires", "type", "primary_domain",
-                   "related_domains", "scope", "placement", "relations")
+                   "related_domains", "scope", "placement", "relations", "properties")
 # The kinds of knowledge entry a registry holds. Each is a concept of the vocabulary. A failure mode
 # is one kind among them, not the parent of the others.
 ENTRY_TYPES = ("failure_mode", "invariant", "law", "principle", "anti_pattern", "control", "threat",
                "vulnerability", "exploit", "hazard", "accepted_behaviour", "negative_verification_scenario")
 # How far a definition travels. Set by the conditions a failure necessarily needs; declared to
-# override (implementation-specific is only ever declared).
+# override (implementation-specific is only ever declared). Foundational is measured against the
+# minimal agentic baseline: a system with one or more agents, each a governable performer that
+# reasons and exercises discretion and autonomy within granted authority to fulfil an assigned
+# responsibility. A failure that needs nothing beyond that baseline is foundational.
 SCOPES = ("foundational", "capability_specific", "architecture_specific", "implementation_specific")
+# The qualities at stake (vocabulary: assurance_property). An entry bears on each at a strength.
+PROPERTIES = ("safety", "security", "reliability", "integrity", "controllability", "resilience",
+              "observability", "efficiency", "maintainability", "usability")
+# How an entry bears on a property. direct: the failure itself violates it. related: the failure
+# affects it or raises the risk to it without necessarily violating it. conditional: the failure
+# violates it only when a stated further condition holds.
+PROPERTY_STRENGTHS = ("direct", "related", "conditional")
 # Who decided a classification: a person (accepted), or nobody yet (draft).
 PLACEMENTS = ("draft", "accepted")
 # The classifications a placement can record a decision on.
-PLACEABLE = ("type", "primary_domain", "related_domains", "family", "scope")
+PLACEABLE = ("type", "primary_domain", "related_domains", "family", "scope", "properties")
+# The classifications of a family a placement can record. A family's status is decided apart.
+FAMILY_PLACEABLE = ("primary_domain", "scope", "properties")
 # A family's status is decided by a person; its population, incident backing and verification
 # readiness are computed and never decide it.
 FAMILY_STATUSES = ("proposed", "established")
@@ -298,20 +310,24 @@ def _mode(proj: Project, ref: str, key: str, e: dict[str, Any], provenance: str,
             "overrides": overrides, "override_reason": _reason(e.get("overrides")) if overrides else None,
             "specialises": str(e["specialises"]) if e.get("specialises") else None, "attached": [],
             "verified_by": checks, "requires": [str(c) for c in (e.get("requires") or [])],
+            "properties": _properties(proj, ref, key, e.get("properties")),
             "relations": _relations(proj, ref, key, e.get("relations")), "related_from": [],
             "metadata": {k: v for k, v in e.items() if k not in _KNOWN_KEYS}}
     unknown = [c for c in mode["requires"] if c not in taxonomy()["capabilities"]]
     if unknown:
         proj.problems.append(f"{ref}: {key} requires an unknown capability: {', '.join(unknown)}")
-    mode["scope"], mode["scope_basis"] = _scope(proj, ref, key, e.get("scope"), mode["requires"])
-    mode["placement"] = _placement(proj, ref, key, e, mode)
+    mode["scope"], mode["scope_basis"] = _scope(proj, ref, key, e.get("scope"), mode["requires"],
+                                                stated="requires" in e and isinstance(e.get("requires") or [], list))
+    mode["placement"] = _placement(proj, ref, key, e.get("placement"), _stated(e, mode))
     return mode
 
 
-def _scope(proj: Project, ref: str, key: str, declared: Any, requires: list[str]) -> tuple[Optional[str], str]:
+def _scope(proj: Project, ref: str, key: str, declared: Any, requires: list[str],
+           *, stated: bool = False) -> tuple[Optional[str], str]:
     """Scope from the conditions a failure necessarily needs. ``requires`` is conjunctive, so each
-    capability it names is necessary and the entry is capability-specific. With none named, whether
-    it is foundational depends on the minimal agentic baseline, which is not settled: undetermined."""
+    capability it names is necessary and the entry is capability-specific. ``requires: []``, stated,
+    says it needs nothing beyond the minimal agentic baseline: foundational. Not stated at all,
+    nobody has said what it needs: undetermined."""
     if declared:
         if declared not in SCOPES:
             proj.problems.append(f"{ref}: {key} scope {declared!r} is not one of {', '.join(SCOPES)}")
@@ -319,30 +335,73 @@ def _scope(proj: Project, ref: str, key: str, declared: Any, requires: list[str]
         return str(declared), "declared"
     if requires:
         return "capability_specific", "computed"
+    if stated:
+        return "foundational", "computed"
     return None, "undetermined"
 
 
-def _placement(proj: Project, ref: str, key: str, e: dict[str, Any], mode: dict[str, Any]) -> dict[str, Any]:
-    """Who decided each classification the entry states. Accepted when a person is named with the
-    date; draft otherwise. A decision on a classification the entry does not state is a problem."""
-    stated = {"type": "type" in e, "primary_domain": bool(mode["domain"]), "related_domains": bool(mode["related_domains"]),
-              "family": bool(mode["family"]), "scope": mode["scope_basis"] == "declared"}
+def _properties(proj: Project, ref: str, key: str, raw: Any) -> dict[str, Any]:
+    """The qualities an entry bears on, each at a strength. A conditional one states its condition;
+    a property sits at one strength only. Empty when the entry states none."""
+    if not raw:
+        return {}
+    if not isinstance(raw, dict):
+        proj.problems.append(f"{ref}: {key} properties must be a mapping of {', '.join(PROPERTY_STRENGTHS)}")
+        return {}
+    out: dict[str, Any] = {}
+    seen: dict[str, str] = {}
+    for strength, items in raw.items():
+        if strength not in PROPERTY_STRENGTHS:
+            proj.problems.append(f"{ref}: {key} property strength {strength!r} is not one of {', '.join(PROPERTY_STRENGTHS)}")
+            continue
+        kept = []
+        for x in items if isinstance(items, list) else [items]:
+            name, when = (x.get("property"), x.get("when")) if isinstance(x, dict) else (x, None)
+            if name not in PROPERTIES:
+                proj.problems.append(f"{ref}: {key} property {name!r} is not one of {', '.join(PROPERTIES)}")
+                continue
+            if strength == "conditional" and not when:
+                proj.problems.append(f"{ref}: {key} conditional property {name} states no condition (when)")
+                continue
+            if name in seen:
+                proj.problems.append(f"{ref}: {key} property {name} is stated as both {seen[name]} and {strength}")
+                continue
+            seen[name] = strength
+            kept.append({"property": str(name), "when": " ".join(str(when).split())} if strength == "conditional" else str(name))
+        if kept:
+            out[strength] = kept
+    return out
+
+
+def _stated(e: dict[str, Any], mode: dict[str, Any]) -> dict[str, bool]:
+    """The classifications an entry states, which a placement may decide."""
+    return {"type": "type" in e, "primary_domain": bool(mode["domain"]), "related_domains": bool(mode["related_domains"]),
+            "family": bool(mode["family"]), "scope": mode["scope_basis"] == "declared",
+            "properties": bool(mode.get("properties"))}
+
+
+def _placement(proj: Project, ref: str, key: str, raw: Any, stated: dict[str, bool],
+               placeable: tuple[str, ...] = PLACEABLE) -> dict[str, Any]:
+    """Who decided each classification stated. Accepted when a person is named with the date; draft
+    otherwise. An acceptance may carry the condition the person attached to it, which a later reader
+    can find no longer holds. A decision on a classification not stated is a problem."""
     out: dict[str, Any] = {f: {"status": "draft"} for f, has in stated.items() if has}
-    raw = e.get("placement") or {}
+    raw = raw or {}
     if not isinstance(raw, dict):
         proj.problems.append(f"{ref}: {key} placement must be a mapping of classification to decision")
         return out
     for f, d in raw.items():
-        if f not in PLACEABLE:
-            proj.problems.append(f"{ref}: {key} placement names {f!r}, which is not one of {', '.join(PLACEABLE)}")
+        if f not in placeable:
+            proj.problems.append(f"{ref}: {key} placement names {f!r}, which is not one of {', '.join(placeable)}")
         elif not isinstance(d, dict) or not d.get("by") or not d.get("date"):
             # ``date``, not ``on``: YAML reads a bare ``on`` key as the boolean true.
             proj.problems.append(f"{ref}: {key} placement.{f} needs by and date: who decided it, and when")
-        elif not stated[f]:
-            proj.problems.append(f"{ref}: {key} placement.{f} is accepted, but the entry states no {f}")
+        elif not stated.get(f):
+            proj.problems.append(f"{ref}: {key} placement.{f} is accepted, but it states no {f}")
         else:
             out[f] = {"status": "accepted", "by": str(d["by"]), "date": str(d["date"]),
-                      "record": str(d["record"]) if d.get("record") else None}
+                      "record": str(d["record"]) if d.get("record") else None,
+                      "condition": " ".join(str(d["condition"]).split()) if d.get("condition") else None}
     return out
 
 
@@ -399,14 +458,14 @@ def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior:
 # What a reader sees of an entry and a category, the same whether it came from the files or the store.
 ENTRY_FIELDS = ("key", "type", "name", "definition", "domain", "related_domains", "family", "context", "provenance",
                 "overrides", "override_reason", "specialises", "attached", "source", "verified_by", "requires",
-                "scope", "scope_basis", "placement", "relations", "related_from")
+                "scope", "scope_basis", "properties", "placement", "relations", "related_from")
 # Fields kept on the entry beyond its own columns, in the store's metadata.
 ENTRY_META_FIELDS = ("related_domains", "override_reason", "specialises", "attached", "verified_by", "requires",
-                     "scope", "scope_basis", "placement", "relations", "related_from")
+                     "scope", "scope_basis", "properties", "placement", "relations", "related_from")
 CATEGORY_FIELDS = ("kind", "key", "label", "parent", "provenance", "description")
 # A family's own knowledge, kept on its category (empty for a domain).
-FAMILY_FIELDS = ("declared", "definition", "status", "scope", "includes", "excludes", "distinct_from",
-                 "manifestations", "measures", "related_from")
+FAMILY_FIELDS = ("declared", "definition", "status", "scope", "properties", "placement", "includes", "excludes",
+                 "distinct_from", "manifestations", "measures", "related_from")
 
 
 def entry_row(m: dict[str, Any]) -> dict[str, Any]:
@@ -447,8 +506,11 @@ def _family(proj: Project, c: dict[str, Any], key: str) -> dict[str, Any]:
             if not isinstance(x, str):
                 proj.problems.append(f"categories.families: {key} {field} item {x!r} is not text"
                                      " (quote an item that contains ': ')")
+    props = _properties(proj, "categories.families", key, c.get("properties"))
+    stated = {"primary_domain": bool(c.get("domain")), "scope": bool(c.get("scope")), "properties": bool(props)}
     return {"definition": " ".join(str(c.get("definition") or c.get("description") or "").split()) or None,
-            "status": status, "scope": c.get("scope"),
+            "status": status, "scope": c.get("scope"), "properties": props,
+            "placement": _placement(proj, "categories.families", key, c.get("placement"), stated, FAMILY_PLACEABLE),
             "includes": [str(x) for x in c.get("includes") or []], "excludes": [str(x) for x in c.get("excludes") or []],
             "distinct_from": [{"family": _slug(str(d["family"])), "says": " ".join(str(d.get("says") or "").split())}
                               for d in distinct],
@@ -485,7 +547,8 @@ def _categories(proj: Project, declared: Any) -> None:
                 # Undeclared: no definition, no domain. It never takes one from its members.
                 cats[("family", fk)] = {"kind": "family", "key": fk, "label": m["family"], "parent": None,
                                         "description": None, "provenance": "derived", "declared": False,
-                                        "definition": None, "status": "proposed", "scope": None, "includes": [],
+                                        "definition": None, "status": "proposed", "scope": None, "properties": {},
+                                        "placement": {}, "includes": [],
                                         "excludes": [], "distinct_from": [], "manifestations": []}
             m["family"] = fk
     families = {k: c for (kind, k), c in cats.items() if kind == "family"}
@@ -641,9 +704,14 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
                            "status": "enforced" if present else "documented", "source": ref,
                            "guards": [g for g in guards if g in known],
                            "source_section": r.get("source_section"),
+                           "scope": _scope(proj, ref, r["id"], r.get("scope"), [])[0] if r.get("scope") else None,
+                           "properties": _properties(proj, ref, r["id"], r.get("properties")),
                            # a rule's domain is optional (it may apply across domains); who placed it, when stated
-                           "placement": _placement(proj, ref, r["id"], r, {"domain": r.get("domain"), "related_domains": [],
-                                                                           "family": None, "scope_basis": "undetermined"})})
+                           "placement": None})
+        rule = proj.rules[-1]
+        rule["placement"] = _placement(proj, ref, r["id"], r.get("placement"),
+                                       {"primary_domain": bool(r.get("domain")), "scope": bool(rule["scope"]),
+                                        "properties": bool(rule["properties"])})
         n += 1
     return n
 

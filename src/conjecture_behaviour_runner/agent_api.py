@@ -52,7 +52,8 @@ def _mode_row(m: dict[str, Any], full: bool = False) -> dict[str, Any]:
         row.update(context=m.get("context"), source=m.get("source"), overrides=m.get("overrides"),
                    override_reason=m.get("override_reason"), specialises=m.get("specialises"),
                    attached=m.get("attached") or [], type=m.get("type"), related_domains=m.get("related_domains") or [],
-                   scope=m.get("scope"), scope_basis=m.get("scope_basis"), placement=m.get("placement") or {},
+                   scope=m.get("scope"), scope_basis=m.get("scope_basis"), properties=m.get("properties") or {},
+                   placement=m.get("placement") or {},
                    relations=m.get("relations") or [], related_from=m.get("related_from") or [],
                    regressions=md.get("regressions") or [], law=md.get("law"),
                    symptom=md.get("symptom") or md.get("failure_mode_internal"))

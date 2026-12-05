@@ -112,11 +112,80 @@ A modification to the system under assurance — code, prompt, model, configurat
 
 - _Not proposal:_ A proposal changes Conjecture's knowledge about the system (a rule, a failure mode, a link); a change changes the system itself.
 
-### minimal agentic baseline · _proposed_
+### minimal agentic baseline · _built_
 
-The least system foundational knowledge is measured against — one that interprets input with a model and acts through code, with no conversation, no persistent memory, no delegation and no external actuation. A definition is foundational only if it can occur in such a system. Proposed for acceptance.
+The least system foundational knowledge is measured against — an agentic system, one with one or more agents. Nothing more is assumed — no language model, natural-language input, conversation, persistent memory, delegation or external actuation, and no particular agent architecture. A failure that needs nothing beyond it is foundational, so a failure of an agent's responsibility, authority, discretion or autonomy can be, whatever the architecture. An entry says so by stating it requires no capability; one that names a capability is capability-specific.
 
 - is a kind of **system**
+- has **agent**
+- _Not capability:_ The baseline is what every agentic system has; a capability is what only some have. Conversation, persistent state and delegation are capabilities, not part of the baseline.
+
+### agent · _proposed_
+
+A performer that is software — it decides and acts on its own in the context of work, through tool calls, which is why it is governed. It is given a responsibility, an authority, discretion within that authority, autonomy, supervision and an accountable party. A worker, not a unit of work. Neither a language model by itself nor a deterministic workflow is necessarily an agent.
+
+- is part of **system**
+- has **responsibility**
+- has **authority**
+- has **discretion**
+- has **autonomy**
+- has **supervision**
+- has **accountability**
+
+### responsibility · _proposed_
+
+The work or objective assigned to an agent — what it is expected to deliver. It sets the agent's mandate more than it bounds it.
+
+- is about **agent**
+- _Not accountability:_ Responsibility is the work an agent is given; accountability is who answers for the result.
+
+### authority · _proposed_
+
+What decisions an agent may make, what actions it may take and what commitments it may enter, on whose behalf. Being able to reach a system is not authority to act in it.
+
+- is about **agent**
+- _Not autonomy:_ Authority is what an agent may do; autonomy is how independently it does it.
+
+### discretion · _proposed_
+
+How much latitude an agent has to choose — the route, the means, the judgement — inside the authority it was granted.
+
+- is about **authority**
+- _Not authority:_ Authority sets which acts are allowed; discretion is the freedom to choose among them.
+
+### autonomy · _proposed_
+
+How independently an agent may start, decide and carry out work without a person stepping in. A necessary property of an agent, not an optional capability; its degree and operating boundaries are configured, per act rather than as one level for the agent.
+
+- is about **agent**
+- _Not capability:_ Every agent has some autonomy. The capability operates_autonomously names a high degree of it, running without a person approving its acts, that some failures need.
+- _Not supervision:_ Autonomy is how far an agent may go alone; supervision is who oversees it and when a person must step in.
+
+### configured autonomy · _proposed_
+
+The autonomy granted to an agent — the intended degree of independence, as set.
+
+- is a kind of **autonomy**
+- _Not effective autonomy:_ Configured autonomy is what is granted; effective autonomy is what the agent can actually exercise.
+
+### effective autonomy · _proposed_
+
+The autonomy an agent can actually exercise — what remains of the configured autonomy once its authority, discretion, supervision, capability and operating conditions are applied.
+
+- is a kind of **autonomy**
+- rests on **configured autonomy**
+
+### supervision · _proposed_
+
+Who oversees an agent's work, and when a person must approve, intervene, review or take an escalation.
+
+- is about **agent**
+
+### accountability · _proposed_
+
+The formal obligation to answer for an agent's behaviour and outcomes, anchored in an accountable party.
+
+- is about **agent**
 
 ## Assurance knowledge
 
@@ -346,12 +415,13 @@ A normative rule governing how a system is constructed or how it behaves — onl
 - _Not principle:_ A principle is foundational engineering doctrine; a law is a rule specific enough that its breach can be named as a failure mode.
 - _Not failure mode:_ Today a failure mode carries the law it breaks as a field. As an entry of its own, one law can guard several failure modes.
 
-### assurance property · _proposed_
+### assurance property · _built_
 
 A quality at stake that cuts across every domain — safety, security, reliability, integrity, controllability, resilience, observability, efficiency, maintainability, usability. An entry may bear on several, each at a stated strength.
 
 - is classified by **property strength**
 - _Not domain:_ A domain says where in the architecture a failure sits; a property says which quality it puts at stake. Safety and security are properties, not domains.
+- Values: `safety`, `security`, `reliability`, `integrity`, `controllability`, `resilience`, `observability`, `efficiency`, `maintainability`, `usability`
 
 ### knowledge scope · _built_
 
@@ -440,12 +510,13 @@ The domain where the cause of a particular incident originated, set during incid
 - is about **incident**
 - is about **finding**
 
-### property strength · _proposed_
+### property strength · _built_
 
-How strongly an entry bears on an assurance property — direct (the property the failure itself breaches), related (implicated), or conditional (applies only under a condition written beside it, such as security when ownership can be manipulated across a trust boundary). Lets a reader find the security-relevant failures without claiming every functional failure is a vulnerability.
+How an entry bears on an assurance property. Direct — the failure itself violates the property. Related — the failure affects the property or increases the risk to it, without necessarily violating it. Conditional — the property is violated only when an explicit further condition holds, written beside it (security, say, when ownership can be manipulated across a trust boundary). A property sits at one strength per entry. Lets a reader find the security-relevant failures without claiming every functional failure is a vulnerability.
 
 - is about **assurance property**
 - _Not impact:_ A downstream consequence is an impact of an incident, not an inherent property of the failure.
+- Values: `direct`, `related`, `conditional`
 
 ### family boundary · _built_
 

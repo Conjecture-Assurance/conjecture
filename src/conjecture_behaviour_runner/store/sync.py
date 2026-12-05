@@ -56,7 +56,8 @@ def sync_project(s, files: Files) -> dict[str, Any]:
         s.add(ConstitutionRule(project_id=proj.id, key=r["key"], version=r["version"], domain_key=r["domain"],
                                section=r["section"], principle=r["principle"], enforcement=r["enforcement"],
                                status=r["status"], source=r["source"], synced_at=now,
-                               detail={k: r[k] for k in ("applicability", "verification", "enforced_by", "guards", "source_section")}))
+                               detail={k: r.get(k) for k in ("applicability", "verification", "enforced_by", "guards", "source_section",
+                                                               "scope", "properties", "placement")}))
     rule_changes = [{"key": r["key"], "from": prior.get(r["key"]), "to": r["version"]} for r in files.rules
                     if prior.get(r["key"]) != r["version"]]
     rule_changes += [{"key": k, "from": v, "to": None} for k, v in prior.items() if k not in {r["key"] for r in files.rules}]

@@ -323,7 +323,10 @@ concepts:
       - {term: failure_mode, says: "Today a failure mode carries the law it breaks as a field. As an entry of its own, one law can guard several failure modes."}
   - key: assurance_property
     band: knowledge
-    status: proposed
+    status: built
+    where: registry.py
+    symbol: PROPERTIES
+    domain: assurance_property
     definition: A quality at stake that cuts across every domain — safety, security, reliability, integrity, controllability, resilience, observability, efficiency, maintainability, usability. An entry may bear on several, each at a stated strength.
     relations: [{type: classified_by, to: property_strength}]
     boundaries:
@@ -784,8 +787,11 @@ concepts:
     relations: [{type: classified_by, to: domain}, {type: about, to: incident}, {type: about, to: finding}]
   - key: property_strength
     band: knowledge
-    status: proposed
-    definition: How strongly an entry bears on an assurance property — direct (the property the failure itself breaches), related (implicated), or conditional (applies only under a condition written beside it, such as security when ownership can be manipulated across a trust boundary). Lets a reader find the security-relevant failures without claiming every functional failure is a vulnerability.
+    status: built
+    where: registry.py
+    symbol: PROPERTY_STRENGTHS
+    domain: property_strength
+    definition: How an entry bears on an assurance property. Direct — the failure itself violates the property. Related — the failure affects the property or increases the risk to it, without necessarily violating it. Conditional — the property is violated only when an explicit further condition holds, written beside it (security, say, when ownership can be manipulated across a trust boundary). A property sits at one strength per entry. Lets a reader find the security-relevant failures without claiming every functional failure is a vulnerability.
     relations: [{type: about, to: assurance_property}]
     boundaries:
       - {term: impact, says: "A downstream consequence is an impact of an incident, not an inherent property of the failure."}
@@ -840,9 +846,73 @@ concepts:
     relations: [{type: about, to: failure_mode}, {type: produces, to: invariant}, {type: produces, to: control}, {type: produces, to: anti_pattern}]
   - key: minimal_agentic_baseline
     band: system
+    status: built
+    where: registry.py
+    symbol: _scope
+    definition: The least system foundational knowledge is measured against — an agentic system, one with one or more agents. Nothing more is assumed — no language model, natural-language input, conversation, persistent memory, delegation or external actuation, and no particular agent architecture. A failure that needs nothing beyond it is foundational, so a failure of an agent's responsibility, authority, discretion or autonomy can be, whatever the architecture. An entry says so by stating it requires no capability; one that names a capability is capability-specific.
+    relations: [{type: is_a, to: system}, {type: has, to: agent}]
+    boundaries:
+      - {term: capability, says: "The baseline is what every agentic system has; a capability is what only some have. Conversation, persistent state and delegation are capabilities, not part of the baseline."}
+
+  # ── the agent, as the system under assurance's own vocabulary has it ─────────────────────
+  # Adopted, not invented: these are the governance concepts a well-worked agent ontology already
+  # keeps apart. They are the vocabulary the knowledge speaks about, not objects Conjecture builds.
+  - key: agent
+    band: system
     status: proposed
-    definition: The least system foundational knowledge is measured against — one that interprets input with a model and acts through code, with no conversation, no persistent memory, no delegation and no external actuation. A definition is foundational only if it can occur in such a system. Proposed for acceptance.
-    relations: [{type: is_a, to: system}]
+    definition: A performer that is software — it decides and acts on its own in the context of work, through tool calls, which is why it is governed. It is given a responsibility, an authority, discretion within that authority, autonomy, supervision and an accountable party. A worker, not a unit of work. Neither a language model by itself nor a deterministic workflow is necessarily an agent.
+    relations: [{type: part_of, to: system}, {type: has, to: responsibility}, {type: has, to: authority}, {type: has, to: discretion}, {type: has, to: autonomy}, {type: has, to: supervision}, {type: has, to: accountability}]
+  - key: responsibility
+    band: system
+    status: proposed
+    definition: The work or objective assigned to an agent — what it is expected to deliver. It sets the agent's mandate more than it bounds it.
+    relations: [{type: about, to: agent}]
+    boundaries:
+      - {term: accountability, says: "Responsibility is the work an agent is given; accountability is who answers for the result."}
+  - key: authority
+    band: system
+    status: proposed
+    definition: What decisions an agent may make, what actions it may take and what commitments it may enter, on whose behalf. Being able to reach a system is not authority to act in it.
+    relations: [{type: about, to: agent}]
+    boundaries:
+      - {term: autonomy, says: "Authority is what an agent may do; autonomy is how independently it does it."}
+  - key: discretion
+    band: system
+    status: proposed
+    definition: How much latitude an agent has to choose — the route, the means, the judgement — inside the authority it was granted.
+    relations: [{type: about, to: authority}]
+    boundaries:
+      - {term: authority, says: "Authority sets which acts are allowed; discretion is the freedom to choose among them."}
+  - key: autonomy
+    band: system
+    status: proposed
+    definition: How independently an agent may start, decide and carry out work without a person stepping in. A necessary property of an agent, not an optional capability; its degree and operating boundaries are configured, per act rather than as one level for the agent.
+    relations: [{type: about, to: agent}]
+    boundaries:
+      - {term: capability, says: "Every agent has some autonomy. The capability operates_autonomously names a high degree of it, running without a person approving its acts, that some failures need."}
+      - {term: supervision, says: "Autonomy is how far an agent may go alone; supervision is who oversees it and when a person must step in."}
+  - key: configured_autonomy
+    band: system
+    status: proposed
+    definition: The autonomy granted to an agent — the intended degree of independence, as set.
+    relations: [{type: is_a, to: autonomy}]
+    boundaries:
+      - {term: effective_autonomy, says: "Configured autonomy is what is granted; effective autonomy is what the agent can actually exercise."}
+  - key: effective_autonomy
+    band: system
+    status: proposed
+    definition: The autonomy an agent can actually exercise — what remains of the configured autonomy once its authority, discretion, supervision, capability and operating conditions are applied.
+    relations: [{type: is_a, to: autonomy}, {type: rests_on, to: configured_autonomy}]
+  - key: supervision
+    band: system
+    status: proposed
+    definition: Who oversees an agent's work, and when a person must approve, intervene, review or take an escalation.
+    relations: [{type: about, to: agent}]
+  - key: accountability
+    band: system
+    status: proposed
+    definition: The formal obligation to answer for an agent's behaviour and outcomes, anchored in an accountable party.
+    relations: [{type: about, to: agent}]
 
 # The relation types — a closed set. A relation outside it is a problem, not a new type: adding one is
 # a decision about the vocabulary, made here with its definition.
@@ -907,6 +977,8 @@ domains:
   access: {source: "registry.ACCESS", values: [white_box, grey_box, black_box]}
   evidence_environment: {source: "modes.EVIDENCE_ENVIRONMENTS", values: [stub, pinned_cognition, live_cognition, operational]}
   entry_type: {source: "registry.ENTRY_TYPES", values: [failure_mode, invariant, law, principle, anti_pattern, control, threat, vulnerability, exploit, hazard, accepted_behaviour, negative_verification_scenario]}
+  assurance_property: {source: "registry.PROPERTIES", values: [safety, security, reliability, integrity, controllability, resilience, observability, efficiency, maintainability, usability]}
+  property_strength: {source: "registry.PROPERTY_STRENGTHS", values: [direct, related, conditional]}
   knowledge_scope: {source: "registry.SCOPES", values: [foundational, capability_specific, architecture_specific, implementation_specific]}
   placement: {source: "registry.PLACEMENTS", values: [draft, accepted]}
   family_status: {source: "registry.FAMILY_STATUSES", values: [proposed, established]}
