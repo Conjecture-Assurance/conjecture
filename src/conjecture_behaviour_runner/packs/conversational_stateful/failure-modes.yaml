@@ -2,7 +2,9 @@
 # Generated from a production conversational multi-agent platform's failure-mode registry; do not
 # edit here (regenerate upstream). These failure modes are CONTEXTUAL, not universal laws: they
 # apply to systems with conversational interaction and persistent task state. Adopt the pack in
-# conjecture.yaml (`packs: [conversational_stateful]`) and override any entry from your own registry.
+# conjecture.yaml (`packs: [conversational_stateful]`). Relate your own knowledge to an entry by
+# declaring it: a new id with `specialises:`, `overrides: {id, reason}`, `exclude:` on the pack, or an
+# entry with only `verified_by` to attach your checks. Reusing an id any other way is a problem.
 pack: conversational_stateful
 title: Conversational and stateful agentic systems
 version: 1

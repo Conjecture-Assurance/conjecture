@@ -219,7 +219,7 @@ A versioned collection for one kind of system that references — never copies �
 
 ### provenance · _built_
 
-Where a piece of knowledge came from — a library pack, the project's own registry — so a local entry that overrides a pack's says so.
+Where a piece of knowledge came from — a library pack, the project's own registry. A project's entry that relates to a pack's declares how (it specialises it under a new id, overrides it with a reason, excludes it, or attaches checks to it), so a pack's definition never changes silently.
 
 
 ### stage model · _proposed_

@@ -206,8 +206,19 @@ rules:
 ```
 
 Every failure mode carries its **provenance**, so you can always tell a pack's entry from your own.
-A mode of your own with the same id as a pack's overrides it, and says so. The profile's
-capabilities decide which modes apply: a capability you have not declared is *unknown*, never *no*.
+Your project never changes a pack's definition silently. You relate your own knowledge to a pack's
+entry by declaring it, in one of four ways:
+
+| You want to | Declare |
+|---|---|
+| Keep the pack's entry and add your own form of it | a new id with `specialises: <pack id>` |
+| Replace the pack's definition | `overrides: {id: <pack id>, reason: ...}` on an entry with the pack's id; it is shown as a conflict, with its reason |
+| Leave an entry out | `exclude: [{id, reason}]` on the pack in `conjecture.yaml` |
+| Bind your checks to the pack's entry | an entry with the pack's id and only `verified_by` |
+
+An entry that reuses a pack's id any other way is a problem in `registry check`, and the pack's
+definition stands. The profile's capabilities decide which modes apply: a capability you have not
+declared is *unknown*, never *no*.
 
 Other keys: `categories` (your domains and families), `engineering_context_parts` (the kinds of
 context document you recognise), `skills` (where your own skills live, default `assurance/skills`)

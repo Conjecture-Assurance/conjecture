@@ -10,6 +10,9 @@ module only READS and validates the files. ``store.sync`` applies them to the da
     system: my-agent
     packs:                          # library knowledge adopted (a path, or a name under
       - conversational_stateful     #   CONJECTURE_PACKS_DIR)
+      # or, to leave some of a pack's entries out, each with its reason:
+      # - name: conversational_stateful
+      #   exclude: [{id: intentional_glossary, reason: we have no glossary}]
     registries:                     # the project's own failure modes
       - path: assurance/failure-modes.yaml
     categories:                     # optional: your own domains and families
@@ -22,6 +25,20 @@ module only READS and validates the files. ``store.sync`` applies them to the da
 A registry file is ``entries: [...]`` (or a bare list). Each entry needs ``id`` and a name
 (``failure_mode`` or ``name``); everything else is kept as metadata. When categories are not
 declared they are taken from the entries' ``dimension`` and ``failure_family`` values.
+
+A project never changes a pack's definition silently. Relating its own knowledge to an
+adopted pack is declared, in one of four ways:
+
+* **specialise**: a new id with ``specialises: <pack id>``, the project's form of the pack's entry;
+  both stand, and the provenance is kept;
+* **override**: the pack's id with ``overrides: {id: <pack id>, reason: ...}``; the project's
+  definition replaces the pack's and is shown as a conflict, with its reason;
+* **exclude**: ``exclude: [{id, reason}]`` on the pack in ``conjecture.yaml``;
+* **attach requirements**: the pack's id with only ``verified_by`` (and no definition fields), which
+  adds the project's checks to the pack's entry without touching its definition.
+
+A local entry that reuses a pack's id in any other way is a problem in ``registry check``, and the
+pack's definition stands.
 """
 from __future__ import annotations
 
@@ -37,7 +54,11 @@ __all__ = ["Project", "load_project", "find_project_file", "init_project", "avai
 PROJECT_FILE = "conjecture.yaml"
 _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 _KNOWN_KEYS = {"id", "failure_mode", "name", "law", "definition", "dimension", "domain",
-               "failure_family", "context", "verified_by", "requires"}
+               "failure_family", "context", "verified_by", "requires", "specialises", "overrides"}
+# The fields that state what a failure mode IS. An entry that reuses a pack's id with any of them is
+# a competing definition unless it declares the override; with none, it attaches requirements.
+DEFINITION_KEYS = ("failure_mode", "name", "law", "definition", "dimension", "domain",
+                   "failure_family", "context", "requires")
 ACCESS = ("white_box", "grey_box", "black_box")
 # The default parts of an engineering context. A project may relabel them or add its own
 # under `engineering_context_parts` in conjecture.yaml; a source's `kind` names one of the parts.
@@ -78,6 +99,8 @@ class Project:
     rules: list[dict[str, Any]] = field(default_factory=list)
     profile: dict[str, Any] = field(default_factory=dict)
     pack_categories: list[tuple[str, Any]] = field(default_factory=list)
+    # A pack's entries this project leaves out, each with its reason (declared in conjecture.yaml).
+    exclusions: list[dict[str, Any]] = field(default_factory=list)
     context_parts: list[dict[str, Any]] = field(default_factory=lambda: [dict(p) for p in DEFAULT_CONTEXT_PARTS])
     problems: list[str] = field(default_factory=list)
     # The problems that name a check which does not exist. They stay in ``problems`` for
@@ -93,6 +116,7 @@ class Project:
                 "categories": {k: sum(1 for c in self.categories if c["kind"] == k) for k in ("domain", "family")},
                 "context_parts": self.context_parts,
                 "constitution_rules": {s: sum(1 for r in self.rules if r["status"] == s) for s in ("documented", "enforced")},
+                "exclusions": self.exclusions,
                 "sources": self.sources, "engineering_context": self.context, "problems": self.problems}
 
 
@@ -156,33 +180,98 @@ def _load_modes(proj: Project, path: Path, provenance: str, kind: str, ref: str)
         if not _ID.match(key):
             proj.problems.append(f"{ref}: entry {i} has no valid id (lower_snake_case)")
             continue
-        if not name:
-            proj.problems.append(f"{ref}: {key} has no name (failure_mode or name)")
-            continue
         # verified_by: the checks that prove the mode is held — any kind of check
         # (a test file, an eval, a scenario). A registry's own `regressions:` list is read as the same.
         checks = [str(c) for c in (e.get("verified_by") or e.get("regressions") or []) if c]
-        mode = {"key": key, "name": str(name), "definition": e.get("law") or e.get("definition"),
-                "domain": e.get("dimension") or e.get("domain"), "family": e.get("failure_family"),
-                "context": e.get("context"), "provenance": provenance, "source": ref, "overrides": None,
-                "verified_by": checks,
-                "requires": [str(c) for c in (e.get("requires") or [])],
-                "metadata": {k: v for k, v in e.items() if k not in _KNOWN_KEYS}}
-        unknown = [c for c in mode["requires"] if c not in taxonomy()["capabilities"]]
-        if unknown:
-            proj.problems.append(f"{ref}: {key} requires an unknown capability: {', '.join(unknown)}")
-        if key in seen:
-            prior = proj.modes[seen[key]]
-            if prior["provenance"] == provenance:
-                proj.problems.append(f"{ref}: {key} is defined twice")
-                continue
-            mode["overrides"] = prior["provenance"]  # a local entry overrides a pack's definition
-            proj.modes[seen[key]] = mode
-        else:
-            seen[key] = len(proj.modes)
-            proj.modes.append(mode)
+        prior = proj.modes[seen[key]] if key in seen else None
+        if prior is not None and prior["provenance"] != provenance and kind == "registry":
+            loaded += _relate_to_pack(proj, ref, key, e, prior, checks)
+            continue
+        if prior is not None:
+            proj.problems.append(f"{ref}: {key} is defined twice" if prior["provenance"] == provenance else
+                                 f"{ref}: {key} is already defined by {prior['provenance']}; adopt one "
+                                 "definition, or exclude this id from one of the packs")
+            continue
+        if e.get("overrides"):
+            target = _override_id(e["overrides"])
+            proj.problems.append(f"{ref}: {key} overrides {target!r}, which no adopted pack defines" if target == key
+                                 else f"{ref}: {key} overrides {target!r}; an override keeps the pack's id")
+            continue
+        if not name:
+            proj.problems.append(f"{ref}: {key} has no name (failure_mode or name)")
+            continue
+        seen[key] = len(proj.modes)
+        proj.modes.append(_mode(proj, ref, key, e, provenance, checks))
         loaded += 1
     proj.sources.append({"kind": kind, "ref": ref, "digest": digest, "entries": loaded})
+
+
+def _exclude(proj: Project, ref: str, provenance: str, items: list[Any]) -> None:
+    """Leave some of a pack's entries out of the project, each with its reason. An excluded entry is
+    not adopted, so nothing assures it; it is listed, never shown as *not applicable*."""
+    for x in items:
+        x = x if isinstance(x, dict) else {"id": str(x)}
+        key, reason = str(x.get("id") or ""), " ".join(str(x.get("reason") or "").split())
+        hit = next((m for m in proj.modes if m["key"] == key and m["provenance"] == provenance), None)
+        if hit is None:
+            proj.problems.append(f"pack {ref}: exclude names {key!r}, which the pack does not define")
+        elif not reason:
+            proj.problems.append(f"pack {ref}: exclude {key} has no reason")
+        else:
+            proj.modes.remove(hit)
+            proj.exclusions.append({"key": key, "name": hit["name"], "pack": provenance, "reason": reason})
+
+
+def _override_id(over: Any) -> str:
+    return str(over.get("id") or "") if isinstance(over, dict) else str(over or "")
+
+
+def _reason(over: Any) -> Optional[str]:
+    r = over.get("reason") if isinstance(over, dict) else None
+    return " ".join(str(r).split()) if r else None
+
+
+def _mode(proj: Project, ref: str, key: str, e: dict[str, Any], provenance: str, checks: list[str],
+          *, overrides: Optional[str] = None) -> dict[str, Any]:
+    mode = {"key": key, "name": str(e.get("failure_mode") or e.get("name")), "definition": e.get("law") or e.get("definition"),
+            "domain": e.get("dimension") or e.get("domain"), "family": e.get("failure_family"),
+            "context": e.get("context"), "provenance": provenance, "source": ref,
+            "overrides": overrides, "override_reason": _reason(e.get("overrides")) if overrides else None,
+            "specialises": str(e["specialises"]) if e.get("specialises") else None, "attached": [],
+            "verified_by": checks, "requires": [str(c) for c in (e.get("requires") or [])],
+            "metadata": {k: v for k, v in e.items() if k not in _KNOWN_KEYS}}
+    unknown = [c for c in mode["requires"] if c not in taxonomy()["capabilities"]]
+    if unknown:
+        proj.problems.append(f"{ref}: {key} requires an unknown capability: {', '.join(unknown)}")
+    return mode
+
+
+def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior: dict[str, Any], checks: list[str]) -> int:
+    """A local entry that names an adopted pack's id. It overrides the definition (declared, with a
+    reason) or attaches requirements (no definition fields). Anything else is refused and the pack's
+    definition stands. Returns 1 when the entry was taken."""
+    over, pack = e.get("overrides"), prior["provenance"]
+    if over:
+        if _override_id(over) != key:
+            proj.problems.append(f"{ref}: {key} overrides {_override_id(over)!r}; an override keeps the pack's id")
+        elif not _reason(over):
+            proj.problems.append(f"{ref}: {key} overrides {pack}'s definition without a reason (overrides: {{id, reason}})")
+        elif not (e.get("failure_mode") or e.get("name")):
+            proj.problems.append(f"{ref}: {key} overrides {pack}'s definition with no name (failure_mode or name)")
+        else:
+            proj.modes[proj.modes.index(prior)] = _mode(proj, ref, key, e, "local", checks, overrides=pack)
+            return 1
+        return 0
+    stated = [k for k in DEFINITION_KEYS if e.get(k) not in (None, "", [])]
+    if stated:
+        proj.problems.append(
+            f"{ref}: {key} reuses {pack}'s id with its own definition ({', '.join(stated)}). Give it a new id "
+            f"with specialises: {key}, declare overrides: {{id: {key}, reason: ...}}, exclude it from the pack, "
+            f"or keep only verified_by to attach your checks. The pack's definition stands.")
+        return 0
+    prior["verified_by"] = prior["verified_by"] + [c for c in checks if c not in prior["verified_by"]]
+    prior["attached"].append({"source": ref, "verified_by": checks})
+    return 1
 
 
 def _categories(proj: Project, declared: Any) -> None:
@@ -239,13 +328,15 @@ def load_project(path: Optional[Path] = None) -> Project:
     if prof.get("access") and prof["access"] not in ACCESS:
         proj.problems.append(f"profile.access {prof['access']!r} is not one of {', '.join(ACCESS)}")
     proj.profile = prof
-    for ref in cfg.get("packs") or []:
-        ref = ref.get("path") if isinstance(ref, dict) else str(ref)
+    for item in cfg.get("packs") or []:
+        ref = str(item.get("path") or item.get("name") or "") if isinstance(item, dict) else str(item)
         p = _pack_path(ref, root)
         if p is None:
             proj.problems.append(f"pack {ref}: not found (a path, or a name under CONJECTURE_PACKS_DIR)")
             continue
-        _load_modes(proj, p, f"pack:{Path(ref).stem if '/' in ref else ref}", "pack", ref)
+        provenance = f"pack:{Path(ref).stem if '/' in ref else ref}"
+        _load_modes(proj, p, provenance, "pack", ref)
+        _exclude(proj, ref, provenance, (item.get("exclude") if isinstance(item, dict) else None) or [])
     for r in cfg.get("registries") or []:
         ref = r.get("path") if isinstance(r, dict) else str(r)
         p = root / ref
@@ -253,6 +344,12 @@ def load_project(path: Optional[Path] = None) -> Project:
             proj.problems.append(f"registry {ref}: file not found")
             continue
         _load_modes(proj, p, "local", "registry", ref)
+    keys = {m["key"] for m in proj.modes}
+    for m in proj.modes:
+        if m.get("specialises") and m["specialises"] not in keys:
+            proj.problems.append(f"{m['source']}: {m['key']} specialises {m['specialises']!r}, which is not a failure mode here")
+        elif m.get("specialises") == m["key"]:
+            proj.problems.append(f"{m['source']}: {m['key']} specialises itself; a specialisation takes its own id")
     _categories(proj, cfg.get("categories"))
     parts = {p["key"]: p for p in proj.context_parts}
     for i, part in enumerate(cfg.get("engineering_context_parts") or []):

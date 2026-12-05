@@ -799,6 +799,19 @@ async function asFamilies() {
   document.querySelectorAll('.asFamD').forEach(b => { b.onclick = () => { window._asFamDim = b.getAttribute('data-d'); asFamilies(); }; });
 }
 const AS_PACK_ICON = ['chat', 'bot', 'code', 'flow', 'net', 'screen', 'shield'];
+// How the project's own knowledge relates to the packs it adopts: every relation is
+// declared, so this card lists what was declared and nothing else.
+function asDeclaredRelations(reg) {
+  const modes = reg.failure_modes || [], ex = reg.exclusions || [];
+  const over = modes.filter(m => m.overrides), spec = modes.filter(m => m.specialises), att = modes.filter(m => (m.attached || []).length);
+  const row = (label, items) => '<tr style="border-top:1px solid #f4f4f5"><td style="width:11rem;vertical-align:top"><strong>' + label + '</strong></td><td>' + (items.length ? items.join('<br>') : '<span class="muted">none declared</span>') + '</td></tr>';
+  return '<div class="card"><strong>Declared relations to packs</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem">'
+    + row('Overrides', over.map(m => asChip('conflict', '#b45309', '#fffbeb') + ' <span class="mono">' + escapeHtml(m.key) + '</span> replaces ' + escapeHtml(m.overrides) + '\'s definition: ' + escapeHtml(m.override_reason || '')))
+    + row('Specialisations', spec.map(m => '<span class="mono">' + escapeHtml(m.key) + '</span> specialises <span class="mono">' + escapeHtml(m.specialises) + '</span>'))
+    + row('Attached checks', att.map(m => '<span class="mono">' + escapeHtml(m.key) + '</span>: ' + (m.attached || []).map(a => (a.verified_by || []).map(escapeHtml).join(', ')).join('; ')))
+    + row('Exclusions', ex.map(x => '<span class="mono">' + escapeHtml(x.key) + '</span> from ' + escapeHtml(x.pack) + ': ' + escapeHtml(x.reason)))
+    + '</table></div>';
+}
 async function asPacks() {
   const [pk, reg, snap] = await Promise.all([fetch('/api/packs').then(r => r.json()).catch(() => ({ installed: [], adopted: [] })), asRegistry(), asSnapshot().catch(() => null)]);
   const inst = {}; (pk.installed || []).forEach(p => { inst[p.name] = p; });
@@ -806,7 +819,7 @@ async function asPacks() {
   const anti = snap && snap.program_inventories && ((snap.program_inventories.programs || {}).construction_antipattern || {}).native_count;
   const key = t => t.toLowerCase().replace(/[^a-z]+/g, '_').replace(/^_|_$/g, '').replace('conversational_and_stateful_agentic_systems', 'conversational_stateful');
   let h = '<div class="card"><div style="font-size:13px">This project adopts ' + ((pk.adopted || []).length ? pk.adopted.map(a => '<span class="mono">' + escapeHtml(a) + '</span>').join(', ') : 'no pack')
-    + ' and keeps <strong>' + own + '</strong> failure mode' + (own === 1 ? '' : 's') + ' in its own registry. Adopt a pack with <span class="mono">packs: [name]</span> in conjecture.yaml; an entry in your own registry with the same id overrides the pack.</div></div>';
+    + ' and keeps <strong>' + own + '</strong> failure mode' + (own === 1 ? '' : 's') + ' in its own registry. Adopt a pack with <span class="mono">packs: [name]</span> in conjecture.yaml. Your project never changes a pack\'s definition silently: it specialises an entry under a new id, overrides one with a reason, excludes one, or attaches its checks, and says which (see Registry sources).</div></div>';
   h += '<div class="card" style="padding:.6rem 1rem">' + AS_PACKS.map((p, idx) => {
     const i = inst[key(p[0])];
     if (i) {
@@ -907,8 +920,8 @@ async function asEngContext() {
     return asBox(escapeHtml(pt.label || pt.key), '<div class="muted" style="margin-bottom:.35rem">' + escapeHtml(pt.description || '') + '</div>' + (body || '<div class="muted" style="font-size:.74rem">Not declared</div>'));
   }), 16) + '</div><p class="muted" style="font-size:.78rem;margin:.5rem 0 0">Sources can be AGENTS.md, CLAUDE.md, OpenSpec rules, engineering standards, custom YAML or repository policies. Relabel a part, or add your own, under <span class="mono">engineering_context_parts</span>.</p></div>';
   h += '<div class="card"><strong>Adoption models</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem">'
-    + [['Adopt', 'Use a reference constitution Conjecture provides'], ['Extend', 'Adopt one and add organisation-specific principles'], ['Customise', 'Modify principles and their applicability'],
-       ['Import', 'Bring AGENTS.md, CLAUDE.md, OpenSpec rules or standards'], ['Author', 'Define a new constitution']].map(r => '<tr style="border-top:1px solid #f4f4f5"><td style="width:8rem"><strong>' + r[0] + '</strong></td><td>' + r[1] + '</td></tr>').join('')
+    + [['Import', 'Bring AGENTS.md, CLAUDE.md, OpenSpec rules or standards as engineering context', true], ['Author', 'Write your own constitution rules, each enforced by the checks it names', true],
+       ['Adopt', 'Use a reference constitution Conjecture provides. Conjecture has none yet', false], ['Extend', 'Adopt one and add organisation-specific principles', false], ['Customise', 'Specialise an adopted principle for your system', false]].map(r => '<tr style="border-top:1px solid #f4f4f5"><td style="width:8rem"><strong>' + r[0] + '</strong></td><td>' + r[1] + '</td><td style="width:6rem">' + (r[2] ? asChip('built', '#047857', '#ecfdf5') : asChip('proposed', '#71717a', '#f4f4f5')) + '</td></tr>').join('')
     + '</table></div>';
   h += '<div class="card"><strong>Rules by section</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem">' + ['principle', 'constraint', 'remediation', 'verification'].map(sec => {
     const rs = rules.filter(r => r.section === sec);
@@ -951,7 +964,8 @@ async function asSources(force) {
     + (reg.store_error ? ' · <span style="color:#b45309">' + escapeHtml(reg.store_error) + '</span>' : '') + '</div></div>'
     + (reg.store === 'database' ? '<button type="button" id="asSyncBtn">Sync from Git</button>' : '') + '</div><div id="asSyncOut" class="muted" style="font-size:.8rem;margin-top:.4rem"></div></div>';
   h += '<div class="card"><strong>Failure modes by provenance</strong><div style="font-size:.85rem;margin-top:.3rem">' + Object.entries(prov).map(([k, v]) => asChip(k === 'local' ? 'your registry' : k, '#3f3f46', '#f4f4f5') + ' ' + v).join(' &nbsp; ') + '</div>'
-    + '<p class="muted" style="font-size:.78rem;margin:.4rem 0 0">A local entry with the same id as a pack entry overrides the pack and is marked as an override.</p></div>';
+    + '<p class="muted" style="font-size:.78rem;margin:.4rem 0 0">A pack\'s definition is never changed silently. An entry of yours relates to a pack\'s entry in one of four declared ways, listed below; any other reuse of a pack\'s id is a problem, and the pack\'s definition stands.</p></div>';
+  h += asDeclaredRelations(reg);
   h += '<div class="card"><strong>Sources</strong><table style="width:100%;font-size:.8rem;margin-top:.4rem;border-collapse:collapse"><tr class="muted"><th align="left">Kind</th><th align="left">File</th><th align="left">Entries</th><th align="left">Digest</th></tr>'
     + (reg.sources || []).map(x => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(x.kind.replace('engineering_context:', 'context · ').replace(/_/g, ' ')) + '</td><td class="mono" style="font-size:.74rem">' + escapeHtml(x.ref) + (x.present ? '' : ' <span style="color:#b91c1c">missing</span>') + '</td><td>' + (x.entries || '—') + '</td><td class="mono" style="font-size:.72rem">' + escapeHtml(x.digest || '—') + '</td></tr>').join('') + '</table></div>';
   const cats = reg.categories || [];

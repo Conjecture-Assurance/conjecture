@@ -39,7 +39,10 @@ def sync_project(s, files: Files) -> dict[str, Any]:
         fm.name, fm.definition = m["name"], m["definition"]
         fm.domain_key, fm.family_key, fm.context = m["domain"], m["family"], m["context"]
         fm.provenance, fm.overrides, fm.source = m["provenance"], m["overrides"], m["source"]
-        fm.meta, fm.synced_at = {**m["metadata"], "verified_by": m.get("verified_by") or [], "requires": m.get("requires") or []}, now
+        fm.meta, fm.synced_at = {**m["metadata"], "verified_by": m.get("verified_by") or [], "requires": m.get("requires") or [],
+                                 # the declared relation to an adopted pack, kept with the mode
+                                 "specialises": m.get("specialises"), "override_reason": m.get("override_reason"),
+                                 "attached": m.get("attached") or []}, now
 
     s.execute(delete(Category).where(Category.project_id == proj.id))
     for c in files.categories:
@@ -97,7 +100,10 @@ def read_registry(s, project: str | None = None) -> dict[str, Any]:
                            "family": m.family_key, "context": m.context, "provenance": m.provenance,
                            "overrides": m.overrides, "source": m.source,
                            "verified_by": (m.meta or {}).get("verified_by") or [],
-                           "requires": (m.meta or {}).get("requires") or []} for m in modes],
+                           "requires": (m.meta or {}).get("requires") or [],
+                           "specialises": (m.meta or {}).get("specialises"),
+                           "override_reason": (m.meta or {}).get("override_reason"),
+                           "attached": (m.meta or {}).get("attached") or []} for m in modes],
         "categories": [{"kind": c.kind, "key": c.key, "label": c.label, "parent": c.parent_key,
                         "provenance": c.provenance} for c in cats],
         "constitution": [{"key": r.key, "version": r.version, "domain": r.domain_key, "section": r.section,
@@ -110,6 +116,7 @@ def read_registry(s, project: str | None = None) -> dict[str, Any]:
                     for h in history],
         "sources": [{"kind": x.kind, "ref": x.ref, "digest": x.digest, "entries": x.entries, "present": x.present,
                      "synced_at": x.synced_at.isoformat() if x.synced_at else None} for x in srcs],
+        "exclusions": (last.summary or {}).get("exclusions") or [] if last else [],
         "last_sync": {"at": last.at.isoformat(), "problems": (last.summary or {}).get("problems", []),
                       "added": (last.summary or {}).get("added"), "removed": (last.summary or {}).get("removed")}
         if last else None,

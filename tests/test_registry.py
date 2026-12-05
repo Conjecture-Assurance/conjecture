@@ -53,15 +53,92 @@ profile: {access: grey_box, capabilities: {modifies_source_code: true}}
     return tmp_path / "conjecture.yaml"
 
 
-def test_own_modes_pack_modes_and_an_override_keep_their_provenance(tmp_path):
+def test_own_modes_and_pack_modes_keep_their_provenance(tmp_path):
     p = load_project(_project(tmp_path))
     modes = {m["key"]: m for m in p.modes}
     assert modes["owner_steal"]["provenance"] == "pack:convo"
     assert modes["wrong_file_edited"]["provenance"] == "local"
-    assert modes["hollow_open"]["provenance"] == "local"
-    assert modes["hollow_open"]["overrides"] == "pack:convo"
-    assert modes["hollow_open"]["name"] == "Hollow open (our definition)"
     assert "Bad Id" not in modes and any("no valid id" in x for x in p.problems)
+
+
+def test_reusing_a_pack_id_without_declaring_it_is_a_problem_and_the_pack_stands(tmp_path):
+    # A project never changes a public definition silently.
+    p = load_project(_project(tmp_path))
+    hollow = {m["key"]: m for m in p.modes}["hollow_open"]
+    assert hollow["provenance"] == "pack:convo" and hollow["name"] == "Hollow open" and hollow["overrides"] is None
+    assert any("hollow_open reuses pack:convo's id" in x and "specialises: hollow_open" in x for x in p.problems)
+
+
+def _adopting(tmp_path: Path, mine: str, pack_ref: str = "packs/convo") -> Path:
+    _w(tmp_path / "packs" / "convo" / "failure-modes.yaml", """
+entries:
+  - {id: owner_steal, failure_mode: Owner steal, law: Ownership changes only by handoff., dimension: governance}
+  - {id: hollow_open, failure_mode: Hollow open, law: An opened step shows its work., dimension: operations}
+""")
+    _w(tmp_path / "mine.yaml", mine)
+    _w(tmp_path / "conjecture.yaml", f"system: s\npacks: [{pack_ref}]\nregistries: [mine.yaml]\n")
+    return tmp_path / "conjecture.yaml"
+
+
+def test_a_declared_override_replaces_the_definition_and_says_why(tmp_path):
+    p = load_project(_adopting(tmp_path, """
+entries:
+  - id: hollow_open
+    failure_mode: Hollow open (ours)
+    law: Our steps open with their work.
+    overrides: {id: hollow_open, reason: Our product opens work in a side panel.}
+  - {id: owner_steal, failure_mode: Owner steal (ours), overrides: {id: owner_steal}}
+"""))
+    modes = {m["key"]: m for m in p.modes}
+    assert modes["hollow_open"]["name"] == "Hollow open (ours)" and modes["hollow_open"]["provenance"] == "local"
+    assert modes["hollow_open"]["overrides"] == "pack:convo"
+    assert modes["hollow_open"]["override_reason"] == "Our product opens work in a side panel."
+    assert modes["owner_steal"]["name"] == "Owner steal" and modes["owner_steal"]["overrides"] is None
+    assert any("owner_steal overrides pack:convo's definition without a reason" in x for x in p.problems)
+
+
+def test_a_specialisation_takes_its_own_id_and_names_what_it_specialises(tmp_path):
+    p = load_project(_adopting(tmp_path, """
+entries:
+  - {id: panel_open_hollow, failure_mode: Side panel opens empty, specialises: hollow_open}
+  - {id: orphan, failure_mode: Orphan, specialises: no_such_mode}
+"""))
+    modes = {m["key"]: m for m in p.modes}
+    assert modes["panel_open_hollow"]["specialises"] == "hollow_open"
+    assert modes["hollow_open"]["provenance"] == "pack:convo"  # both stand
+    assert any("orphan specialises 'no_such_mode'" in x for x in p.problems)
+    assert len(p.problems) == 1
+
+
+def test_attached_checks_join_the_pack_entry_without_changing_it(tmp_path):
+    p = load_project(_adopting(tmp_path, """
+entries:
+  - {id: hollow_open, verified_by: [tests/test_panels.py]}
+"""))
+    hollow = {m["key"]: m for m in p.modes}["hollow_open"]
+    assert p.problems == []
+    assert hollow["name"] == "Hollow open" and hollow["provenance"] == "pack:convo"
+    assert hollow["verified_by"] == ["tests/test_panels.py"]
+    assert hollow["attached"] == [{"source": "mine.yaml", "verified_by": ["tests/test_panels.py"]}]
+
+
+def test_an_exclusion_leaves_a_pack_entry_out_with_its_reason(tmp_path):
+    f = _adopting(tmp_path, "entries: [{id: own_mode, failure_mode: Own}]",
+                  pack_ref="{path: packs/convo, exclude: [{id: owner_steal, reason: We have one agent.}, {id: hollow_open}, {id: ghost, reason: x}]}")
+    p = load_project(f)
+    keys = {m["key"] for m in p.modes}
+    assert "owner_steal" not in keys and "hollow_open" in keys
+    assert p.exclusions == [{"key": "owner_steal", "name": "Owner steal", "pack": "pack:convo", "reason": "We have one agent."}]
+    assert any("exclude hollow_open has no reason" in x for x in p.problems)
+    assert any("exclude names 'ghost'" in x for x in p.problems)
+
+
+def test_two_packs_defining_one_id_is_a_problem_and_the_first_stands(tmp_path):
+    _w(tmp_path / "packs" / "other" / "failure-modes.yaml", "entries: [{id: hollow_open, failure_mode: Another hollow open}]")
+    f = _adopting(tmp_path, "entries: [{id: own_mode, failure_mode: Own}]", pack_ref="packs/convo, packs/other")
+    p = load_project(f)
+    assert {m["key"]: m for m in p.modes}["hollow_open"]["name"] == "Hollow open"
+    assert any("hollow_open is already defined by pack:convo" in x for x in p.problems)
 
 
 def test_a_user_defines_their_own_categories_and_the_rest_are_derived(tmp_path):

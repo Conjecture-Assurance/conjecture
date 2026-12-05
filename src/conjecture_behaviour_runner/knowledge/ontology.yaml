@@ -226,7 +226,7 @@ concepts:
     status: built
     where: registry.py
     symbol: provenance
-    definition: Where a piece of knowledge came from — a library pack, the project's own registry — so a local entry that overrides a pack's says so.
+    definition: Where a piece of knowledge came from — a library pack, the project's own registry. A project's entry that relates to a pack's declares how (it specialises it under a new id, overrides it with a reason, excludes it, or attaches checks to it), so a pack's definition never changes silently.
   - key: stage_model
     band: knowledge
     status: proposed

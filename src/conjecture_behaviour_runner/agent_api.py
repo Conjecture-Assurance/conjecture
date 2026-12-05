@@ -49,6 +49,8 @@ def _mode_row(m: dict[str, Any], full: bool = False) -> dict[str, Any]:
     if full:
         md = m.get("metadata") or {}
         row.update(context=m.get("context"), source=m.get("source"), overrides=m.get("overrides"),
+                   override_reason=m.get("override_reason"), specialises=m.get("specialises"),
+                   attached=m.get("attached") or [],
                    regressions=md.get("regressions") or [], law=md.get("law"),
                    symptom=md.get("symptom") or md.get("failure_mode_internal"))
     return row
