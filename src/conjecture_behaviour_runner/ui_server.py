@@ -579,130 +579,9 @@ __ASSURANCE_NAV__
     <div id="auditReport">—</div>
   </section>
 
-  <!-- ========== HOME / APPROACH MAP ========== -->
-  <section class="app-view active" id="view-home" data-view="home">
-
-  <!-- FIRST on home — above the fold (do not bury under programs) -->
-  <div class="card viz-card" id="homeVizCard">
-    <div class="view-title">
-      <span class="viz-badge">Visualization</span>
-      Surface area map · product surfaces × failure modes
-    </div>
-    <p class="view-lead" style="margin-bottom:.5rem">
-      Coverage debt heat map (empty cells = red). Served at
-      <span class="mono">/surface-map</span> on this same port — also embedded below.
-    </p>
-    <div class="row" style="margin:0 0 .55rem">
-      <a class="map-cta" href="/surface-map" target="_blank" rel="noopener">Open full page ↗</a>
-      <a class="map-cta secondary" href="#/program/memory_management">Memory program</a>
-      <a class="map-cta secondary" href="#/program/surface_law_coverage">Surface×law program</a>
-      <button type="button" class="secondary" id="btnReloadViz"
-              title="Reload iframe">Reload visualization</button>
-    </div>
-    <div class="viz-frame-wrap">
-      <iframe
-        id="homeVizFrame"
-        class="viz-frame"
-        title="Surface area map visualization"
-        src="/surface-map"
-        loading="eager"
-      ></iframe>
-    </div>
-  </div>
-
-  <div class="patch-banner" id="homePatchBanner" role="note">
-    <strong>Engineering guidance</strong> (from the active engineering context) —
-    <span id="homePatchShort">loading…</span>
-  </div>
-  <div class="card">
-    <div class="view-title">Map · what this console is for</div>
-    <p class="view-lead">
-      We name <strong>failure modes</strong> under a few <strong>categories</strong>
-      (authority, laundry, antipatterns, voice, purity, memory).
-      Each mode shows up as real <strong>incidents</strong> (<span class="mono">conv_*</span>).
-      We put <strong>mitigations in code</strong> (contracts + ratchets), then
-      <strong>observe</strong> whether evidence still shows the burn.
-      This UI only makes that loop easy to follow — it does not invent new law.
-    </p>
-    <div class="spine" id="homeSpine" aria-label="Simple quality loop"></div>
-    <div class="ladder" id="homeLadder" title="From live burn to seal">
-      <span class="ladder-step">Incident</span><span class="spine-arrow">→</span>
-      <span class="ladder-step">Failure mode</span><span class="spine-arrow">→</span>
-      <span class="ladder-step">Category</span><span class="spine-arrow">→</span>
-      <span class="ladder-step">Mitigation</span><span class="spine-arrow">→</span>
-      <span class="ladder-step">Observe</span>
-    </div>
-    <div class="stat-cards" id="homeStats"></div>
-    <div class="row" style="margin:0 0 .75rem">
-      <button type="button" id="btnHomeRefresh">Refresh snapshot</button>
-      <button type="button" class="secondary" id="btnHomeRunSeek">Observe (quick)</button>
-      <a class="map-cta" href="#homeVizCard"
-         title="Scroll to where-unproven map">Where unproven ↑</a>
-      <button type="button" class="secondary" data-goto="program-surface"
-              title="Where each mode is still unproven">Where unproven</button>
-      <button type="button" class="secondary" data-goto="techniques">How we run</button>
-      <button type="button" class="secondary" data-goto="laws">Failure modes</button>
-      <button type="button" class="secondary" data-goto="seek">Observe</button>
-      <button type="button" class="secondary" data-goto="candidates">Author</button>
-      <button type="button" class="secondary" data-goto="help">Help</button>
-    </div>
-    <p class="muted mono" id="homeMeta" style="margin:0;font-size:.8rem"></p>
-  </div>
-
-  <div class="card">
-    <div class="view-title" style="font-size:.95rem">Categories <span class="muted" style="font-weight:500">(pick one objective — do not merge)</span></div>
-    <p class="view-lead" style="margin-bottom:.55rem" id="homeProgramLead">
-      Start here when you know <em>what kind</em> of problem you are looking at.
-      Each category groups related failure modes (and may point at the shared
-      registry book). <strong>Where unproven</strong> is not a category of law —
-      it is the map of mitigation/proof still missing on product surfaces.
-    </p>
-    <div class="cat-grid" id="homeCategories">Loading categories…</div>
-  </div>
-  <div class="card">
-    <div class="view-title" style="font-size:.95rem">Jobs on the spine</div>
-    <div class="job-cards" id="homeJobs">Loading jobs…</div>
-    <p class="muted mono" id="homeStackSentence" style="margin:.65rem 0 0;font-size:.78rem"></p>
-  </div>
-  <div class="card" id="homeSurfaceCard">
-    <div class="view-title" style="font-size:.95rem">Surface × law coverage (stats)</div>
-    <p class="view-lead" style="margin-bottom:.4rem">
-      Numbers from the latest snapshot. Full heat map is
-      <strong>Where unproven</strong> above (not the Observe tab).
-    </p>
-    <div id="homeCoverage">—</div>
-  </div>
-  <div class="card">
-    <div class="view-title" style="font-size:.95rem">When coding a seal</div>
-    <div class="do-dont">
-      <div class="col do">
-        <h4>Required</h4>
-        <ul>
-          <li>Extend allow-table / enum / pin / phase</li>
-          <li>Structural seal at earliest wrong layer</li>
-          <li>Named path-faithful ratchet</li>
-          <li>Keep cousin seals green</li>
-        </ul>
-      </div>
-      <div class="col dont">
-        <h4>Forbidden</h4>
-        <ul>
-          <li>Invent / hotfix / break-fix / shortcut</li>
-          <li>Regex or wordlist as sole NL meaning</li>
-          <li>Phrase laundry to green one soak</li>
-          <li>Sibling “looks fine” script (fake-fixed)</li>
-        </ul>
-      </div>
-    </div>
-    <p class="muted" style="margin:.65rem 0 0;font-size:.8rem">
-      Full note: taxonomy §2.4 · <span class="mono">agent_patching_note.py</span> · AGENTS.md banner.
-    </p>
-  </div>
-  <div class="card">
-    <strong>Open work (from last Coverage / Seek)</strong>
-    <div id="homeOpenWork" class="muted" style="margin-top:.5rem">—</div>
-  </div>
-  </section>
+  <!-- The legacy "System map" page is retired: its surface map moved to
+       Coverage, its programs to Assurance → Programs, its method loop to Knowledge → Method,
+       its open work to Findings → Assurance gaps, its counters to Overview → Posture. -->
 
   <!-- ========== PROGRAM DETAIL (Laundry / Antipatterns / Voice / Purity / Surface) ========== -->
   <section class="app-view" id="view-program" data-view="program">
@@ -1456,12 +1335,13 @@ python -m __HOST_QUALITY__ daily_seek --registry-id owner_steal --llm</pre>
 · ratchets enforce in code · multi-turn path-faithful proof
 · coverage (join / live SoR) crawls · the Console navigates all of it.
 
-Tabs (IA):
-  Approach — spine · categories · surface×law · patching note · open work
-  Laws     — CAQ failure-mode registry only (not laundry / purity merge)
-  Coverage — law_seek battery (join / ratchet / seek / script / live)
-  Author → Runner → Verdict — multi-turn prove-out pipeline
-  Demo / Admin / Help — portable proof + env + doctrine
+Sections:
+  Overview  — posture · about
+  Context   — system profile · system map · engineering context · applicability · proposals
+  Knowledge — library · principles and laws · failure modes · anti-patterns · method · vocabulary
+  Assurance — architecture · behavioural (observe · author · run · journeys) · runs · programs
+  Findings  — findings and verdicts · assurance gaps · remediation
+  Coverage  — ladder · surface map · coverage matrix · seal integrity · residual risk · release
 
 Categories (split forever):
   cognitive_authority · construction_antipattern · code_poison_laundry
@@ -1479,7 +1359,7 @@ CLI:
   python -m __HOST_QUALITY__ console_snapshot
   conjecture ui   # http://127.0.0.1:8765</div>
     <p class="muted" style="margin:.5rem 0 0; font-size:.85rem">
-      Deep-links: <span class="mono">#/home</span> ·
+      Deep-links: <span class="mono">#/system-map</span> ·
       <span class="mono">#/laws/owner_steal</span> ·
       <span class="mono">#/seek?registry=finite_chip_rerun</span> ·
       <span class="mono">#/candidates?mode=owner_steal</span>.
@@ -1849,7 +1729,7 @@ const PROGRAM_NAV = {
   'program-surface': 'surface_law_coverage',
 };
 function showAppView(view) {
-  let v = view || 'home';
+  let v = view || 'posture';
   // Program-* tabs share one section (data-view="program")
   let programId = null;
   if (PROGRAM_NAV[v]) {
@@ -1874,7 +1754,6 @@ function showAppView(view) {
   if (v === 'content') loadContentReports();
   if (v === 'journeys') loadJourneys();
   if (v === 'admin') loadAdminStatus();
-  if (v === 'home') loadHome();
   if (v === 'laws') loadLaws();
   if (v === 'seek') loadSeek();
   if (v === 'program' && programId) loadProgram(programId);
@@ -2272,71 +2151,6 @@ async function loadQualitySnapshot(opts) {
   }
   return data;
 }
-function renderHomeSpine() {
-  // Operator-facing loop (doctrine unchanged — console only navigates).
-  const nodes = [
-    ['Categories', 'authority · laundry · voice · …'],
-    ['Failure modes', 'named burns (registry id)'],
-    ['Incidents', 'conv_* soaks we track'],
-    ['Mitigations', 'contracts · ratchets in code'],
-    ['Observe', 'evidence · surfaces still red'],
-  ];
-  const el = document.getElementById('homeSpine');
-  if (!el) return;
-  el.innerHTML = nodes.map((n, i) => {
-    const node = '<div class="spine-node' + (i === nodes.length - 1 ? ' on' : '') + '">'
-      + '<span class="k">' + escapeHtml(n[0]) + '</span>'
-      + '<span class="q">' + escapeHtml(n[1]) + '</span></div>';
-    return i ? '<span class="spine-arrow" aria-hidden="true">→</span>' + node : node;
-  }).join('');
-}
-function programHashForCat(id) {
-  const map = {
-    cognitive_authority: '#/program/cognitive_authority',
-    code_poison_laundry: '#/program/code_poison_laundry',
-    construction_antipattern: '#/program/construction_antipattern',
-    product_voice: '#/program/product_voice',
-    purity_scoreboard: '#/program/purity_scoreboard',
-    memory_management: '#/program/memory_management',
-    surface_law_coverage: '#/program/surface_law_coverage',
-  };
-  return map[id] || '#/home';
-}
-function renderHomeCategories(cats) {
-  const el = document.getElementById('homeCategories');
-  if (!el) return;
-  const list = Array.isArray(cats) ? cats : [];
-  if (!list.length) {
-    el.innerHTML = '<p class="muted">No category map in snapshot — rebuild from monorepo '
-      + '(<span class="mono">quality_category_map.yaml</span>).</p>';
-    return;
-  }
-  el.innerHTML = list.map(c => {
-    const kind = String(c.kind || '');
-    const isRuntime = kind === 'runtime_proof_program';
-    const fmLabel = c.fm_unit_label || c.unit || '';
-    const badge = isRuntime
-      ? '<span class="badge partial">runtime proof</span>'
-      : '<span class="badge pass">FM class</span>';
-    return '<div class="cat-card clickable" data-prog="' + escapeHtml(c.id || '') + '" role="link" tabindex="0">'
-      + '<div class="cat-id">' + escapeHtml(c.short || c.id || '') + ' ' + badge + '</div>'
-      + '<div class="cat-name">' + escapeHtml(c.name || c.id || '') + '</div>'
-      + '<p class="cat-q">' + escapeHtml(c.question || '') + '</p>'
-      + '<p class="cat-meta" style="margin:.25rem 0 .15rem"><strong>FM unit:</strong> '
-      + escapeHtml(fmLabel || (isRuntime ? '— (not a taxonomy)' : '—')) + '</p>'
-      + (c.overview
-        ? '<p class="cat-meta" style="line-height:1.35">' + escapeHtml(String(c.overview).slice(0, 220))
-          + (String(c.overview).length > 220 ? '…' : '') + '</p>'
-        : '')
-      + '<div class="cat-meta" style="margin-top:.35rem">open program →</div>'
-      + '</div>';
-  }).join('');
-  el.querySelectorAll('.cat-card.clickable').forEach(card => {
-    const go = () => { location.hash = programHashForCat(card.getAttribute('data-prog')); };
-    card.onclick = go;
-    card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
-  });
-}
 function renderInventoryTables(invProg, catId) {
   if (!invProg) return '';
   let html = '';
@@ -2718,24 +2532,34 @@ async function loadProgram(catId) {
       snap = (data && data.snapshot) || {};
     }
     const cats = snap.quality_categories || [];
-    const c = cats.find(x => x && x.id === catId) || { id: catId, name: catId };
-    const note = (snap.agent_patching_note || {}).short || '';
+    const found = cats.find(x => x && x.id === catId) || null;
+    const c = found || { id: catId, name: catId };
+    // A snapshot that could not be read is not a host that declares nothing.
+    const unread = !Object.keys(snap).length;
     const isRuntime = String(c.kind || '') === 'runtime_proof_program';
-    if (title) {
-      title.textContent = (c.short || 'program') + ' · ' + (c.name || catId)
-        + (isRuntime ? ' (runtime proof)' : ' (FM classification)');
-    }
-    if (lead) {
-      lead.innerHTML = '<strong>' + escapeHtml(c.question || 'Quality program') + '</strong>';
-    }
-    if (patch && note) {
-      patch.style.display = 'block';
-      patch.innerHTML = '<strong>Patch handoff</strong> — <span class="mono">'
-        + escapeHtml(note) + '</span>';
-    }
+    // A program is how one context assures one concern: the host's category map says
+    // which concern and which context; nothing here infers them.
+    const isMethod = c.role === 'method';
+    if (title) title.textContent = c.name || catId;
+    if (lead) lead.innerHTML = '<strong>' + escapeHtml(c.question || 'Quality program') + '</strong>';
+    // Engineering doctrine lives in the active engineering context, not on each program.
+    if (patch) patch.style.display = 'none';
     const invRoot = snap.program_inventories || {};
     const invProg = (invRoot.programs || {})[catId] || null;
     let html = '';
+    // What the program is: the concern it assures and the context it was written for. These are facts
+    // about the program, not explanation, so they stay in the page rather than behind the ⓘ.
+    const crumb = isMethod ? 'Coverage · the assurance method\'s own program'
+      : 'Assurance / Programs' + (c.context ? ' / ' + c.context : '');
+    html += '<div data-testid="program-identity" style="margin:0 0 .7rem;font-size:13px">'
+      + '<div class="muted" style="font-size:12px">' + escapeHtml(crumb) + '</div>'
+      + (c.concern ? '<div>' + (isMethod ? 'Assures the assurance itself: ' : 'Assures ') + '<strong>' + escapeHtml(c.concern) + '</strong>'
+        + (Array.isArray(c.domains) && c.domains.length ? ' <span class="muted">· ' + escapeHtml(c.domains.map(d => d.charAt(0).toUpperCase() + d.slice(1)).join(' · ')) + '</span>' : '') + '</div>'
+        : '<div class="muted">' + (found ? 'The host does not state which concern this program assures.'
+          : unread ? 'No assurance snapshot could be read, so what this program assures cannot be shown.'
+          : 'This program is not in the host\'s category map.') + '</div>')
+      + (c.legacy_name ? '<div class="muted" style="font-size:12px">Formerly ' + escapeHtml(c.legacy_name) + '</div>' : '')
+      + '</div>';
     // Program overview narrative (from quality_category_map)
     html += '<div class="card" style="margin:0 0 .85rem;padding:.75rem .85rem;background:#fafafa">';
     html += '<p style="margin:0 0 .4rem;font-size:.8rem">'
@@ -2755,24 +2579,30 @@ async function loadProgram(catId) {
       html += '<p style="margin:.5rem 0 0;font-size:.8rem" class="muted">Runtime layers: '
         + '<span class="mono">' + escapeHtml(c.runtime_layers.join(' · ')) + '</span></p>';
     }
+    if (c.carries_whole_registry) {
+      html += '<p style="margin:.55rem 0 0;font-size:.82rem;color:#3f3f46">This program lists the whole failure-mode registry, which it began as. '
+        + 'The complete list belongs to the body of knowledge (<a class="deep-link" href="#/laws">Knowledge → Failure modes</a>); '
+        + 'which of the modes this program keeps has not been decided.</p>';
+    }
     html += '</div>';
     html += '<div class="prog-tools">';
+    html += '<a class="deep-link" href="#/programs">All programs</a>';
     html += '<a class="deep-link" href="#/laws">All failure modes</a>';
     if (catId === 'cognitive_authority') {
       html += '<a class="deep-link" href="#/seek">Observe</a>';
     }
     if (catId === 'surface_law_coverage') {
       html += '<a class="deep-link" href="#/seek">Run Coverage battery</a>';
-      html += '<a class="deep-link" href="/surface-map" target="_blank" rel="noopener">Surface area map ↗</a>';
+      html += '<a class="deep-link" href="#/surface-map">Surface map</a>';
       html += '<span class="badge reg">static · multi-turn · join/live</span>';
     }
     if (catId === 'code_poison_laundry') {
       html += '<span class="badge open">no laundry / regex as sole NL</span>';
-      html += '<a class="deep-link" href="#gap-if_else_policy_on_freetext">If-else poison gaps ↓</a>';
+      html += '<a class="deep-link" href="#" data-testid="program-jump-gaps" data-scroll-to="gap-if_else_policy_on_freetext">If-else poison gaps ↓</a>';
     }
     if (catId === 'product_voice') {
       html += '<span class="badge partial">product shaping · voice FMs</span>';
-      html += '<a class="deep-link" href="#voiceProofBoard">Proof board ↓</a>';
+      html += '<a class="deep-link" href="#" data-testid="program-jump-proof-board" data-scroll-to="voiceProofBoard">Proof board ↓</a>';
     }
     html += '</div>';
     if (catId === 'surface_law_coverage') {
@@ -2802,43 +2632,26 @@ async function loadProgram(catId) {
         + '</ul></div></div>';
     }
     if (body) body.innerHTML = html;
+    // In-page jumps scroll without touching the hash: a hash change would route away from this page.
+    if (body) body.querySelectorAll('[data-scroll-to]').forEach(a => {
+      a.onclick = (ev) => {
+        ev.preventDefault();
+        const t = document.getElementById(a.getAttribute('data-scroll-to'));
+        if (t) { if ('open' in t) t.open = true; t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      };
+    });
     if (catId === 'code_poison_laundry') {
       bindLaundryGapJumps(body);
     }
     if (catId === 'surface_law_coverage') {
       const emb = document.getElementById('progSurfaceEmbed');
-      if (emb) {
-        const host = document.createElement('div');
-        host.id = 'homeCoverage';
-        emb.appendChild(host);
-        renderHomeCoverage(snap);
-        host.id = 'progSurfaceEmbedInner';
-      }
+      renderSurfaceCoverageStats(snap, emb);
     }
   } catch (e) {
     if (body) body.innerHTML = '<p class="muted">' + escapeHtml(String(e)) + '</p>';
   }
 }
-function renderHomeJobs(stck) {
-  const el = document.getElementById('homeJobs');
-  const sent = document.getElementById('homeStackSentence');
-  if (sent) sent.textContent = (stck && stck.sentence) || '';
-  if (!el) return;
-  const jobs = (stck && stck.jobs) || [];
-  if (!jobs.length) {
-    el.innerHTML = '<p class="muted">No stack jobs in snapshot.</p>';
-    return;
-  }
-  el.innerHTML = jobs.map(j =>
-    '<div class="job-card">'
-    + '<div class="jid">' + escapeHtml(j.id || '') + '</div>'
-    + '<div class="jown">' + escapeHtml(j.owner || '') + '</div>'
-    + '<div class="jq">' + escapeHtml(j.question || '') + '</div>'
-    + '</div>'
-  ).join('');
-}
-function renderHomeCoverage(snap) {
-  const el = document.getElementById('homeCoverage');
+function renderSurfaceCoverageStats(snap, el) {
   if (!el) return;
   const s = snap.summary || {};
   const sc = ((snap.surface_coverage || {}).summary) || {};
@@ -2871,70 +2684,8 @@ function renderHomeCoverage(snap) {
     + '<div class="cov-bar ' + barCls + '" title="coverage_pct_any_proof"><i style="width:' + width + '%"></i></div>'
     + '<p class="muted" style="font-size:.78rem;margin:.5rem 0 0">'
     + 'Empty cells stay red until a path-faithful ratchet or Conjecture freeze joins the surface. '
-    + '<a class="deep-link" href="/surface-map" target="_blank" rel="noopener">Heat map visualization ↗</a>'
-    + ' · <a class="deep-link" href="#/program/surface_law_coverage">Program board</a>'
+    + '<a class="deep-link" href="#/surface-map">Surface map</a>'
     + '</p>';
-}
-async function loadHome() {
-  const st = document.getElementById('status');
-  const stats = document.getElementById('homeStats');
-  const meta = document.getElementById('homeMeta');
-  const ow = document.getElementById('homeOpenWork');
-  renderHomeSpine();
-  try {
-    const data = await loadQualitySnapshot({ rebuild: false });
-    if (!data.ok && !data.available) {
-      stats.innerHTML = '<p class="muted">' + escapeHtml(data.error || 'unavailable') + '</p>';
-      const cats = document.getElementById('homeCategories');
-      if (cats) cats.innerHTML = '<p class="muted">' + escapeHtml(data.hint || 'Host monorepo required.') + '</p>';
-      return;
-    }
-    const snap = data.snapshot || {};
-    const s = snap.summary || {};
-    const note = snap.agent_patching_note || {};
-    const patchEl = document.getElementById('homePatchShort');
-    if (patchEl) {
-      patchEl.textContent = window._asPatchNote || note.short || note.full || 'No engineering context declared (conjecture.yaml: engineering_context).';
-    }
-    // lifecycle sealed ≠ surface proven — never collapse those grades
-    const cards = [
-      ['modes', s.modes_total, 'CAQ modes'],
-      ['life', s.modes_lifecycle_sealed != null ? s.modes_lifecycle_sealed : s.modes_sealed, 'lifecycle sealed (unit/doctrine)'],
-      ['surf', s.modes_surface_proven != null ? s.modes_surface_proven : '—', 'surface-proven FMs'],
-      ['over', s.modes_lifecycle_overclaim != null ? s.modes_lifecycle_overclaim : '—', 'lifecycle overclaim (0 surface-sealed)'],
-      ['unit', s.modes_unit_only != null ? s.modes_unit_only : '—', 'unit-only inventory'],
-      ['gaps', s.modes_gap, 'open inventory / thin'],
-      ['seek', s.law_seek_passed === true ? 'PASS' : (s.law_seek_passed === false ? 'FAIL' : '—'), 'seek battery'],
-      ['critical', s.open_critical_count || 0, 'open critical'],
-      ['empty', s.surface_coverage_empty != null ? s.surface_coverage_empty : '—', 'empty surface cells'],
-      ['candidates', s.candidates_count || 0, 'author scenarios'],
-    ];
-    stats.innerHTML = cards.map(c =>
-      '<div class="stat-card"><div class="n">' + escapeHtml(String(c[1])) + '</div>'
-      + '<div class="l">' + escapeHtml(c[2]) + '</div></div>'
-    ).join('');
-    meta.textContent = (snap.generated_at || '') + ' · ' + ((snap.sources || {}).epic || '');
-    renderHomeCategories(snap.quality_categories);
-    renderHomeJobs(snap.stack || {});
-    renderHomeCoverage(snap);
-    const open = ((snap.seek || {}).open_work) || [];
-    if (!open.length) {
-      ow.innerHTML = '<p class="bl-empty">No open work in last Coverage report.</p>';
-    } else {
-      ow.innerHTML = '<ul style="margin:0;padding-left:1.1rem">' + open.slice(0, 20).map(w => {
-        const rid = w.registry_id || w.check_id || '';
-        const link = rid
-          ? ' <a class="deep-link" href="#/laws/' + encodeURIComponent(rid) + '">' + modeLabelHtml(rid) + '</a>'
-          : '';
-        return '<li><span class="mono">' + escapeHtml(w.kind || '') + '</span>'
-          + link + ' ' + escapeHtml(JSON.stringify(w).slice(0, 120)) + '</li>';
-      }).join('') + '</ul>';
-    }
-    st.textContent = (s.law_seek_passed === true ? 'coverage PASS' : (s.law_seek_passed === false ? 'coverage FAIL' : 'snapshot ok'));
-  } catch (e) {
-    st.textContent = String(e);
-    stats.innerHTML = '<p class="muted">' + escapeHtml(String(e)) + '</p>';
-  }
 }
 async function loadLaws(focusId) {
   const st = document.getElementById('status');
@@ -4044,8 +3795,7 @@ function updateRunSelectedHint() {
 document.querySelectorAll('#appNav button[data-view]').forEach(btn => {
   btn.onclick = () => {
     const v = btn.getAttribute('data-view');
-    if (v === 'home') location.hash = '#/home';
-    else if (v === 'architecture-audit') location.hash = '#/architecture-audit';
+    if (v === 'architecture-audit') location.hash = '#/architecture-audit';
     else if (v === 'security') location.hash = '#/security';
     else if (v === 'laws') location.hash = '#/laws';
     else if (v === 'techniques') location.hash = '#/techniques';
@@ -4406,7 +4156,7 @@ function escapeHtml(s) {
   return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 function parseHash() {
-  // #/home | #/laws[/<registry_id>] | #/seek[?registry=]
+  // #/system-map | #/laws[/<registry_id>] | #/seek[?registry=]
   // #/program/<category_id>
   // #/candidates | #/run | #/verdict|#/backlog | #/admin | #/demo | #/help
   // #/candidate/<id>[/trajectory|scenario|script|evidence]
@@ -4492,7 +4242,9 @@ function parseHash() {
     if (v === 'cleanup') v = 'admin';
     if (v === 'verdict') v = 'backlog';  // Verdict tab = backlog store
     if (v === 'runner') v = 'run';      // Runner tab id remains "run"
-    if (v === 'map' || v === 'approach') v = 'home';
+    // The legacy System map is retired: its names open the pages that replaced it.
+    if (v === 'home' || v === 'map') v = 'system-map';
+    if (v === 'approach') v = 'skills';
     if (v === 'how-we-run' || v === 'proof') v = 'techniques';
     if (v === 'audit') v = 'architecture-audit';
     return { view: v, id: null, tab: 'trajectory', params, mode: params.mode || null };
@@ -5525,7 +5277,6 @@ function routeFromHash() {
   if (view === 'seek') {
     loadSeek(registry || (params && params.registry) || null);
   }
-  if (view === 'home') loadHome();
   if (view && String(view).startsWith('program-') && (programId || PROGRAM_NAV[view])) {
     loadProgram(programId || PROGRAM_NAV[view]);
   }
@@ -5574,12 +5325,10 @@ document.getElementById('candQ').oninput = () => {
   clearTimeout(window._candT);
   window._candT = setTimeout(loadCandidates, 200);
 };
-// Quality Console: Home / Laws / Seek controls
+// Quality Console: Laws / Seek controls
 document.querySelectorAll('[data-goto]').forEach(btn => {
   btn.onclick = () => { location.hash = '#/' + btn.getAttribute('data-goto'); };
 });
-const btnHomeRefresh = document.getElementById('btnHomeRefresh');
-if (btnHomeRefresh) btnHomeRefresh.onclick = () => loadQualitySnapshot({ rebuild: true }).then(() => loadHome());
 const btnAuditRefresh = document.getElementById('btnAuditRefresh');
 if (btnAuditRefresh) btnAuditRefresh.onclick = () => loadArchitectureAudit();
 const btnAuditRun = document.getElementById('btnAuditRun');
@@ -5590,28 +5339,6 @@ const btnAuditPromptShow = document.getElementById('btnAuditPromptShow');
 if (btnAuditPromptShow) btnAuditPromptShow.onclick = () => loadAuditPrompt();
 const auditPromptMode = document.getElementById('auditPromptMode');
 if (auditPromptMode) auditPromptMode.onchange = () => loadAuditPrompt();
-const btnReloadViz = document.getElementById('btnReloadViz');
-if (btnReloadViz) {
-  btnReloadViz.onclick = () => {
-    const fr = document.getElementById('homeVizFrame');
-    if (fr) fr.src = '/surface-map?t=' + Date.now();
-  };
-}
-const btnJumpViz = document.getElementById('btnJumpViz');
-if (btnJumpViz) {
-  btnJumpViz.onclick = (e) => {
-    e.preventDefault();
-    location.hash = '#/home';
-    showAppView('home');
-    const el = document.getElementById('homeVizCard');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-}
-const btnHomeRunSeek = document.getElementById('btnHomeRunSeek');
-if (btnHomeRunSeek) btnHomeRunSeek.onclick = async () => {
-  location.hash = '#/seek';
-  await runSeekBattery({ quick: true, live: false });
-};
 const btnLawsReload = document.getElementById('btnLawsReload');
 if (btnLawsReload) btnLawsReload.onclick = async () => {
   await loadQualitySnapshot({ rebuild: true });
@@ -5664,7 +5391,7 @@ loadHostRunnerStatus();
 // Warm chrome from snapshot (non-blocking)
 loadQualitySnapshot({}).catch(() => {});
 routeFromHash();
-if ((parseHash().view || 'home') === 'demo') loadStory();
+if ((parseHash().view || 'posture') === 'demo') loadStory();
 </script>
 </body>
 </html>
@@ -6662,7 +6389,7 @@ def serve_ui(
     print(f"  Listening on {bind_host}:{port}  ·  single port for all quality UI", flush=True)
     print(f"  Open → {open_url}", flush=True)
     print(
-        f"         {open_url}#/home  ·  #/laws  ·  #/program/purity_scoreboard  ·  #/seek",
+        f"         {open_url}#/system-map  ·  #/laws  ·  #/program/purity_scoreboard  ·  #/seek",
         flush=True,
     )
     print(
@@ -6677,7 +6404,7 @@ def serve_ui(
                 flush=True,
             )
     print(
-        "  Programs: Map · Authority · Laundry · Antipatterns · Voice · Purity · Surface×law",
+        "  Programs: Authority · State and context · Interaction and delivery · Cognitive responsibility · Construction integrity · Seal integrity · Coverage verification",
         flush=True,
     )
     print(

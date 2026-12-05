@@ -88,7 +88,7 @@ risk → failure mode → verification requirement → check → evidence → ga
 | Unit ratchets and contracts | check: static | the adopting project's tests |
 | Scripts, freezes, candidates | check: behavioural | the runner |
 | Surface × failure-mode matrix | coverage across a project's surfaces | Coverage → Coverage matrix (host extension) |
-| Purity grades | how far a seal reaches | Coverage → Purity and seals (host extension) |
+| Purity grades | how far a seal reaches | Coverage → Seal integrity (host extension) |
 | Coverage battery (law seek) | evidence, read onto the assurance ladder | Assurance → Behavioural → Observe (host extension) |
 | Author → Runner → Verdict | proposal → run → finding → verdict | Assurance → Behavioural · Findings |
 | Quality Console | the assurance console | `conjecture ui` |
@@ -203,12 +203,12 @@ The console grew into the assurance console. Every view is still there:
 
 | Quality Console (0.1.x) | Assurance console |
 |---|---|
-| Map (Proof & Seal home): incident → failure mode → mitigation → observe | Overview → System map |
+| Map (Proof & Seal home) | Split by what each part was. The loop (incident → failure mode → mitigation → observe) and the jobs: Knowledge → Method & skills. The heat map: Coverage → Surface map. Open work: Findings → Assurance gaps. Counters: Overview → Posture. `#/home` and `#/map` now open Context → System map, which maps the assessed system's own architecture |
 | All modes | Knowledge → Risks & failure modes → Failure modes |
-| Authority · Voice · Memory programs | Assurance → Programs |
-| Anti-patterns (SDK A#) · Laundry | Knowledge → Anti-patterns |
-| Purity | Coverage → Purity and seals |
-| Surface × law | Coverage → Coverage matrix |
+| Authority · Voice · Memory · Laundry programs | Assurance → Programs. Each program names the concern it assures: cognitive and architectural authority · interaction and delivery integrity · state, memory and context integrity · cognitive responsibility allocation |
+| Anti-patterns (SDK A#) | Knowledge → Anti-patterns (the anti-patterns); Assurance → Programs (Construction integrity assessment) |
+| Purity | Coverage → Seal integrity |
+| Surface × law | Coverage → Coverage matrix (Coverage verification) |
 | How we run | Assurance → Architecture → Techniques |
 | Coverage battery | Assurance → Behavioural → Observe |
 | Author · Runner | Assurance → Behavioural → Author proofs · Run proofs |

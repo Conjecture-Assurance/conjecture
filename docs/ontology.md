@@ -74,6 +74,13 @@ The narrower conditions one component — an agent, a group of agents — is des
 
 - is part of **operating domain**
 
+### system map · _built_
+
+The assessed system's architecture drawn on the reference frame — initiation surfaces, the four architectural domains, external systems — filled only from what the project declares, with findings and coverage as overlays. An undeclared element says so; nothing is drawn that is not declared.
+
+- is about **system**
+- has **boundary**
+
 ### system type · _built_
 
 A recognisable kind of agentic system (conversational and stateful, coding agent, autonomous task agent, agentic workflow, multi-agent, computer-use) — an overlapping grouping of capabilities, for finding what usually applies.
@@ -174,6 +181,12 @@ Where a failure mode sits on the reference model — cognition, knowledge, opera
 One recorded occurrence of a failure — what happened, where, and the state it happened in. Evidence for a failure mode, kept out of public packs.
 
 - is an instance of **failure mode**
+
+### architectural concern · _declared_
+
+What is assured — a concern of the architecture (memory and context, interaction and delivery, authority) that sits in an architectural domain and applies to any system with the characteristic it concerns.
+
+- is part of **domain**
 
 ### anti pattern · _built_
 
@@ -339,6 +352,15 @@ An external body of knowledge brought in as a versioned source — its identifie
 - has **provenance**
 
 ## Verification
+
+### assurance program · _built_
+
+How one context systematically assures one architectural concern — its inventory, the failure modes it covers, its proofs. Two programs assure the assurance method itself (seal integrity, coverage verification) rather than the architecture.
+
+Also called: program.
+
+- addresses **architectural concern**
+- uses **failure mode**
 
 ### verification requirement · _built_
 

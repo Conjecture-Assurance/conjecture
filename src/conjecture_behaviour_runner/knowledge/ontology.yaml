@@ -74,6 +74,14 @@ concepts:
     status: proposed
     definition: The narrower conditions one component — an agent, a group of agents — is designed for inside the operating domain. Narrower only by design; it never widens the domain.
     relations: [{type: part_of, to: operating_domain}]
+  - key: system_map
+    band: system
+    status: built
+    where: assurance_console.py
+    symbol: asSystemMap
+    definition: The assessed system's architecture drawn on the reference frame — initiation surfaces, the four architectural domains, external systems — filled only from what the project declares, with findings and coverage as overlays. An undeclared element says so; nothing is drawn that is not declared.
+    boundary: Not a map of the assurance method or of its coverage; those live in Coverage. Components, flows and trust boundaries appear only once a project can declare them.
+    relations: [{type: about, to: system}, {type: has, to: boundary}]
   - key: system_type
     band: system
     status: built
@@ -170,6 +178,22 @@ concepts:
     symbol: incidents
     definition: One recorded occurrence of a failure — what happened, where, and the state it happened in. Evidence for a failure mode, kept out of public packs.
     relations: [{type: instance_of, to: failure_mode}]
+  - key: architectural_concern
+    band: knowledge
+    status: declared
+    where: "host category map: concern, domains"
+    definition: What is assured — a concern of the architecture (memory and context, interaction and delivery, authority) that sits in an architectural domain and applies to any system with the characteristic it concerns.
+    boundary: Not a program. Architectural concerns define what we assure; a program is how one context assures one concern.
+    relations: [{type: part_of, to: domain}]
+  - key: assurance_program
+    band: verification
+    status: built
+    where: assurance_console.py
+    symbol: asPrograms
+    also_called: [program]
+    definition: How one context systematically assures one architectural concern — its inventory, the failure modes it covers, its proofs. Two programs assure the assurance method itself (seal integrity, coverage verification) rather than the architecture.
+    boundary: A program never stands in for its concern; the concern is wider than any one program that assures it.
+    relations: [{type: addresses, to: architectural_concern}, {type: uses, to: failure_mode}]
   - key: anti_pattern
     band: knowledge
     status: built
