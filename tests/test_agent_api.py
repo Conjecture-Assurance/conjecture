@@ -191,3 +191,20 @@ def test_a_skill_arrives_as_a_proposal_and_is_applied_into_the_project(tmp_path)
     assert apply_proposal(good, project=p)["ok"]
     local = [s for s in list_skills(p) if s["provenance"] == "local"]
     assert [(s["name"], s["stages"], s["problems"]) for s in local] == [("conjecture-diagnose", ["diagnose"], [])]
+
+
+def test_a_test_run_never_writes_into_the_project_it_was_started_from(tmp_path_factory):
+    """An operation a test makes is recorded in that test's own directory, never in the project
+    the suite was started from. Run from a host monorepo, the record used to land in the host's
+    own ``.conjecture/operations.jsonl`` (62 of its 106 records on 12-05 were ``door: test``);
+    run from a bare checkout, it left ``.conjecture/`` in the tree. conftest's ``_isolated_stores``
+    starts every test in an empty directory."""
+    from pathlib import Path
+
+    from conjecture_behaviour_runner.registry import find_project_file
+
+    agent_api.call("list_concepts", {}, door="test")
+    here = Path.cwd().resolve()
+    assert find_project_file() is None, "a test must not resolve the project it was started from"
+    assert tmp_path_factory.getbasetemp().resolve() in here.parents
+    assert (here / ".conjecture" / "operations.jsonl").is_file()

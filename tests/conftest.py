@@ -22,14 +22,25 @@ import pytest  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def _isolated_stores(tmp_path_factory, monkeypatch):
-    """Every test writes to its own backlog and reports folder — never the host's.
+    """Every test writes to its own stores — never the host's.
 
     Unset, ``resolve_backlog_dir`` walks up from the working directory and finds a host
     monorepo's real backlog, so a test run from inside one enqueued "demo_candidate"
-    verdicts there: 20 of 32 "needs review" items on 11-12 were tests. A test that needs a
-    specific folder still sets its own (monkeypatch after this fixture wins).
+    verdicts there: 20 of 32 "needs review" items on 11-12 were tests.
+
+    The project's own records resolve the same way (``find_project_file`` walks up from the
+    working directory; with no project file the working directory itself is the root), so the
+    ledger and the proposals folder landed in the host too: on 12-05, 62 of the 106 records in
+    the first adopter's ``.conjecture/operations.jsonl`` were ``door: test``, and in a bare
+    checkout the run left ``.conjecture/`` in the tree. Each test therefore starts in an empty
+    directory with no project and no database named. A test that needs a specific folder,
+    project or database still sets its own (monkeypatch after this fixture wins).
     """
     root = tmp_path_factory.mktemp("stores")
     monkeypatch.setenv("CONJECTURE_BACKLOG_DIR", str(root / "backlog"))
     monkeypatch.setenv("CONJECTURE_CONTENT_REPORTS_DIR", str(root / "content-reports"))
+    monkeypatch.delenv("CONJECTURE_PROJECT", raising=False)
+    monkeypatch.delenv("CONJECTURE_DATABASE_URL", raising=False)
+    (root / "cwd").mkdir()
+    monkeypatch.chdir(root / "cwd")
     yield
