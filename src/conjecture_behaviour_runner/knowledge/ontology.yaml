@@ -823,6 +823,8 @@ concepts:
     definition: An engineering discipline's question about the system — functional (how could intended functionality fail?), architectural, security, safety, reliability — each discovering in its own way; risk allocation works downstream of them, setting priority, depth and the burden of evidence. Posture is drawn by lens, and a lens with no data says it is not assessed.
     boundary: An assurance direction names the entry type an effort starts from; a lens names the discipline asking. Two lenses can share a direction — functional and reliability both start from failure modes and ask different questions.
     relations: [{type: uses, to: assurance_direction}]
+    boundaries:
+      - {term: primary_domain, says: "The established lenses are kept; what is agentic is applying each across the four primary domains and the interactions between them. A decision can be sound and its translation into an operation defective: an interface failure, not necessarily a cognitive one."}
   - key: operation
     band: operation
     status: built
@@ -871,6 +873,7 @@ concepts:
     relations: [{type: classified_by, to: domain}, {type: about, to: failure_mode}]
     boundaries:
       - {term: causal_domain, says: "Classify the failure by the responsibility violated; diagnose the incident by the causal mechanism. The primary domain is on the definition, the causal domain on the incident."}
+      - {term: discovery_lens, says: "Two complementary views of one assurance landscape: the primary domain names the responsibility involved (cognition, knowledge, operations, governance, across the whole agentic system), the lens the assurance concern. A failure mode has one primary domain and may have several relevant lenses."}
   - key: related_domain
     band: knowledge
     status: built

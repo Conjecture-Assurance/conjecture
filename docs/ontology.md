@@ -525,6 +525,7 @@ The architectural responsibility a defined failure directly violates, answered b
 - is classified by **domain**
 - is about **failure mode**
 - _Not causal domain:_ Classify the failure by the responsibility violated; diagnose the incident by the causal mechanism. The primary domain is on the definition, the causal domain on the incident.
+- _Not discovery lens:_ Two complementary views of one assurance landscape: the primary domain names the responsibility involved (cognition, knowledge, operations, governance, across the whole agentic system), the lens the assurance concern. A failure mode has one primary domain and may have several relevant lenses.
 
 ### related domain · _built_
 
@@ -1037,6 +1038,7 @@ An engineering discipline's question about the system — functional (how could 
 Also called: lens, analytical starting point.
 
 - uses **assurance direction**
+- _Not primary domain:_ The established lenses are kept; what is agentic is applying each across the four primary domains and the interactions between them. A decision can be sound and its translation into an operation defective: an interface failure, not necessarily a cognitive one.
 
 ### operation · _built_
 

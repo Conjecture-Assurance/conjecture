@@ -288,16 +288,16 @@ SCRIPT = r"""
 /* ---- Engineering assurance pages (assurance_console.py) ---- */
 
 const AS_DIMS = {
-  cognition: {label: 'Cognition', q: 'Is the system interpreting, reasoning and deciding appropriately?', color: '#2563eb',
+  cognition: {label: 'Cognition', q: 'Is probabilistic interpretation, reasoning, judgment and decision-making appropriate to the intent, context and assigned cognitive responsibility?', color: '#2563eb',
     concerns: ['Cognitive responsibilities', 'Reasoning and agent patterns', 'Model and prompt integrity',
                'Cognitive fidelity', 'Probabilistic-to-deterministic transitions', 'Progressive authority hardening']},
-  knowledge: {label: 'Knowledge', q: 'Is it grounded in correct, relevant and authoritative information?', color: '#0d9488',
+  knowledge: {label: 'Knowledge', q: 'Is cognition and execution grounded in correct, relevant, authoritative and sufficiently complete knowledge?', color: '#0d9488',
     concerns: ['Epistemic grounding', 'Situational grounding', 'Memory management', 'Context engineering',
                'Information integrity', 'Information lifecycle']},
-  operations: {label: 'Operations', q: 'Is it executing reliably and delivering the intended outcomes?', color: '#52525b',
+  operations: {label: 'Operations', q: 'Are cognitive decisions translated into valid computational actions, consistent state transitions and intended outcomes?', color: '#52525b',
     concerns: ['Execution and orchestration', 'State and continuity', 'Coordination and concurrency',
                'Resilience and recovery', 'Transaction and side-effect integrity', 'Time, space and resource economics']},
-  governance: {label: 'Governance', q: 'Is it acting within its legitimate authority, supervision, access and behavioural boundaries?', color: '#7c3aed',
+  governance: {label: 'Governance', q: 'Is delegated autonomy exercised within legitimate authority, supervision, access and behavioural boundaries?', color: '#7c3aed',
     concerns: ['Identity and accountability', 'Responsibility and delegated authority', 'Autonomy and discretion',
                'Supervision and escalation', 'Access and exposure', 'Behaviour and operating boundaries']},
 };
@@ -520,7 +520,7 @@ async function asPosture() {
     + '<button type="button" class="secondary" id="asPostureRebuild">Rebuild snapshot</button></div><div style="display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;margin-top:.35rem">'
     + ctr.map(c => '<span><span class="muted">' + escapeHtml(c[0]) + '</span> <strong>' + escapeHtml(String(c[1])) + '</strong></span>').join('') + '</div></div>';
   const postureReg = await asRegistry().catch(() => null);
-  h += '<div class="card"><strong>Primary domains</strong><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.6rem;margin-top:.6rem">';
+  h += '<div class="card"><strong>Primary domains</strong><p class="muted" data-testid="domains-and-lenses" style="font-size:12px;margin:.25rem 0 0">Two views of one assurance landscape: a primary domain names the responsibility involved, a discovery lens the assurance concern. Each lens applies across all four domains of the whole agentic system, not only the model, and across the interactions between them.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.6rem;margin-top:.6rem">';
   Object.entries(AS_DIMS).forEach(([k, d]) => {
     const ms = laws.filter(m => m.dimension === k), c = asCover(ms);
     h += '<a href="#/domain-' + k + '" style="text-decoration:none;color:inherit"><div class="card" style="margin:0;border-top:3px solid ' + d.color + '">'
