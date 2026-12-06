@@ -92,6 +92,13 @@ A recognisable kind of agentic system (conversational and stateful, coding agent
 A line the system's design says must never be crossed — model output proposes and code owns state; every tenant read is scoped.
 
 
+### boundary kind · _proposed_
+
+The kind of boundary involved: structural (code can tell when it is crossed), intent-relative (crossed only against what the person wanted) or authority-relative (crossed when an actor acts beyond what it was granted).
+
+- is classified by **boundary**
+- _Not boundary:_ A boundary is one declared line; its kind says how a crossing can be decided. An intent-relative crossing cannot be decided by code alone.
+
 ### engineering context · _declared_
 
 The documents that state how the team builds — agent instructions, the constitution, practices, guidance, governance, remediation and verification rules. The project's engineering discipline, read locally and cited, never copied. The library informs; the engineering context establishes what is adopted, prohibited, applicable and required.
@@ -293,6 +300,13 @@ A mechanism in a particular system that prevents, detects or contains failure �
 
 A versioned collection for one kind of system that references — never copies — knowledge definitions (applicable principles, failure modes, anti-patterns, threats and vulnerabilities, control patterns, reference incidents, verification techniques) with its applicability rules, dependencies and provenance, and the executable skills and assessors that act on them. Shipped without anyone's test results or incident evidence. A collection, not a kind of knowledge; a project activates packs and adds its own registry beside them.
 
+
+### ontology · _proposed_
+
+The formal semantic model of a domain — its concepts, the relations between them, its value domains and its rules. This vocabulary is Conjecture's; a knowledge pack is expressed through one or more ontologies, and an external taxonomy is mapped into one, never merged.
+
+- has **knowledge entry**
+- _Not pack:_ An ontology defines what the words mean; a pack is a distributable collection of knowledge written in those words.
 
 ### provenance · _built_
 
@@ -753,6 +767,14 @@ A way of producing evidence — static analysis, tests with the model frozen, be
 - is classified by **evidence environment**
 - _Not evidence provider:_ A technique is the method; a provider is the tool that carries it out. One technique can have several providers.
 
+### observation scope · _proposed_
+
+The span over which a behaviour is observed: one act, one interaction, or a trajectory of many steps. Failure can accumulate across a trajectory that no single act shows.
+
+- is classified by **trajectory**
+- _Not trajectory:_ A trajectory is one value of the observation scope, the longest.
+- _Not discovery lens:_ A lens is the perspective a weakness is looked for from; the scope is how long the observation runs.
+
 ### procedure · _proposed_
 
 How to conduct one kind of assessment — its steps, its inputs and what counts as done — such as an architectural assessment or a source-to-sink trace. Knowledge, whoever carries it out — a person, or an agent following a skill.
@@ -832,17 +854,60 @@ Justified confidence that a system satisfies its requirements and operates withi
 
 ### finding · _built_
 
-A candidate weakness surfaced by an audit, a scan or a run, waiting for a person's verdict.
+A candidate weakness surfaced by an audit, a scan, a run, an automated technique or a person, waiting for adjudication. Generating a finding is apart from adjudicating it, deciding its disposition and remediating it.
 
 - names **failure mode**
 
 ### verdict · _built_
 
-A person's adjudication of a finding, a failure mode or a principle, kept append-only — confirmed weakness, false positive, inconclusive, verified mitigation.
+The adjudication of a finding, a failure mode or a principle, kept append-only — confirmed weakness, false positive, inconclusive, verified mitigation. Who may adjudicate is set by governance, and a model never anchors a verdict on intent-relative behaviour.
 
 - judges **finding**
-- _Not gate decision:_ A verdict is a person's; a gate decision is computed by code from the evidence and the criteria.
+- _Not gate decision:_ A verdict is an adjudication by whoever governance authorises; a gate decision is computed by code from the evidence and the criteria.
 - Values: `confirmed_weakness`, `false_positive`, `inconclusive`, `verified_mitigation`
+
+### remediation · _proposed_
+
+The structural resolution of a confirmed finding — the change that removes or contains the weakness, with the evidence that the resolution holds.
+
+- addresses **finding**
+- rests on **evidence**
+- _Not verdict:_ A verdict decides what a finding is; remediation changes the system so that it no longer holds.
+
+### assurance obligation · _proposed_
+
+What must be established for one applicable piece of knowledge on one system or surface. It arises from applicability, and it is the unit that verification is planned against and that coverage counts.
+
+Also called: verification obligation.
+
+- is about **knowledge entry**
+- rests on **applicability**
+- _Not verification requirement:_ A verification requirement is knowledge, stated once for every system it applies to; an obligation is what one system owes because that knowledge applies to it.
+
+### coverage measure · _proposed_
+
+One measure of how comprehensively assurance has been established, always with its denominator stated: applicability coverage (applicable knowledge identified), verification coverage (obligations subjected to verification), evidence sufficiency (obligations supported by adequate evidence), product surface coverage (declared capabilities subjected to assurance), surface completeness (the real surface declared), risk and scenario coverage. Never one figure.
+
+- reads **assurance obligation**
+- _Not conformance:_ Coverage says an obligation was subjected to verification; it never says the obligation holds. Full coverage can sit beside failing verification.
+
+### conformance · _proposed_
+
+The obligations established as satisfied, by sufficient evidence and, where governance requires, adjudication.
+
+- is about **assurance obligation**
+- rests on **evidence**
+- rests on **verdict**
+- _Not coverage measure:_ Conformance is what holds; coverage is what was examined.
+
+### posture · _proposed_
+
+A derived executive view of a system's assurance standing — coverage measures, open findings, residual exposure and trends, by discovery lens. Computed from the rest of the model, never authored.
+
+- reads **coverage measure**
+- reads **finding**
+- reads **residual exposure**
+- _Not assurance:_ Assurance is the justified confidence; posture is a view that summarises how much of it there is and where it is missing.
 
 ### proposed classification · _built_
 

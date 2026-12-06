@@ -93,6 +93,13 @@ concepts:
     status: declared
     where: "conjecture.yaml: profile.boundaries"
     definition: A line the system's design says must never be crossed — model output proposes and code owns state; every tenant read is scoped.
+  - key: boundary_kind
+    band: system
+    status: proposed
+    definition: "The kind of boundary involved: structural (code can tell when it is crossed), intent-relative (crossed only against what the person wanted) or authority-relative (crossed when an actor acts beyond what it was granted)."
+    relations: [{type: classified_by, to: boundary}]
+    boundaries:
+      - {term: boundary, says: "A boundary is one declared line; its kind says how a crossing can be decided. An intent-relative crossing cannot be decided by code alone."}
   - key: engineering_context
     band: system
     status: declared
@@ -222,6 +229,13 @@ concepts:
     where: registry.py
     symbol: available_packs
     definition: A versioned collection for one kind of system that references — never copies — knowledge definitions (applicable principles, failure modes, anti-patterns, threats and vulnerabilities, control patterns, reference incidents, verification techniques) with its applicability rules, dependencies and provenance, and the executable skills and assessors that act on them. Shipped without anyone's test results or incident evidence. A collection, not a kind of knowledge; a project activates packs and adds its own registry beside them.
+  - key: ontology
+    band: knowledge
+    status: proposed
+    definition: The formal semantic model of a domain — its concepts, the relations between them, its value domains and its rules. This vocabulary is Conjecture's; a knowledge pack is expressed through one or more ontologies, and an external taxonomy is mapped into one, never merged.
+    relations: [{type: has, to: knowledge_entry}]
+    boundaries:
+      - {term: pack, says: "An ontology defines what the words mean; a pack is a distributable collection of knowledge written in those words."}
   - key: provenance
     band: knowledge
     status: built
@@ -557,6 +571,14 @@ concepts:
     relations: [{type: produces, to: evidence}, {type: classified_by, to: evidence_environment}]
     boundaries:
       - {term: evidence_provider, says: "A technique is the method; a provider is the tool that carries it out. One technique can have several providers."}
+  - key: observation_scope
+    band: verification
+    status: proposed
+    definition: "The span over which a behaviour is observed: one act, one interaction, or a trajectory of many steps. Failure can accumulate across a trajectory that no single act shows."
+    relations: [{type: classified_by, to: trajectory}]
+    boundaries:
+      - {term: trajectory, says: "A trajectory is one value of the observation scope, the longest."}
+      - {term: discovery_lens, says: "A lens is the perspective a weakness is looked for from; the scope is how long the observation runs."}
   - key: procedure
     band: verification
     status: proposed
@@ -633,18 +655,55 @@ concepts:
     band: judgement
     status: built
     where: review_backlog.py
-    definition: A candidate weakness surfaced by an audit, a scan or a run, waiting for a person's verdict.
+    definition: A candidate weakness surfaced by an audit, a scan, a run, an automated technique or a person, waiting for adjudication. Generating a finding is apart from adjudicating it, deciding its disposition and remediating it.
     relations: [{type: names, to: failure_mode}]
   - key: verdict
     band: judgement
     status: built
     where: ledger.py
     symbol: record_verdict
-    definition: A person's adjudication of a finding, a failure mode or a principle, kept append-only — confirmed weakness, false positive, inconclusive, verified mitigation.
+    definition: The adjudication of a finding, a failure mode or a principle, kept append-only — confirmed weakness, false positive, inconclusive, verified mitigation. Who may adjudicate is set by governance, and a model never anchors a verdict on intent-relative behaviour.
     relations: [{type: judges, to: finding}]
     domain: disposition
     boundaries:
-      - {term: gate_decision, says: "A verdict is a person's; a gate decision is computed by code from the evidence and the criteria."}
+      - {term: gate_decision, says: "A verdict is an adjudication by whoever governance authorises; a gate decision is computed by code from the evidence and the criteria."}
+  # ── the lifecycle after applicability: obligation, coverage apart from conformance, posture ─
+  - key: remediation
+    band: judgement
+    status: proposed
+    definition: The structural resolution of a confirmed finding — the change that removes or contains the weakness, with the evidence that the resolution holds.
+    relations: [{type: addresses, to: finding}, {type: rests_on, to: evidence}]
+    boundaries:
+      - {term: verdict, says: "A verdict decides what a finding is; remediation changes the system so that it no longer holds."}
+  - key: assurance_obligation
+    band: judgement
+    status: proposed
+    also_called: [verification obligation]
+    definition: What must be established for one applicable piece of knowledge on one system or surface. It arises from applicability, and it is the unit that verification is planned against and that coverage counts.
+    relations: [{type: about, to: knowledge_entry}, {type: rests_on, to: applicability}]
+    boundaries:
+      - {term: verification_requirement, says: "A verification requirement is knowledge, stated once for every system it applies to; an obligation is what one system owes because that knowledge applies to it."}
+  - key: coverage_measure
+    band: judgement
+    status: proposed
+    definition: "One measure of how comprehensively assurance has been established, always with its denominator stated: applicability coverage (applicable knowledge identified), verification coverage (obligations subjected to verification), evidence sufficiency (obligations supported by adequate evidence), product surface coverage (declared capabilities subjected to assurance), surface completeness (the real surface declared), risk and scenario coverage. Never one figure."
+    relations: [{type: reads, to: assurance_obligation}]
+    boundaries:
+      - {term: conformance, says: "Coverage says an obligation was subjected to verification; it never says the obligation holds. Full coverage can sit beside failing verification."}
+  - key: conformance
+    band: judgement
+    status: proposed
+    definition: The obligations established as satisfied, by sufficient evidence and, where governance requires, adjudication.
+    relations: [{type: about, to: assurance_obligation}, {type: rests_on, to: evidence}, {type: rests_on, to: verdict}]
+    boundaries:
+      - {term: coverage_measure, says: "Conformance is what holds; coverage is what was examined."}
+  - key: posture
+    band: judgement
+    status: proposed
+    definition: A derived executive view of a system's assurance standing — coverage measures, open findings, residual exposure and trends, by discovery lens. Computed from the rest of the model, never authored.
+    relations: [{type: reads, to: coverage_measure}, {type: reads, to: finding}, {type: reads, to: residual_exposure}]
+    boundaries:
+      - {term: assurance, says: "Assurance is the justified confidence; posture is a view that summarises how much of it there is and where it is missing."}
   - key: proposed_classification
     band: judgement
     status: built

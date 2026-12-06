@@ -43,10 +43,12 @@ def _page(view: str, title: str, lead: str, body_id: str, extra: str = "") -> st
 SECTIONS_HTML = "\n".join([
     _page("posture", "Assurance posture",
           "<strong>What justified confidence do we have in this system, and where do we have none "
-          "yet?</strong> Posture is shown lens by lens. Functional, architectural, security, safety and "
-          "reliability engineering each discover in their own way; risk allocation works downstream of "
-          "them; intent-relative and trajectory-level behaviour are what no failure-mode count can show. "
-          "Surface coverage is over <em>applicable</em> surface × mode cells only.",
+          "yet?</strong> Posture is a derived view, shown lens by lens. Functional, architectural, security, "
+          "safety and reliability engineering each discover in their own way. Risk, the boundary kind and "
+          "the observation scope are other axes, shown apart: risk allocation works downstream of the "
+          "lenses, and intent-relative and trajectory-level behaviour are what no failure-mode count can "
+          "show. Failure-mode coverage is over the surfaces the host derives, applicable cells only; it is "
+          "verification coverage, not conformance.",
           "asPosture"),
     _page("domain-cognition", "Cognition assurance",
           "<strong>How does the system reason?</strong> Cognitive responsibilities, reasoning and agent "
@@ -426,15 +428,15 @@ function asLensRows(snap, reg, ev, sec) {
         + 'Conjecture does not record threat models, attack surfaces or linguistic attack techniques yet.', '#/security'],
     ['safety', 'Safety', 'Under what conditions could harm occur?', 'none', notRecorded('hazards, unsafe conditions or harm scenarios'), ''],
     ['reliability', 'Reliability', 'How could dependable operation deteriorate?', 'none', notRecorded('an operating envelope or operating conditions'), ''],
-    ['risk', 'Risk allocation', 'Downstream of the lenses above: where is assurance deepest, and which residual risk is accepted, and why?', 'none',
-      notRecorded('risks or a per-surface assurance priority') + ' No verdict records accepting a residual risk.', ''],
+    ['risk', 'Risk allocation', 'Downstream of the lenses: where is assurance deepest, and which residual risk is accepted, and why?', 'none',
+      notRecorded('risks or a per-surface assurance priority') + ' No verdict records accepting a residual risk.', '', 'Risk'],
     ['intent', 'Intent-relative behaviour', 'Where is an outcome wrong only against what the user wanted?', 'none',
       (bounds.length ? bounds.length + ' boundaries are declared, none typed as structural or intent-relative. ' : '')
-        + 'Conjecture does not record clarification, blast-radius or human-checkpoint policies yet.', '#/system-map'],
+        + 'Conjecture does not record clarification, blast-radius or human-checkpoint policies yet.', '#/system-map', 'Boundary kind'],
     ['trajectory', 'Trajectory-level behaviour', 'Where can failure accumulate across steps of a conversation or workflow?', board && board.length ? 'declared' : 'none',
       (board && board.length ? board.length + ' multi-turn scripts are declared, each asserting state laws across a whole conversation; their run results are not read here. '
         : board ? 'No multi-turn script is declared. ' : 'The host reports no multi-turn scripts. ')
-        + 'Conjecture does not record cumulative resource or accounting monitors, or workflow-level assertions, yet.', ''],
+        + 'Conjecture does not record cumulative resource or accounting monitors, or workflow-level assertions, yet.', '', 'Observation scope'],
   ];
 }
 async function asPosture() {
@@ -443,16 +445,21 @@ async function asPosture() {
   const ev = await asRuleEvidence().catch(() => ({ run: null, failed: [] }));
   let sec = null;
   try { sec = ((await (await fetch('/api/security-scans')).json()).scans || [])[0] || null; } catch (e) {}
-  const rows = asLensRows(snap, reg, ev, sec);
-  let h = '<div class="card" data-testid="posture-lenses"><div class="row" style="justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap"><strong style="font-size:14px">Posture by lens</strong>'
+  const all = asLensRows(snap, reg, ev, sec), rows = all.filter(r => !r[6]), axes = all.filter(r => r[6]);
+  // The discovery lenses are one axis; risk, the boundary kind and the observation scope are others, shown apart.
+  const tr = (r, pre) => { const c = AS_LENS_STATE[r[3]];
+    return '<tr data-testid="' + pre + r[0] + '" data-state="' + r[3] + '" style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.4rem .5rem .4rem 0;width:12rem">'
+      + (r[6] ? '<div class="muted" style="font-size:11px">' + escapeHtml(r[6]) + '</div>' : '')
+      + (r[5] ? '<a href="' + r[5] + '" style="color:inherit;font-weight:700;text-decoration:none">' + escapeHtml(r[1]) + '</a>' : '<strong>' + escapeHtml(r[1]) + '</strong>')
+      + '<div class="muted">' + escapeHtml(r[2]) + '</div></td><td style="padding:.4rem .5rem;white-space:nowrap">' + asChip(c[0], c[1], c[2]) + '</td><td style="padding:.4rem 0">' + r[4] + '</td></tr>'; };
+  let h = '<div class="card" data-testid="posture-lenses"><div class="row" style="justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap"><strong style="font-size:14px">Posture by discovery lens</strong>'
     + '<span class="muted" style="font-size:12px">' + rows.filter(r => r[3] === 'none').length + ' of ' + rows.length + ' not assessed</span></div>'
     + '<p class="muted" style="font-size:12px;margin:.25rem 0 .5rem">Each lens asks its own question. A lens shows what is declared and what evidence covers it; with no data it says it is not assessed and why. No figure on this page is the completeness of the whole system.</p>'
-    + '<table style="width:100%;font-size:12px;border-collapse:collapse">'
-    + rows.map(r => { const c = AS_LENS_STATE[r[3]];
-      return '<tr data-testid="lens-' + r[0] + '" data-state="' + r[3] + '" style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.4rem .5rem .4rem 0;width:12rem">'
-        + (r[5] ? '<a href="' + r[5] + '" style="color:inherit;font-weight:700;text-decoration:none">' + escapeHtml(r[1]) + '</a>' : '<strong>' + escapeHtml(r[1]) + '</strong>')
-        + '<div class="muted">' + escapeHtml(r[2]) + '</div></td><td style="padding:.4rem .5rem;white-space:nowrap">' + asChip(c[0], c[1], c[2]) + '</td><td style="padding:.4rem 0">' + r[4] + '</td></tr>'; }).join('')
-    + '</table></div>';
+    + '<table style="width:100%;font-size:12px;border-collapse:collapse">' + rows.map(r => tr(r, 'lens-')).join('') + '</table></div>'
+    + '<div class="card" data-testid="posture-axes"><div class="row" style="justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap"><strong style="font-size:14px">Other axes</strong>'
+    + '<span class="muted" style="font-size:12px">' + axes.filter(r => r[3] === 'none').length + ' of ' + axes.length + ' not assessed</span></div>'
+    + '<p class="muted" style="font-size:12px;margin:.25rem 0 .5rem">Not lenses: risk works downstream of them, the boundary kind says how a crossing can be decided, and the observation scope says how long an observation runs.</p>'
+    + '<table style="width:100%;font-size:12px;border-collapse:collapse">' + axes.map(r => tr(r, 'axis-')).join('') + '</table></div>';
   if (!snap) { box.innerHTML = h; return; }
   const laws = snap.laws || [], sc = (snap.surface_coverage || {}).summary || {};
   const sealed = laws.filter(m => m.lifecycle === 'sealed').length;
@@ -472,7 +479,7 @@ async function asPosture() {
     + '<button type="button" class="secondary" id="asPostureRebuild">Rebuild snapshot</button></div><div style="display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;margin-top:.35rem">'
     + ctr.map(c => '<span><span class="muted">' + escapeHtml(c[0]) + '</span> <strong>' + escapeHtml(String(c[1])) + '</strong></span>').join('') + '</div></div>';
   const postureReg = await asRegistry().catch(() => null);
-  h += '<div class="card"><strong>Architectural domains</strong><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.6rem;margin-top:.6rem">';
+  h += '<div class="card"><strong>Primary domains</strong><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.6rem;margin-top:.6rem">';
   Object.entries(AS_DIMS).forEach(([k, d]) => {
     const ms = laws.filter(m => m.dimension === k), c = asCover(ms);
     h += '<a href="#/domain-' + k + '" style="text-decoration:none;color:inherit"><div class="card" style="margin:0;border-top:3px solid ' + d.color + '">'
@@ -483,8 +490,13 @@ async function asPosture() {
   });
   const undim = laws.filter(m => !AS_DIMS[m.dimension]).length;
   h += '</div>' + (undim ? '<p class="muted" style="font-size:.75rem">' + undim + ' failure modes have no domain yet.</p>' : '') + '</div>';
-  h += '<div class="card"><div class="row" style="justify-content:space-between"><strong>Surface × law coverage</strong><span class="muted" style="font-size:.78rem">'
-    + (sc.not_applicable || 0).toLocaleString() + ' of ' + (sc.cells || 0).toLocaleString() + ' cells are not applicable and not counted</span></div>'
+  // Name the figure for what it is and state its denominator: coverage over derived surfaces is not conformance.
+  const scN = n => (n || 0).toLocaleString(), scApp = sc.applicable_cells != null ? sc.applicable_cells : (sc.cells || 0) - (sc.not_applicable || 0);
+  h += '<div class="card" data-testid="fm-coverage"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:.4rem"><strong>Failure-mode coverage over derived surfaces</strong><span class="muted" style="font-size:.78rem">'
+    + scN(sc.not_applicable) + ' of ' + scN(sc.cells) + ' cells are not applicable and not counted</span></div>'
+    + '<p class="muted" data-testid="fm-coverage-denominator" style="font-size:12px;margin:.3rem 0 0">Denominator: ' + scN(sc.surfaces) + ' surfaces the host derives from its own code × '
+    + scN(sc.failure_modes) + ' failure modes = ' + scN(sc.cells) + ' cells, ' + scN(scApp) + ' applicable. '
+    + 'Verification coverage over those cells, not conformance, and not product surface coverage: no product surface is declared yet.</p>'
     + '<div style="margin:.6rem 0">' + asBar(sc.sealed || 0, sc.partial || 0, sc.empty || 0) + '</div>'
     + '<div class="row" style="justify-content:space-between;font-size:.8rem"><span>' + (sc.sealed || 0) + ' sealed</span><span>' + (sc.partial || 0)
     + ' partial</span><span style="color:#b91c1c">' + (sc.empty || 0).toLocaleString() + ' unproven</span></div>'
@@ -1394,7 +1406,7 @@ function asRenderSection(view) {
   const subs = tab.views.length > 1 ? tab.views : [];
   if (subs.length) h += '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem">' + subs.map(v => pill(v[0], v[1], v[0] === view, true)).join('') + '</div>';
   if (sec.domains && tab.label === 'Architecture' && !AS_DOMAIN_VIEWS[view]) {
-    h += '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem;align-items:center"><span class="muted" style="font-size:11px;margin-right:.2rem">Architectural domain</span>'
+    h += '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem;align-items:center"><span class="muted" style="font-size:11px;margin-right:.2rem">Primary domain</span>'
       + Object.entries(AS_DOMAIN_VIEWS).map(([v, d]) => pill(v, AS_DIMS[d].label, v === view, true)).join('') + '</div>';
   }
   bar.innerHTML = h + '</div>';
@@ -1428,7 +1440,7 @@ async function asLibrary() {
   const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + escapeHtml(label) + '</button>';
   box.innerHTML = asSystemTypeCards(reg, st) + '<div class="card"><input id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.55rem .7rem;font-size:14px;border:1px solid #e4e4e7;border-radius:.6rem">'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem">' + btn('asLibT', '', 'All types', !st.type) + types.map(t => btn('asLibT', t, t, st.type === t)).join('') + '</div>'
-    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Architectural domain</span>' + btn('asLibD', '', 'All', !st.dom) + Object.entries(AS_DIMS).map(([k, d]) => btn('asLibD', k, d.label, st.dom === k)).join('') + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Primary domain</span>' + btn('asLibD', '', 'All', !st.dom) + Object.entries(AS_DIMS).map(([k, d]) => btn('asLibD', k, d.label, st.dom === k)).join('') + '</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All', !st.src) + btn('asLibS', 'own', 'Own · ' + (reg.project || 'this project'), st.src === 'own') + btn('asLibS', 'library', 'Library packs', st.src === 'library') + '</div>'
     + (st.ctx ? '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">' + escapeHtml((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx) + '</span>' + btn('asLibF', '', 'Everything that fits', !st.spec) + btn('asLibF', 'spec', 'Specific to this type', st.spec) + '</div>' : '') + '</div>'
     + '<div class="card" id="asLibRes"></div>';
