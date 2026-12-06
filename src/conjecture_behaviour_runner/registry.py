@@ -93,11 +93,12 @@ DEFINITION_KEYS = ("failure_mode", "name", "law", "definition", "dimension", "do
                    "related_domains", "scope", "placement", "relations", "properties")
 # The kinds of knowledge entry a registry holds. Each is a concept of the vocabulary. A failure mode
 # is one kind among them, not the parent of the others.
-# A verification requirement is the check a normalised entry names (rule 8): what evidence shows the
-# failure does not occur, kept apart from the failure, the law and the control.
+# A verification requirement states what must be established, never how (that is a procedure). A
+# contextual constraint restricts permissible behaviour in one context and may specialise a law; a
+# law must hold throughout its declared scope. Kept apart (record Part 31).
 ENTRY_TYPES = ("failure_mode", "invariant", "law", "principle", "anti_pattern", "control", "threat",
                "vulnerability", "exploit", "hazard", "accepted_behaviour", "negative_verification_scenario",
-               "verification_requirement")
+               "verification_requirement", "contextual_constraint")
 # How far a definition travels. Set by the conditions a failure necessarily needs; declared to
 # override (implementation-specific is only ever declared). Foundational is measured against the
 # minimal agentic baseline: a system with one or more agents, each a governable performer that

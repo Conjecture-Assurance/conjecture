@@ -346,7 +346,8 @@ function asDraftCount(reg, keys, field) {
 const AS_ENTRY_TYPE = { failure_mode: 'Failure mode', invariant: 'Invariant', law: 'Law', principle: 'Principle', anti_pattern: 'Anti-pattern',
   control: 'Control', threat: 'Threat', vulnerability: 'Vulnerability', exploit: 'Exploit', hazard: 'Hazard',
   accepted_behaviour: 'Accepted behaviour', negative_verification_scenario: 'Negative verification scenario',
-  verification_requirement: 'Verification requirement' };
+  verification_requirement: 'Verification requirement',
+  contextual_constraint: 'Contextual constraint' };
 // The classification block of one entry, for the failure-mode detail card.
 window.asClassification = async function (key) {
   const reg = await asRegistry(), m = asEntryOf(reg, key);

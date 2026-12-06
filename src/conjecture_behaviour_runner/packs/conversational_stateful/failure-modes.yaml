@@ -252,7 +252,7 @@ entries:
   law: A glossary or product-knowledge answer must not be packaged over a request for an action or an
     inventory.
   dimension: governance
-  failure_family: Authority adjudication failure
+  failure_family: Unauthorised responsibility transfer
   scope: architecture_specific
   properties:
     direct:
@@ -348,7 +348,7 @@ entries:
   dimension: governance
   related_domains:
   - operations
-  failure_family: Authority adjudication failure
+  failure_family: Act delivery failure
   scope: architecture_specific
   properties:
     direct:

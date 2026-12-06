@@ -87,3 +87,27 @@ def test_the_split_entries_are_related_across_registries_and_served_from_both_en
         ("makes_likely", "generative_rewrite_of_execution_results"),
         ("specialises", "success_payload_rewrite"),
     ]
+
+
+def test_a_contextual_constraint_is_its_own_kind_not_a_law(tmp_path):
+    """Walid, Part 31: a law is what must hold throughout its scope; a contextual constraint
+    restricts permissible behaviour in one context, and may specialise a law. Kept distinct."""
+    assert "contextual_constraint" in ENTRY_TYPES
+    (tmp_path / "r.yaml").write_text("""entries:
+  - {id: f, failure_mode: F}
+  - {id: must_hold, type: law, name: What must hold, relations: [{type: guards, to: f}]}
+  - {id: here_only, type: contextual_constraint, name: What is restricted here, specialises: must_hold}
+""", encoding="utf-8")
+    (tmp_path / "conjecture.yaml").write_text("project: x\nregistries: [{path: r.yaml}]\n", encoding="utf-8")
+    p = load_project(tmp_path / "conjecture.yaml")
+    assert p.problems == []
+    assert {k["key"]: k["type"] for k in p.knowledge} == {"must_hold": "law", "here_only": "contextual_constraint"}
+    law = next(k for k in p.knowledge if k["key"] == "must_hold")
+    assert law["related_from"] == [{"type": "specialises", "from": "here_only"}]
+
+
+def test_the_vocabulary_keeps_law_constraint_requirement_and_procedure_apart():
+    concepts = {c["key"]: c for c in ontology()["concepts"]}
+    assert "contextual_constraint" in concepts
+    assert any(b["term"] == "law" for b in concepts["contextual_constraint"].get("boundaries", []))
+    assert any(b["term"] == "procedure" for b in concepts["verification_requirement"].get("boundaries", []))

@@ -414,6 +414,15 @@ A normative rule governing how a system is constructed or how it behaves — onl
 - is verified by **check**
 - _Not principle:_ A principle is foundational engineering doctrine; a law is a rule specific enough that its breach can be named as a failure mode.
 - _Not failure mode:_ Today a failure mode carries the law it breaks as a field. As an entry of its own, one law can guard several failure modes.
+- _Not contextual constraint:_ A law must hold throughout its declared scope; a contextual constraint restricts what is permissible in one context, and may specialise a law without becoming one.
+
+### contextual constraint · _built_
+
+What restricts permissible behaviour in a particular context — mutation success responses are generated from the code-owned execution record. Conditional and scope-dependent; it may instantiate or specialise a law.
+
+- specialises **law**
+- guards against **failure mode**
+- _Not law:_ A law is what must hold throughout its declared scope; a contextual constraint holds only in the context it names.
 
 ### assurance property · _built_
 
@@ -477,7 +486,7 @@ Also called: entry.
 - is classified by **placement**
 - is part of **pack**
 - _Not failure mode:_ A failure mode is one type of entry, not the entry point of the body of knowledge.
-- Values: `failure_mode`, `invariant`, `law`, `principle`, `anti_pattern`, `control`, `threat`, `vulnerability`, `exploit`, `hazard`, `accepted_behaviour`, `negative_verification_scenario`, `verification_requirement`
+- Values: `failure_mode`, `invariant`, `law`, `principle`, `anti_pattern`, `control`, `threat`, `vulnerability`, `exploit`, `hazard`, `accepted_behaviour`, `negative_verification_scenario`, `verification_requirement`, `contextual_constraint`
 
 ### placement · _built_
 
@@ -578,11 +587,12 @@ Also called: program.
 
 ### verification requirement · _built_
 
-What evidence is sufficient to say a failure mode is held or a principle is enforced — which checks, and (proposed) in which environment, above which threshold and how fresh. Today its string form is a mode's verified_by or a rule's enforced_by.
+What must be established to say a failure mode is held or a principle is enforced — which checks, and (proposed) in which environment, above which threshold and how fresh. Today its string form is a mode's verified_by or a rule's enforced_by; as a knowledge entry it states what must be established about one failure.
 
 - is about **failure mode**
 - is about **principle**
 - names **check**
+- _Not procedure:_ A verification requirement says what must be established; a procedure says how it is established. Evidence is what was observed, and a verdict whether the obligation was satisfied.
 
 ### check · _built_
 

@@ -321,6 +321,16 @@ concepts:
     boundaries:
       - {term: principle, says: "A principle is foundational engineering doctrine; a law is a rule specific enough that its breach can be named as a failure mode."}
       - {term: failure_mode, says: "Today a failure mode carries the law it breaks as a field. As an entry of its own, one law can guard several failure modes."}
+      - {term: contextual_constraint, says: "A law must hold throughout its declared scope; a contextual constraint restricts what is permissible in one context, and may specialise a law without becoming one."}
+  - key: contextual_constraint
+    band: knowledge
+    status: built
+    where: registry.py
+    symbol: contextual_constraint
+    definition: What restricts permissible behaviour in a particular context — mutation success responses are generated from the code-owned execution record. Conditional and scope-dependent; it may instantiate or specialise a law.
+    relations: [{type: specialises, to: law}, {type: guards, to: failure_mode}]
+    boundaries:
+      - {term: law, says: "A law is what must hold throughout its declared scope; a contextual constraint holds only in the context it names."}
   - key: assurance_property
     band: knowledge
     status: built
@@ -381,8 +391,10 @@ concepts:
     status: built
     where: gate.py
     symbol: requirements
-    definition: What evidence is sufficient to say a failure mode is held or a principle is enforced — which checks, and (proposed) in which environment, above which threshold and how fresh. Today its string form is a mode's verified_by or a rule's enforced_by.
+    definition: What must be established to say a failure mode is held or a principle is enforced — which checks, and (proposed) in which environment, above which threshold and how fresh. Today its string form is a mode's verified_by or a rule's enforced_by; as a knowledge entry it states what must be established about one failure.
     relations: [{type: about, to: failure_mode}, {type: about, to: principle}, {type: names, to: check}]
+    boundaries:
+      - {term: procedure, says: "A verification requirement says what must be established; a procedure says how it is established. Evidence is what was observed, and a verdict whether the obligation was satisfied."}
   - key: check
     band: verification
     status: built
@@ -976,7 +988,7 @@ domains:
   proposal_kind: {source: "agent_api.PROPOSAL_KINDS", values: [project_file, failure_mode, rule, guards, verified_by, release_criteria, host, skill, verdict]}
   access: {source: "registry.ACCESS", values: [white_box, grey_box, black_box]}
   evidence_environment: {source: "modes.EVIDENCE_ENVIRONMENTS", values: [stub, pinned_cognition, live_cognition, operational]}
-  entry_type: {source: "registry.ENTRY_TYPES", values: [failure_mode, invariant, law, principle, anti_pattern, control, threat, vulnerability, exploit, hazard, accepted_behaviour, negative_verification_scenario, verification_requirement]}
+  entry_type: {source: "registry.ENTRY_TYPES", values: [failure_mode, invariant, law, principle, anti_pattern, control, threat, vulnerability, exploit, hazard, accepted_behaviour, negative_verification_scenario, verification_requirement, contextual_constraint]}
   assurance_property: {source: "registry.PROPERTIES", values: [safety, security, reliability, integrity, controllability, resilience, observability, efficiency, maintainability, usability]}
   property_strength: {source: "registry.PROPERTY_STRENGTHS", values: [direct, related, conditional]}
   knowledge_scope: {source: "registry.SCOPES", values: [foundational, capability_specific, architecture_specific, implementation_specific]}
