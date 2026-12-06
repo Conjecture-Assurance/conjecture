@@ -976,7 +976,7 @@ domains:
   proposal_kind: {source: "agent_api.PROPOSAL_KINDS", values: [project_file, failure_mode, rule, guards, verified_by, release_criteria, host, skill, verdict]}
   access: {source: "registry.ACCESS", values: [white_box, grey_box, black_box]}
   evidence_environment: {source: "modes.EVIDENCE_ENVIRONMENTS", values: [stub, pinned_cognition, live_cognition, operational]}
-  entry_type: {source: "registry.ENTRY_TYPES", values: [failure_mode, invariant, law, principle, anti_pattern, control, threat, vulnerability, exploit, hazard, accepted_behaviour, negative_verification_scenario]}
+  entry_type: {source: "registry.ENTRY_TYPES", values: [failure_mode, invariant, law, principle, anti_pattern, control, threat, vulnerability, exploit, hazard, accepted_behaviour, negative_verification_scenario, verification_requirement]}
   assurance_property: {source: "registry.PROPERTIES", values: [safety, security, reliability, integrity, controllability, resilience, observability, efficiency, maintainability, usability]}
   property_strength: {source: "registry.PROPERTY_STRENGTHS", values: [direct, related, conditional]}
   knowledge_scope: {source: "registry.SCOPES", values: [foundational, capability_specific, architecture_specific, implementation_specific]}

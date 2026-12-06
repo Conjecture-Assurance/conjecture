@@ -477,7 +477,7 @@ Also called: entry.
 - is classified by **placement**
 - is part of **pack**
 - _Not failure mode:_ A failure mode is one type of entry, not the entry point of the body of knowledge.
-- Values: `failure_mode`, `invariant`, `law`, `principle`, `anti_pattern`, `control`, `threat`, `vulnerability`, `exploit`, `hazard`, `accepted_behaviour`, `negative_verification_scenario`
+- Values: `failure_mode`, `invariant`, `law`, `principle`, `anti_pattern`, `control`, `threat`, `vulnerability`, `exploit`, `hazard`, `accepted_behaviour`, `negative_verification_scenario`, `verification_requirement`
 
 ### placement · _built_
 

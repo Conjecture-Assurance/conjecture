@@ -93,8 +93,11 @@ DEFINITION_KEYS = ("failure_mode", "name", "law", "definition", "dimension", "do
                    "related_domains", "scope", "placement", "relations", "properties")
 # The kinds of knowledge entry a registry holds. Each is a concept of the vocabulary. A failure mode
 # is one kind among them, not the parent of the others.
+# A verification requirement is the check a normalised entry names (rule 8): what evidence shows the
+# failure does not occur, kept apart from the failure, the law and the control.
 ENTRY_TYPES = ("failure_mode", "invariant", "law", "principle", "anti_pattern", "control", "threat",
-               "vulnerability", "exploit", "hazard", "accepted_behaviour", "negative_verification_scenario")
+               "vulnerability", "exploit", "hazard", "accepted_behaviour", "negative_verification_scenario",
+               "verification_requirement")
 # How far a definition travels. Set by the conditions a failure necessarily needs; declared to
 # override (implementation-specific is only ever declared). Foundational is measured against the
 # minimal agentic baseline: a system with one or more agents, each a governable performer that
@@ -303,7 +306,9 @@ def _mode(proj: Project, ref: str, key: str, e: dict[str, Any], provenance: str,
         proj.problems.append(f"{ref}: {key} related_domains must be a list")
         related = []
     mode = {"key": key, "type": etype, "name": str(e.get("failure_mode") or e.get("name")),
-            "definition": e.get("law") or e.get("definition"),
+            # What the entry IS. A normalised failure mode states it apart from the law it breaks
+            # (rule 8); a legacy entry with only a law still reads the law as its definition.
+            "definition": e.get("definition") or e.get("law"),
             "domain": e.get("primary_domain") or e.get("dimension") or e.get("domain"),
             "related_domains": [str(d) for d in related], "family": e.get("failure_family"),
             "context": e.get("context"), "provenance": provenance, "source": ref,
@@ -312,7 +317,9 @@ def _mode(proj: Project, ref: str, key: str, e: dict[str, Any], provenance: str,
             "verified_by": checks, "requires": [str(c) for c in (e.get("requires") or [])],
             "properties": _properties(proj, ref, key, e.get("properties")),
             "relations": _relations(proj, ref, key, e.get("relations")), "related_from": [],
-            "metadata": {k: v for k, v in e.items() if k not in _KNOWN_KEYS}}
+            "metadata": {**{k: v for k, v in e.items() if k not in _KNOWN_KEYS},
+                         # Kept for traceability when a definition now states the entry (rule 8).
+                         **({"law": e["law"]} if e.get("definition") and e.get("law") else {})}}
     unknown = [c for c in mode["requires"] if c not in taxonomy()["capabilities"]]
     if unknown:
         proj.problems.append(f"{ref}: {key} requires an unknown capability: {', '.join(unknown)}")
