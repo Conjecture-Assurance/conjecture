@@ -1408,23 +1408,30 @@ async function asLibrary() {
   if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
   const fam = {}; (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { fam[c.key] = c.label; });
   const items = [];
-  (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', types: m.system_types || [], name: m.name, domain: m.domain, text: m.definition || '', href: '#/laws/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance) }));
-  (reg.categories || []).filter(c => c.kind === 'family').forEach(c => items.push({ type: 'Failure family', name: c.label, domain: c.parent, text: c.definition || '', href: '#/families', meta: c.status || '' }));
-  (reg.knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || k.type, name: k.name, domain: k.domain, text: k.definition || '', href: '#/families', meta: '' }));
-  (reg.constitution || []).forEach(r => items.push({ type: 'Rule · ' + (AS_SECTION_LABEL[r.section] || r.section), name: asHumanize(r.key), domain: r.domain, text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version }));
-  const st = window._asLib || (window._asLib = { q: '', type: '', dom: '', ctx: '' });
+  (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', types: m.system_types || [], name: m.name, domain: m.domain, text: m.definition || '', href: '#/laws/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance), prov: m.provenance, scope: m.scope }));
+  (reg.categories || []).filter(c => c.kind === 'family').forEach(c => items.push({ type: 'Failure family', name: c.label, domain: c.parent, text: c.definition || '', href: '#/families', meta: c.status || '', prov: c.provenance === 'derived' ? 'local' : c.provenance, scope: c.scope }));
+  (reg.knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || k.type, name: k.name, domain: k.domain, text: k.definition || '', href: '#/families', meta: '', prov: k.provenance, scope: k.scope }));
+  (reg.constitution || []).forEach(r => items.push({ type: 'Rule · ' + (AS_SECTION_LABEL[r.section] || r.section), name: asHumanize(r.key), domain: r.domain, text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version, prov: 'local', scope: null }));
+  // Whose knowledge a row is: the project's own registry, or a library pack it adopts. Without this
+  // a project's own, implementation-level modes read as the library's general knowledge.
+  const srcLabel = p => !p || p === 'local' ? 'Own · ' + (reg.project || 'this project') : String(p).startsWith('pack:') ? 'Library · ' + asHumanize(String(p).slice(5)) : String(p);
+  const srcKind = p => !p || p === 'local' ? 'own' : 'library';
+  const scopeLabel = sc => ({ foundational: 'Foundational', capability_specific: 'Capability-specific', architecture_specific: 'Architecture-specific', implementation_specific: 'Implementation-specific' })[sc] || 'Undetermined';
+  const st = window._asLib || (window._asLib = { q: '', type: '', dom: '', ctx: '', src: '' });
   const types = Array.from(new Set(items.map(i => i.type.split(' · ')[0])));
   const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + escapeHtml(label) + '</button>';
   box.innerHTML = asSystemTypeCards(reg, st) + '<div class="card"><input id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.55rem .7rem;font-size:14px;border:1px solid #e4e4e7;border-radius:.6rem">'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem">' + btn('asLibT', '', 'All types', !st.type) + types.map(t => btn('asLibT', t, t, st.type === t)).join('') + '</div>'
-    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Architectural domain</span>' + btn('asLibD', '', 'All', !st.dom) + Object.entries(AS_DIMS).map(([k, d]) => btn('asLibD', k, d.label, st.dom === k)).join('') + '</div></div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Architectural domain</span>' + btn('asLibD', '', 'All', !st.dom) + Object.entries(AS_DIMS).map(([k, d]) => btn('asLibD', k, d.label, st.dom === k)).join('') + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All', !st.src) + btn('asLibS', 'own', 'Own · ' + (reg.project || 'this project'), st.src === 'own') + btn('asLibS', 'library', 'Library packs', st.src === 'library') + '</div></div>'
     + '<div class="card" id="asLibRes"></div>';
   const render = () => {
     const q = st.q.trim().toLowerCase();
-    const rows = items.filter(i => (!st.ctx || (i.types || []).includes(st.ctx)) && (!st.type || i.type.startsWith(st.type)) && (!st.dom || i.domain === st.dom) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q)));
-    document.getElementById('asLibRes').innerHTML = '<div class="muted" style="font-size:12px;margin-bottom:.4rem">' + rows.length + ' of ' + items.length + '</div><table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="muted" style="font-size:12px"><th align="left">Definition</th><th align="left">Type</th><th align="left">Domain</th></tr>'
+    const rows = items.filter(i => (!st.ctx || (i.types || []).includes(st.ctx)) && (!st.type || i.type.startsWith(st.type)) && (!st.dom || i.domain === st.dom) && (!st.src || srcKind(i.prov) === st.src) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q)));
+    document.getElementById('asLibRes').innerHTML = '<div class="muted" style="font-size:12px;margin-bottom:.4rem">' + rows.length + ' of ' + items.length + '</div><table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="muted" style="font-size:12px"><th align="left">Definition</th><th align="left">Type</th><th align="left">Domain</th><th align="left">Source</th><th align="left">Scope</th></tr>'
       + rows.slice(0, 200).map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.35rem 0"><a href="' + i.href + '" style="color:inherit;text-decoration:none;font-weight:600">' + escapeHtml(i.name) + '</a>'
-        + (i.text ? '<div class="muted" style="font-size:12px">' + escapeHtml(i.text.length > 180 ? i.text.slice(0, 180) + '…' : i.text) + '</div>' : '') + '</td><td style="white-space:nowrap;font-size:12px">' + escapeHtml(i.type) + '</td><td class="muted" style="font-size:12px">' + escapeHtml(i.domain ? ((AS_DIMS[i.domain] || {}).label || i.domain) : 'Cross-domain') + '</td></tr>').join('') + '</table>';
+        + (i.text ? '<div class="muted" style="font-size:12px">' + escapeHtml(i.text.length > 180 ? i.text.slice(0, 180) + '…' : i.text) + '</div>' : '') + '</td><td style="white-space:nowrap;font-size:12px">' + escapeHtml(i.type) + '</td><td class="muted" style="font-size:12px">' + escapeHtml(i.domain ? ((AS_DIMS[i.domain] || {}).label || i.domain) : 'Cross-domain') + '</td>'
+        + '<td style="white-space:nowrap;font-size:12px">' + escapeHtml(srcLabel(i.prov)) + '</td><td class="muted" style="white-space:nowrap;font-size:12px">' + (i.type.startsWith('Rule') ? '—' : escapeHtml(scopeLabel(i.scope))) + '</td></tr>').join('') + '</table>';
   };
   render();
   const qi = document.getElementById('asLibQ');
@@ -1433,6 +1440,7 @@ async function asLibrary() {
   const clr = document.getElementById('asLibCtxClear'); if (clr) clr.onclick = e => { e.preventDefault(); st.ctx = ''; asLibrary(); };
   box.querySelectorAll('.asLibT').forEach(b => { b.onclick = () => { st.type = b.getAttribute('data-v'); asLibrary(); }; });
   box.querySelectorAll('.asLibD').forEach(b => { b.onclick = () => { st.dom = b.getAttribute('data-v'); asLibrary(); }; });
+  box.querySelectorAll('.asLibS').forEach(b => { b.onclick = () => { st.src = b.getAttribute('data-v'); asLibrary(); }; });
 }
 async function asApplicability() {
   const box = document.getElementById('asApplicability');
