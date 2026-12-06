@@ -739,13 +739,18 @@ const AS_SYSTEM_TYPES = [
 function asSystemTypeCards(reg, st) {
   // Types overlap: a mode counts under every type that has all the capabilities it requires.
   const byCtx = {}; (reg.failure_modes || []).forEach(m => (m.system_types || []).forEach(c => { byCtx[c] = (byCtx[c] || 0) + 1; }));
+  // Fitting a type only says the type does not rule a mode out; a mode is specific to the type when
+  // it needs one of the type's defining capabilities (taxonomy). Walid 12-06: the fit count alone
+  // read as "multi-agent failure modes" when none needed delegation.
+  const bySpec = {}; (reg.failure_modes || []).forEach(m => (m.specific_to || []).forEach(c => { bySpec[c] = (bySpec[c] || 0) + 1; }));
+  const defining = k => ((((reg.taxonomy || {}).system_types || {})[k] || {}).defining_capabilities) || [];
   return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><strong>Browse by type of agentic system</strong> <span class="muted" style="font-size:12px">types overlap; applicability is decided by capability</span>'
     + (st.ctx ? '<a href="#/library" id="asLibCtxClear" style="font-size:12px">Show every type</a>' : '') + '</div><div style="margin-top:.6rem">'
     + asCards(AS_SYSTEM_TYPES.map(t => {
       const n = byCtx[t.key] || 0, on = st.ctx === t.key, mine = (((reg.profile || {}).types) || []).includes(t.key);
-      return '<button type="button" class="asLibCtx" data-c="' + t.key + '" style="all:unset;cursor:' + (n ? 'pointer' : 'default') + ';display:block;border:1px solid ' + (on ? '#2563eb' : '#e4e4e7') + ';border-radius:.7rem;padding:.7rem .85rem;background:#fff">'
+      return '<button type="button" class="asLibCtx" data-testid="systype-' + t.key + '" data-c="' + t.key + '" style="all:unset;cursor:' + (n ? 'pointer' : 'default') + ';display:block;border:1px solid ' + (on ? '#2563eb' : '#e4e4e7') + ';border-radius:.7rem;padding:.7rem .85rem;background:#fff">'
         + '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f4f4f5;padding-bottom:.4rem;margin-bottom:.4rem"><span style="font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:.4rem">' + asIcon(t.icon) + escapeHtml(t.label) + '</span>'
-        + '<span>' + (mine ? asChip('this system', '#1d4ed8', '#eff6ff') + ' ' : '') + (n ? asChip(n + ' modes apply', '#047857', '#ecfdf5') : asChip('none yet', '#52525b', '#f4f4f5')) + '</span></div>'
+        + '<span>' + (mine ? asChip('this system', '#1d4ed8', '#eff6ff') + ' ' : '') + (!defining(t.key).length ? asChip('no defining capability', '#52525b', '#f4f4f5') + ' ' : asChip((bySpec[t.key] || 0) + ' specific', (bySpec[t.key] ? '#047857' : '#52525b'), (bySpec[t.key] ? '#ecfdf5' : '#f4f4f5')) + ' ') + (n ? asChip(n + ' fit', '#3f3f46', '#f4f4f5') : asChip('none fit', '#52525b', '#f4f4f5')) + '</span></div>'
         + t.concerns.map(c => '<div style="font-size:13px;padding:.1rem 0">' + escapeHtml(c) + '</div>').join('') + '</button>';
     }), 17) + '</div></div>';
 }
@@ -1408,7 +1413,7 @@ async function asLibrary() {
   if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
   const fam = {}; (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { fam[c.key] = c.label; });
   const items = [];
-  (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', types: m.system_types || [], name: m.name, domain: m.domain, text: m.definition || '', href: '#/laws/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance), prov: m.provenance, scope: m.scope }));
+  (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', types: m.system_types || [], name: m.name, domain: m.domain, text: m.definition || '', href: '#/laws/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance), prov: m.provenance, scope: m.scope, spec: m.specific_to || [] }));
   (reg.categories || []).filter(c => c.kind === 'family').forEach(c => items.push({ type: 'Failure family', name: c.label, domain: c.parent, text: c.definition || '', href: '#/families', meta: c.status || '', prov: c.provenance === 'derived' ? 'local' : c.provenance, scope: c.scope }));
   (reg.knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || k.type, name: k.name, domain: k.domain, text: k.definition || '', href: '#/families', meta: '', prov: k.provenance, scope: k.scope }));
   (reg.constitution || []).forEach(r => items.push({ type: 'Rule · ' + (AS_SECTION_LABEL[r.section] || r.section), name: asHumanize(r.key), domain: r.domain, text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version, prov: 'local', scope: null }));
@@ -1416,18 +1421,29 @@ async function asLibrary() {
   // a project's own, implementation-level modes read as the library's general knowledge.
   const srcLabel = p => !p || p === 'local' ? 'Own · ' + (reg.project || 'this project') : String(p).startsWith('pack:') ? 'Library · ' + asHumanize(String(p).slice(5)) : String(p);
   const srcKind = p => !p || p === 'local' ? 'own' : 'library';
+  const defining = k => ((((reg.taxonomy || {}).system_types || {})[k] || {}).defining_capabilities) || [];
   const scopeLabel = sc => ({ foundational: 'Foundational', capability_specific: 'Capability-specific', architecture_specific: 'Architecture-specific', implementation_specific: 'Implementation-specific' })[sc] || 'Undetermined';
-  const st = window._asLib || (window._asLib = { q: '', type: '', dom: '', ctx: '', src: '' });
+  const st = window._asLib || (window._asLib = { q: '', type: '', dom: '', ctx: '', src: '', spec: false });
   const types = Array.from(new Set(items.map(i => i.type.split(' · ')[0])));
-  const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + escapeHtml(label) + '</button>';
+  const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + escapeHtml(label) + '</button>';
   box.innerHTML = asSystemTypeCards(reg, st) + '<div class="card"><input id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.55rem .7rem;font-size:14px;border:1px solid #e4e4e7;border-radius:.6rem">'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem">' + btn('asLibT', '', 'All types', !st.type) + types.map(t => btn('asLibT', t, t, st.type === t)).join('') + '</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Architectural domain</span>' + btn('asLibD', '', 'All', !st.dom) + Object.entries(AS_DIMS).map(([k, d]) => btn('asLibD', k, d.label, st.dom === k)).join('') + '</div>'
-    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All', !st.src) + btn('asLibS', 'own', 'Own · ' + (reg.project || 'this project'), st.src === 'own') + btn('asLibS', 'library', 'Library packs', st.src === 'library') + '</div></div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All', !st.src) + btn('asLibS', 'own', 'Own · ' + (reg.project || 'this project'), st.src === 'own') + btn('asLibS', 'library', 'Library packs', st.src === 'library') + '</div>'
+    + (st.ctx ? '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">' + escapeHtml((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx) + '</span>' + btn('asLibF', '', 'Everything that fits', !st.spec) + btn('asLibF', 'spec', 'Specific to this type', st.spec) + '</div>' : '') + '</div>'
     + '<div class="card" id="asLibRes"></div>';
   const render = () => {
     const q = st.q.trim().toLowerCase();
-    const rows = items.filter(i => (!st.ctx || (i.types || []).includes(st.ctx)) && (!st.type || i.type.startsWith(st.type)) && (!st.dom || i.domain === st.dom) && (!st.src || srcKind(i.prov) === st.src) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q)));
+    const rows = items.filter(i => (!st.ctx || (i.types || []).includes(st.ctx)) && (!st.type || i.type.startsWith(st.type)) && (!st.dom || i.domain === st.dom) && (!st.src || srcKind(i.prov) === st.src) && (!st.spec || !st.ctx || (i.spec || []).includes(st.ctx)) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q)));
+    if (!rows.length && st.src === 'library' && !items.some(i => srcKind(i.prov) === 'library')) {
+      document.getElementById('asLibRes').innerHTML = '<div style="font-size:13px">This project adopts no library pack, so every entry here is its own. <a href="#/packs">See the packs</a> it could adopt.</div>';
+      return;
+    }
+    if (!rows.length && st.spec && st.ctx) {
+      const dc = defining(st.ctx);
+      document.getElementById('asLibRes').innerHTML = '<div style="font-size:13px">' + (dc.length ? 'No failure mode here needs ' + escapeHtml(dc.map(asHumanize).join(' or ').toLowerCase()) + ', the capability that makes a system this type. The ones that fit only do not rule it out.' : 'This type has no defining capability of its own, so nothing is specific to it.') + '</div>';
+      return;
+    }
     document.getElementById('asLibRes').innerHTML = '<div class="muted" style="font-size:12px;margin-bottom:.4rem">' + rows.length + ' of ' + items.length + '</div><table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="muted" style="font-size:12px"><th align="left">Definition</th><th align="left">Type</th><th align="left">Domain</th><th align="left">Source</th><th align="left">Scope</th></tr>'
       + rows.slice(0, 200).map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.35rem 0"><a href="' + i.href + '" style="color:inherit;text-decoration:none;font-weight:600">' + escapeHtml(i.name) + '</a>'
         + (i.text ? '<div class="muted" style="font-size:12px">' + escapeHtml(i.text.length > 180 ? i.text.slice(0, 180) + '…' : i.text) + '</div>' : '') + '</td><td style="white-space:nowrap;font-size:12px">' + escapeHtml(i.type) + '</td><td class="muted" style="font-size:12px">' + escapeHtml(i.domain ? ((AS_DIMS[i.domain] || {}).label || i.domain) : 'Cross-domain') + '</td>'
@@ -1441,6 +1457,7 @@ async function asLibrary() {
   box.querySelectorAll('.asLibT').forEach(b => { b.onclick = () => { st.type = b.getAttribute('data-v'); asLibrary(); }; });
   box.querySelectorAll('.asLibD').forEach(b => { b.onclick = () => { st.dom = b.getAttribute('data-v'); asLibrary(); }; });
   box.querySelectorAll('.asLibS').forEach(b => { b.onclick = () => { st.src = b.getAttribute('data-v'); asLibrary(); }; });
+  box.querySelectorAll('.asLibF').forEach(b => { b.onclick = () => { st.spec = b.getAttribute('data-v') === 'spec'; asLibrary(); }; });
 }
 async function asApplicability() {
   const box = document.getElementById('asApplicability');

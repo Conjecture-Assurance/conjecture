@@ -21,27 +21,36 @@ capabilities:
   operates_across_tenants: {label: Operates across tenants, risks: Isolation, identity and access enforcement}
 
 system_types:
+  # defining_capabilities: what makes a system this type. A failure mode needing one of them is
+  # SPECIFIC to the type; one needing only capabilities the type has merely FITS it (the type does
+  # not rule it out). Draft (Walid 12-06 asked for the distinction; the choice of each is for review).
   conversational_stateful:
     label: Conversational systems
     capabilities: [conversational_interaction, persistent_task_state, executes_external_actions, retrieves_external_knowledge]
+    defining_capabilities: [conversational_interaction]
     concerns: [Turn ownership, Intent continuity, Memory hydration, Conversation state integrity]
   coding_agents:
     label: Coding agents
     capabilities: [conversational_interaction, persistent_task_state, modifies_source_code, executes_external_actions, retrieves_external_knowledge, operates_autonomously]
+    defining_capabilities: [modifies_source_code]
     concerns: [Unintended code mutation, Architectural degradation, Test manipulation, Unauthorised scope expansion]
   autonomous_task:
     label: Autonomous task agents
     capabilities: [operates_autonomously, persistent_task_state, executes_external_actions, runs_asynchronously, retrieves_external_knowledge]
+    defining_capabilities: [operates_autonomously]
     concerns: [Goal drift, Runaway execution, False completion, Unbounded resource consumption]
   agentic_workflows:
     label: Agentic workflows
     capabilities: [persistent_task_state, executes_external_actions, runs_asynchronously]
+    defining_capabilities: []   # none of its own: its capabilities are all shared
     concerns: [Invalid state transitions, Duplicate side effects, Approval bypass, Partial transaction failure]
   multi_agent:
     label: Multi-agent coordination
     capabilities: [delegates_to_other_agents, persistent_task_state, executes_external_actions, runs_asynchronously]
+    defining_capabilities: [delegates_to_other_agents]
     concerns: [Delegation escalation, Conflicting commitments, Coordination deadlocks, Uncontrolled agent proliferation]
   computer_use:
     label: Computer-use agents
     capabilities: [uses_computer_interfaces, executes_external_actions, persistent_task_state, operates_autonomously]
+    defining_capabilities: [uses_computer_interfaces]
     concerns: [Incorrect interface interpretation, Unintended actions, Session loss, Sensitive information exposure]

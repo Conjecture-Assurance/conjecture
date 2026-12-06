@@ -814,6 +814,9 @@ def applicability(requires: list[str], profile: Optional[dict[str, Any]] = None)
     ``applies_to``, which names surface families.)"""
     tx, req = taxonomy(), set(requires or [])
     types = [k for k, t in tx["system_types"].items() if req <= set(t.get("capabilities") or [])]
+    # Fitting a type only says the type does not rule the mode out; needing one of the type's
+    # defining capabilities makes the mode specific to it.
+    specific = [k for k in types if req & set(tx["system_types"][k].get("defining_capabilities") or [])]
     caps = (profile or {}).get("capabilities") or {}
     if any(caps.get(c) is False for c in req):
         here: Optional[bool] = False
@@ -821,4 +824,4 @@ def applicability(requires: list[str], profile: Optional[dict[str, Any]] = None)
         here = True
     else:
         here = None
-    return {"system_types": types, "applies_to_system": here}
+    return {"system_types": types, "specific_to": specific, "applies_to_system": here}
