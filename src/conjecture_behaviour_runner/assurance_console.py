@@ -18,7 +18,7 @@ from __future__ import annotations
 # Pages this module owns (hash routes). ui_server's router accepts them.
 VIEWS = (
     "posture", "domain-cognition", "domain-knowledge", "domain-operations", "domain-governance",
-    "bok-laws", "incidents", "mitigations", "regressions", "fixtures", "residual-risk",
+    "bok-laws", "incidents", "run-records", "mitigations", "regressions", "fixtures", "residual-risk",
     "release-readiness", "integrations", "about", "families", "packs", "system-context",
     "engineering-context", "constitution-principles", "constitution-constraints", "constitution-remediation",
     "constitution-verification", "constitution-history", "registry-sources",
@@ -76,21 +76,28 @@ SECTIONS_HTML = "\n".join([
           "domain.",
           "asLaws"),
     _page("incidents", "Incidents",
-          "<strong>Where each failure mode was first seen.</strong> The recorded incidents behind each "
-          "mode (up to five per mode, from the registry). An incident is evidence that a mode is real; "
-          "it is one way into knowledge-directed assurance, not the end of it.",
+          "<strong>Adverse events observed in operation.</strong> An incident is an observed adverse "
+          "operational event that may generate evidence. It is not by itself evidence of a particular "
+          "failure mode: the association below is what the registry records (up to five per mode), a "
+          "claim to be examined like any other. A failure mode needs no incident to exist.",
           "asIncidents"),
+    _page("run-records", "Run records",
+          "<strong>What was executed, and what it recorded.</strong> A run is one execution of an "
+          "assurance activity; a run record is the persisted record of it — when, at which commit, "
+          "complete or not, and what failed. A run that passed is not by itself proof of assurance: "
+          "it is evidence only for the checks it actually exercised.",
+          "asRunRecords"),
     _page("mitigations", "Mitigation patterns",
           "<strong>What holds each failure mode closed.</strong> The contracts and regression tests "
           "(ratchets) registered against each mode, and whether each still passes in the latest seek "
           "battery. A mode with no mitigation listed is not sealed, whatever its label says.",
           "asMitigations"),
     _page("regressions", "Regressions",
-          "<strong>The regression suite and how its runs went.</strong> Two kinds of run: "
-          "<strong>scoped</strong> (before every push — the always-on set plus the tests matching the "
-          "changed paths; any failure blocks) and <strong>full</strong> (every test; nightly in CI, "
-          "rarely on a laptop; compared with the baseline). Below the runs: every test file, what it "
-          "says it protects, and the failure modes it names.",
+          "<strong>The regression suite.</strong> Every test file, what it says it protects, and the "
+          "failure modes it names. It runs two ways: <strong>scoped</strong> (before every push — the "
+          "always-on set plus the tests matching the changed paths; any failure blocks) and "
+          "<strong>full</strong> (every test; nightly in CI, compared with the baseline). What those "
+          "runs recorded is under Evidence → Run records.",
           "asRegressions"),
     _page("fixtures", "Fixtures",
           "<strong>Everything a test or harness replays instead of calling the live system.</strong> "
@@ -587,10 +594,10 @@ async function asIncidents() {
   const box = document.getElementById('asIncidents'), snap = await asSnapshot();
   if (!snap) return asNoData(box, 'No assurance snapshot yet.');
   const ms = (snap.laws || []).filter(m => (m.incidents || []).length);
-  box.innerHTML = '<div class="card"><table style="width:100%;font-size:.8rem;border-collapse:collapse"><tr class="muted"><th align="left">Failure mode</th><th align="left">Domain</th><th align="left">Incidents</th></tr>'
+  box.innerHTML = '<div class="card"><table style="width:100%;font-size:.8rem;border-collapse:collapse"><tr class="muted"><th align="left">Associated failure mode (as recorded)</th><th align="left">Domain</th><th align="left">Incidents</th></tr>'
     + ms.map(m => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + asModeName(m) + '</td><td>' + escapeHtml((AS_DIMS[m.dimension] || {}).label || '—')
       + '</td><td class="mono" style="font-size:.74rem">' + m.incidents.map(escapeHtml).join('<br>') + '</td></tr>').join('') + '</table>'
-    + '<p class="muted" style="font-size:.75rem">' + ms.length + ' of ' + (snap.laws || []).length + ' failure modes have a recorded incident.</p></div>';
+    + '<p class="muted" style="font-size:.75rem">' + ms.length + ' of ' + (snap.laws || []).length + ' failure modes have an incident associated in the registry. An association is recorded, not confirmed by a trace.</p></div>';
 }
 async function asMitigations() {
   const box = document.getElementById('asMitigations'), snap = await asSnapshot();
@@ -605,18 +612,23 @@ async function asMitigations() {
         : '<p class="muted" style="font-size:.8rem">No mitigation registered.</p>') + '</details>';
   }).join('');
 }
-async function asRegressions() {
-  const box = document.getElementById('asRegressions');
-  const [runs, inv] = await Promise.all([fetch('/api/catalog/regression-runs').then(r => r.json()), fetch('/api/catalog/regressions').then(r => r.json())]);
+async function asRunRecords() {
+  const box = document.getElementById('asRunRecords');
+  const runs = await fetch('/api/catalog/regression-runs').then(r => r.json()).catch(() => ({ items: [] }));
   const runRow = r => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(r.mode || '?') + '</td><td>' + escapeHtml(r.source || '') + '</td><td class="mono" style="font-size:.74rem">'
     + escapeHtml((r.ran_at || '').replace('T', ' ').slice(0, 16)) + '</td><td>' + (r.tests_run ?? '—') + '</td><td>'
     + ((r.failures || 0) + (r.errors || 0) ? '<span style="color:#b91c1c">' + ((r.failures || 0) + (r.errors || 0)) + '</span>' : (r.complete === false ? '<span class="muted">incomplete</span>' : '0'))
     + '</td><td>' + (r.mode === 'full' && r.baseline != null ? r.baseline : '—') + '</td><td class="mono" style="font-size:.74rem">' + escapeHtml(r.commit || '') + '</td></tr>';
-  let h = '<div class="card"><strong>Runs</strong>';
+  let h = '<div class="card" data-testid="run-records"><strong>Run records</strong>';
   if (!(runs.items || []).length) h += '<p class="muted" style="font-size:.8rem">No run recorded yet. Every push records its scoped run here; nightly full runs are pulled from CI.</p>';
   else h += '<table style="width:100%;font-size:.8rem;border-collapse:collapse;margin-top:.4rem"><tr class="muted"><th align="left">Mode</th><th align="left">Where</th><th align="left">When</th><th align="left">Tests</th><th align="left">Failed</th><th align="left">Baseline</th><th align="left">Commit</th></tr>'
     + runs.items.slice(0, 30).map(runRow).join('') + '</table>';
-  h += '</div>';
+  box.innerHTML = h + '</div>';
+}
+async function asRegressions() {
+  const box = document.getElementById('asRegressions');
+  const inv = await fetch('/api/catalog/regressions').then(r => r.json());
+  let h = '';
   if (!inv.available) { box.innerHTML = h + '<div class="card"><p class="muted">' + escapeHtml(inv.hint || inv.error || 'No inventory.') + '</p></div>'; return; }
   const items = inv.items || [];
   h += '<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem"><strong>Inventory</strong><span class="muted" style="font-size:.78rem">'
@@ -722,7 +734,7 @@ function asIcon(name, color) {
   return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="' + (color || '#3f3f46') + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex:none;vertical-align:-3px">' + (AS_SVG[name] || '') + '</svg>';
 }
 const AS_INT_ICON = ['chart', 'brain', 'cubes', 'tubes', 'shield', 'key', 'net', 'scale'];
-const AS_INT_WHERE = ['', 'content', 'journeys', 'regressions', 'security', '', 'laws', 'backlog'];
+const AS_INT_WHERE = ['', 'content', 'journeys', 'run-records', 'security', '', 'laws', 'backlog'];
 function asIntegrations() {
   const box = document.getElementById('asIntegrations');
   const open = window._asIntOpen == null ? -1 : window._asIntOpen;
@@ -1366,14 +1378,16 @@ const AS_SECTIONS = [
     { label: 'Anti-patterns', views: [['anti-patterns', 'Construction anti-patterns']] },
     { label: 'Method & skills', views: [['skills', 'Method and skills']] },
     { label: 'Vocabulary', views: [['vocabulary', 'Vocabulary']] },
-    { label: 'Mitigations', views: [['mitigations', 'Mitigation patterns']] }, { label: 'Incidents', views: [['incidents', 'Incident library']] },
+    { label: 'Mitigations', views: [['mitigations', 'Mitigation patterns']] },
     { label: 'Packs', views: [['packs', 'Assurance packs']] }] },
-  { key: 'assurance', label: 'Assurance', icon: '◈', lead: 'Assess, observe, test and establish evidence.', domains: true, tabs: [
+  { key: 'assurance', label: 'Assurance', icon: '◈', lead: 'The techniques and programs that establish assurance.', domains: true, tabs: [
     { label: 'Architecture', views: [['architecture-audit', 'Architecture audit'], ['security', 'Security analysis'], ['techniques', 'Techniques']] },
     { label: 'Behavioural', views: [['seek', 'Observe'], ['candidates', 'Author proofs'], ['run', 'Run proofs'], ['journeys', 'Journeys']] },
     { label: 'Evaluations', views: [['content', 'Model and agent evals']] },
-    { label: 'Runs', views: [['regressions', 'Regressions'], ['fixtures', 'Fixtures']] },
+    { label: 'Suites and fixtures', views: [['regressions', 'Regression suite'], ['fixtures', 'Fixtures']] },
     { label: 'Programs', views: [['programs', 'All programs'], ['program-authority', 'Authority'], ['program-memory', 'State and context'], ['program-voice', 'Interaction and delivery'], ['program-laundry', 'Cognitive responsibility'], ['program-antipattern', 'Construction integrity']] }] },
+  { key: 'evidence', label: 'Evidence', icon: '◉', lead: 'What has been observed: run records and incidents. Evidence supports or refutes a claim; it is not the conclusion.', tabs: [
+    { label: 'Run records', views: [['run-records', 'Run records']] }, { label: 'Incidents', views: [['incidents', 'Incidents']] }] },
   { key: 'findings', label: 'Findings', icon: '⌕', lead: 'Investigate, adjudicate and structurally resolve weaknesses.', tabs: [
     { label: 'Findings and verdicts', views: [['backlog', 'Findings and verdicts']] }, { label: 'Assurance gaps', views: [['assurance-gaps', 'Assurance gaps']] },
     { label: 'Remediation', views: [['remediation', 'Remediation']] }] },
@@ -1740,6 +1754,7 @@ window.assuranceShow = function (v) {
   else if (v === 'incidents') asIncidents();
   else if (v === 'mitigations') asMitigations();
   else if (v === 'regressions') asRegressions();
+  else if (v === 'run-records') asRunRecords();
   else if (v === 'fixtures') asFixtures();
   else if (v === 'residual-risk') asResidual();
   else if (v === 'release-readiness') asRelease();
@@ -1768,7 +1783,8 @@ NAV_HTML = """
         <button type="button" data-view="posture" data-section="overview" data-tooltip="Understand the overall assurance position of the system">Overview</button>
         <button type="button" data-view="system-context" data-section="context" data-tooltip="Define what is being assessed and under which engineering doctrine">Context</button>
         <button type="button" data-view="library" data-section="knowledge" data-tooltip="Explore reusable and system-specific engineering knowledge">Knowledge</button>
-        <button type="button" data-view="architecture-audit" data-section="assurance" data-tooltip="Assess, observe, test and establish evidence">Assurance</button>
+        <button type="button" data-view="architecture-audit" data-section="assurance" data-tooltip="The techniques and programs that establish assurance">Assurance</button>
+        <button type="button" data-view="run-records" data-section="evidence" data-tooltip="What has been observed: run records and incidents">Evidence</button>
         <button type="button" data-view="backlog" data-section="findings" data-tooltip="Investigate, adjudicate and structurally resolve weaknesses">Findings</button>
         <button type="button" data-view="program-surface" data-section="coverage" data-tooltip="Understand what is proven, unproven and exposed">Coverage</button>
       </div>

@@ -262,12 +262,6 @@ A group of related failures that carries across architectures — semantic inter
 Where a failure mode sits on the reference model — cognition, knowledge, operations or governance. A definition is classified by the responsibility it violates (its primary domain) and may name related domains; where a particular incident's cause originated is diagnosed on the incident, never written onto the definition. Principles, controls and methods may apply across domains and need no primary domain.
 
 
-### incident · _built_
-
-One recorded occurrence of a failure — what happened, where, and the state it happened in. Evidence for a failure mode, kept out of public packs.
-
-- is an instance of **failure mode**
-
 ### architectural concern · _declared_
 
 What is assured — a concern of the architecture (memory and context, interaction and delivery, authority) that sits in an architectural domain and applies to any system with the characteristic it concerns.
@@ -791,15 +785,23 @@ A scenario that verifies the system does not fail where an accepted behaviour ap
 
 ## Evidence
 
+### incident · _built_
+
+An observed adverse operational event — what happened, where, and the state it happened in. It may generate evidence; kept out of public packs.
+
+- produces **evidence**
+- _Not failure mode:_ An incident is not by itself evidence of a particular failure mode. Its association with one is a claim, confirmed only by trace evidence; a failure mode needs no incident to exist.
+
 ### evidence · _built_
 
-What a provider observed — a test report, an eval result, a scan — bound to the checks it is about and to the commit it was produced at.
+Information supporting or refuting an assurance claim — a test report, an eval result, a scan, read from what a provider recorded — bound to the checks it is about and to the commit it was produced at.
 
 - is about **check**
 - is classified by **evidence status**
 - is classified by **evidence environment**
 - _Not check:_ The check is what must be shown; the evidence is what was observed.
-- _Not verdict:_ Evidence is an observation; a verdict is a person's judgement on it.
+- _Not verdict:_ Evidence supports or refutes a claim; a verdict is the adjudication reached on it.
+- _Not finding:_ Evidence is what was observed; a finding is a conclusion derived from evaluating it.
 
 ### evidence status · _built_
 
@@ -830,9 +832,18 @@ How close to the real path the evidence was produced — stub (the decision is w
 
 ### run · _built_
 
-One execution of a suite recorded by the host — when, at which commit, complete or not, and what failed.
+One execution of an assurance activity — a suite, a script, an eval, a scan.
 
+- produces **run record**
+- _Not evidence:_ A run that passed is not by itself proof of assurance; what it recorded is evidence only for the checks it actually exercised.
+
+### run record · _built_
+
+The persisted record of one run — when, at which commit, complete or not, and what failed.
+
+- is about **run**
 - produces **evidence**
+- _Not run:_ The run is the execution; the record is what persists of it and what evidence is read from.
 
 ### assurance ladder · _built_
 
@@ -854,9 +865,10 @@ Justified confidence that a system satisfies its requirements and operates withi
 
 ### finding · _built_
 
-A candidate weakness surfaced by an audit, a scan, a run, an automated technique or a person, waiting for adjudication. Generating a finding is apart from adjudicating it, deciding its disposition and remediating it.
+A conclusion derived from evaluating evidence — reached by an audit, a scan, a run, an automated technique or a person — such as a candidate weakness, waiting for adjudication. Generating a finding is apart from adjudicating it, deciding its disposition and remediating it.
 
 - names **failure mode**
+- rests on **evidence**
 
 ### verdict · _built_
 
@@ -886,7 +898,7 @@ Also called: verification obligation.
 
 ### coverage measure · _proposed_
 
-One measure of how comprehensively assurance has been established, always with its denominator stated: applicability coverage (applicable knowledge identified), verification coverage (obligations subjected to verification), evidence sufficiency (obligations supported by adequate evidence), product surface coverage (declared capabilities subjected to assurance), surface completeness (the real surface declared), risk and scenario coverage. Never one figure.
+One measure of how comprehensively assurance has been established, always with its denominator stated: applicability coverage (applicable knowledge identified), verification coverage (obligations subjected to verification), evidence sufficiency (obligations supported by adequate evidence), product surface coverage (declared capabilities adequately assured — measurable against the declaration), product surface completeness (whether everything that needs assurance is declared — established only by independent discovery and reconciliation against the implemented system, and reported as unknown or estimated where the actual surface cannot be established), risk and scenario coverage. Never one figure.
 
 - reads **assurance obligation**
 - _Not conformance:_ Coverage says an obligation was subjected to verification; it never says the obligation holds. Full coverage can sit beside failing verification.
