@@ -22,7 +22,7 @@ VIEWS = (
     "release-readiness", "integrations", "about", "families", "packs", "system-context",
     "engineering-context", "constitution-principles", "constitution-constraints", "constitution-remediation",
     "constitution-verification", "constitution-history", "registry-sources",
-    "library", "applicability", "adopted-knowledge", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
+    "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "coverage-measures", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
     "vocabulary", "system-map", "surface-map", "programs", "assurance-gaps", "anti-patterns",
 )
 
@@ -171,6 +171,25 @@ SECTIONS_HTML = "\n".join([
           "project's own registry decide which failure modes are in scope; each mode then applies only "
           "to the execution surfaces it can occur on. Cells where a mode cannot occur are not counted.",
           "asApplicability"),
+    _page("coverage-measures", "Coverage measures",
+          "<strong>How comprehensively assurance has been established, one measure at a time.</strong> "
+          "Each measure asks its own question over its own denominator, and none is folded into another. "
+          "A measure that cannot be computed yet says so and why; completeness is reported as unknown or "
+          "estimated, never as a bare percentage. The definitions are provisional until they are reconciled.",
+          "asCoverageMeasures"),
+    _page("findings-stages", "Findings by stage",
+          "<strong>From a candidate weakness to its resolution.</strong> Generation (a run, a scan, an "
+          "audit or a person surfaces a candidate), adjudication (accepted, rejected, disputed or needing "
+          "investigation), disposition (what is decided about it) and remediation (the structural "
+          "resolution) are shown apart, and every finding names what generated it. Who may adjudicate is "
+          "set by governance; it need not be a person, except that a model never anchors an intent verdict.",
+          "asFindingsStages"),
+    _page("knowledge-layers", "Knowledge layers",
+          "<strong>How the knowledge here is built up, layer by layer.</strong> An ontology gives the "
+          "concepts and relations; a pack is a distributable collection expressed in it; entries are the "
+          "laws, constraints, failure modes, controls and verification requirements; adoption and "
+          "specialisation are how this system takes them in and extends them. Each layer names its source.",
+          "asKnowledgeLayers"),
     _page("adopted-knowledge", "Adopted knowledge",
           "<strong>Which knowledge this system takes in, and how it extends it.</strong> The packs the "
           "project adopts, the knowledge it keeps in its own registry, and every declared relation "
@@ -323,6 +342,8 @@ function asLife(l) {
   return l === 'sealed' ? asChip('sealed', '#047857', '#ecfdf5') : asChip(l || 'named', '#b45309', '#fffbeb');
 }
 function asPct(n, d) { return d ? Math.round(100 * n / d) + '%' : '—'; }
+// A percentage never stands alone: it carries its numerator and denominator.
+function asPctOf(n, d, unit) { return d ? Math.round(100 * n / d) + '% (' + (n || 0).toLocaleString() + ' of ' + d.toLocaleString() + ' ' + unit + ')' : 'no ' + unit; }
 function asTile(label, value, sub, bad) {
   return '<div class="card" style="flex:1;min-width:10rem;margin:0"><div class="muted" style="font-size:.78rem">' + escapeHtml(label) + '</div>'
     + '<div style="font-size:1.6rem;font-weight:700;' + (bad ? 'color:#b91c1c' : '') + '">' + value + '</div>'
@@ -430,7 +451,7 @@ function asLensRows(snap, reg, ev, sec) {
   const sealedN = laws.filter(m => m.lifecycle === 'sealed').length, app = sc.applicable_cells || 0;
   return [
     ['functional', 'Functional', 'How could intended functionality fail?', laws.length ? 'measured' : 'none',
-      laws.length ? laws.length + ' failure modes · ' + sealedN + ' lifecycle-sealed · ' + asPct((sc.sealed || 0) + (sc.partial || 0), app) + ' of applicable surface cells proven (detail below)'
+      laws.length ? laws.length + ' failure modes · ' + sealedN + ' lifecycle-sealed · ' + asPctOf((sc.sealed || 0) + (sc.partial || 0), app, 'applicable surface cells') + ' proven (detail below)'
         : snap ? 'No failure mode is declared.' : 'No assurance snapshot could be read.', '#/laws'],
     ['architectural', 'Architectural', 'How could architectural integrity be violated?', rules.length ? 'measured' : 'none',
       rules.length ? rules.length + ' constitution rules · ' + Object.keys(AS_RULE_CHIP).filter(k => rst[k]).map(k => rst[k] + ' ' + AS_RULE_CHIP[k][0]).join(' · ')
@@ -498,7 +519,7 @@ async function asPosture() {
     h += '<a href="#/domain-' + k + '" style="text-decoration:none;color:inherit"><div class="card" style="margin:0;border-top:3px solid ' + d.color + '">'
       + '<div style="font-weight:700">' + d.label + '</div><div class="muted" style="font-size:.78rem">' + d.q + '</div>'
       + '<div style="font-size:.8rem;margin:.4rem 0">' + ms.length + ' failure modes · ' + ms.filter(m => m.lifecycle === 'sealed').length + ' sealed · '
-      + asPct(c.any, c.cells) + ' surface coverage</div>' + asBar(c.s, c.p, c.e)
+      + asPctOf(c.any, c.cells, 'applicable surface cells') + ' proven</div>' + asBar(c.s, c.p, c.e)
       + '<div class="muted" style="font-size:12px;margin-top:.3rem">' + asDraftCount(postureReg, ms.map(m => m.registry_id), 'primary_domain') + ' of ' + ms.length + ' placed here as a draft</div></div></a>';
   });
   const undim = laws.filter(m => !AS_DIMS[m.dimension]).length;
@@ -895,7 +916,7 @@ async function asFamilies() {
     h += '<div class="card" data-family="' + escapeHtml(f.key) + '"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + escapeHtml(f.label) + '</strong> ' + st
       + (f.declared === false ? ' ' + asChip('no definition yet', '#b45309', '#fffbeb') : '') + '</div><span class="muted" style="font-size:12px">'
       + (meas.members || 0) + ' member' + (meas.members === 1 ? '' : 's') + ' · ' + (meas.incident_backed || 0) + ' incident-backed · ' + (meas.verification_ready || 0) + ' verification-ready · '
-      + asPct(cov.any, cov.cells) + ' surface coverage</span></div>'
+      + asPctOf(cov.any, cov.cells, 'applicable surface cells') + ' proven</span></div>'
       + (f.definition ? '<p style="font-size:13px;margin:.35rem 0">' + escapeHtml(f.definition) + '</p>' : '<p class="muted" style="font-size:12px;margin:.35rem 0">Named by its members; no definition is declared.</p>')
       + (bound.length ? '<div data-testid="family-boundary" style="font-size:12px;margin:.3rem 0">' + bound.map(b => '<div><span class="muted">' + escapeHtml(b[0]) + ':</span> ' + escapeHtml(b[1] || '') + '</div>').join('') + '</div>'
         : (f.declared ? '<p class="muted" style="font-size:12px;margin:.3rem 0">No boundary stated yet.</p>' : ''))
@@ -1384,7 +1405,7 @@ async function asMcp() {
    Primary navigation = engineering objective; tab = related activity; domain = filter; a pack adds
    knowledge and programs into these, never new sidebar entries. Every view id and route is kept. */
 const AS_SECTIONS = [
-  { key: 'posture', label: 'Posture', icon: '▦', lead: 'The current assurance standing, derived from knowledge, evidence, findings and coverage. Nothing here is authored.', tabs: [
+  { key: 'posture', label: 'Posture', icon: '▦', lead: 'The current assurance standing, computed from knowledge, evidence, findings and coverage. Nothing here is authored.', tabs: [
     { label: 'Posture', views: [['posture', 'Posture']] }] },
   { key: 'context', label: 'Context', icon: '☷', lead: 'Define what is being assessed and under which engineering doctrine.', tabs: [
     { label: 'System', views: [['system-context', 'Profile and capabilities']] },
@@ -1394,6 +1415,7 @@ const AS_SECTIONS = [
     { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] },
     { label: 'Proposals', views: [['proposals', 'Proposals']] }] },
   { key: 'knowledge', label: 'Knowledge', icon: '▥', lead: 'Explore reusable and system-specific engineering knowledge.', tabs: [
+    { label: 'Layers', views: [['knowledge-layers', 'Knowledge layers']] },
     { label: 'Search', views: [['library', 'Knowledge library']] },
     { label: 'Principles & laws', views: [['bok-laws', 'Principles and laws']] },
     { label: 'Risks & failure modes', views: [['families', 'Families'], ['modes-by-type', 'By system type'], ['laws', 'Failure modes']] },
@@ -1412,9 +1434,11 @@ const AS_SECTIONS = [
   { key: 'evidence', label: 'Evidence', icon: '◉', lead: 'What has been observed: run records and incidents. Evidence supports or refutes a claim; it is not the conclusion.', tabs: [
     { label: 'Run records', views: [['run-records', 'Run records']] }, { label: 'Incidents', views: [['incidents', 'Incidents']] }] },
   { key: 'findings', label: 'Findings', icon: '⌕', lead: 'Investigate, adjudicate and structurally resolve weaknesses.', tabs: [
+    { label: 'Stages', views: [['findings-stages', 'Findings by stage']] },
     { label: 'Findings and verdicts', views: [['backlog', 'Findings and verdicts']] }, { label: 'Assurance gaps', views: [['assurance-gaps', 'Assurance gaps']] },
     { label: 'Remediation', views: [['remediation', 'Remediation']] }] },
   { key: 'coverage', label: 'Coverage', icon: '▤', lead: 'Understand what is proven, unproven and exposed.', tabs: [
+    { label: 'Measures', views: [['coverage-measures', 'Coverage measures']] },
     { label: 'Assurance ladder', views: [['ladder', 'Assurance ladder']] }, { label: 'Surface map', views: [['surface-map', 'Surface map']] },
     { label: 'Coverage matrix', views: [['program-surface', 'Coverage verification']] }, { label: 'Seal integrity', views: [['program-purity', 'Seal integrity']] },
     { label: 'Residual risk', views: [['residual-risk', 'Residual risk']] }, { label: 'Release readiness', views: [['release-readiness', 'Release readiness']] }] },
@@ -1479,12 +1503,15 @@ async function asLibrary() {
   const scopeLabel = sc => ({ foundational: 'Foundational', capability_specific: 'Capability-specific', architecture_specific: 'Architecture-specific', implementation_specific: 'Implementation-specific' })[sc] || 'Undetermined';
   const st = window._asLib || (window._asLib = { q: '', type: '', dom: '', ctx: '', src: '', spec: false });
   const types = Array.from(new Set(items.map(i => i.type.split(' · ')[0])));
+  const hasLib = items.some(i => srcKind(i.prov) === 'library');
   const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + escapeHtml(label) + '</button>';
   box.innerHTML = asSystemTypeCards(reg, st) + '<div class="card"><input id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.55rem .7rem;font-size:14px;border:1px solid #e4e4e7;border-radius:.6rem">'
-    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem">' + btn('asLibT', '', 'All types', !st.type) + types.map(t => btn('asLibT', t, t, st.type === t)).join('') + '</div>'
-    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Primary domain</span>' + btn('asLibD', '', 'All', !st.dom) + Object.entries(AS_DIMS).map(([k, d]) => btn('asLibD', k, d.label, st.dom === k)).join('') + '</div>'
-    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All', !st.src) + btn('asLibS', 'own', 'Own · ' + (reg.project || 'this project'), st.src === 'own') + btn('asLibS', 'library', 'Library packs', st.src === 'library') + '</div>'
-    + (st.ctx ? '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">' + escapeHtml((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx) + '</span>' + btn('asLibF', '', 'Everything that fits', !st.spec) + btn('asLibF', 'spec', 'Specific to this type', st.spec) + '</div>' : '') + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Knowledge type</span>' + btn('asLibT', '', 'All types', !st.type) + types.map(t => btn('asLibT', t, t, st.type === t)).join('') + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Primary domain</span>' + btn('asLibD', '', 'All', !st.dom) + Object.entries(AS_DIMS).filter(([k]) => items.some(i => i.domain === k) || st.dom === k).map(([k, d]) => btn('asLibD', k, d.label, st.dom === k)).join('') + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All', !st.src) + btn('asLibS', 'own', 'Own · ' + (reg.project || 'this project'), st.src === 'own') + (hasLib || st.src === 'library' ? btn('asLibS', 'library', 'Library packs', st.src === 'library') : '<span class="muted" data-testid="asLibS-none" style="font-size:12px">no library pack adopted, so every entry is the project\'s own</span>') + '</div>'
+    + (st.ctx ? '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">' + escapeHtml((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx) + '</span>' + btn('asLibF', '', 'Everything that fits', !st.spec) + btn('asLibF', 'spec', 'Specific to this type', st.spec) + '</div>' : '')
+    // An axis the entries do not record is not offered as an empty filter; it is named here instead.
+    + '<p class="muted" data-testid="lib-axes" style="font-size:12px;margin:.45rem 0 0">Filters here: knowledge type, primary domain, provenance and system type (the cards above). Discovery lens, boundary kind, observation scope and risk are not recorded on entries, so they are not offered.</p></div>'
     + '<div class="card" id="asLibRes"></div>';
   const render = () => {
     const q = st.q.trim().toLowerCase();
@@ -1551,6 +1578,90 @@ async function asApplicability() {
   h += '<div class="card"><strong>By capability</strong><p class="muted" style="font-size:12px;margin:.3rem 0">Applicability follows what the system does, not its vendor or category. Declared in the <a href="#/system-context">system profile</a>; an undeclared capability leaves every entry that needs it undetermined.</p><table style="width:100%;font-size:13px;border-collapse:collapse">'
     + AS_CAPS.map(cp => { const k = Object.keys(AS_CAP_KEYS).find(x => AS_CAP_KEYS[x] === cp[0]); const v = caps[k];
       return '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(cp[0]) + '</td><td>' + (v === true ? asChip('declared present', '#047857', '#ecfdf5') : v === false ? asChip('declared absent', '#52525b', '#f4f4f5') : asChip('undeclared: undetermined', '#b45309', '#fffbeb')) + '</td><td class="muted">' + escapeHtml(cp[1]) + '</td></tr>'; }).join('') + '</table></div>';
+  box.innerHTML = h;
+}
+// The eight coverage measures. Each states its question and denominator; one that cannot be computed
+// says what it waits for. No figure here is folded into another, and none stands without its basis.
+async function asCoverageMeasures() {
+  const box = document.getElementById('asCoverageMeasures');
+  const [reg, snap, vd] = await Promise.all([asRegistry().catch(() => ({})), asSnapshot().catch(() => null), fetch('/api/verdicts').then(r => r.json()).catch(() => null)]);
+  const entries = [...(reg.failure_modes || []), ...(reg.knowledge || [])];
+  const determined = entries.filter(m => ['applicable', 'not_applicable', 'conditionally_applicable'].includes(m.applicability_state)).length;
+  const sc = (snap && (snap.surface_coverage || {}).summary) || {}, app = sc.applicable_cells || 0, proven = (sc.sealed || 0) + (sc.partial || 0);
+  const verdicts = (vd && vd.items) || [];
+  const M = [
+    ['applicability', 'Applicability coverage', 'Has the applicable knowledge been identified?', 'knowledge entries available to this system',
+      entries.length ? asPctOf(determined, entries.length, 'entries') + ' determined; ' + (entries.length - determined) + ' undetermined' : null, 'No knowledge is available yet.', '#/applicability'],
+    ['verification', 'Verification coverage', 'Have the obligations been subjected to verification?', 'applicable surface × failure-mode cells (the host\'s derived surfaces), until obligations exist',
+      app ? asPctOf(proven, app, 'applicable cells') + ' with sealed or partial proof' : null, 'No assurance snapshot yet.', '#/program-surface'],
+    ['evidence', 'Evidence sufficiency', 'Are the obligations supported by adequate evidence?', 'assurance obligations', null, 'Not measured: obligations and the rule that decides when evidence is adequate are not built.', '#/ladder'],
+    ['conformance', 'Conformance', 'Have the obligations been established as satisfied?', 'assurance obligations', null, 'Not measured: no obligation is recorded, and ' + verdicts.length + ' verdicts are recorded. Coverage is never shown as conformance.', '#/backlog'],
+    ['surface-coverage', 'Product surface coverage', 'Have the declared capabilities been subjected to assurance?', 'the declared product surface', null, 'Not measured: no product surface is declared yet.', '#/system-map'],
+    ['surface-completeness', 'Product surface completeness', 'Has everything that needs assuring been declared?', 'the actual surface, established by independent discovery', null, 'Unknown: there is no declaration and no discovery to reconcile it against. Reported as unknown or estimated with its basis, never as a percentage.', '#/system-map'],
+    ['risk', 'Risk coverage', 'Are the identified risks treated?', 'identified risks', null, 'Not measured: risks are not recorded.', '#/residual-risk'],
+    ['scenario', 'Scenario coverage', 'Do the scenarios exercise what they must?', 'the scenarios required', null, 'Not measured: required scenarios are not declared, so there is no denominator.', '#/fixtures'],
+  ];
+  box.innerHTML = '<div class="card" data-testid="coverage-measures"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr class="muted"><th align="left">Measure</th><th align="left">Question</th><th align="left">Denominator</th><th align="left">Value</th></tr>'
+    + M.map(m => '<tr data-testid="measure-' + m[0] + '" style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.4rem .5rem .4rem 0"><a href="' + m[6] + '" style="color:inherit;font-weight:600">' + escapeHtml(m[1]) + '</a></td><td class="muted">' + escapeHtml(m[2]) + '</td><td class="muted">' + escapeHtml(m[3]) + '</td><td>'
+      + (m[4] ? escapeHtml(m[4]) : '<span class="muted">' + escapeHtml(m[5]) + '</span>') + '</td></tr>').join('') + '</table>'
+    + '<p class="muted" style="font-size:12px;margin:.45rem 0 0">Eight measures. Their definitions are provisional until they are reconciled; until then no figure here combines two of them.</p></div>';
+}
+// The finding stages, kept apart. Each count is read from its own store, and the runner's and the
+// scan's own words are shown as recorded: they are not mapped onto the four dispositions.
+async function asFindingsStages() {
+  const box = document.getElementById('asFindingsStages');
+  const [bl, scans, vd] = await Promise.all([fetch('/api/backlog?limit=500').then(r => r.json()).catch(() => null), fetch('/api/security-scans').then(r => r.json()).catch(() => null), fetch('/api/verdicts').then(r => r.json()).catch(() => null)]);
+  const items = (bl && bl.items) || [], latest = ((scans && scans.scans) || [])[0] || null;
+  let sc = null; if (latest) sc = await fetch('/api/security-scans/' + encodeURIComponent(latest.name)).then(r => r.json()).catch(() => null);
+  const ss = (sc && sc.summary) || {}, verdicts = (vd && vd.items) || [], disp = (vd && vd.dispositions) || {};
+  const cnt = (a, f) => a.filter(f).length, tally = (a, f) => { const o = {}; a.forEach(x => { const k = f(x) || '—'; o[k] = (o[k] || 0) + 1; }); return o; };
+  const fmt = o => Object.entries(o).map(([k, n]) => '<span class="mono">' + escapeHtml(k) + '</span> ' + n).join(' · ') || '<span class="muted">none</span>';
+  const card = (id, n, name, q, body) => '<div class="card" data-testid="stage-' + id + '"><div><span class="muted" style="font-size:12px">Stage ' + n + '</span> <strong style="font-size:15px">' + name + '</strong> <span class="muted" style="font-size:12px">' + q + '</span></div>' + body + '</div>';
+  const tbl = rows => '<table style="width:100%;font-size:12px;margin-top:.4rem;border-collapse:collapse"><tr class="muted"><th align="left">' + rows[0].join('</th><th align="left">') + '</th></tr>'
+    + rows.slice(1).map(r => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + r.join('</td><td>') + '</td></tr>').join('') + '</table>';
+  let h = card('generation', 1, 'Generation', 'what surfaced a candidate weakness', tbl([['Generator', 'Kind', 'Candidates', 'Where'],
+    ['<span data-testid="generator-run">Behavioural run</span>', 'automated', String(items.length), '<a href="#/backlog">Findings and verdicts</a>'],
+    ['<span data-testid="generator-scan">Security scan</span>', 'automated', latest ? (ss.total ?? latest.total) + ' raised (' + escapeHtml(String(latest.created_at || '').slice(0, 10)) + ')' : 'no scan recorded', '<a href="#/security">Security analysis</a>'],
+    ['An audit or a person', 'person', 'none recorded', '—']]));
+  const notAdj = cnt(items, i => i.status === 'needs_review');
+  h += card('adjudication', 2, 'Adjudication', 'accepted, rejected, disputed or needing investigation', tbl([['Generator', 'Needs investigation', 'Adjudicated', 'Adjudicated by'],
+    ['Behavioural run', String(notAdj), String(items.length - notAdj) + ' (as recorded: ' + fmt(tally(items.filter(i => i.status !== 'needs_review'), i => i.classification)) + ')', fmt(tally(items.filter(i => i.status !== 'needs_review'), i => (i.patch && i.patch.closed_by) || i.reviewer))],
+    ['Security scan', latest ? String(ss.open ?? '—') : '—', latest ? String(ss.triaged ?? '—') + ' triaged' : '—', latest ? 'the scan\'s triage rules (automated)' : '—'],
+    ['Recorded verdicts', '—', String(verdicts.length), fmt(tally(verdicts, v => v.decided_by))]])
+    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">An automated adjudication is shown as automated. A person adjudicates where governance requires one; a model never anchors an intent verdict.</p>');
+  h += card('disposition', 3, 'Disposition', 'what is decided about it', tbl([['Disposition', 'Recorded', 'Meaning'],
+    ...Object.entries(disp).map(([k, d]) => [escapeHtml(asHumanize(k)), String(cnt(verdicts, v => v.disposition === k)), '<span class="muted">' + escapeHtml(d) + '</span>'])])
+    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">The runner\'s classifications and the scan\'s triage are kept in their own words above; they are not dispositions until a verdict records one.</p>');
+  h += card('remediation', 4, 'Remediation', 'the structural resolution', tbl([['Generator', 'Closed with a documented patch', 'Fix open'],
+    ['Behavioural run', String(cnt(items, i => i.status === 'closed' && i.patch)), String(cnt(items, i => i.status === 'backlog_fix'))]])
+    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0"><a href="#/remediation">Remediation</a> lists the failure modes whose mitigation is missing or unproven.</p>');
+  box.innerHTML = h;
+}
+// The four knowledge layers, each with the source it is read from. Nothing here is a copy: every
+// count is read from that source when the page opens.
+async function asKnowledgeLayers() {
+  const box = document.getElementById('asKnowledgeLayers');
+  const [o, reg, pk] = await Promise.all([fetch('/api/ontology').then(x => x.json()).catch(() => null), asRegistry().catch(() => ({})), fetch('/api/packs').then(r => r.json()).catch(() => ({ installed: [], adopted: [] }))]);
+  const srcs = (reg.sources || []).filter(x => x.kind === 'registry');
+  const fm = reg.failure_modes || [], kn = reg.knowledge || [], adopted = pk.adopted || [];
+  const types = {}; kn.forEach(k => { const t = AS_ENTRY_TYPE[k.type] || k.type; types[t] = (types[t] || 0) + 1; });
+  const spec = [...fm, ...kn].filter(m => m.specialises).length, over = fm.filter(m => m.overrides).length, excl = (reg.exclusions || []).length;
+  const layer = (id, n, name, what, count, source, href, linkLabel) => '<div class="card" data-testid="layer-' + id + '"><div class="row" style="justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap">'
+    + '<div><span class="muted" style="font-size:12px">Layer ' + n + '</span> <strong style="font-size:15px">' + escapeHtml(name) + '</strong></div><a href="' + href + '" style="font-size:12px">' + escapeHtml(linkLabel) + '</a></div>'
+    + '<p class="muted" style="font-size:12px;margin:.25rem 0 .4rem">' + escapeHtml(what) + '</p><div style="font-size:13px">' + count + '</div>'
+    + '<div data-testid="layer-source-' + id + '" style="font-size:12px;margin-top:.35rem"><span class="muted">Source:</span> ' + source + '</div></div>';
+  let h = layer('ontology', 1, 'Ontology', 'The formal semantic model: concepts, relations and rules.',
+      o && o.concepts ? '<strong>' + o.concepts.length + '</strong> concepts, <strong>' + Object.keys(o.relation_types || {}).length + '</strong> relation types' : '<span class="muted">could not be read</span>',
+      'Conjecture\'s own vocabulary, <span class="mono">knowledge/ontology.yaml</span> in the package. No other ontology is loaded; a pack expressed in another one is mapped into this one, never merged.', '#/vocabulary', 'Vocabulary');
+  h += layer('packs', 2, 'Knowledge packs', 'Distributable collections expressed in the ontology.',
+      (pk.installed || []).length ? (pk.installed || []).map(i => escapeHtml(i.title) + ' <span class="muted mono" style="font-size:11px">v' + escapeHtml(String(i.version || '—')) + ' · ' + escapeHtml(String(i.digest || '')) + '</span> · ' + i.failure_modes + ' failure modes · ' + (adopted.includes(i.name) ? 'adopted' : 'not adopted')).join('<br>') : '<span class="muted">No pack is installed.</span>',
+      (pk.installed || []).length ? 'installed with ' + [...new Set((pk.installed || []).map(i => escapeHtml(i.installed_with || '—')))].join(', ') : 'none', '#/packs', 'Packs');
+  h += layer('entries', 3, 'Knowledge entries', 'Laws, invariants, constraints, failure modes, controls and verification requirements.',
+      'Failure mode <strong>' + fm.length + '</strong>' + Object.entries(types).map(([t, n]) => ' · ' + escapeHtml(t) + ' <strong>' + n + '</strong>').join(''),
+      srcs.length ? srcs.map(x => '<span class="mono">' + escapeHtml(x.ref) + '</span> (' + x.entries + ')').join(', ') + (adopted.length ? ', and the adopted packs' : '') : 'no registry file is declared', '#/library', 'Search');
+  h += layer('adoption', 4, 'Adoption and specialisation', 'How this system takes knowledge in and extends it. Adoption makes knowledge available; applicability decides its relevance.',
+      (adopted.length ? adopted.length + ' packs adopted' : 'No pack adopted') + ' · ' + spec + ' specialisations · ' + over + ' overrides · ' + excl + ' exclusions',
+      '<span class="mono">conjecture.yaml</span> (<span class="mono">packs</span>, <span class="mono">exclusions</span>) and the relations declared in the registry files', '#/adopted-knowledge', 'Adopted knowledge');
   box.innerHTML = h;
 }
 // Adoption and specialisation, one of the knowledge layers: what the project takes in and how it
@@ -1673,7 +1784,7 @@ async function asSystemMap() {
       + '<div class="muted" style="font-size:12px">' + escapeHtml(d.q) + '</div>'
       + '<div style="font-size:12px;margin:.45rem 0 0;color:#71717a">Components: none declared</div>';
     if (on === 'coverage') h += '<div style="font-size:12px;margin:.45rem 0 .25rem">' + ms.length + ' failure modes · ' + ms.filter(m => m.lifecycle === 'sealed').length + ' sealed · '
-      + asPct(c.any, c.cells) + ' of applicable surface cells proven</div>' + asBar(c.s, c.p, c.e);
+      + asPctOf(c.any, c.cells, 'applicable surface cells') + ' proven</div>' + asBar(c.s, c.p, c.e);
     if (on === 'findings') h += '<div style="font-size:12px;margin:.45rem 0 0">' + (gaps.length ? gaps.length + ' open assurance ' + (gaps.length === 1 ? 'gap' : 'gaps') + ': '
       + gaps.slice(0, 3).map(x => escapeHtml(x.m.failure_mode)).join(' · ') + (gaps.length > 3 ? ' …' : '') : 'No open assurance gap') + '</div>';
     h += '</div>';
@@ -1803,6 +1914,9 @@ window.assuranceShow = function (v) {
   if (v === 'library') return asLibrary();
   if (v === 'applicability') return asApplicability();
   if (v === 'adopted-knowledge') return asAdoptedKnowledge();
+  if (v === 'knowledge-layers') return asKnowledgeLayers();
+  if (v === 'findings-stages') return asFindingsStages();
+  if (v === 'coverage-measures') return asCoverageMeasures();
   if (v === 'remediation') return asRemediation();
   if (v === 'engineering-context') return asEngContext();
   if (v === 'constitution-principles') return asRules('principle', 'asRulesPrinciple');
