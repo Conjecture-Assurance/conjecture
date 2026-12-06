@@ -76,8 +76,8 @@ def host_connection_status() -> dict[str, Any]:
             "CONJECTURE_HOST_RUNNER",
         ],
         "note": (
-            "Host E2E identity is env-only — this package never ships demo emails "
-            "or passwords. Set CONJECTURE_HOST_* in your shell."
+            "Host E2E identity comes from the console's environment only — this package never "
+            "ships demo emails or passwords. Each value's source is listed on this page."
         ),
         "configured": bool(email and base and host_password_set()),
     }

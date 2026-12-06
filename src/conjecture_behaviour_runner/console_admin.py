@@ -23,6 +23,51 @@ def _env(name: str, default: str = "") -> str:
     return (os.environ.get(name) or default).strip()
 
 
+# Every setting the console shows, and where its value may come from, in the order it is resolved:
+# (label, environment variables, secret, default description, project-file reader or None).
+def _project_driver() -> str:
+    from conjecture_behaviour_runner.host_adapter import host_config
+
+    return str(host_config().get("driver") or "")
+
+
+_SETTINGS: tuple[tuple[str, tuple[str, ...], bool, str, Any], ...] = (
+    ("Host account email", ("CONJECTURE_HOST_EMAIL",), False, "none (not configured)", None),
+    ("Host account password", ("CONJECTURE_HOST_PASSWORD",), True, "none (not configured)", None),
+    ("Host API base URL", ("CONJECTURE_HOST_BASE_URL",), False, "none (not configured)", None),
+    ("Host request timeout (s)", ("CONJECTURE_HOST_TIMEOUT_S",), False, "120", None),
+    ("Host driver", ("CONJECTURE_HOST_RUNNER",), False, "none (no driver)", lambda: _project_driver()),
+    ("Candidates folder", ("CONJECTURE_CANDIDATES_DIR",), False, "the project's candidates folder", None),
+    ("Findings reviewer", ("CONJECTURE_FINDINGS_REVIEWER",), False, "session", None),
+    ("Proposal model endpoint", ("CONJECTURE_INVENT_LLM_BASE_URL", "OPENAI_BASE_URL"), False, "the OpenAI API when a key is set, else none", None),
+    ("Proposal model", ("CONJECTURE_INVENT_LLM_MODEL", "OPENAI_MODEL"), False, "gpt-4o when a key is set, else none", None),
+    ("Proposal model API key", ("CONJECTURE_INVENT_LLM_API_KEY", "OPENAI_API_KEY"), True, "none (not configured)", None),
+    ("Proposal model timeout (s)", ("CONJECTURE_INVENT_LLM_TIMEOUT_S",), False, "120", None),
+    ("Proposals per run", ("CONJECTURE_INVENT_MAX_PROPOSALS",), False, "4", None),
+    ("Scenarios per run", ("CONJECTURE_INVENT_MAX_SCENARIOS",), False, "4", None),
+    ("Proposal prompt", ("CONJECTURE_INVENT_PROMPT_PATH",), False, "the packaged prompt", None),
+)
+
+
+def value_sources() -> list[dict[str, Any]]:
+    """Where each setting's value comes from: the environment variable that set it, the project
+    file, or the code default. A secret's value is never returned, only whether it is set."""
+    rows: list[dict[str, Any]] = []
+    for label, names, secret, default, project in _SETTINGS:
+        hit = next((n for n in names if (os.environ.get(n) or "").strip()), None)
+        if hit:
+            raw = os.environ[hit].strip()
+            rows.append({"setting": label, "source": "environment", "from": hit,
+                         "value": ("set" if secret else raw)})
+            continue
+        pv = project() if project else ""
+        if pv:
+            rows.append({"setting": label, "source": "project file", "from": "conjecture.yaml (host.driver)", "value": pv})
+            continue
+        rows.append({"setting": label, "source": "default", "from": " or ".join(names), "value": default})
+    return rows
+
+
 def console_admin_status() -> dict[str, Any]:
     """JSON for GET /api/admin/status — environment + host account visibility."""
     from conjecture_behaviour_runner.candidate_author.invent_config import (
@@ -111,6 +156,7 @@ def console_admin_status() -> dict[str, Any]:
             "python": os.environ.get("VIRTUAL_ENV") or None,
         },
         "warnings": _warnings(invent.llm_configured, host, invent_key),
+        "value_sources": value_sources(),
     }
 
 

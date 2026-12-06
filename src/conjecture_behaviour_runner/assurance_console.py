@@ -22,7 +22,7 @@ VIEWS = (
     "release-readiness", "integrations", "about", "families", "packs", "system-context",
     "engineering-context", "constitution-principles", "constitution-constraints", "constitution-remediation",
     "constitution-verification", "constitution-history", "registry-sources",
-    "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "coverage-measures", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
+    "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
     "vocabulary", "system-map", "surface-map", "programs", "assurance-gaps", "anti-patterns",
 )
 
@@ -88,9 +88,10 @@ SECTIONS_HTML = "\n".join([
           "it is evidence only for the checks it actually exercised.",
           "asRunRecords"),
     _page("mitigations", "Mitigation patterns",
-          "<strong>What holds each failure mode closed.</strong> The contracts and regression tests "
-          "(ratchets) registered against each mode, and whether each still passes in the latest seek "
-          "battery. A mode with no mitigation listed is not sealed, whatever its label says.",
+          "<strong>The checks registered against each failure mode.</strong> The contracts and "
+          "regression tests (ratchets) that verify a mode's mitigation holds, and whether each still "
+          "passes in the latest seek battery. A check is not the mitigation it verifies. A mode with no "
+          "check listed is not sealed, whatever its label says.",
           "asMitigations"),
     _page("regressions", "Regressions",
           "<strong>The regression suite.</strong> Every test file, what it says it protects, and the "
@@ -171,6 +172,12 @@ SECTIONS_HTML = "\n".join([
           "project's own registry decide which failure modes are in scope; each mode then applies only "
           "to the execution surfaces it can occur on. Cells where a mode cannot occur are not counted.",
           "asApplicability"),
+    _page("mode", "Failure mode",
+          "<strong>One failure mode, read in place.</strong> Its definition and classification, whether "
+          "it applies to this system and why, its seal, the proof over its applicable surfaces, the "
+          "checks registered against it and its declared relations. The Quality Console's law view stays "
+          "one link away.",
+          "asMode"),
     _page("coverage-measures", "Coverage measures",
           "<strong>How comprehensively assurance has been established, one measure at a time.</strong> "
           "Each measure asks its own question over its own denominator, and none is folded into another. "
@@ -536,11 +543,12 @@ async function asPosture() {
     + ' partial</span><span style="color:#b91c1c">' + (sc.empty || 0).toLocaleString() + ' unproven</span></div>'
     + '<p class="muted" style="font-size:.75rem;margin:.4rem 0 0"><a href="#/program/surface_law_coverage">Open the coverage board</a></p></div>';
   const pri = laws.filter(m => (m.surface_cells || 0) > 0).sort((a, b) => (a.surface_any_pct || 0) - (b.surface_any_pct || 0)).slice(0, 5);
-  h += '<div class="card"><strong>Priority assurance work</strong><p class="muted" style="font-size:.75rem;margin:.2rem 0 .4rem">The failure modes with the lowest share of their applicable surfaces proven.</p>';
+  h += '<div class="card"><strong>Priority assurance work</strong><p class="muted" style="font-size:.75rem;margin:.2rem 0 .4rem">The failure modes with the lowest share of their applicable surfaces proven. The share counts surface proof only; the regression checks a mode already has are listed beside it. Lifecycle: <strong>named</strong> is in the registry with no seal yet; <strong>sealed</strong> has its law and a ratchet registered.</p>';
   pri.forEach(m => {
-    h += '<a href="#/laws/' + encodeURIComponent(m.registry_id) + '" style="display:block;text-decoration:none;color:inherit;padding:.4rem 0;border-top:1px solid #f4f4f5">'
+    h += '<a href="#/mode/' + encodeURIComponent(m.registry_id) + '" style="display:block;text-decoration:none;color:inherit;padding:.4rem 0;border-top:1px solid #f4f4f5">'
       + asModeName(m) + '<div class="muted" style="font-size:.75rem">' + escapeHtml((AS_DIMS[m.dimension] || {}).label || 'No domain') + ' · '
-      + (m.surface_any_pct ?? 0) + '% of ' + m.surface_cells + ' applicable surfaces proven · ' + escapeHtml(m.lifecycle || '') + '</div></a>';
+      + (m.surface_any_pct ?? 0) + '% of ' + m.surface_cells + ' applicable surfaces proven · <span data-testid="priority-checks">' + (m.ratchet_count || 0) + ' regression check' + (m.ratchet_count === 1 ? '' : 's') + ' registered'
+      + ((m.ratchets_missing || []).length ? ', ' + m.ratchets_missing.length + ' missing' : '') + '</span> · ' + escapeHtml(m.lifecycle || '') + '</div></a>';
   });
   // Posture is computed, so every figure on it names its inputs: requirements, coverage, evidence, findings.
   const trace = [
@@ -600,7 +608,7 @@ async function asDomain(dim) {
   const reg = await asRegistry().catch(() => null), drafts = asDraftCount(reg, ms.map(m => m.registry_id), 'primary_domain');
   h += '<div class="card"><strong>Failure modes</strong> <span class="muted" data-testid="domain-placements-' + dim + '" style="font-size:12px">' + (ms.length - drafts) + ' placed here by a person\'s decision, ' + drafts + ' as a draft</span><table style="width:100%;font-size:.8rem;margin-top:.4rem;border-collapse:collapse">'
     + '<tr class="muted"><th align="left">Failure mode</th><th align="left">Placement</th><th align="left">Seal</th><th align="left">Surfaces proven</th><th align="left">Mitigations</th><th align="left">Incidents</th></tr>'
-    + ms.sort((a, b) => (a.surface_any_pct || 0) - (b.surface_any_pct || 0)).map(m => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td><a href="#/laws/' + encodeURIComponent(m.registry_id)
+    + ms.sort((a, b) => (a.surface_any_pct || 0) - (b.surface_any_pct || 0)).map(m => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td><a href="#/mode/' + encodeURIComponent(m.registry_id)
       + '" style="text-decoration:none;color:inherit">' + asModeName(m) + '</a></td><td>' + asPlaced(reg, m.registry_id, 'primary_domain') + '</td><td>' + asLife(m.lifecycle) + '</td><td>'
       + ((m.surface_cells || 0) ? (m.surface_any_pct ?? 0) + '% of ' + m.surface_cells : '—') + '</td><td>' + (m.ratchet_count || 0) + '</td><td>' + (m.incidents || []).length + '</td></tr>').join('')
     + '</table>' + (ms.length ? '' : '<p class="muted">No failure mode is placed in this domain yet.</p>') + '</div>';
@@ -646,12 +654,13 @@ async function asMitigations() {
   if (!snap) return asNoData(box, 'No assurance snapshot yet.');
   const ok = s => s === 'pass' ? asChip('holds', '#047857', '#ecfdf5') : asChip(s || 'unknown', '#b91c1c', '#fef2f2');
   const laws = snap.laws || [], held = laws.filter(m => (m.related_checks || []).some(c => c.layer === 'ratchet')).length;
-  box.innerHTML = '<p class="muted" style="font-size:.82rem">' + laws.length + ' failure modes · ' + held + ' with a mitigation registered</p>' + laws.map(m => {
+  // These are ratchet checks: they verify that a seal holds. A mitigation is the control a check verifies, so the page counts checks and says so.
+  box.innerHTML = '<p class="muted" data-testid="mitigations-counts" style="font-size:.82rem">' + laws.length + ' failure modes · ' + held + ' with a ratchet check registered. A check verifies that a mitigation holds; it is not the mitigation. Controls are listed as knowledge under <a href="#/library">Search</a>.</p>' + laws.map(m => {
     const checks = (m.related_checks || []).filter(c => c.layer === 'ratchet');
-    return '<details class="card" style="padding:.6rem .9rem"><summary>' + asModeName(m) + ' · ' + checks.length + ' mitigation' + (checks.length === 1 ? '' : 's')
+    return '<details class="card" style="padding:.6rem .9rem"><summary>' + asModeName(m) + ' · ' + checks.length + ' ratchet check' + (checks.length === 1 ? '' : 's')
       + ((m.ratchets_missing || []).length ? ' · <span style="color:#b91c1c">' + m.ratchets_missing.length + ' missing</span>' : '') + '</summary>'
       + (checks.length ? '<ul style="font-size:.8rem;margin:.4rem 0">' + checks.map(c => '<li>' + ok(c.status) + ' ' + escapeHtml(c.title || c.check_id) + '</li>').join('') + '</ul>'
-        : '<p class="muted" style="font-size:.8rem">No mitigation registered.</p>') + '</details>';
+        : '<p class="muted" style="font-size:.8rem">No ratchet check registered.</p>') + '</details>';
   }).join('');
 }
 async function asRunRecords() {
@@ -739,7 +748,7 @@ async function asResidual() {
     + Object.entries(AS_DIMS).map(([k, d]) => { const c = asCover(laws.filter(m => m.dimension === k));
       return '<tr style="border-top:1px solid #f4f4f5"><td style="width:9rem">' + d.label + '</td><td style="width:40%">' + asBar(c.s, c.p, c.e) + '</td><td>' + c.e + ' unproven of ' + c.cells + '</td></tr>'; }).join('')
     + '</table></div>';
-  if (named.length) h += '<div class="card"><strong>Named, not sealed</strong>' + named.map(m => '<div style="border-top:1px solid #f4f4f5;padding:.35rem 0;font-size:.8rem"><a href="#/laws/'
+  if (named.length) h += '<div class="card"><strong>Named, not sealed</strong>' + named.map(m => '<div style="border-top:1px solid #f4f4f5;padding:.35rem 0;font-size:.8rem"><a href="#/mode/'
     + encodeURIComponent(m.registry_id) + '" style="text-decoration:none;color:inherit">' + asModeName(m) + '</a> ' + asLife(m.lifecycle) + '</div>').join('') + '</div>';
   box.innerHTML = h;
 }
@@ -923,7 +932,7 @@ async function asFamilies() {
       + ((f.manifestations || []).length ? '<div style="font-size:12px;margin:.3rem 0"><span class="muted">Potential manifestations (proposed knowledge, not members):</span><ul style="margin:.2rem 0">'
         + f.manifestations.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul></div>' : '')
       + (ms.length ? '<div class="muted" style="font-size:12px;margin-top:.3rem">' + (ms.length - drafts) + ' placed in this family by a person\'s decision, ' + drafts + ' as a draft</div>' : '')
-      + ms.map(m => '<div style="font-size:.8rem;padding:.25rem 0;border-top:1px solid #f4f4f5"><a href="#/laws/' + encodeURIComponent(m.key) + '" style="text-decoration:none;color:inherit"><strong>'
+      + ms.map(m => '<div style="font-size:.8rem;padding:.25rem 0;border-top:1px solid #f4f4f5"><a href="#/mode/' + encodeURIComponent(m.key) + '" style="text-decoration:none;color:inherit"><strong>'
         + escapeHtml(m.name) + '</strong></a> ' + asChip(dom(m.domain), '#3f3f46', '#f4f4f5') + ' ' + asPlacementChip((m.placement || {}).family) + '</div>').join('') + '</div>';
   });
   const other = reg.knowledge || [];
@@ -1146,7 +1155,7 @@ async function asModesByType() {
       + '<span>' + asChip(ms.length + ' of ' + modes.length + ' apply', ms.length ? '#047857' : '#52525b', ms.length ? '#ecfdf5' : '#f4f4f5') + ' <span class="muted">' + (open ? '▾' : '▸') + '</span></span></button>'
       + '<div class="muted" style="font-size:12px;margin-top:.3rem">Typically: ' + (t.capabilities || []).map(capLabel).map(escapeHtml).join(' · ') + '</div>'
       + (open ? Object.entries(byFam).sort((a, b) => b[1].length - a[1].length).map(([f, list]) => '<div style="margin-top:.6rem"><div class="muted" style="font-size:12px">' + escapeHtml(f) + ' · ' + list.length + '</div>'
-        + list.map(m => '<div style="font-size:13px;padding:.2rem 0;border-top:1px solid #f4f4f5"><a href="#/laws/' + encodeURIComponent(m.key) + '" style="color:inherit;text-decoration:none">' + escapeHtml(m.name) + '</a> <span class="muted" style="font-size:12px">'
+        + list.map(m => '<div style="font-size:13px;padding:.2rem 0;border-top:1px solid #f4f4f5"><a href="#/mode/' + encodeURIComponent(m.key) + '" style="color:inherit;text-decoration:none">' + escapeHtml(m.name) + '</a> <span class="muted" style="font-size:12px">'
           + ((m.requires || []).length ? 'needs ' + m.requires.map(capLabel).map(escapeHtml).join(', ') : 'every hybrid system') + '</span></div>').join('') + '</div>').join('') : '')
       + '</div>';
   }).join('');
@@ -1451,8 +1460,10 @@ const AS_SECTIONS = [
 const AS_DOMAIN_VIEWS = { 'domain-cognition': 'cognition', 'domain-knowledge': 'knowledge', 'domain-operations': 'operations', 'domain-governance': 'governance' };
 function asLocate(view) {
   if (AS_DOMAIN_VIEWS[view]) return { sec: AS_SECTIONS[3], tab: AS_SECTIONS[3].tabs[0] };
-  // A view reached from two sections (Applicability) stays in the one it was reached from.
+  // A view reached from two sections (Applicability) stays in the one it was reached from; a failure
+  // mode opened in place keeps the section and tab it was opened from.
   const prev = AS_SECTIONS.find(s => s.key === window._asLastSection);
+  if (view === 'mode') return prev ? { sec: prev, tab: prev.tabs.find(t => t.label === window._asLastTab) || prev.tabs[0] } : null;
   const inPrev = prev && prev.tabs.find(t => t.views.some(v => v[0] === view));
   if (inPrev) return { sec: prev, tab: inPrev };
   for (const sec of AS_SECTIONS) for (const tab of sec.tabs) if (tab.views.some(v => v[0] === view)) return { sec, tab };
@@ -1464,7 +1475,7 @@ function asRenderSection(view) {
   if (!bar) return;
   if (!where) { bar.innerHTML = ''; return; }
   const { sec, tab } = where;
-  window._asLastSection = sec.key;
+  window._asLastSection = sec.key; if (view !== 'mode') window._asLastTab = tab.label;
   const pill = (href, label, on, sub) => '<a href="#/' + href + '" data-testid="section-' + (sub ? 'view-' : 'tab-') + href + '" style="text-decoration:none;display:inline-block;padding:' + (sub ? '.2rem .6rem' : '.35rem .8rem') + ';border-radius:999px;font-size:' + (sub ? '12px' : '13px') + ';border:1px solid ' + (on ? '#202124' : '#e4e4e7') + ';background:' + (on ? (sub ? '#f4f4f5' : '#202124') : '#fff') + ';color:' + (on && !sub ? '#fff' : '#202124') + '">' + escapeHtml(label) + '</a>';
   let h = '<div class="card" style="padding:.8rem 1rem"><div style="display:flex;align-items:baseline;gap:.5rem"><span style="font-size:18px">' + sec.icon + '</span><span style="font-size:16px;font-weight:700">' + escapeHtml(sec.label) + '</span>'
     + '<span class="muted" style="font-size:12px">' + escapeHtml(sec.lead) + '</span></div>'
@@ -1491,7 +1502,7 @@ async function asLibrary() {
   if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
   const fam = {}; (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { fam[c.key] = c.label; });
   const items = [];
-  (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', types: m.system_types || [], name: m.name, domain: m.domain, text: m.definition || '', href: '#/laws/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance), prov: m.provenance, scope: m.scope, spec: m.specific_to || [] }));
+  (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', types: m.system_types || [], name: m.name, domain: m.domain, text: m.definition || '', href: '#/mode/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance), prov: m.provenance, scope: m.scope, spec: m.specific_to || [] }));
   (reg.categories || []).filter(c => c.kind === 'family').forEach(c => items.push({ type: 'Failure family', name: c.label, domain: c.parent, text: c.definition || '', href: '#/families', meta: c.status || '', prov: c.provenance === 'derived' ? 'local' : c.provenance, scope: c.scope }));
   (reg.knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || k.type, name: k.name, domain: k.domain, text: k.definition || '', href: '#/families', meta: '', prov: k.provenance, scope: k.scope }));
   (reg.constitution || []).forEach(r => items.push({ type: 'Rule · ' + (AS_SECTION_LABEL[r.section] || r.section), name: asHumanize(r.key), domain: r.domain, text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version, prov: 'local', scope: null }));
@@ -1578,6 +1589,35 @@ async function asApplicability() {
   h += '<div class="card"><strong>By capability</strong><p class="muted" style="font-size:12px;margin:.3rem 0">Applicability follows what the system does, not its vendor or category. Declared in the <a href="#/system-context">system profile</a>; an undeclared capability leaves every entry that needs it undetermined.</p><table style="width:100%;font-size:13px;border-collapse:collapse">'
     + AS_CAPS.map(cp => { const k = Object.keys(AS_CAP_KEYS).find(x => AS_CAP_KEYS[x] === cp[0]); const v = caps[k];
       return '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(cp[0]) + '</td><td>' + (v === true ? asChip('declared present', '#047857', '#ecfdf5') : v === false ? asChip('declared absent', '#52525b', '#f4f4f5') : asChip('undeclared: undetermined', '#b45309', '#fffbeb')) + '</td><td class="muted">' + escapeHtml(cp[1]) + '</td></tr>'; }).join('') + '</table></div>';
+  box.innerHTML = h;
+}
+// One failure mode in place (C5): everything the registry and snapshot hold for it, a way back, and
+// the Quality Console's law view one link away.
+async function asMode(key) {
+  const box = document.getElementById('asMode');
+  const [reg, snap] = await Promise.all([asRegistry().catch(() => ({})), asSnapshot().catch(() => null)]);
+  const m = (reg.failure_modes || []).find(x => x.key === key) || (reg.knowledge || []).find(x => x.key === key);
+  const law = ((snap && snap.laws) || []).find(x => x.registry_id === key) || null;
+  const back = '<a href="#" data-testid="mode-back" onclick="history.back();return false" style="font-size:12px">← Back</a>';
+  if (!m && !law) { box.innerHTML = '<div class="card">' + back + '<p class="muted" style="font-size:13px">No failure mode <span class="mono">' + escapeHtml(key || '') + '</span> in this project\'s registry.</p></div>'; return; }
+  const row = (k, v) => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td class="muted" style="width:11rem;padding:.3rem 0">' + k + '</td><td style="padding:.3rem 0">' + v + '</td></tr>';
+  const st = (AS_APPL_STATES.find(x => x[0] === (m && m.applicability_state)) || AS_APPL_STATES[2]);
+  const checks = ((law && law.related_checks) || []).filter(c => c.layer === 'ratchet');
+  let h = '<div class="card" data-testid="mode-detail"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap">' + back
+    + '<a href="#/laws/' + encodeURIComponent(key) + '" style="font-size:12px">Open in the Quality Console law view</a></div>'
+    + '<div style="font-size:17px;font-weight:700;margin:.4rem 0 .2rem">' + escapeHtml((m && m.name) || (law && law.failure_mode) || key) + '</div><div class="muted mono" style="font-size:11px">' + escapeHtml(key) + '</div>'
+    + ((m && m.definition) || (law && law.law) ? '<p style="font-size:13px;margin:.5rem 0">' + escapeHtml((m && m.definition) || law.law) + '</p>' : '')
+    + '<table style="width:100%;font-size:12px;border-collapse:collapse">'
+    + row('Primary domain', escapeHtml(((AS_DIMS[(m && m.domain) || (law && law.dimension)] || {}).label) || 'not placed'))
+    + row('Family', escapeHtml((m && m.family) || (law && law.failure_family) || 'none'))
+    + row('Applicability', asChip(st[1], st[2], st[3]) + ' <span class="muted">' + escapeHtml(m ? asApplBasis(m) : 'not in the registry') + '</span>')
+    + row('Lifecycle', escapeHtml((law && law.lifecycle) || 'not in the snapshot') + ' <span class="muted">' + ({ named: 'in the registry, with no seal yet', sealed: 'its law and a ratchet are registered' }[law && law.lifecycle] || '') + '</span>')
+    + row('Surface proof', law && law.surface_cells ? asPctOf((law.surface_sealed || 0) + (law.surface_partial || 0), law.surface_cells, 'applicable surface cells') + ' proven' : 'no applicable surface cell')
+    + row('Checks registered', checks.length ? checks.map(c => escapeHtml(c.title || c.check_id) + ' <span class="muted">(' + escapeHtml(c.status || 'unknown') + ')</span>').join('<br>') : '<span class="muted">none</span>')
+    + ((law && (law.ratchets_missing || []).length) ? row('Checks missing', law.ratchets_missing.map(escapeHtml).join('<br>')) : '')
+    + row('Incidents associated', String(((law && law.incidents) || []).length) + ' <span class="muted">as recorded, not confirmed by a trace</span>')
+    + (m && (m.relations || []).length ? row('Relations', m.relations.map(r => escapeHtml(asHumanize(r.type)) + ' <span class="mono">' + escapeHtml(r.to) + '</span>').join('<br>')) : '')
+    + '</table></div>';
   box.innerHTML = h;
 }
 // The eight coverage measures. Each states its question and denominator; one that cannot be computed
@@ -1701,7 +1741,7 @@ async function asRemediation() {
   const missing = laws.filter(m => (m.ratchets_missing || []).length);
   const unproven = laws.filter(m => { const c = asCover([m]); return c.cells && !c.any; });
   const rules = (reg.constitution || []).filter(r => r.section === 'remediation' || r.section === 'verification');
-  const list = (ms, why) => ms.length ? ms.map(m => '<div style="font-size:13px;padding:.3rem 0;border-top:1px solid #f4f4f5"><a href="#/laws/' + encodeURIComponent(m.registry_id) + '" style="color:inherit;text-decoration:none">' + asModeName(m) + '</a> <span class="muted" style="font-size:12px">' + why(m) + '</span></div>').join('') : '<p class="muted" style="font-size:13px;margin:.3rem 0 0">None.</p>';
+  const list = (ms, why) => ms.length ? ms.map(m => '<div style="font-size:13px;padding:.3rem 0;border-top:1px solid #f4f4f5"><a href="#/mode/' + encodeURIComponent(m.registry_id) + '" style="color:inherit;text-decoration:none">' + asModeName(m) + '</a> <span class="muted" style="font-size:12px">' + why(m) + '</span></div>').join('') : '<p class="muted" style="font-size:13px;margin:.3rem 0 0">None.</p>';
   box.innerHTML = '<div class="card"><strong>Mitigation missing</strong> <span class="muted" style="font-size:12px">' + missing.length + ' failure modes name a contract or test that does not exist</span>' + list(missing, m => m.ratchets_missing.length + ' missing') + '</div>'
     + '<div class="card"><strong>No proven surface</strong> <span class="muted" style="font-size:12px">' + unproven.length + ' failure modes have applicable surfaces and no proof on any of them</span>' + list(unproven, m => '0% of ' + asCover([m]).cells) + '</div>'
     + '<div class="card"><strong>Remediation protocol</strong> <span class="muted" style="font-size:12px">from this project\'s constitution</span>'
@@ -1868,7 +1908,7 @@ async function asAssuranceGaps() {
       const label = w.failure_mode || (m && m.failure_mode) || w.title || w.registry_id || w.check_id || w.slug || (w.kind ? asHumanizeKey(w.kind) : '—');
       const note = w.note || w.detail || (Array.isArray(w.paths) ? w.paths.join(', ') : '');
       // Only a row that names a failure mode links to one; a check id is not a failure mode.
-      return '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + (m ? '<a href="#/laws/' + encodeURIComponent(m.registry_id) + '" style="color:inherit">' + escapeHtml(label) + '</a>' : escapeHtml(label))
+      return '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + (m ? '<a href="#/mode/' + encodeURIComponent(m.registry_id) + '" style="color:inherit">' + escapeHtml(label) + '</a>' : escapeHtml(label))
         + (w.check_id && w.check_id !== label ? '<div class="mono muted">' + escapeHtml(w.check_id) + '</div>' : '')
         + (m && AS_DIMS[m.dimension] ? '<div class="muted">' + AS_DIMS[m.dimension].label + '</div>' : '') + '</td>'
         + '<td>' + escapeHtml([w.kind, w.phase, w.move].filter(Boolean).map(asHumanizeKey).join(' · ')) + '</td>'
@@ -1892,7 +1932,7 @@ async function asAntiPatterns() {
     + '<table style="width:100%;font-size:12px;border-collapse:collapse"><tr class="muted"><th align="left">Anti-pattern</th><th align="left">Root</th><th align="left">Failure modes it produces</th></tr>'
     + rows.map(r => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td><span class="mono muted">' + escapeHtml(r.id || '') + '</span> ' + escapeHtml(r.title || r.id || '') + '</td>'
       + '<td class="mono">' + escapeHtml(r.root || '') + '</td><td>' + ((r.related_fms || []).map(id => { const m = lawOf({ registry_id: id });
-        return m ? '<a href="#/laws/' + encodeURIComponent(m.registry_id) + '" style="color:inherit">' + escapeHtml(m.failure_mode || id) + '</a>' : '<span class="muted">' + escapeHtml(id) + '</span>'; }).join(' · ') || '<span class="muted">none named</span>') + '</td></tr>').join('')
+        return m ? '<a href="#/mode/' + encodeURIComponent(m.registry_id) + '" style="color:inherit">' + escapeHtml(m.failure_mode || id) + '</a>' : '<span class="muted">' + escapeHtml(id) + '</span>'; }).join(' · ') || '<span class="muted">none named</span>') + '</td></tr>').join('')
     + '</table></div>';
 }
 
@@ -1917,6 +1957,7 @@ window.assuranceShow = function (v) {
   if (v === 'knowledge-layers') return asKnowledgeLayers();
   if (v === 'findings-stages') return asFindingsStages();
   if (v === 'coverage-measures') return asCoverageMeasures();
+  if (v === 'mode') return asMode(window._asModeKey);
   if (v === 'remediation') return asRemediation();
   if (v === 'engineering-context') return asEngContext();
   if (v === 'constitution-principles') return asRules('principle', 'asRulesPrinciple');

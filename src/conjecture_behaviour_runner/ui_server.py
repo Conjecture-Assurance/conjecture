@@ -1168,6 +1168,13 @@ python -m __HOST_QUALITY__ daily_seek --registry-id owner_steal --llm</pre>
     <ul class="warn-list" id="adminWarnings" style="display:none"></ul>
   </div>
 
+  <!-- Where each value comes from: the environment variable that set it, the project file, or the default. -->
+  <div class="card" data-testid="value-sources">
+    <strong>Where each value comes from</strong>
+    <p class="muted" style="margin:.35rem 0 .5rem; font-size:.82rem">Each setting names its source: an environment variable on the console's process, the project file, or the code default. A secret shows only whether it is set.</p>
+    <table id="adminSourcesTable" style="width:100%;font-size:12px;border-collapse:collapse"><tbody><tr><td class="muted">Loading…</td></tr></tbody></table>
+  </div>
+
   <div class="admin-grid">
     <div class="card">
       <strong>Test account (host E2E)</strong>
@@ -3961,6 +3968,9 @@ function renderAdminStatus(d) {
     });
     return;
   }
+  const srcT = document.getElementById('adminSourcesTable');
+  if (srcT) srcT.innerHTML = '<tr class="muted"><th align="left">Setting</th><th align="left">Value</th><th align="left">Source</th><th align="left">From</th></tr>'
+    + (d.value_sources || []).map(r => '<tr data-testid="source-' + escapeHtml(r.source.replace(/ /g, '-')) + '" style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.3rem .5rem .3rem 0">' + escapeHtml(r.setting) + '</td><td class="mono" style="word-break:break-all;padding:.3rem .5rem .3rem 0">' + escapeHtml(String(r.value)) + '</td><td style="padding:.3rem .5rem .3rem 0;white-space:nowrap">' + escapeHtml(r.source) + '</td><td style="padding:.3rem 0">' + (r.source === 'default' ? '<span class="muted">none set of </span>' : '') + '<span class="mono">' + escapeHtml(r.from) + '</span></td></tr>').join('');
   const acc = d.account || {};
   const host = d.host_driver || {};
   const inv = d.invent_llm || {};
@@ -4323,6 +4333,10 @@ function parseHash() {
       programId: cat,
       params,
     };
+  }
+  // A failure mode opened from the platform pages: shown in place, in the section it was reached from.
+  if (parts[0] === 'mode' && parts[1]) {
+    return { view: 'mode', id: null, tab: 'trajectory', modeKey: decodeURIComponent(parts[1]), params };
   }
   if (parts[0] === 'laws') {
     return {
@@ -5371,6 +5385,7 @@ document.getElementById('candAdapter').onchange = () => {
 function routeFromHash() {
   const parsed = parseHash();
   const { view, id, tab, lawId, registry, mode, params, programId } = parsed;
+  if (parsed.modeKey) window._asModeKey = parsed.modeKey;
   if (id) {
     openCandidate(id, tab);
     return;
