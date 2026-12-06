@@ -22,7 +22,7 @@ VIEWS = (
     "release-readiness", "integrations", "about", "families", "packs", "system-context",
     "engineering-context", "constitution-principles", "constitution-constraints", "constitution-remediation",
     "constitution-verification", "constitution-history", "registry-sources",
-    "library", "applicability", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
+    "library", "applicability", "adopted-knowledge", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
     "vocabulary", "system-map", "surface-map", "programs", "assurance-gaps", "anti-patterns",
 )
 
@@ -171,6 +171,12 @@ SECTIONS_HTML = "\n".join([
           "project's own registry decide which failure modes are in scope; each mode then applies only "
           "to the execution surfaces it can occur on. Cells where a mode cannot occur are not counted.",
           "asApplicability"),
+    _page("adopted-knowledge", "Adopted knowledge",
+          "<strong>Which knowledge this system takes in, and how it extends it.</strong> The packs the "
+          "project adopts, the knowledge it keeps in its own registry, and every declared relation "
+          "between them: a specialisation, an override with its reason, an exclusion, an attached "
+          "check. Declared in conjecture.yaml; nothing here is inferred.",
+          "asAdoptedKnowledge"),
     _page("remediation", "Remediation",
           "<strong>What needs structural correction.</strong> Failure modes with a missing mitigation or "
           "no proven surface, and the remediation protocol this project's constitution sets for fixing "
@@ -515,9 +521,24 @@ async function asPosture() {
       + asModeName(m) + '<div class="muted" style="font-size:.75rem">' + escapeHtml((AS_DIMS[m.dimension] || {}).label || 'No domain') + ' · '
       + (m.surface_any_pct ?? 0) + '% of ' + m.surface_cells + ' applicable surfaces proven · ' + escapeHtml(m.lifecycle || '') + '</div></a>';
   });
-  h += '</div><div class="card"><strong>Evidence ecosystem</strong><table style="width:100%;font-size:.8rem;margin-top:.4rem">'
-    + AS_INTEGRATIONS.map(r => '<tr><td>' + escapeHtml(r[0]) + '</td><td class="muted">' + escapeHtml(r[1]) + '</td><td>' + asStatus(r[2]) + '</td></tr>').join('')
-    + '</table><p class="muted" style="font-size:.75rem;margin:.4rem 0 0">Snapshot ' + escapeHtml((snap.generated_at || '').replace('T', ' ').slice(0, 16)) + ' UTC.</p></div>';
+  // Posture is computed, so every figure on it names its inputs: requirements, coverage, evidence, findings.
+  const trace = [
+    ['lenses', 'Posture by discovery lens', rows.length + ' lenses', 'Each lens\'s declared inputs and the evidence over them; a lens with none says not assessed', 'requirements · evidence', null],
+    ['modes', 'Named failure modes', laws.length, 'The registry\'s failure modes', 'requirements', '#/laws'],
+    ['applicability', 'Applicable cells', app.toLocaleString(), 'Applicability: each mode\'s declared surfaces, never a missing declaration', 'requirements', '#/applicability'],
+    ['sealed', 'Lifecycle sealed', sealed + '/' + laws.length, 'Each mode\'s law and its registered ratchets', 'coverage', '#/program-purity'],
+    ['surface', 'Surface coverage', asPct((sc.sealed || 0) + (sc.partial || 0), app), 'Sealed or partial proof per applicable surface cell', 'coverage', '#/program-surface'],
+    ['observation', 'Last observation', su.law_seek_present ? (su.law_seek_passed ? 'passed' : 'failed') : 'none recorded', 'The latest run record of an observation', 'evidence', '#/run-records'],
+    ['findings', 'Open critical · open review findings', (su.open_critical_count ?? '—') + ' · ' + (su.backlog_open ?? '—'), 'Findings and verdicts not yet closed', 'findings', '#/backlog'],
+    ['priority', 'Priority assurance work', pri.length + ' modes', 'Lowest share of applicable surfaces proven, from the coverage above', 'coverage', '#/residual-risk'],
+  ];
+  h += '</div><div class="card" data-testid="posture-trace"><strong>How each figure is computed</strong><p class="muted" style="font-size:12px;margin:.25rem 0 .4rem">No figure here is a score of its own: each is computed from the inputs named, and opens them.</p>'
+    + '<table style="width:100%;font-size:12px;border-collapse:collapse"><tr class="muted"><th align="left">Figure</th><th align="left">Value</th><th align="left">Computed from</th><th align="left">Input</th></tr>'
+    + trace.map(t => '<tr data-testid="trace-' + t[0] + '" style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + (t[5] ? '<a href="' + t[5] + '" style="color:inherit">' + escapeHtml(t[1]) + '</a>' : escapeHtml(t[1])) + '</td><td><strong>' + escapeHtml(String(t[2])) + '</strong></td><td class="muted">' + escapeHtml(t[3]) + '</td><td>' + escapeHtml(t[4]) + '</td></tr>').join('')
+    + '</table>';
+  // Posture is computed only: the authored tool-ecosystem table lives under Settings, not here.
+  h += '</div><p class="muted" data-testid="posture-derived" style="font-size:12px;margin:.4rem 0 0">Derived from the registry, the assurance snapshot ('
+    + escapeHtml((snap.generated_at || '').replace('T', ' ').slice(0, 16)) + ' UTC), run records and scans. Nothing on this page is authored.</p>';
   box.innerHTML = h;
   const rb = document.getElementById('asPostureRebuild');
   if (rb) rb.onclick = async () => {
@@ -1363,13 +1384,14 @@ async function asMcp() {
    Primary navigation = engineering objective; tab = related activity; domain = filter; a pack adds
    knowledge and programs into these, never new sidebar entries. Every view id and route is kept. */
 const AS_SECTIONS = [
-  { key: 'overview', label: 'Overview', icon: '▦', lead: 'Understand the overall assurance position of the system.', tabs: [
-    { label: 'Posture', views: [['posture', 'Posture']] }, { label: 'About', views: [['about', 'About Conjecture']] }] },
+  { key: 'posture', label: 'Posture', icon: '▦', lead: 'The current assurance standing, derived from knowledge, evidence, findings and coverage. Nothing here is authored.', tabs: [
+    { label: 'Posture', views: [['posture', 'Posture']] }] },
   { key: 'context', label: 'Context', icon: '☷', lead: 'Define what is being assessed and under which engineering doctrine.', tabs: [
     { label: 'System', views: [['system-context', 'Profile and capabilities']] },
     { label: 'System map', views: [['system-map', 'System map']] },
     { label: 'Engineering', views: [['engineering-context', 'Active constitution'], ['constitution-principles', 'Principles'], ['constitution-constraints', 'Constraints'], ['constitution-remediation', 'Remediation protocol'], ['constitution-verification', 'Verification'], ['constitution-history', 'Version history']] },
-    { label: 'Applicability', views: [['applicability', 'Applicability']] },
+    { label: 'Adopted knowledge', views: [['adopted-knowledge', 'Adopted knowledge']] },
+    { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] },
     { label: 'Proposals', views: [['proposals', 'Proposals']] }] },
   { key: 'knowledge', label: 'Knowledge', icon: '▥', lead: 'Explore reusable and system-specific engineering knowledge.', tabs: [
     { label: 'Search', views: [['library', 'Knowledge library']] },
@@ -1379,7 +1401,8 @@ const AS_SECTIONS = [
     { label: 'Method & skills', views: [['skills', 'Method and skills']] },
     { label: 'Vocabulary', views: [['vocabulary', 'Vocabulary']] },
     { label: 'Mitigations', views: [['mitigations', 'Mitigation patterns']] },
-    { label: 'Packs', views: [['packs', 'Assurance packs']] }] },
+    { label: 'Packs', views: [['packs', 'Assurance packs']] },
+    { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] }] },
   { key: 'assurance', label: 'Assurance', icon: '◈', lead: 'The techniques and programs that establish assurance.', domains: true, tabs: [
     { label: 'Architecture', views: [['architecture-audit', 'Architecture audit'], ['security', 'Security analysis'], ['techniques', 'Techniques']] },
     { label: 'Behavioural', views: [['seek', 'Observe'], ['candidates', 'Author proofs'], ['run', 'Run proofs'], ['journeys', 'Journeys']] },
@@ -1399,11 +1422,15 @@ const AS_SECTIONS = [
     { label: 'Registry sources', views: [['registry-sources', 'Registry sources']] }, { label: 'Integrations', views: [['integrations', 'Integrations']] },
     { label: 'Agent access', views: [['agent-access', 'Agent access (MCP)']] },
     { label: 'Configuration', views: [['admin', 'Configuration']] }, { label: 'Demo', views: [['demo', 'Demo']] }] },
-  { key: 'help', label: 'Help', icon: '?', lead: 'How to use the console.', footer: true, tabs: [{ label: 'Help', views: [['help', 'Help']] }] },
+  { key: 'help', label: 'Help', icon: '?', lead: 'How to use the console.', footer: true, tabs: [{ label: 'Help', views: [['help', 'Help']] }, { label: 'About', views: [['about', 'About Conjecture']] }] },
 ];
 const AS_DOMAIN_VIEWS = { 'domain-cognition': 'cognition', 'domain-knowledge': 'knowledge', 'domain-operations': 'operations', 'domain-governance': 'governance' };
 function asLocate(view) {
   if (AS_DOMAIN_VIEWS[view]) return { sec: AS_SECTIONS[3], tab: AS_SECTIONS[3].tabs[0] };
+  // A view reached from two sections (Applicability) stays in the one it was reached from.
+  const prev = AS_SECTIONS.find(s => s.key === window._asLastSection);
+  const inPrev = prev && prev.tabs.find(t => t.views.some(v => v[0] === view));
+  if (inPrev) return { sec: prev, tab: inPrev };
   for (const sec of AS_SECTIONS) for (const tab of sec.tabs) if (tab.views.some(v => v[0] === view)) return { sec, tab };
   return null;
 }
@@ -1413,6 +1440,7 @@ function asRenderSection(view) {
   if (!bar) return;
   if (!where) { bar.innerHTML = ''; return; }
   const { sec, tab } = where;
+  window._asLastSection = sec.key;
   const pill = (href, label, on, sub) => '<a href="#/' + href + '" data-testid="section-' + (sub ? 'view-' : 'tab-') + href + '" style="text-decoration:none;display:inline-block;padding:' + (sub ? '.2rem .6rem' : '.35rem .8rem') + ';border-radius:999px;font-size:' + (sub ? '12px' : '13px') + ';border:1px solid ' + (on ? '#202124' : '#e4e4e7') + ';background:' + (on ? (sub ? '#f4f4f5' : '#202124') : '#fff') + ';color:' + (on && !sub ? '#fff' : '#202124') + '">' + escapeHtml(label) + '</a>';
   let h = '<div class="card" style="padding:.8rem 1rem"><div style="display:flex;align-items:baseline;gap:.5rem"><span style="font-size:18px">' + sec.icon + '</span><span style="font-size:16px;font-weight:700">' + escapeHtml(sec.label) + '</span>'
     + '<span class="muted" style="font-size:12px">' + escapeHtml(sec.lead) + '</span></div>'
@@ -1485,24 +1513,73 @@ async function asLibrary() {
   box.querySelectorAll('.asLibS').forEach(b => { b.onclick = () => { st.src = b.getAttribute('data-v'); asLibrary(); }; });
   box.querySelectorAll('.asLibF').forEach(b => { b.onclick = () => { st.spec = b.getAttribute('data-v') === 'spec'; asLibrary(); }; });
 }
+const AS_APPL_STATES = [
+  ['applicable', 'Applicable', '#047857', '#ecfdf5', 'Every capability it requires is declared present.'],
+  ['conditionally_applicable', 'Conditionally applicable', '#1d4ed8', '#eff6ff', 'Its required capabilities are present and it also needs an architectural condition that is not declared. Architectural conditions are not recorded on entries or profiles yet, so no entry can be in this state today.'],
+  ['undetermined', 'Undetermined', '#b45309', '#fffbeb', 'A capability it requires is not declared. Missing context leaves the answer open: it is never read as not applicable.'],
+  ['not_applicable', 'Not applicable', '#52525b', '#f4f4f5', 'A capability it requires is declared absent.'],
+];
+const asApplBasis = m => { const b = m.applicability_basis || {};
+  if (b.declared_absent) return 'declared absent: ' + b.declared_absent.join(', ');
+  if (b.undeclared) return 'not declared: ' + b.undeclared.join(', ');
+  return (b.declared_present || []).length ? 'declared present: ' + b.declared_present.join(', ') : 'requires no capability'; };
 async function asApplicability() {
   const box = document.getElementById('asApplicability');
   const [reg, pk, snap] = await Promise.all([asRegistry(), fetch('/api/packs').then(r => r.json()).catch(() => ({})), asSnapshot().catch(() => null)]);
   if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
-  const prov = {}; (reg.failure_modes || []).forEach(m => { prov[m.provenance] = (prov[m.provenance] || 0) + 1; });
-  let h = '<div class="card"><strong>Knowledge in scope</strong><table style="width:100%;font-size:13px;margin-top:.4rem;border-collapse:collapse">'
-    + Object.entries(prov).map(([k, v]) => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(k === 'local' ? 'Your own registry' : 'Pack ' + k.replace('pack:', '')) + '</td><td>' + v + ' failure modes</td></tr>').join('')
-    + '</table><p class="muted" style="font-size:12px;margin:.4rem 0 0">Packs installed: ' + ((pk.installed || []).map(i => escapeHtml(i.title)).join(', ') || 'none') + '. Adopt one in conjecture.yaml.</p></div>';
+  const entries = [...(reg.failure_modes || []).map(m => Object.assign({ _kind: 'Failure mode' }, m)), ...(reg.knowledge || []).map(k => Object.assign({ _kind: AS_ENTRY_TYPE[k.type] || k.type || 'Entry' }, k))];
+  const prov = {}; entries.forEach(m => { prov[m.provenance] = (prov[m.provenance] || 0) + 1; });
+  // Determined from Context (the profile) and Knowledge (packs and registry); reached from both, authored in neither.
+  let h = '<p class="muted" data-testid="applicability-derived" style="font-size:12px;margin:0 0 .5rem">Determined from the system profile under Context and the knowledge under Knowledge. Nothing here is authored; change those to change it.</p>'
+    + '<div class="card"><strong>Knowledge available</strong> <span class="muted" style="font-size:12px">adopted or the project\'s own. Available is not applicable</span><table style="width:100%;font-size:13px;margin-top:.4rem;border-collapse:collapse">'
+    + Object.entries(prov).map(([k, v]) => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(k === 'local' ? 'Your own registry' : 'Pack ' + String(k).replace('pack:', '')) + '</td><td>' + v + ' entries</td></tr>').join('')
+    + '</table><p class="muted" style="font-size:12px;margin:.4rem 0 0">Packs installed: ' + ((pk.installed || []).map(i => escapeHtml(i.title)).join(', ') || 'none') + '; adopted: ' + ((pk.adopted || []).map(escapeHtml).join(', ') || 'none') + '. <a href="#/adopted-knowledge">Adopted knowledge</a></p></div>';
+  // An entry without a resolved state is counted as undetermined, never as excluded.
+  const stateOf = m => AS_APPL_STATES.some(st => st[0] === m.applicability_state) ? m.applicability_state : 'undetermined';
+  const by = {}; AS_APPL_STATES.forEach(st => { by[st[0]] = entries.filter(m => stateOf(m) === st[0]); });
+  h += '<div class="card" data-testid="applicability-states"><strong>Applicability to this system</strong> <span class="muted" style="font-size:12px">' + entries.length + ' entries, each resolved against the declared capabilities</span>'
+    + AS_APPL_STATES.map(st => '<details data-testid="appl-' + st[0] + '" style="border-top:1px solid #f4f4f5;padding:.4rem 0"><summary style="font-size:13px">' + asChip(st[1], st[2], st[3]) + ' <strong>' + by[st[0]].length + '</strong> <span class="muted" style="font-size:12px">' + escapeHtml(st[4]) + '</span></summary>'
+      + (by[st[0]].length ? '<table style="width:100%;font-size:12px;margin-top:.3rem;border-collapse:collapse">' + by[st[0]].map(m => '<tr style="border-top:1px solid #f4f4f5"><td style="width:45%">' + escapeHtml(m.name || m.key) + ' <span class="muted">' + escapeHtml(m._kind) + '</span></td><td class="muted">' + escapeHtml(asApplBasis(m)) + '</td></tr>').join('') + '</table>' : '<div class="muted" style="font-size:12px">None.</div>') + '</details>').join('')
+    + '</div>';
   if (snap) {
     const laws = snap.laws || []; const c = asCover(laws);
     const cells = laws.reduce((a, m) => a + ((m.surface_coverage || {}).cells_total || 0), 0);
     h += '<div class="card"><strong>Execution surfaces</strong><p style="font-size:13px;margin:.3rem 0">Of ' + (cells || '—') + ' surface × failure-mode cells, <strong>' + c.cells + '</strong> are applicable: the mode can occur on that surface. '
-      + 'The rest are not applicable and are left out of every percentage.</p><p class="muted" style="font-size:12px;margin:0">Applicability per mode is declared by <span class="mono">applies_to</span> in the registry. <a href="#/program-surface">Coverage matrix</a></p></div>';
+      + 'The rest are declared not applicable and are left out of every percentage.</p><p class="muted" style="font-size:12px;margin:0">Applicability per surface is declared by <span class="mono">applies_to</span> in the registry. <a href="#/program-surface">Coverage matrix</a></p></div>';
   }
   const caps = ((reg.profile || {}).capabilities) || {};
-  h += '<div class="card"><strong>By capability</strong><p class="muted" style="font-size:12px;margin:.3rem 0">Applicability follows what the system does, not its vendor or category. Declared in the <a href="#/system-context">system profile</a>.</p><table style="width:100%;font-size:13px;border-collapse:collapse">'
+  h += '<div class="card"><strong>By capability</strong><p class="muted" style="font-size:12px;margin:.3rem 0">Applicability follows what the system does, not its vendor or category. Declared in the <a href="#/system-context">system profile</a>; an undeclared capability leaves every entry that needs it undetermined.</p><table style="width:100%;font-size:13px;border-collapse:collapse">'
     + AS_CAPS.map(cp => { const k = Object.keys(AS_CAP_KEYS).find(x => AS_CAP_KEYS[x] === cp[0]); const v = caps[k];
-      return '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(cp[0]) + '</td><td>' + (v === true ? asChip('applies', '#047857', '#ecfdf5') : v === false ? asChip('does not apply', '#52525b', '#f4f4f5') : asChip('not declared', '#b45309', '#fffbeb')) + '</td><td class="muted">' + escapeHtml(cp[1]) + '</td></tr>'; }).join('') + '</table></div>';
+      return '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(cp[0]) + '</td><td>' + (v === true ? asChip('declared present', '#047857', '#ecfdf5') : v === false ? asChip('declared absent', '#52525b', '#f4f4f5') : asChip('undeclared: undetermined', '#b45309', '#fffbeb')) + '</td><td class="muted">' + escapeHtml(cp[1]) + '</td></tr>'; }).join('') + '</table></div>';
+  box.innerHTML = h;
+}
+// Adoption and specialisation, one of the knowledge layers: what the project takes in and how it
+// extends it. Every row is declared in conjecture.yaml.
+async function asAdoptedKnowledge() {
+  const box = document.getElementById('asAdoptedKnowledge');
+  const [reg, pk] = await Promise.all([asRegistry(), fetch('/api/packs').then(r => r.json()).catch(() => ({ installed: [], adopted: [] }))]);
+  if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
+  const adopted = pk.adopted || [], inst = pk.installed || [];
+  const fm = reg.failure_modes || [], kn = reg.knowledge || [];
+  const own = a => a.filter(m => m.provenance === 'local').length;
+  let h = '<div class="card" data-testid="adopted-packs"><strong>Adopted packs</strong><table style="width:100%;font-size:13px;margin-top:.4rem;border-collapse:collapse">'
+    + (inst.length ? inst.map(i => { const on = adopted.includes(i.name), n = fm.filter(m => m.provenance === 'pack:' + i.name).length;
+      return '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(i.title) + ' <span class="muted mono" style="font-size:11px">' + escapeHtml(i.name) + ' · v' + escapeHtml(String(i.version || '—')) + '</span></td><td>'
+        + (on ? asChip('adopted', '#1d4ed8', '#eff6ff') : asChip('installed, not adopted', '#52525b', '#f4f4f5')) + '</td><td class="muted">' + (on ? n + ' of ' + i.failure_modes + ' failure modes available' : i.failure_modes + ' failure modes, none available') + '</td></tr>'; }).join('')
+      : '<tr><td class="muted">No pack is installed.</td></tr>')
+    + '</table><p class="muted" style="font-size:12px;margin:.4rem 0 0">' + (adopted.length ? 'Adopted in conjecture.yaml (<span class="mono">packs</span>).' : 'This project adopts no pack: all its knowledge is its own. Adopt one with <span class="mono">packs: [name]</span> in conjecture.yaml.') + '</p></div>';
+  h += '<div class="card" data-testid="own-knowledge"><strong>The project\'s own knowledge</strong><p style="font-size:13px;margin:.3rem 0 0"><strong>' + own(fm) + '</strong> failure modes and <strong>' + own(kn) + '</strong> other knowledge entries in its own registry. <a href="#/library">Search them</a></p></div>';
+  // Adoption makes knowledge available; applicability decides which of it is relevant here.
+  const all = [...fm, ...kn], cnt = st => all.filter(m => m.applicability_state === st).length;
+  h += '<div class="card" data-testid="adoption-not-applicability"><strong>Adopted is not applicable</strong><p style="font-size:13px;margin:.3rem 0 0">Adoption establishes the knowledge available to this system: <strong>' + all.length + '</strong> entries. '
+    + 'Applicability determines which of it is relevant, from the declared capabilities: ' + cnt('applicable') + ' applicable, ' + cnt('conditionally_applicable') + ' conditionally applicable, '
+    + (all.length - cnt('applicable') - cnt('conditionally_applicable') - cnt('not_applicable')) + ' undetermined, ' + cnt('not_applicable') + ' not applicable. <a href="#/applicability">Applicability</a></p></div>';
+  h += asDeclaredRelations(reg);
+  // Failure-mode specialisations are in the relations card above; this one covers the other entry types.
+  const spec = kn.filter(m => m.specialises);
+  h += '<div class="card" data-testid="own-specialisations"><strong>Knowledge entries that specialise another</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem">'
+    + (spec.length ? spec.map(m => '<tr style="border-top:1px solid #f4f4f5"><td><span class="mono">' + escapeHtml(m.key) + '</span> specialises <span class="mono">' + escapeHtml(m.specialises) + '</span></td></tr>').join('')
+      : '<tr><td class="muted">none declared</td></tr>') + '</table></div>';
   box.innerHTML = h;
 }
 async function asRemediation() {
@@ -1725,6 +1802,7 @@ window.assuranceShow = function (v) {
   asRenderSection(window._appView || v);
   if (v === 'library') return asLibrary();
   if (v === 'applicability') return asApplicability();
+  if (v === 'adopted-knowledge') return asAdoptedKnowledge();
   if (v === 'remediation') return asRemediation();
   if (v === 'engineering-context') return asEngContext();
   if (v === 'constitution-principles') return asRules('principle', 'asRulesPrinciple');
@@ -1780,7 +1858,7 @@ NAV_HTML = """
         <select id="asProject" style="margin:0 .3rem;padding:.35rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px;background:#fff"><option>Loading…</option></select>
       </div>
       <div class="side-group">
-        <button type="button" data-view="posture" data-section="overview" data-tooltip="Understand the overall assurance position of the system">Overview</button>
+        <button type="button" data-view="posture" data-section="posture" data-tooltip="The current assurance standing, derived only">Posture</button>
         <button type="button" data-view="system-context" data-section="context" data-tooltip="Define what is being assessed and under which engineering doctrine">Context</button>
         <button type="button" data-view="library" data-section="knowledge" data-tooltip="Explore reusable and system-specific engineering knowledge">Knowledge</button>
         <button type="button" data-view="architecture-audit" data-section="assurance" data-tooltip="The techniques and programs that establish assurance">Assurance</button>

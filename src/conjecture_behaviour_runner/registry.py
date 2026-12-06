@@ -818,10 +818,24 @@ def applicability(requires: list[str], profile: Optional[dict[str, Any]] = None)
     # defining capabilities makes the mode specific to it.
     specific = [k for k in types if req & set(tx["system_types"][k].get("defining_capabilities") or [])]
     caps = (profile or {}).get("capabilities") or {}
-    if any(caps.get(c) is False for c in req):
+    absent = sorted(c for c in req if caps.get(c) is False)
+    undeclared = sorted(c for c in req if caps.get(c) is not True and caps.get(c) is not False)
+    if absent:
         here: Optional[bool] = False
-    elif all(caps.get(c) is True for c in req):
+        state, basis = "not_applicable", {"declared_absent": absent}
+    elif not undeclared:
         here = True
+        state, basis = "applicable", {"declared_present": sorted(req)}
     else:
+        # Missing context is never exclusion: an undeclared capability leaves the answer open.
         here = None
-    return {"system_types": types, "specific_to": specific, "applies_to_system": here}
+        state, basis = "undetermined", {"undeclared": undeclared}
+    # conditionally_applicable (every required capability present, an architectural condition
+    # undeclared) needs architectural conditions on entries and profiles, which are not built; no
+    # entry can reach it yet, and readers say so rather than show it empty.
+    return {"system_types": types, "specific_to": specific, "applies_to_system": here,
+            "applicability_state": state, "applicability_basis": basis}
+
+
+# The four answers of applicability, resolved for one system in its declared context.
+APPLICABILITY_STATES = ("applicable", "not_applicable", "conditionally_applicable", "undetermined")

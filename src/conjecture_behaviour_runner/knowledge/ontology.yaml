@@ -100,6 +100,15 @@ concepts:
     relations: [{type: classified_by, to: boundary}]
     boundaries:
       - {term: boundary, says: "A boundary is one declared line; its kind says how a crossing can be decided. An intent-relative crossing cannot be decided by code alone."}
+  - key: system_context
+    band: system
+    status: declared
+    where: "conjecture.yaml: system, profile, packs, registry relations"
+    definition: The authoritative declaration of the system being assured — its characteristics, boundaries, the knowledge it adopts and how it specialises that knowledge. Declared by the project; everything computed about the system reads it.
+    relations: [{type: about, to: system}, {type: has, to: characteristic}, {type: has, to: boundary}, {type: adopts, to: pack}]
+    boundaries:
+      - {term: applicability, says: "Context says what the system is and what knowledge it takes in; applicability is determined from that, not declared."}
+      - {term: engineering_context, says: "The engineering context is how the team builds; the system context is what is being assured."}
   - key: engineering_context
     band: system
     status: declared
@@ -383,11 +392,15 @@ concepts:
       - {term: ownership_level, says: "The owner is an identity; the ownership level is public, organization or system."}
   - key: applicability
     band: knowledge
-    status: proposed
-    definition: When a definition applies — the characteristics every system must have and the alternatives one of which it must have — resolved for one system as applicable, potentially applicable, not applicable or unknown. Read from the system's capabilities and architectural characteristics, never from its type, and kept apart from whether the failure can be verified there. Operating conditions and triggers decide when a failure manifests or needs testing; they belong to scenarios and the operating envelope, not to applicability.
-    relations: [{type: reads, to: characteristic}, {type: about, to: failure_mode}]
+    status: built
+    where: registry.py
+    symbol: applicability
+    definition: "The computed determination of which knowledge and assurance requirements apply to a system in its declared context, resolved for each entry as applicable, conditionally applicable, undetermined or not applicable, with the declarations that decided it. Read from the system's capabilities and architectural characteristics, never from its type, and kept apart from whether the failure can be verified there. Missing context is undetermined, never not applicable. Conditionally applicable needs architectural conditions, which are not recorded yet, so no entry reaches it today. Operating conditions and triggers decide when a failure manifests or needs testing; they belong to scenarios and the operating envelope, not to applicability."
+    relations: [{type: reads, to: characteristic}, {type: reads, to: system_context}, {type: about, to: failure_mode}]
     boundaries:
       - {term: system_type, says: "A type is a browsing preset; two systems of one type can differ in a characteristic, and the characteristic decides."}
+      - {term: pack, says: "Adopting a pack makes its knowledge available; applicability determines which of it is relevant to this system. A system can adopt a whole pack and find parts of it not applicable."}
+      - {term: system_context, says: "Context is declared by the project; applicability is determined from it and is never authored."}
   - key: origin
     band: knowledge
     status: proposed
@@ -714,8 +727,8 @@ concepts:
   - key: posture
     band: judgement
     status: proposed
-    definition: A derived executive view of a system's assurance standing — coverage measures, open findings, residual exposure and trends, by discovery lens. Computed from the rest of the model, never authored.
-    relations: [{type: reads, to: coverage_measure}, {type: reads, to: finding}, {type: reads, to: residual_exposure}]
+    definition: The computed assessment of a system's assurance position — coverage measures, open findings, residual exposure and trends, by discovery lens. Never independently authored, and never an opaque score; every figure is traceable to the requirements, coverage, evidence and findings it is computed from.
+    relations: [{type: reads, to: applicability}, {type: reads, to: coverage_measure}, {type: reads, to: evidence}, {type: reads, to: finding}, {type: reads, to: residual_exposure}]
     boundaries:
       - {term: assurance, says: "Assurance is the justified confidence; posture is a view that summarises how much of it there is and where it is missing."}
   - key: proposed_classification

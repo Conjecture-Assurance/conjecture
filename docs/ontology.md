@@ -99,6 +99,17 @@ The kind of boundary involved: structural (code can tell when it is crossed), in
 - is classified by **boundary**
 - _Not boundary:_ A boundary is one declared line; its kind says how a crossing can be decided. An intent-relative crossing cannot be decided by code alone.
 
+### system context · _declared_
+
+The authoritative declaration of the system being assured — its characteristics, boundaries, the knowledge it adopts and how it specialises that knowledge. Declared by the project; everything computed about the system reads it.
+
+- is about **system**
+- has **characteristic**
+- has **boundary**
+- adopts **pack**
+- _Not applicability:_ Context says what the system is and what knowledge it takes in; applicability is determined from that, not declared.
+- _Not engineering context:_ The engineering context is how the team builds; the system context is what is being assured.
+
 ### engineering context · _declared_
 
 The documents that state how the team builds — agent instructions, the constitution, practices, guidance, governance, remediation and verification rules. The project's engineering discipline, read locally and cited, never copied. The library informs; the engineering context establishes what is adopted, prohibited, applicable and required.
@@ -462,13 +473,16 @@ The identity of the entity responsible for a definition, where one applies — a
 - is about **failure mode**
 - _Not ownership level:_ The owner is an identity; the ownership level is public, organization or system.
 
-### applicability · _proposed_
+### applicability · _built_
 
-When a definition applies — the characteristics every system must have and the alternatives one of which it must have — resolved for one system as applicable, potentially applicable, not applicable or unknown. Read from the system's capabilities and architectural characteristics, never from its type, and kept apart from whether the failure can be verified there. Operating conditions and triggers decide when a failure manifests or needs testing; they belong to scenarios and the operating envelope, not to applicability.
+The computed determination of which knowledge and assurance requirements apply to a system in its declared context, resolved for each entry as applicable, conditionally applicable, undetermined or not applicable, with the declarations that decided it. Read from the system's capabilities and architectural characteristics, never from its type, and kept apart from whether the failure can be verified there. Missing context is undetermined, never not applicable. Conditionally applicable needs architectural conditions, which are not recorded yet, so no entry reaches it today. Operating conditions and triggers decide when a failure manifests or needs testing; they belong to scenarios and the operating envelope, not to applicability.
 
 - reads **characteristic**
+- reads **system context**
 - is about **failure mode**
 - _Not system type:_ A type is a browsing preset; two systems of one type can differ in a characteristic, and the characteristic decides.
+- _Not pack:_ Adopting a pack makes its knowledge available; applicability determines which of it is relevant to this system. A system can adopt a whole pack and find parts of it not applicable.
+- _Not system context:_ Context is declared by the project; applicability is determined from it and is never authored.
 
 ### origin · _proposed_
 
@@ -914,9 +928,11 @@ The obligations established as satisfied, by sufficient evidence and, where gove
 
 ### posture · _proposed_
 
-A derived executive view of a system's assurance standing — coverage measures, open findings, residual exposure and trends, by discovery lens. Computed from the rest of the model, never authored.
+The computed assessment of a system's assurance position — coverage measures, open findings, residual exposure and trends, by discovery lens. Never independently authored, and never an opaque score; every figure is traceable to the requirements, coverage, evidence and findings it is computed from.
 
+- reads **applicability**
 - reads **coverage measure**
+- reads **evidence**
 - reads **finding**
 - reads **residual exposure**
 - _Not assurance:_ Assurance is the justified confidence; posture is a view that summarises how much of it there is and where it is missing.

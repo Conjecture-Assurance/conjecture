@@ -581,7 +581,7 @@ __ASSURANCE_NAV__
 
   <!-- The legacy "System map" page is retired: its surface map moved to
        Coverage, its programs to Assurance → Programs, its method loop to Knowledge → Method,
-       its open work to Findings → Assurance gaps, its counters to Overview → Posture. -->
+       its open work to Findings → Assurance gaps, its counters to Posture. -->
 
   <!-- ========== PROGRAM DETAIL (Laundry / Antipatterns / Voice / Purity / Surface) ========== -->
   <section class="app-view" id="view-program" data-view="program">
@@ -1338,10 +1338,12 @@ python -m __HOST_QUALITY__ daily_seek --registry-id owner_steal --llm</pre>
 · coverage (join / live SoR) crawls · the Console navigates all of it.
 
 Sections:
-  Overview  — posture · about
-  Context   — system profile · system map · engineering context · applicability · proposals
-  Knowledge — library · principles and laws · failure modes · anti-patterns · method · vocabulary
-  Assurance — architecture · behavioural (observe · author · run · journeys) · runs · programs
+  Posture   — the current standing, computed only
+  Context   — system profile · system map · engineering context · adopted knowledge · proposals
+  Knowledge — library · principles and laws · failure modes · anti-patterns · method · vocabulary · packs
+  (Applicability is determined from Context and Knowledge, reached from both)
+  Assurance — architecture · behavioural (observe · author · run · journeys) · suites and fixtures · programs
+  Evidence  — run records · incidents
   Findings  — findings and verdicts · assurance gaps · remediation
   Coverage  — ladder · surface map · coverage matrix · seal integrity · residual risk · release
 

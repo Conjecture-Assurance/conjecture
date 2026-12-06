@@ -19,7 +19,8 @@ def registry(project: Optional[str] = None) -> dict[str, Any]:
 def _with_applicability(d: dict[str, Any]) -> dict[str, Any]:
     from .registry import applicability, taxonomy
     if d.get("available"):
-        for m in d.get("failure_modes") or []:
+        # Every entry is resolved, not only failure modes: an unresolved entry would read as unknown.
+        for m in (d.get("failure_modes") or []) + (d.get("knowledge") or []):
             m.update(applicability(m.get("requires") or [], d.get("profile")))
         d["taxonomy"] = taxonomy()
     return d
