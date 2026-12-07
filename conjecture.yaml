@@ -1,0 +1,61 @@
+# Conjecture as a Conjecture project: the assurance console assured by its own method.
+# Git owns this file. Discovery reads the code and is reconciled against what is declared here;
+# a declaration is a claim, not proof.
+project: conjecture
+system: Conjecture
+packs: [conversational_stateful]
+
+profile:
+  architecture: local_assurance_console
+  access: white_box
+  # What the system as a whole can do. Each surface below says where.
+  capabilities:
+    persistent_task_state: true          # proposals, verdicts, operations, the registry database
+    conversational_interaction: false    # pages, commands and request-response tools; no conversation
+    modifies_source_code: true           # an accepted proposal is applied to files; init writes conjecture.yaml
+    executes_external_actions: true      # model endpoints, host processes, git
+    delegates_to_other_agents: false     # agents call Conjecture; it hands work to none
+    retrieves_external_knowledge: true   # a project's engineering context and the knowledge packs
+    runs_asynchronously: true            # background scans
+    uses_computer_interfaces: false
+    # operates_autonomously and operates_across_tenants are not yet established: undetermined.
+  boundaries:
+    - An agent proposes; only a person accepts, and an accepted proposal is applied by a person
+    - Writes are taken only from a client on the same machine
+    - Conjecture never commits or pushes; files it writes are left for review in Git
+    - A file is never overwritten by project initialization
+
+scope:
+  description: The package's own code. Tests, examples and documentation are not the system.
+  include: [src]
+  surfaces:
+    - name: Console
+      description: The assurance console a person reads and decides in, in the browser
+      paths: [src/conjecture_behaviour_runner/assurance_console.py]
+      capabilities:
+        persistent_task_state: true       # verdicts and proposal decisions
+        modifies_source_code: true        # Initialize new project writes conjecture.yaml
+        executes_external_actions: true   # starts the host's scans
+        runs_asynchronously: true
+    - name: CLI
+      description: The conjecture command
+      paths: [src/conjecture_behaviour_runner/cli.py]
+      capabilities:
+        persistent_task_state: true
+        modifies_source_code: true        # registry init; proposals apply
+        executes_external_actions: true   # runs scripts and the host's driver
+    - name: Agent access
+      description: How coding agents act on Conjecture — the MCP tools and the skills they load. Agents read, observe and propose; they cannot accept or apply.
+      paths: [src/conjecture_behaviour_runner/mcp_server.py, src/conjecture_behaviour_runner/agent_api.py, src/conjecture_behaviour_runner/skills]
+      capabilities:
+        persistent_task_state: true       # files proposals and observations
+        modifies_source_code: false       # proposes only; applying is a person's act on another surface
+        executes_external_actions: false
+        retrieves_external_knowledge: true
+    - name: HTTP API
+      description: The local routes the console calls, reachable by any client on the machine, including those that write
+      paths: [src/conjecture_behaviour_runner/ui_server.py]
+      capabilities:
+        persistent_task_state: true
+        modifies_source_code: true        # project creation
+        executes_external_actions: true

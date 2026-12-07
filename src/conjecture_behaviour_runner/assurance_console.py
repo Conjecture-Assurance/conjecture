@@ -1154,7 +1154,8 @@ async function asContext() {
     + '<table class="kv" style="font-size:13px;margin-top:.4rem"><tr><th>Repository</th><td>' + (reg && reg.repository ? mono(reg.repository) : '<span class="muted">not known</span>') + '</td></tr>'
     + '<tr><th>Scope</th><td data-testid="sut-scope">' + (sc.declared && sc.include.length ? 'includes ' + sc.include.map(mono).join(', ') : 'the whole repository')
     + (sc.exclude.length ? '; leaves out ' + sc.exclude.map(mono).join(', ') : '') + (sc.declared ? '' : ' <span class="muted">(no scope declared)</span>') + '</td></tr>'
-    + '<tr><th>Product surfaces</th><td data-testid="sut-surfaces">' + (sc.surfaces.length ? sc.surfaces.map(x => '<div><strong>' + escapeHtml(x.name) + '</strong>' + (x.paths.length ? ' <span class="muted">' + x.paths.map(mono).join(', ') + '</span>' : '') + (x.description ? '<div class="muted" style="font-size:12px">' + escapeHtml(x.description) + '</div>' : '') + '</div>').join('')
+    + '<tr><th>Product surfaces</th><td data-testid="sut-surfaces">' + (sc.surfaces.length ? sc.surfaces.map(x => '<div><strong>' + escapeHtml(x.name) + '</strong>' + (x.paths.length ? ' <span class="muted">' + x.paths.map(mono).join(', ') + '</span>' : '')
+      + (Object.keys(x.capabilities || {}).length ? '<div data-testid="surface-capabilities" style="font-size:12px;margin:.15rem 0 .3rem">' + Object.entries(x.capabilities).map(([k, v]) => (v ? '' : 'not ') + escapeHtml(asHumanizeKey(k).toLowerCase())).join(' · ') + '</div>' : '') + (x.description ? '<div class="muted" style="font-size:12px">' + escapeHtml(x.description) + '</div>' : '') + '</div>').join('')
       : '<span class="muted">None declared. Coverage is measured over the surfaces the host derives from its code.</span>') + '</td></tr></table>'
     + (sc.description ? '<p style="font-size:12px;margin:.35rem 0 0">' + escapeHtml(sc.description) + '</p>' : '')
     + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Declared in conjecture.yaml under <span class="mono">scope</span> (include, exclude, surfaces).</p></div>';
@@ -1863,6 +1864,8 @@ async function asMode(key) {
     + row('Primary domain', escapeHtml(((AS_DIMS[(m && m.domain) || (law && law.dimension)] || {}).label) || 'not placed'))
     + row('Family', escapeHtml((m && m.family) || (law && law.failure_family) || 'none'))
     + row('Applicability', asChip(st[1], st[2], st[3]) + ' <span class="muted">' + escapeHtml(m ? asApplBasis(m) : 'not in the registry') + '</span>')
+    // Where it applies: each declared product surface, by that surface's own capabilities.
+    + (m && m.surface_applicability ? row('Where it applies', '<span data-testid="mode-surfaces">' + Object.entries(m.surface_applicability).map(([sf, s2]) => { const x = AS_APPL_STATES.find(y => y[0] === s2) || AS_APPL_STATES[2]; return escapeHtml(sf) + ' ' + asChip(x[1], x[2], x[3]); }).join(' · ') + '</span>') : '')
     + row('Lifecycle', escapeHtml((law && law.lifecycle) || 'not in the snapshot') + ' <span class="muted">' + ({ named: 'in the registry, with no seal yet', sealed: 'its law and a ratchet are registered' }[law && law.lifecycle] || '') + '</span>')
     + row('Surface proof', law && law.surface_cells ? asPctOf((law.surface_sealed || 0) + (law.surface_partial || 0), law.surface_cells, 'applicable surface cells') + ' verified or partly verified' : 'no applicable surface cell')
     + row('Checks registered', checks.length ? checks.map(c => escapeHtml(c.title || c.check_id) + ' <span class="muted">(' + escapeHtml(c.status || 'unknown') + ')</span>').join('<br>') : '<span class="muted">none</span>')

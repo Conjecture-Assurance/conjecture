@@ -126,6 +126,14 @@ A part of the system a person or another system reaches — a conversation, a pa
 - is part of **system scope**
 - _Not system map:_ The surfaces a host derives from its own code are an inventory of the implementation; a product surface is declared, as the people who use it see it.
 
+### surface capability · _built_
+
+A capability stated for one product surface, true or false, so that applicability is computed where the failure could occur and not only for the system as a whole. A capability the system declares absent is absent at every surface; one a surface leaves unstated is undetermined there.
+
+- is about **product surface**
+- is a kind of **capability**
+- _Not system context:_ The system context says what the system can do somewhere; a surface capability says where.
+
 ### observed capability · _built_
 
 A capability established by examining the implementation — present, absent or uncertain — with the files that show it and who observed it. Filed as a proposal; once a person accepts it, it stands beside the declaration and can widen what applies, never narrow it.

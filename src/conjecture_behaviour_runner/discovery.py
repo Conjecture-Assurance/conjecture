@@ -246,6 +246,16 @@ def observed_present(root: Path) -> list[str]:
     return sorted(k for k, r in latest.items() if r["payload"].get("state") == "present")
 
 
+def observed_present_at(root: Path) -> dict[str, list[str]]:
+    """By declared surface: capabilities an accepted observation found present there."""
+    out: dict[str, set[str]] = {}
+    for r in _accepted(root):
+        pl = r.get("payload") or {}
+        if r.get("kind") == "observed_capability" and r.get("status") == "accepted" and pl.get("state") == "present" and pl.get("at_surface"):
+            out.setdefault(pl["at_surface"], set()).add(pl["capability"])
+    return {k: sorted(v) for k, v in out.items()}
+
+
 def _latest_capabilities(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     latest: dict[str, dict[str, Any]] = {}
     for r in records:

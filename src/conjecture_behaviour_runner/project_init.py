@@ -7,7 +7,8 @@ Both doors call the same functions with the same validation and the same filesys
 - **Inside the workspace.** The target must resolve inside one of the workspace roots
   (``CONJECTURE_WORKSPACE_ROOTS``, separated by ``os.pathsep``; by default the user's home
   directory). Symlinks are resolved first, so a link cannot lead a write outside.
-- **A repository.** The target holds a ``.git`` entry.
+- **In a repository.** The target, or a folder above it, holds a ``.git`` entry: a project may be
+  a whole repository or one package of a monorepo.
 - **Preview, then authorize.** ``plan_init`` renders every file it would write and a digest of
   them; ``initialize`` writes only when it is handed that digest and the plan it recomputes still
   has it. What is written is exactly what was previewed.
@@ -55,8 +56,9 @@ def _target(directory: str) -> tuple[Optional[Path], list[str]]:
                       "set CONJECTURE_WORKSPACE_ROOTS to allow it"]
     if not target.is_dir():
         return None, [f"{target} is not a directory"]
-    if not (target / ".git").exists():
-        return None, [f"{target} is not a repository (no .git)"]
+    # A project may sit at a repository's root or in a folder of it (a package in a monorepo).
+    if not any((d / ".git").exists() for d in (target, *target.parents)):
+        return None, [f"{target} is not in a repository (no .git here or above it)"]
     if ".git" in target.parts:
         return None, [f"{target} is inside a repository's .git directory"]
     return target, []

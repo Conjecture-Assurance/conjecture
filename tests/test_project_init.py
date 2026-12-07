@@ -77,7 +77,7 @@ def test_an_existing_starter_registry_is_kept_and_said_so(ws: Path) -> None:
 
 @pytest.mark.parametrize("where, says", [
     ("outside", "outside the workspace roots"),
-    ("notrepo", "is not a repository"),
+    ("notrepo", "is not in a repository"),
     ("missing", "is not a directory"),
 ])
 def test_the_target_must_be_a_repository_inside_the_workspace(ws: Path, tmp_path: Path, where: str, says: str) -> None:
@@ -137,3 +137,9 @@ def test_the_cli_passes_the_same_scope_as_the_console(ws: Path, capsys) -> None:
     p = load_project(ws / "repo" / "conjecture.yaml")
     assert p.scope["include"] == ["app"] and [s["name"] for s in p.scope["surfaces"]] == ["Chat"]
     assert p.profile["capabilities"] == {"conversational_interaction": True}
+
+
+def test_a_project_may_be_a_folder_of_a_repository(ws: Path) -> None:
+    (ws / "repo" / "packages" / "svc").mkdir(parents=True)
+    plan = pi.plan_init(str(ws / "repo" / "packages" / "svc"), project="svc")
+    assert plan["ok"], plan["problems"]

@@ -125,6 +125,15 @@ concepts:
     relations: [{type: part_of, to: system_scope}]
     boundaries:
       - {term: system_map, says: "The surfaces a host derives from its own code are an inventory of the implementation; a product surface is declared, as the people who use it see it."}
+  - key: surface_capability
+    band: system
+    status: built
+    where: registry.py
+    symbol: surface_applicability
+    definition: A capability stated for one product surface, true or false, so that applicability is computed where the failure could occur and not only for the system as a whole. A capability the system declares absent is absent at every surface; one a surface leaves unstated is undetermined there.
+    relations: [{type: about, to: product_surface}, {type: is_a, to: capability}]
+    boundaries:
+      - {term: system_context, says: "The system context says what the system can do somewhere; a surface capability says where."}
   - key: observed_capability
     band: system
     status: built

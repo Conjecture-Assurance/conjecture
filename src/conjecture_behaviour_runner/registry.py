@@ -611,6 +611,36 @@ def _scope_path(ref: Any, root: Path, where: str, problems: list[str]) -> Option
     return ref.rstrip("/") or "."
 
 
+def _surface_capabilities(raw: Any, name: str, problems: list[str]) -> dict[str, bool]:
+    """What one product surface can do: the system's capabilities, stated where they are exercised.
+    Only true or false; an unstated capability is undetermined at that surface."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        problems.append(f"scope.surfaces {name}: capabilities must be a mapping of capability to true or false")
+        return {}
+    known, out = taxonomy()["capabilities"], {}
+    for k, v in raw.items():
+        if k not in known:
+            problems.append(f"scope.surfaces {name}: {k!r} is not a capability in the taxonomy")
+        elif not isinstance(v, bool):
+            problems.append(f"scope.surfaces {name}: {k} must be true or false (leave it out when not known)")
+        else:
+            out[k] = v
+    return out
+
+
+def surface_applicability(requires: list[str], surface: dict[str, Any], profile: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """Whether a mode applies at one surface: the surface's own capabilities decide. A capability the
+    system declares absent is absent at every surface; one the surface leaves unstated is undetermined
+    there, even when the system has it somewhere else."""
+    sys_caps = (profile or {}).get("capabilities") or {}
+    caps = {k: False for k, v in sys_caps.items() if v is False}
+    caps.update(surface.get("capabilities") or {})
+    seen = [k for k in ((profile or {}).get("observed_present_at") or {}).get(surface.get("name"), [])]
+    return applicability(requires, {"capabilities": caps, "observed_present": seen})
+
+
 def _system_scope(raw: Any, root: Path, problems: list[str]) -> dict[str, Any]:
     """The system scope: the repository is the asset under test, narrowed by the paths it includes
     and excludes, with the product surfaces being evaluated. Undeclared, the whole repository."""
@@ -633,7 +663,8 @@ def _system_scope(raw: Any, root: Path, problems: list[str]) -> dict[str, Any]:
             problems.append(f"scope.surfaces[{i}]: needs a name")
             continue
         paths = [p for p in (_scope_path(v, root, f"scope.surfaces {s['name']}", problems) for v in (s.get("paths") or [])) if p]
-        surfaces.append({"name": str(s["name"]).strip(), "description": str(s.get("description") or ""), "paths": paths})
+        surfaces.append({"name": str(s["name"]).strip(), "description": str(s.get("description") or ""), "paths": paths,
+                         "capabilities": _surface_capabilities(s.get("capabilities"), str(s["name"]).strip(), problems)})
     names = [x["name"] for x in surfaces]
     for n in sorted({n for n in names if names.count(n) > 1}):
         problems.append(f"scope.surfaces: {n!r} is declared more than once")
@@ -665,11 +696,16 @@ def load_project(path: Optional[Path] = None) -> Project:
     if prof.get("access") and prof["access"] not in ACCESS:
         proj.problems.append(f"profile.access {prof['access']!r} is not one of {', '.join(ACCESS)}")
     proj.profile = prof
-    from .discovery import observed_present
-    seen = observed_present(root)
+    from .discovery import observed_present, observed_present_at
+    seen, at = observed_present(root), observed_present_at(root)
     if seen:  # what discovery established, beside the declaration and never written into it
-        proj.profile = {**prof, "observed_present": seen}
+        proj.profile = {**prof, "observed_present": seen, **({"observed_present_at": at} if at else {})}
     proj.scope = _system_scope(cfg.get("scope"), root, proj.problems)
+    # A surface cannot have what the system as a whole is declared not to have.
+    for sf in proj.scope.get("surfaces") or []:
+        for k, v in (sf.get("capabilities") or {}).items():
+            if v is True and (prof.get("capabilities") or {}).get(k) is False:
+                proj.problems.append(f"scope.surfaces {sf['name']}: declares {k} present, but profile.capabilities declares it absent")
     for item in cfg.get("packs") or []:
         ref = str(item.get("path") or item.get("name") or "") if isinstance(item, dict) else str(item)
         p = _pack_path(ref, root)

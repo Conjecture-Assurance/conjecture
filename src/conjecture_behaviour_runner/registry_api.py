@@ -17,11 +17,16 @@ def registry(project: Optional[str] = None) -> dict[str, Any]:
 
 
 def _with_applicability(d: dict[str, Any]) -> dict[str, Any]:
-    from .registry import applicability, taxonomy
+    from .registry import applicability, surface_applicability, taxonomy
     if d.get("available"):
         # Every entry is resolved, not only failure modes: an unresolved entry would read as unknown.
+        surfaces = ((d.get("scope") or {}).get("surfaces")) or []
         for m in (d.get("failure_modes") or []) + (d.get("knowledge") or []):
             m.update(applicability(m.get("requires") or [], d.get("profile")))
+            # Where it applies: each declared surface, by that surface's own capabilities.
+            if surfaces:
+                m["surface_applicability"] = {sf["name"]: surface_applicability(m.get("requires") or [], sf, d.get("profile"))["applicability_state"]
+                                              for sf in surfaces}
         d["taxonomy"] = taxonomy()
     return d
 
@@ -43,9 +48,9 @@ def _registry(project: Optional[str] = None) -> dict[str, Any]:
         # The database holds the declaration; what discovery established is read from the project.
         own = Path(known[d["project"]]) if d.get("project") in known else (home.file if home.project == d.get("project") else None)
         if own is not None and Path(own).is_file() and isinstance(d.get("profile"), dict):
-            seen = load_project(Path(own)).profile.get("observed_present")
-            if seen:
-                d["profile"] = {**d["profile"], "observed_present": seen}
+            own_prof = load_project(Path(own)).profile
+            if own_prof.get("observed_present"):
+                d["profile"] = {**d["profile"], **{k: own_prof[k] for k in ("observed_present", "observed_present_at") if k in own_prof}}
         # The scope is Git's: read from the project's own conjecture.yaml.
         if "scope" not in d:
             f = Path(known[d["project"]]) if d.get("project") in known else (home.file if home.project == d.get("project") else None)
