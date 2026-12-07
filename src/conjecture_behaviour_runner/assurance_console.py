@@ -1135,7 +1135,7 @@ function asEvidenceRecords(s) {
     out.push({ id: 'security:' + r.name, src: 'security', icon: 'shield', kind: 'Security analysis', name: 'Security scan', at: r.created_at,
       sub: asFmtN(r.total) + ' candidates · ' + open + ' open', source: 'Security scan',
       stats: [[r.total, 'Scan candidates'], [open, 'Open candidates'], [sm.high, 'High severity', sm.high ? '#dc2626' : ''], [sm.medium, 'Medium severity', sm.medium ? '#c2410c' : '']],
-      note: 'Candidate weaknesses are not automatically confirmed findings.', scope: asFmtN(r.total) + ' candidates', complete: null, view: 'security' });
+      note: 'Candidate weaknesses are not automatically confirmed findings.', scope: asFmtN(r.total) + ' candidates', complete: null, view: 'security', scan: r.name });
   });
   ((s.evals || {}).items || []).forEach(r => {
     const rt = r.rates || {}, pct = v => (typeof v === 'number' ? Math.round(v * 100) + '%' : '—');
@@ -1193,7 +1193,13 @@ function asEvidenceDetail(r) {
     + kv('Completeness', r.complete == null ? 'Not recorded' : (r.complete ? 'Complete' : 'Incomplete'), r.complete == null)
     + kv('Sufficiency', 'Judged per check, against the plan', true)) + '</div>';
   const go = (label, href, tid) => '<a href="#/' + href + '" data-testid="' + tid + '" style="display:flex;justify-content:space-between;text-decoration:none;color:#202124;font-size:13px;padding:.32rem 0">' + escapeHtml(label) + '<span class="muted">›</span></a>';
-  h += '<div style="border-top:1px solid #e4e4e7;padding-top:.4rem">' + go('Individual observations', r.view, 'evidence-link-observations') + go('Supported assurance obligations', 'plan', 'evidence-link-plan') + go('Related findings', 'assurance-gaps', 'evidence-link-findings') + '</div>';
+  // A record's own observations open here, beside the record: leaving for the scanner's workspace
+  // lost the place and showed that workspace's latest report, not this one. The workspace stays one
+  // link away, opened on this same report.
+  const obs = r.scan
+    ? '<details data-testid="evidence-observations" data-scan="' + escapeHtml(r.scan) + '" style="font-size:13px;padding:.32rem 0"><summary style="cursor:pointer;display:flex;justify-content:space-between">Individual observations<span class="muted">⌄</span></summary><div data-testid="evidence-observations-body" style="margin-top:.4rem"></div></details>'
+    : go('Individual observations', r.view, 'evidence-link-observations');
+  h += '<div style="border-top:1px solid #e4e4e7;padding-top:.4rem">' + obs + go('Supported assurance obligations', 'plan', 'evidence-link-plan') + go('Related findings', 'assurance-gaps', 'evidence-link-findings') + '</div>';
   return h;
 }
 async function asEvidence() {
@@ -1212,9 +1218,30 @@ async function asEvidence() {
     document.querySelectorAll('#evidenceList .asMdRow').forEach(b => { b.onclick = () => { st.sel = b.getAttribute('data-k'); draw(); }; });
     const r = rows.find(x => x.id === st.sel);
     document.getElementById('evidenceDetail').innerHTML = r ? asEvidenceDetail(r) : '';
+    const od = document.querySelector('#evidenceDetail [data-testid="evidence-observations"]');
+    if (od) od.ontoggle = () => { if (od.open && !od.dataset.read) { od.dataset.read = '1'; asScanObservations(od.getAttribute('data-scan'), od.querySelector('[data-testid="evidence-observations-body"]')); } };
   };
   const sel = document.getElementById('asEvSrc'); sel.value = st.src; sel.onchange = e => { st.src = e.target.value; st.sel = ''; draw(); };
   draw();
+}
+// One scan's candidates, read in place: the open ones first, triaged ones counted, and the full
+// report one link away, opened on this scan rather than the latest.
+async function asScanObservations(name, box) {
+  if (!box) return;
+  asReading(box, 'Reading this scan\u2019s candidates\u2026');
+  let rep;
+  try { rep = await fetch('/api/security-scans/' + encodeURIComponent(name)).then(x => x.json()); } catch (e) { rep = null; }
+  if (!rep || !Array.isArray(rep.findings)) { box.innerHTML = '<div class="muted" style="font-size:12px">This report could not be read.</div>'; return; }
+  const open = rep.findings.filter(x => !x.triage), tri = rep.findings.length - open.length;
+  const sev = {high: '#dc2626', medium: '#c2410c', low: '#52525b', info: '#71717a'};
+  box.innerHTML = (open.length ? '<table style="width:100%;font-size:12px;border-collapse:collapse">' + open.slice(0, 25).map(x => '<tr data-testid="evidence-observation" style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.3rem .4rem .3rem 0;color:' + (sev[x.severity] || '#52525b') + ';font-weight:600">' + escapeHtml(x.severity || '') + '</td>'
+      + '<td style="padding:.3rem 0"><div>' + escapeHtml(x.message || x.rule || '') + '</div><div class="muted mono" style="font-size:11px;word-break:break-all">' + escapeHtml((x.tool ? x.tool + ' ' : '') + (x.rule || '')) + ' · ' + escapeHtml((x.file || '') + (x.line ? ':' + x.line : '')) + '</div></td></tr>').join('') + '</table>'
+      + (open.length > 25 ? '<div class="muted" style="font-size:12px;margin-top:.3rem">' + (open.length - 25) + ' more open candidates in the full report.</div>' : '')
+    : '<div class="muted" style="font-size:12px">No open candidate in this scan.</div>')
+    + '<div class="muted" style="font-size:12px;margin-top:.35rem">' + tri + ' triaged as findings or non-findings. Candidates, not confirmed findings.</div>'
+    + '<a href="#/security" data-testid="evidence-open-full-scan" style="display:flex;justify-content:space-between;text-decoration:none;color:#202124;font-size:13px;padding:.32rem 0;margin-top:.2rem">Full scan report<span class="muted">›</span></a>';
+  const a = box.querySelector('[data-testid="evidence-open-full-scan"]');
+  if (a) a.onclick = () => { window._secSelected = name; };
 }
 async function asEvidenceArtifacts() {
   const box = document.getElementById('asEvidenceArtifacts');
