@@ -353,7 +353,7 @@ const AS_INTEGRATIONS = [
   ['Model and agent evaluation', 'DeepEval', 'built', 'DeepEval grades the answer stage of content evals (faithfulness and relevancy) when a run includes that stage. Retrieval and selection are graded by code. MLflow Evaluate is not used.'],
   ['Simulation and scenario testing', 'Collinear AI · custom environments', 'roadmap', 'Not integrated. Scenario geometry runs on the built-in stub.'],
   ['Regression and integration testing', 'pytest · Playwright', 'built', 'The regression suite (scoped and full) and the headless UI driver.'],
-  ['Security and vulnerability analysis', 'Semgrep · Bandit · CodeQL · pip-audit · npm audit · gitleaks · osv-scanner · ZAP', 'partial', 'Conjecture runs no scanner. A project runs its own, in its CI or through its coding agent, and files the results as SARIF; Conjecture maps each finding to the risks it bears on by code and measures the declared checks (Assurance → Risk-informed). A project may also run scanners through a host extension it declares, as this console\'s own project does.'],
+  ['Security and vulnerability analysis', 'Semgrep · CodeQL · gitleaks · osv-scanner · Bandit · ZAP, through SARIF', 'partial', 'Conjecture runs no scanner. A project runs its own, in its CI or through its coding agent, and files the SARIF log; Conjecture maps each finding to the risks it bears on by code and measures the declared checks (Assurance → Risk-informed). pip-audit and npm audit write no SARIF, so a project cannot file them today; osv-scanner covers the same dependency audit in SARIF. A project may also run scanners through a host extension it declares, as this console\'s own project does.'],
   ['Identity and policy enforcement', 'OPA · SPIFFE/SPIRE', 'partial', 'Grant controls compile to Rego and are decided with OPA; workload identity is roadmap.'],
   ['Architectural and invariant assurance', 'Conjecture assessors and proof runners', 'built', 'Failure-mode registry, multi-turn proof, coverage, verdicts.'],
   ['Expert review and adjudication', 'Human experts · LLM-assisted review', 'partial', 'Verdict is built; LLM-assisted review is partial.'],
@@ -995,10 +995,24 @@ async function asRiskAssessment() {
   box.querySelectorAll('.asRaF').forEach(b => { b.onclick = () => { st.risks = b.getAttribute('data-v'); asRiskAssessment(); }; });
   box.querySelectorAll('.asRaL').forEach(b => { b.onclick = () => { st.lens = b.getAttribute('data-v'); asRiskAssessment(); }; });
 }
+// What Conjecture reads, by format. An integration is a format Conjecture consumes; a tool is
+// supported when it writes one of these. Each row names the reader in the code.
+const AS_FORMATS = [
+  ['JUnit XML', 'Test results: which tests passed, failed, errored or were skipped', 'pytest --junitxml · Playwright junit reporter · Jest (jest-junit) · most CI test steps', 'conjecture gate --evidence report.xml@<commit>'],
+  ['Conjecture run record (JSON)', 'A test run that lists what failed or errored, with its commit, time and mode', 'The regression runner and scenario driver in this repository', 'conjecture gate --run-record run.json, and the run records page'],
+  ['SARIF 2.1.0', 'Scan findings, mapped to risks by their CWE and OWASP codes', 'Semgrep --sarif · CodeQL · gitleaks --report-format sarif · osv-scanner --format sarif · Bandit -f sarif (bandit[sarif]) · ZAP sarif-json report', '.conjecture/scans/*.sarif, filed by a person or by a coding agent (file_scan_results)'],
+  ['Conjecture scan report (JSON)', 'Scan findings already triaged, with tool, rule, severity and weakness codes', 'A host extension that runs scanners for the project', 'the host\'s security_scan_*.json'],
+  ['Conjecture project files (YAML)', 'What the system is, its knowledge, rules, checks and release criteria', 'Written by people and accepted proposals', 'conjecture.yaml and the files it names'],
+];
+const AS_NOT_READ = 'Not read today: pip-audit JSON, npm audit JSON, CycloneDX or SPDX SBOMs, ZAP XML or HTML, OpenTelemetry traces, LangSmith runs, MLflow runs (Conjecture writes a summary to MLflow; it reads nothing back).';
 function asIntegrations() {
   const box = document.getElementById('asIntegrations');
   const open = window._asIntOpen == null ? -1 : window._asIntOpen;
-  box.innerHTML = '<div class="card" style="padding:.4rem 1rem"><div class="muted" style="font-size:12px;padding:.5rem 0">Category first, vendor independent. Status says what is connected here today.</div>'
+  box.innerHTML = '<div class="card" data-testid="formats-read"><strong style="font-size:14px">What Conjecture reads</strong> <span class="muted" style="font-size:12px">A tool is supported when it writes one of these formats. Conjecture runs no tool itself.</span>'
+    + '<table style="width:100%;font-size:12px;margin-top:.5rem"><tr class="muted" style="text-align:left"><th>Format</th><th>Evidence of</th><th>Written natively by</th><th>Where Conjecture reads it</th></tr>'
+    + AS_FORMATS.map(f => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.35rem .5rem .35rem 0;white-space:nowrap"><strong>' + escapeHtml(f[0]) + '</strong></td><td style="padding-right:.5rem">' + escapeHtml(f[1]) + '</td><td style="padding-right:.5rem">' + escapeHtml(f[2]) + '</td><td class="mono" style="font-size:11.5px">' + escapeHtml(f[3]) + '</td></tr>').join('')
+    + '</table><p class="muted" style="font-size:12px;margin:.5rem 0 0">' + escapeHtml(AS_NOT_READ) + '</p></div>'
+    + '<div class="card" style="padding:.4rem 1rem"><div class="muted" style="font-size:12px;padding:.5rem 0">By category, vendor independent. Status says what is connected here today.</div>'
     + AS_INTEGRATIONS.map((r, i) => {
       const on = i === open;
       return '<div style="border-top:1px solid #f4f4f5"><button type="button" class="asIntRow" data-i="' + i + '" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:.9rem;width:100%;padding:.8rem 0">'

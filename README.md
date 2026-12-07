@@ -415,6 +415,25 @@ by its wording.
 
 ---
 
+## What Conjecture reads
+
+An integration is a format Conjecture consumes. A tool is supported when it writes one of these;
+Conjecture runs no tool itself.
+
+| Format | Evidence of | Written natively by | Where Conjecture reads it |
+|---|---|---|---|
+| JUnit XML | test results | `pytest --junitxml`, Playwright's junit reporter, Jest (`jest-junit`), most CI test steps | `conjecture gate --evidence report.xml@<commit>` |
+| Conjecture run record (JSON) | a run that lists what failed or errored, with commit, time and mode | the regression runner and scenario driver | `conjecture gate --run-record run.json` |
+| SARIF 2.1.0 | scan findings, mapped to risks by CWE and OWASP codes | Semgrep `--sarif`, CodeQL, gitleaks `--report-format sarif`, osv-scanner `--format sarif`, Bandit `-f sarif` (`bandit[sarif]`), ZAP's `sarif-json` report | `.conjecture/scans/*.sarif`, or `file_scan_results` |
+| Conjecture scan report (JSON) | triaged findings with tool, rule, severity and weakness codes | a host extension that runs scanners | the host's `security_scan_*.json` |
+| Conjecture project files (YAML) | the system, its knowledge, rules, checks and release criteria | people, and accepted proposals | `conjecture.yaml` and the files it names |
+
+Not read today: pip-audit JSON, npm audit JSON, CycloneDX or SPDX SBOMs, ZAP XML or HTML,
+OpenTelemetry traces, LangSmith runs. Conjecture writes a summary of an eval report to MLflow and
+reads nothing back. For a dependency audit in SARIF, use osv-scanner.
+
+---
+
 ## Coding agents: the doors, proposals and skills
 
 Conjecture is built to be adopted by a coding agent on a developer's behalf.
