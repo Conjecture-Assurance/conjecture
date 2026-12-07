@@ -62,3 +62,18 @@ agents:
                    "skill 'S' is declared more than once", "prompts[0] needs a key",
                    "'A' is declared more than once", "agents[2]: needs a name"):
         assert needle in text, needle
+
+
+def test_an_agents_role_and_hand_offs_are_declared_never_guessed(tmp_path) -> None:
+    from conjecture_behaviour_runner.registry import load_project
+    f = tmp_path / "conjecture.yaml"
+    f.write_text("project: demo\nagents:\n"
+                 "  - {name: Front, id: front, role: entry_point, delegates_to: [planner, ghost]}\n"
+                 "  - {name: Planner, id: planner}\n"
+                 "  - {name: Odd, id: odd, role: boss}\n")
+    p = load_project(f)
+    front = p.agents["list"][0]
+    assert front["role"] == "entry_point" and front["delegates_to"] == ["planner", "ghost"]
+    assert p.agents["list"][1]["role"] == ""  # undeclared stays undeclared
+    joined = " ".join(p.problems)
+    assert "'ghost' is not a declared agent's id" in joined and "Odd: role must be one of" in joined

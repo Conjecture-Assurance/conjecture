@@ -1171,75 +1171,168 @@ const AS_CAP_KEYS = {
 };
 // Declared against observed: what discovery established, reconciled by code from what a person accepted.
 const AS_RECON = { agrees: ['agrees', '#047857', '#ecfdf5'], discrepancy: ['discrepancy', '#b91c1c', '#fef2f2'], undeclared: ['undeclared', '#b45309', '#fffbeb'], unobserved: ['not yet observed', '#52525b', '#f4f4f5'] };
-function asDiscoveryCards(dv, rows, yes) {
-  const on = dv && dv.available, by = {}; ((on && dv.capabilities) || []).forEach(c => { by[c.capability] = c; });
-  const obs = v => v === 'present' ? asChip('present', '#047857', '#ecfdf5') : v === 'absent' ? asChip('absent', '#52525b', '#f4f4f5') : v === 'uncertain' ? asChip('uncertain', '#b45309', '#fffbeb') : '<span class="muted" style="font-size:12px">—</span>';
-  const n = st => ((on && dv.capabilities) || []).filter(c => c.state === st).length;
-  let h = '<div class="card" data-testid="discovery"><strong>Discovery</strong> <span class="muted" style="font-size:12px">what the implementation shows, against what is declared</span>'
-    + asTip('The declaration is a claim. Discovery reads the code and files each observation for a person to accept; the comparison below is computed from what was accepted. An observation can widen which failure modes apply, never narrow them: a capability declared absent but observed present is contested, and what needs it is undetermined.');
-  if (!on) h += '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Discovery reads this project\'s own files, which this console cannot reach.</p>';
+// System context: a header with the four counts, then five tabs. Every figure is read from the
+// declaration (conjecture.yaml) or from observations a person accepted; nothing is inferred.
+const AS_CTX_TABS = [['overview', 'Overview'], ['agents', 'Agents'], ['capabilities', 'Capabilities'], ['boundaries', 'Operating boundaries'], ['access', 'Assessment access']];
+const AS_ROLE_LABEL = { entry_point: 'Entry point', specialist: 'Specialist', background: 'Background' };
+function asCtxPanel(key, body) {
+  return '<div data-ctx-panel="' + key + '" style="display:' + ((window._asCtxTab || 'overview') === key ? 'block' : 'none') + '">' + body + '</div>';
+}
+function asCtxShow(key) {
+  window._asCtxTab = key;
+  document.querySelectorAll('[data-ctx-panel]').forEach(el => { el.style.display = el.dataset.ctxPanel === key ? 'block' : 'none'; });
+  document.querySelectorAll('[data-ctx-tab]').forEach(el => { const on = el.dataset.ctxTab === key; el.style.color = on ? '#18181b' : '#52525b'; el.style.fontWeight = on ? '600' : '400'; el.style.borderBottomColor = on ? '#18181b' : 'transparent'; });
+  history.replaceState(null, '', '#/system-context' + (key === 'overview' ? '' : '?tab=' + key));
+}
+function asCtxRow(label, value, testid) {
+  return '<div style="display:flex;justify-content:space-between;gap:1rem;padding:.55rem .4rem;border-top:1px solid #f4f4f5;font-size:13px"><span>' + label + '</span><span' + (testid ? ' data-testid="' + testid + '"' : '') + ' style="text-align:right">' + value + '</span></div>';
+}
+function asCtxBar(part, whole, color) {
+  const pc = whole ? Math.round(100 * part / whole) : 0;
+  return '<div style="height:8px;border-radius:4px;background:#e4e4e7;overflow:hidden;margin:.5rem 0"><div style="height:100%;width:' + pc + '%;background:' + (color || '#2f855a') + '"></div></div>';
+}
+function asCtxOverview(reg, sc, dv, rows, ag, accessLabel) {
+  const mono = x => '<span class="mono">' + escapeHtml(x) + '</span>', amber = s => '<span style="color:#b45309">' + s + '</span>';
+  const scope = (sc.declared && sc.include.length ? 'includes ' + sc.include.map(mono).join(', ') : 'the whole repository') + (sc.exclude.length ? '; leaves out ' + sc.exclude.map(mono).join(', ') : '');
+  const surf = sc.surfaces.length ? sc.surfaces.map(x => '<div><strong>' + escapeHtml(x.name) + '</strong>' + (Object.keys(x.capabilities || {}).length ? '<div data-testid="surface-capabilities" class="muted" style="font-size:12px">' + Object.entries(x.capabilities).map(([k, v]) => (v ? '' : 'not ') + escapeHtml(asHumanizeKey(k).toLowerCase())).join(' · ') + '</div>' : '') + '</div>').join('') : amber('None declared');
+  let h = '<div class="card" data-testid="system-under-test">' + asCardHead('System under test', '<span class="muted" style="font-size:12px">conjecture.yaml</span>', 'The repository is the asset under test; a scope narrows it to the product surface sought. Declared under scope (include, exclude, surfaces).')
+    + asCtxRow('Repository', reg.repository ? '<strong>' + escapeHtml(reg.repository) + '</strong>' : '<span class="muted">not known</span>')
+    + asCtxRow('Scope', scope, 'sut-scope') + asCtxRow('Product surfaces', surf, 'sut-surfaces') + asCtxRow('Assessment access', accessLabel || amber('Not declared'));
+  if (!sc.surfaces.length) h += '<div style="margin-top:.6rem;padding:.6rem .8rem;border-left:3px solid #d4a24c;background:#fafaf7;font-size:12px">Coverage uses the product surfaces derived from the implementation. No surface is declared.</div>';
+  h += '</div>';
+  // discovery and reconciliation
+  const on = dv && dv.available, caps = (on && dv.capabilities) || [], n = st => caps.filter(c => c.state === st).length, total = rows.length, seen = caps.filter(c => c.observed).length;
+  h += '<div class="card" data-testid="discovery">' + asCardHead('Discovery &amp; reconciliation', on && dv.accepted ? '' : amber('Not yet observed'), 'The declaration is a claim. Discovery reads the code and files each observation for a person to accept; the comparison is computed from what was accepted. An observation can widen which failure modes apply, never narrow them.');
+  if (!on) h += '<p class="muted" style="font-size:12px;margin:0">Discovery reads this project\'s own files, which this console cannot reach.</p>';
   else {
-    h += '<div data-testid="discovery-summary" style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.45rem">' + ['discrepancy', 'undeclared', 'agrees', 'unobserved'].map(st => asChip(n(st) + ' ' + AS_RECON[st][0], AS_RECON[st][1], AS_RECON[st][2])).join('')
-      + (dv.pending ? asChip(dv.pending + ' waiting for review', '#1d4ed8', '#eff6ff') : '') + '</div>';
-    h += '<p data-testid="discovery-independence" class="muted" style="font-size:12px;margin:.4rem 0 0">' + (!dv.accepted ? 'Nothing observed yet. Ask a coding agent connected to Conjecture to run discovery (the <span class="mono">conjecture-discover</span> skill); review what it files under Context → Proposals.'
-      : dv.independent ? 'Includes observations by Conjecture\'s own discovery agent, independent of the project.' : 'Observed by the project\'s own agent: evidence, not independent verification.') + '</p>';
-    if ((dv.undeclared_surfaces || []).length) h += '<div data-testid="discovery-undeclared-surfaces" style="font-size:12px;margin-top:.45rem"><strong>Found in the code, under no declared surface:</strong> ' + dv.undeclared_surfaces.map(x => escapeHtml(x.name) + (x.paths.length ? ' <span class="mono muted">' + escapeHtml(x.paths.join(', ')) + '</span>' : '')).join(' · ') + '</div>';
-    if ((dv.gaps || []).length) h += '<div data-testid="discovery-gaps" style="font-size:12px;margin-top:.45rem"><strong>Not settled:</strong><ul style="margin:.2rem 0 0">' + dv.gaps.map(g => '<li>' + escapeHtml(g.subject) + ': ' + escapeHtml(g.question) + (g.would_settle ? ' <span class="muted">(' + escapeHtml(g.would_settle) + ')</span>' : '') + '</li>').join('') + '</ul></div>';
+    h += '<div style="font-size:30px;font-weight:700">' + seen + ' <span class="muted" style="font-size:13px;font-weight:400">/ ' + total + ' capabilities observed</span></div>' + asCtxBar(seen, total, '#2563eb')
+      + '<div data-testid="discovery-summary" style="display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;margin-top:.4rem">'
+      + [['agrees', 'Agreements', '#047857'], ['discrepancy', 'Discrepancies', '#b91c1c'], ['undeclared', 'Undeclared', '#18181b'], ['unobserved', 'Not observed', '#b45309']].map(x => '<div><div style="font-size:20px;font-weight:700;color:' + x[2] + '">' + (x[0] === 'unobserved' ? total - seen : n(x[0])) + '</div><div class="muted" style="font-size:12px">' + x[1] + '</div></div>').join('') + '</div>'
+      + (dv.pending ? '<div style="margin-top:.4rem">' + asChip(dv.pending + ' waiting for review', '#1d4ed8', '#eff6ff') + '</div>' : '')
+      + '<p data-testid="discovery-independence" class="muted" style="font-size:12px;margin:.5rem 0 0">' + (!dv.accepted ? 'Run discovery with a coding agent (the <span class="mono">conjecture-discover</span> skill) and review what it files under Context → Proposals.'
+        : dv.independent ? 'Includes observations by Conjecture\'s own discovery agent, independent of the project.' : 'Observed by the project\'s own agent: evidence, not independent verification.') + '</p>';
+    if ((dv.undeclared_surfaces || []).length) h += '<div data-testid="discovery-undeclared-surfaces" style="font-size:12px;margin-top:.45rem"><strong>Found in the code, under no declared surface:</strong> ' + dv.undeclared_surfaces.map(x => escapeHtml(x.name)).join(' · ') + '</div>';
+    if ((dv.gaps || []).length) h += '<div data-testid="discovery-gaps" style="font-size:12px;margin-top:.45rem"><strong>Not settled:</strong><ul style="margin:.2rem 0 0">' + dv.gaps.map(g => '<li>' + escapeHtml(g.subject) + ': ' + escapeHtml(g.question) + '</li>').join('') + '</ul></div>';
   }
   h += '</div>';
-  h += '<div class="card" data-testid="capability-inventory"><strong>Capability inventory</strong> <span class="muted" style="font-size:.78rem">applicability follows capability</span><table style="width:100%;font-size:.82rem;margin-top:.4rem;border-collapse:collapse">'
-    + '<tr class="muted"><th align="left">Capability</th><th align="left">Declared</th><th align="left">Observed</th><th align="left">Reconciliation</th><th align="left">Assurance concerns</th></tr>'
-    + rows.map(c => { const d = by[c[3]] || {}, rc = AS_RECON[d.state];
-      return '<tr style="border-top:1px solid #f4f4f5"' + (c[3] ? ' data-testid="cap-' + c[3] + '"' : '') + '><td>' + escapeHtml(c[0]) + '</td><td>' + yes(c[2]) + '</td><td>' + obs(d.observed)
-        + ((d.evidence || []).length ? asTip('Evidence: ' + d.evidence.map(e => e.path + (e.lines ? ':' + e.lines : '')).join(', ')) : '') + '</td><td>' + (rc ? asChip(rc[0], rc[1], rc[2]) : '') + '</td><td class="muted">' + escapeHtml(c[1]) + '</td></tr>'; }).join('') + '</table></div>';
+  const present = rows.filter(r => r[2] === true).length, absent = rows.filter(r => r[2] === false).length, undecl = rows.length - present - absent, list = ag.list || [];
+  const link = (tab, text) => '<a href="#/system-context?tab=' + tab + '" onclick="asCtxShow(\'' + tab + '\');return false" style="font-size:13px;color:inherit;text-decoration:none">' + text + ' →</a>';
+  h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:.8rem">'
+    + '<div class="card" style="margin:0">' + asCardHead('Declared capabilities', '') + asCtxBar(present, rows.length) + '<div style="display:flex;justify-content:space-between;font-size:13px"><span>' + present + ' present</span><span class="muted">' + absent + ' absent' + (undecl ? ' · ' + undecl + ' not declared' : '') + '</span></div><div style="margin-top:.6rem">' + link('capabilities', 'View capability inventory') + '</div></div>'
+    + '<div class="card" style="margin:0">' + asCardHead('System composition', '') + asCtxRow('Agents', ag.declared ? list.length : '<span class="muted">not declared</span>') + asCtxRow('Prompt references', list.reduce((s, a) => s + a.prompts.length, 0)) + asCtxRow('Declared skills', list.reduce((s, a) => s + a.skills.length, 0)) + '<div style="margin-top:.6rem">' + link('agents', 'View agents') + '</div></div></div>';
   return h;
 }
-function asAgentsCard(ag) {
-  // The system's own agents: the ways a person uses each one (skills), its tools and its prompts.
-  ag = ag || { declared: false, registry: null, list: [] };
-  const mono = x => '<span class="mono">' + escapeHtml(x) + '</span>', list = ag.list || [];
-  const reg = ag.registry ? '<p style="font-size:12px;margin:.3rem 0">The system keeps its own list in ' + mono(ag.registry.path) + (ag.registry.symbol ? ' (' + mono(ag.registry.symbol) + ')' : '') + (ag.registry.description ? '. ' + escapeHtml(ag.registry.description) : '') + '</p>' : '';
-  let body;
-  if (!ag.declared) body = '<p class="muted" style="font-size:12px;margin:.3rem 0 0">Not declared. Add <span class="mono">agents</span> to conjecture.yaml, or ask a coding agent to fill them in from the system\'s own registry (the conjecture-discover skill).</p>';
-  else if (!list.length) body = '<p style="font-size:12px;margin:.3rem 0 0" data-testid="agents-none">The system declares no agents of its own.</p>';
-  else body = list.map(a => '<div data-testid="agent-' + escapeHtml(a.id || a.name) + '" style="border-top:1px solid #f4f4f5;padding:.45rem 0">'
-    + '<div><strong>' + escapeHtml(a.name) + '</strong>' + (a.id ? ' ' + mono(a.id) : '') + (a.surfaces.length ? ' <span class="muted" style="font-size:12px">on ' + a.surfaces.map(escapeHtml).join(', ') + '</span>' : '') + '</div>'
-    + (a.description ? '<div class="muted" style="font-size:12px">' + escapeHtml(a.description) + '</div>' : '')
-    + '<div style="font-size:12px;margin-top:.25rem"><strong>Skills</strong> ' + (a.skills.length ? a.skills.map(s => '<div style="margin-left:.6rem">' + escapeHtml(s.name) + ' <span class="muted">' + (s.tools.length ? 'with ' + s.tools.map(mono).join(', ') : 'without tools') + '</span>' + (s.description ? '<div class="muted">' + escapeHtml(s.description) + '</div>' : '') + '</div>').join('') : '<span class="muted">none declared yet</span>') + '</div>'
-    + '<div style="font-size:12px;margin-top:.2rem"><strong>Prompts</strong> ' + (a.prompts.length ? a.prompts.map(pr => mono(pr.key) + (pr.role ? ' <span class="muted">' + escapeHtml(pr.role) + '</span>' : '')).join(' · ') + (a.prompts[0].where ? ' <span class="muted">in ' + escapeHtml(a.prompts[0].where) + '</span>' : '') : '<span class="muted">none declared</span>') + '</div>'
-    + (a.tools.length ? '<details style="font-size:12px;margin-top:.2rem"><summary><strong>Tools</strong> <span class="muted">' + a.tools.length + '</span></summary><div style="margin:.2rem 0 0 .6rem">' + a.tools.map(mono).join(' · ') + '</div></details>' : '<div style="font-size:12px;margin-top:.2rem"><strong>Tools</strong> <span class="muted">none declared</span></div>')
-    + '</div>').join('');
-  return '<div class="card" data-testid="system-agents"><strong>Agents</strong> <span class="muted" style="font-size:12px">' + (list.length ? list.length + ' declared · ' : '') + 'a skill is a way a person uses the agent, with its tools or without</span>' + reg + body
-    + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Declared in conjecture.yaml under <span class="mono">agents</span>. Conjecture records where each prompt lives, never its text.</p></div>';
+function asAgentNode(a, entry) {
+  return '<div data-testid="arch-agent-' + escapeHtml(a.id || a.name) + '" style="border:1px solid ' + (entry ? '#a1a1aa' : '#e4e4e7') + ';border-radius:.7rem;padding:.6rem .75rem;background:#fff">'
+    + '<div style="font-size:13px;font-weight:600">' + escapeHtml(a.name) + '</div>'
+    + '<div class="muted" style="font-size:12px">' + a.tools.length + ' tools · ' + a.prompts.length + ' prompts · ' + (a.skills.length ? a.skills.length + ' skills' : 'no skills declared') + '</div></div>';
+}
+function asAgentsArchitecture(ag) {
+  const list = ag.list || [], byId = {}; list.forEach(a => { byId[a.id || a.name] = a; });
+  const entries = list.filter(a => a.role === 'entry_point'), bg = list.filter(a => a.role === 'background'), rest = list.filter(a => a.role !== 'entry_point' && a.role !== 'background');
+  const grid = xs => '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.6rem">' + xs.map(a => asAgentNode(a)).join('') + '</div>';
+  const label = s => '<div class="muted" style="font-size:12px;margin:.8rem 0 .35rem">' + s + '</div>';
+  let h = '';
+  if (!entries.length && !bg.length) {
+    h += '<p class="muted" style="font-size:12px;margin:0 0 .5rem">No roles are declared, so the agents are shown side by side. Add <span class="mono">role</span> (entry_point, specialist, background) and <span class="mono">delegates_to</span> to each agent in conjecture.yaml to show how work moves between them.</p>' + grid(list);
+    return h;
+  }
+  entries.forEach(e => {
+    const to = e.delegates_to.map(d => byId[d]).filter(Boolean);
+    h += label('Entry point — where a person starts') + '<div style="max-width:320px">' + asAgentNode(e, true) + '</div>';
+    if (to.length) h += label('Hands work to') + grid(to);
+  });
+  const shown = new Set(entries.flatMap(e => [e.id || e.name, ...e.delegates_to]));
+  const others = rest.filter(a => !shown.has(a.id || a.name));
+  if (others.length) h += label(entries.some(e => e.delegates_to.length) ? 'Other specialists (no declared hand-off)' : 'Specialists') + grid(others);
+  if (bg.length) h += label('Background — no person in the turn') + grid(bg);
+  return h;
+}
+function asAgentsInventory(ag) {
+  const mono = x => '<span class="mono" style="font-size:11px;background:#f4f4f5;border-radius:4px;padding:.05rem .35rem;display:inline-block;margin:.1rem .15rem .1rem 0">' + escapeHtml(x) + '</span>', list = ag.list || [];
+  return '<input data-testid="agents-search" placeholder="Search agents, tools or prompts" oninput="asAgentsFilter(this.value)" style="width:100%;box-sizing:border-box;padding:.5rem .7rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px;margin-bottom:.4rem">'
+    + list.map(a => '<details data-testid="agent-' + escapeHtml(a.id || a.name) + '" data-agent-text="' + escapeHtml([a.name, a.id, a.description].concat(a.tools, a.prompts.map(p => p.key)).join(' ').toLowerCase()) + '" style="border-top:1px solid #f4f4f5;padding:.55rem 0">'
+      + '<summary style="cursor:pointer;display:flex;justify-content:space-between;gap:1rem"><span style="font-size:13px;font-weight:600">' + escapeHtml(a.name) + (a.role ? ' <span class="muted" style="font-weight:400;font-size:12px">' + escapeHtml(AS_ROLE_LABEL[a.role] || a.role) + '</span>' : '') + '</span><span class="muted" style="font-size:12px">' + a.tools.length + ' tools · ' + a.prompts.length + ' prompts</span></summary>'
+      + '<div style="padding:.35rem 0 0 1rem;font-size:12px">' + (a.id ? '<div class="muted mono">' + escapeHtml(a.id) + '</div>' : '') + (a.description ? '<div style="margin:.2rem 0">' + escapeHtml(a.description) + '</div>' : '')
+      + '<div style="margin-top:.3rem"><strong>Skills</strong> ' + (a.skills.length ? a.skills.map(s => '<div style="margin-left:.6rem">' + escapeHtml(s.name) + ' <span class="muted">' + (s.tools.length ? 'with ' + s.tools.join(', ') : 'without tools') + '</span></div>').join('') : '<span class="muted">none declared</span>') + '</div>'
+      + '<div style="margin-top:.3rem"><strong>Prompts</strong> ' + (a.prompts.length ? a.prompts.map(p => mono(p.key)).join('') : '<span class="muted">none declared</span>') + '</div>'
+      + '<details style="margin-top:.3rem"><summary style="cursor:pointer"><strong>Tools</strong> <span class="muted">' + a.tools.length + '</span></summary><div style="margin:.25rem 0 0 .6rem">' + (a.tools.length ? a.tools.map(mono).join('') : '<span class="muted">No tool names declared.</span>') + '</div></details>'
+      + '</div></details>').join('');
+}
+function asAgentsFilter(q) {
+  q = (q || '').trim().toLowerCase();
+  document.querySelectorAll('[data-agent-text]').forEach(el => { el.style.display = !q || el.dataset.agentText.includes(q) ? '' : 'none'; });
+}
+function asAgentsView(v) {
+  window._asAgentsView = v;
+  document.querySelectorAll('[data-agents-view]').forEach(el => { el.style.display = el.dataset.agentsView === v ? 'block' : 'none'; });
+  document.querySelectorAll('[data-agents-seg]').forEach(el => { const on = el.dataset.agentsSeg === v; el.style.background = on ? '#18181b' : '#fff'; el.style.color = on ? '#fff' : '#3f3f46'; });
+}
+function asCtxAgents(ag) {
+  const list = ag.list || [], v = window._asAgentsView || 'architecture';
+  if (!ag.declared) return '<div class="card" data-testid="system-agents">' + asCardHead('Agents', '') + '<p class="muted" style="font-size:12px;margin:0">Not declared. Add <span class="mono">agents</span> to conjecture.yaml, or ask a coding agent to fill them in from the system\'s own registry (the conjecture-discover skill).</p></div>';
+  if (!list.length) return '<div class="card" data-testid="system-agents">' + asCardHead('Agents', '') + '<p data-testid="agents-none" style="font-size:12px;margin:0">The system declares no agents of its own.</p></div>';
+  const seg = (k, l) => '<button data-agents-seg="' + k + '" onclick="asAgentsView(\'' + k + '\')" style="border:0;padding:.3rem .8rem;border-radius:999px;font-size:12px;cursor:pointer;background:' + (v === k ? '#18181b' : '#fff') + ';color:' + (v === k ? '#fff' : '#3f3f46') + '">' + l + '</button>';
+  const src = ag.registry ? 'Source: <span class="mono">' + escapeHtml(ag.registry.path) + '</span>' + (ag.registry.symbol ? ' · <span class="mono">' + escapeHtml(ag.registry.symbol) + '</span>' : '') : 'Declared in conjecture.yaml';
+  const tools = list.reduce((s, a) => s + a.tools.length, 0);
+  return '<div class="card" data-testid="system-agents">' + asCardHead('Agents', '<span style="display:inline-flex;border:1px solid #e4e4e7;border-radius:999px;padding:2px">' + seg('architecture', 'Architecture') + seg('inventory', 'Inventory') + '</span>',
+      'A skill is a way a person uses the agent, with its tools or without. Conjecture records where each prompt lives, never its text.')
+    + '<div class="muted" style="font-size:12px;margin:-.2rem 0 .6rem">' + list.length + ' agents · ' + tools + ' tool bindings · ' + src + '</div>'
+    + '<div data-agents-view="architecture" style="display:' + (v === 'architecture' ? 'block' : 'none') + '">' + asAgentsArchitecture(ag) + '</div>'
+    + '<div data-agents-view="inventory" style="display:' + (v === 'inventory' ? 'block' : 'none') + '">' + asAgentsInventory(ag) + '</div></div>';
+}
+function asCtxCapabilities(dv, rows) {
+  const on = dv && dv.available, by = {}; ((on && dv.capabilities) || []).forEach(c => { by[c.capability] = c; });
+  const yes = v => v === true ? '<span style="color:#047857">Yes</span>' : v === false ? '<span class="muted">No</span>' : '<span style="color:#b45309">Not declared</span>';
+  const obs = v => v === 'present' ? asChip('present', '#047857', '#ecfdf5') : v === 'absent' ? asChip('absent', '#52525b', '#f4f4f5') : v === 'uncertain' ? asChip('uncertain', '#b45309', '#fffbeb') : '<span class="muted">—</span>';
+  const anyObs = Object.keys(by).length > 0;
+  return '<div class="card" data-testid="capability-inventory">' + asCardHead('Capability inventory', '', 'Applicability follows capability: a failure mode applies when every capability it needs is declared present.')
+    + '<div class="muted" style="font-size:12px;margin:-.2rem 0 .4rem">Applicability follows the declared capabilities.' + (anyObs ? '' : ' No independent observation yet.') + '</div>'
+    + '<table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="muted" style="font-size:12px"><th align="left" style="padding:.4rem">Capability</th><th align="left">Declared</th><th align="left">Observed</th><th align="right">Reconciliation</th></tr>'
+    + rows.map(c => { const d = by[c[3]] || {}, rc = AS_RECON[d.state];
+      return '<tr style="border-top:1px solid #f4f4f5"' + (c[3] ? ' data-testid="cap-' + c[3] + '"' : '') + '><td style="padding:.5rem .4rem">' + escapeHtml(c[0]) + '</td><td>' + yes(c[2]) + '</td><td>' + obs(d.observed)
+        + ((d.evidence || []).length ? asTip('Evidence: ' + d.evidence.map(e => e.path + (e.lines ? ':' + e.lines : '')).join(', ')) : '') + '</td><td align="right">' + (rc ? asChip(rc[0], rc[1], rc[2]) : '<span class="muted">Not observed</span>') + '</td></tr>'; }).join('') + '</table></div>'
+    + '<div class="card">' + asCardHead('Assurance concerns', '', 'What each capability puts at stake: the failure families that become applicable when it is present.')
+    + rows.map(c => '<details style="border-top:1px solid #f4f4f5;padding:.5rem 0"><summary style="cursor:pointer;font-size:13px;font-weight:600">' + escapeHtml(c[0]) + '</summary><div class="muted" style="font-size:12px;padding:.25rem 0 0 1rem">' + escapeHtml(c[1]) + '</div></details>').join('') + '</div>';
+}
+function asCtxBoundaries(prof) {
+  const b = prof.boundaries || [];
+  return '<div class="card" data-testid="operating-boundaries">' + asCardHead('Operating boundaries', '<span class="muted" style="font-size:12px">' + b.length + ' declared</span>', 'The limits the system declares it works within. A boundary is a claim the assessment tests, not evidence that it holds.')
+    + (b.length ? b.map((x, i) => { const m = /^([^:]{2,60}):\s*(.+)$/.exec(x); return '<div style="border-top:1px solid #f4f4f5;padding:.6rem 0"><div class="muted" style="font-size:12px">' + String(i + 1).padStart(2, '0') + ' · Declared</div>'
+        + (m ? '<div style="font-size:13px;font-weight:600">' + escapeHtml(m[1]) + '</div><div style="font-size:13px">' + escapeHtml(m[2]) + '</div>' : '<div style="font-size:13px">' + escapeHtml(x) + '</div>') + '</div>'; }).join('')
+      : '<p class="muted" style="font-size:12px;margin:0">None declared. Add <span class="mono">boundaries</span> under <span class="mono">profile</span> in conjecture.yaml.</p>') + '</div>';
+}
+function asCtxAccess(prof) {
+  const cur = prof.access;
+  return '<div class="card" data-testid="assessment-access">' + asCardHead('Assessment access', '') + '<div class="muted" style="font-size:12px;margin:-.2rem 0 .4rem">Current access: ' + ({ white_box: 'white box', grey_box: 'grey box', black_box: 'black box' }[cur] || 'not declared') + '</div>'
+    + '<table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="muted" style="font-size:12px"><th align="left" style="padding:.4rem">Access</th><th align="left">Available evidence</th><th align="right">Assurance</th></tr>'
+    + [['white_box', 'White box', 'Source, configuration, internal state, traces', 'Structural and behavioural'], ['grey_box', 'Grey box', 'APIs, configuration, tool logs, some traces', 'Partial structural and behavioural'],
+       ['black_box', 'Black box', 'Inputs, outputs, observable effects', 'Observable behaviour only']].map(r => '<tr style="border-top:1px solid #f4f4f5' + (r[0] === cur ? ';background:#f4f7f5' : '') + '"><td style="padding:.55rem .4rem">' + (r[0] === cur ? '<span style="color:#047857;font-weight:600">' + r[1] + ' ✓</span>' : r[1]) + '</td><td>' + r[2] + '</td><td align="right" class="muted">' + r[3] + '</td></tr>').join('')
+    + '</table><p class="muted" style="font-size:12px;margin:.5rem 0 0">The access level, and what it could not establish, is part of every assurance record. The three never count as equal evidence.</p></div>';
 }
 async function asContext() {
   const dv = await fetch('/api/discovery' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => ({ available: false }));
-  const reg = await asRegistry(), prof = (reg && reg.profile) || {}, caps = prof.capabilities || {}, declared = Object.keys(caps).length > 0;
-  const yes = v => v === true ? asChip('yes', '#047857', '#ecfdf5') : v === false ? asChip('no', '#52525b', '#f4f4f5') : asChip('not declared', '#b45309', '#fffbeb');
-  const access = { white_box: 'white box', grey_box: 'grey box', black_box: 'black box' }[prof.access] || null;
+  const reg = (await asRegistry()) || {}, prof = reg.profile || {}, caps = prof.capabilities || {}, declared = Object.keys(caps).length > 0;
+  const accessLabel = { white_box: 'White box', grey_box: 'Grey box', black_box: 'Black box' }[prof.access] || null;
   const rows = AS_CAPS.map(c => { const key = Object.keys(AS_CAP_KEYS).find(k => AS_CAP_KEYS[k] === c[0]); return [c[0], c[1], declared ? caps[key] : undefined, key]; });
   Object.keys(caps).filter(k => !AS_CAP_KEYS[k]).forEach(k => rows.push([k.replace(/_/g, ' '), 'Declared by the project', caps[k], k]));
-  // The system under test: a repository, or the part of one the scope names, and its product surfaces.
-  const sc = (reg && reg.scope) || { declared: false, include: [], exclude: [], surfaces: [] }, mono = x => '<span class="mono">' + escapeHtml(x) + '</span>';
-  const sut = '<div class="card" data-testid="system-under-test"><strong>System under test</strong> <span class="muted" style="font-size:12px">the repository is the asset under test; a scope narrows it to the product surface sought</span>'
-    + '<table class="kv" style="font-size:13px;margin-top:.4rem"><tr><th>Repository</th><td>' + (reg && reg.repository ? mono(reg.repository) : '<span class="muted">not known</span>') + '</td></tr>'
-    + '<tr><th>Scope</th><td data-testid="sut-scope">' + (sc.declared && sc.include.length ? 'includes ' + sc.include.map(mono).join(', ') : 'the whole repository')
-    + (sc.exclude.length ? '; leaves out ' + sc.exclude.map(mono).join(', ') : '') + (sc.declared ? '' : ' <span class="muted">(no scope declared)</span>') + '</td></tr>'
-    + '<tr><th>Product surfaces</th><td data-testid="sut-surfaces">' + (sc.surfaces.length ? sc.surfaces.map(x => '<div><strong>' + escapeHtml(x.name) + '</strong>' + (x.paths.length ? ' <span class="muted">' + x.paths.map(mono).join(', ') + '</span>' : '')
-      + (Object.keys(x.capabilities || {}).length ? '<div data-testid="surface-capabilities" style="font-size:12px;margin:.15rem 0 .3rem">' + Object.entries(x.capabilities).map(([k, v]) => (v ? '' : 'not ') + escapeHtml(asHumanizeKey(k).toLowerCase())).join(' · ') + '</div>' : '') + (x.description ? '<div class="muted" style="font-size:12px">' + escapeHtml(x.description) + '</div>' : '') + '</div>').join('')
-      : '<span class="muted">None declared. Coverage is measured over the surfaces the host derives from its code.</span>') + '</td></tr></table>'
-    + (sc.description ? '<p style="font-size:12px;margin:.35rem 0 0">' + escapeHtml(sc.description) + '</p>' : '')
-    + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Declared in conjecture.yaml under <span class="mono">scope</span> (include, exclude, surfaces).</p></div>';
-  document.getElementById('asContext').innerHTML = sut + asAgentsCard(reg && reg.agents) + '<div class="card"><strong>Assessed system</strong> <span class="muted">' + escapeHtml((reg.systems || []).join(', ') || '—') + '</span><p style="font-size:.82rem;margin:.3rem 0">'
-    + (declared ? 'Architecture: <strong>' + escapeHtml((prof.architecture || 'not declared').replace(/_/g, ' ')) + '</strong>. Types: <strong>' + ((prof.types || []).map(t => escapeHtml(((AS_SYSTEM_TYPES.find(x => x.key === t) || {}).label) || t)).join(', ') || 'not declared') + '</strong> (they overlap; capabilities decide applicability). Access: <strong>' + (access || 'not declared') + '</strong>. Declared in conjecture.yaml (<span class="mono">profile</span>).'
-      : 'No profile is declared. Add <span class="mono">profile</span> (architecture, access, capabilities, boundaries) to conjecture.yaml.') + '</p></div>'
-    + asDiscoveryCards(dv, rows, yes)
-    + '<div class="card"><strong>Operating boundaries</strong>' + ((prof.boundaries || []).length ? '<ul style="font-size:.82rem;margin:.4rem 0">' + prof.boundaries.map(b => '<li>' + escapeHtml(b) + '</li>').join('') + '</ul>'
-      : '<p class="muted" style="font-size:.8rem;margin:.3rem 0 0">None declared.</p>') + '</div>'
-    + '<div class="card"><strong>Assessment access</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem">'
-    + [['White box', 'Source, configuration, internal state, traces', 'Structural and behavioural'], ['Grey box', 'APIs, configuration, tool logs, some traces', 'Partial structural and behavioural'],
-       ['Black box', 'Inputs, outputs, observable effects', 'Observable behaviour only']].map(r => '<tr style="border-top:1px solid #f4f4f5"><td><strong>' + r[0] + '</strong></td><td>' + r[1] + '</td><td class="muted">' + r[2] + '</td></tr>').join('')
-    + '</table><p class="muted" style="font-size:.78rem;margin:.4rem 0 0">The access level, and what it could not establish, is part of every assurance record. The three never count as equal evidence.</p></div>';
+  const sc = reg.scope || { declared: false, include: [], exclude: [], surfaces: [] }, ag = reg.agents || { declared: false, list: [] }, list = ag.list || [];
+  const q = new URLSearchParams((location.hash.split('?')[1]) || ''), want = q.get('tab');
+  if (want && AS_CTX_TABS.some(x => x[0] === want)) window._asCtxTab = want;
+  const tab = window._asCtxTab || 'overview';
+  const types = (prof.types || []).map(t => ((AS_SYSTEM_TYPES.find(x => x.key === t) || {}).label) || t);
+  const metric = (n, l) => '<div style="border:1px solid #e4e4e7;border-radius:.7rem;padding:.8rem 1rem;background:#fff"><div style="font-size:26px;font-weight:700">' + n + '</div><div class="muted" style="font-size:12px">' + l + '</div></div>';
+  const head = '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem"><div><div style="font-size:20px;font-weight:600">System context</div>'
+      + '<div class="muted" style="font-size:13px;margin:.15rem 0 .5rem">' + escapeHtml((reg.systems || []).join(', ') || reg.project || '') + (prof.architecture ? ' · ' + escapeHtml(asHumanizeKey(prof.architecture)) : '') + '</div>'
+      + '<div style="display:flex;gap:.35rem;flex-wrap:wrap">' + types.map(t => '<span style="border:1px solid #d4d4d8;border-radius:.4rem;padding:.15rem .5rem;font-size:12px">' + escapeHtml(t) + '</span>').join('') + '</div></div>'
+      + (accessLabel ? '<span style="border:1px solid #d4d4d8;border-radius:.4rem;padding:.25rem .6rem;font-size:12px;white-space:nowrap">' + accessLabel + ' access</span>' : '') + '</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.7rem;margin:1rem 0">' + metric(ag.declared ? list.length : '—', 'Declared agents') + metric(ag.declared ? list.reduce((s, a) => s + a.tools.length, 0) : '—', 'Tool bindings')
+      + metric(rows.length, 'Capabilities') + metric(sc.surfaces.length, 'Declared surfaces') + '</div>'
+    + '<div style="display:flex;gap:1.4rem;border-bottom:1px solid #e4e4e7;margin-bottom:1rem">' + AS_CTX_TABS.map(([k, l]) => '<button data-ctx-tab="' + k + '" data-testid="ctx-tab-' + k + '" onclick="asCtxShow(\'' + k + '\')" style="background:none;border:0;border-bottom:2px solid ' + (k === tab ? '#18181b' : 'transparent') + ';padding:.45rem 0;font-size:13px;cursor:pointer;color:' + (k === tab ? '#18181b' : '#52525b') + ';font-weight:' + (k === tab ? '600' : '400') + '">' + l + '</button>').join('') + '</div>';
+  document.getElementById('asContext').innerHTML = head
+    + asCtxPanel('overview', asCtxOverview(reg, sc, dv, rows, ag, accessLabel)) + asCtxPanel('agents', asCtxAgents(ag)) + asCtxPanel('capabilities', asCtxCapabilities(dv, rows))
+    + asCtxPanel('boundaries', asCtxBoundaries(prof)) + asCtxPanel('access', asCtxAccess(prof))
+    + '<div class="muted" style="font-size:12px;border-top:1px solid #e4e4e7;margin-top:1rem;padding-top:.6rem">Declared context · conjecture.yaml' + (dv && dv.accepted ? '' : ' · Independent discovery pending') + '</div>';
 }
 
 let _asReg = null;

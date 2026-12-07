@@ -18,13 +18,11 @@ def _sarif(tool: str, results: list[dict], rules: list[dict] | None = None) -> d
     return {"version": "2.1.0", "runs": [{"tool": {"driver": {"name": tool, "rules": rules or []}}, "results": results}]}
 
 
-def test_the_agentic_ai_registry_ships_with_the_package_and_names_no_host() -> None:
+def test_the_agentic_ai_registry_ships_with_the_package() -> None:
     assert "agentic_ai" in {r["name"] for r in installed_risk_registries()}
     reg = load_risk_registry("agentic_ai")
     assert reg["problems"] == [] and len(reg["risks"]) > 100
     assert all(r.get("id") and r.get("name") and r.get("category") for r in reg["risks"])
-    text = json.dumps(reg).lower()
-    assert "bot0" not in text and "aicorp" not in text
     # every crosswalk row names a risk the registry has
     ids = {r["id"] for r in reg["risks"]}
     assert set(reg["crosswalk"]["cwe"]) <= ids

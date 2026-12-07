@@ -687,6 +687,11 @@ def _names(raw: Any, where: str, problems: list[str]) -> list[str]:
     return [x.strip() for x in raw]
 
 
+# Where an agent sits in the system: the one a person reaches first, one it hands work to, or one
+# that runs in the background with no person in the turn.
+AGENT_ROLES = ("entry_point", "specialist", "background")
+
+
 def _system_agents(raw: Any, registry: Any, surfaces: list[str], problems: list[str]) -> dict[str, Any]:
     """The system's own agents, as the project declares them. Each names the ways a person uses it
     (skills: with the tools each calls, or none), the tools it can call and the prompts it runs with.
@@ -730,12 +735,20 @@ def _system_agents(raw: Any, registry: Any, surfaces: list[str], problems: list[
                 problems.append(f"{where}: prompts[{j}] needs a key")
                 continue
             prompts.append({k: str(pr[k]) for k in ("key", "role", "where", "description") if pr.get(k)})
+        role = str(a.get("role") or "")
+        if role and role not in AGENT_ROLES:
+            problems.append(f"{where}: role must be one of {', '.join(AGENT_ROLES)}")
         out["list"].append({"name": name, "id": str(a.get("id") or ""), "description": str(a.get("description") or ""),
+                            "role": role, "delegates_to": _names(a.get("delegates_to"), f"{where}: delegates_to", problems),
                             "surfaces": on, "tools": tools, "skills": skills, "prompts": prompts})
     for kind, vals in (("agents", [x["name"] for x in out["list"]]),):
         for n in sorted({n for n in vals if vals.count(n) > 1}):
             problems.append(f"{kind}: {n!r} is declared more than once")
+    known = {x["id"] or x["name"] for x in out["list"]}
     for ag in out["list"]:
+        for d in ag["delegates_to"]:
+            if d not in known:
+                problems.append(f"agents {ag['name']}: delegates_to {d!r} is not a declared agent's id")
         names = [s["name"] for s in ag["skills"]]
         for n in sorted({n for n in names if names.count(n) > 1}):
             problems.append(f"agents {ag['name']}: skill {n!r} is declared more than once")
