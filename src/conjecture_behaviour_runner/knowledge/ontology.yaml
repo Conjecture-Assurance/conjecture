@@ -105,10 +105,26 @@ concepts:
     status: declared
     where: "conjecture.yaml: system, profile, packs, registry relations"
     definition: The authoritative declaration of the system being assured — its characteristics, boundaries, the knowledge it adopts and how it specialises that knowledge. Declared by the project; everything computed about the system reads it.
-    relations: [{type: about, to: system}, {type: has, to: characteristic}, {type: has, to: boundary}, {type: adopts, to: pack}]
+    relations: [{type: about, to: system}, {type: has, to: characteristic}, {type: has, to: boundary}, {type: adopts, to: pack}, {type: has, to: system_scope}]
     boundaries:
       - {term: applicability, says: "Context says what the system is and what knowledge it takes in; applicability is determined from that, not declared."}
       - {term: engineering_context, says: "The engineering context is how the team builds; the system context is what is being assured."}
+  - key: system_scope
+    band: system
+    status: declared
+    where: "conjecture.yaml: scope"
+    definition: Which part of a repository is the system under assurance — the paths it includes and the paths it leaves out — and the product surfaces being evaluated. A repository is the asset under test; a scope narrows it to the product surface sought. Undeclared, the whole repository is in scope.
+    relations: [{type: about, to: system}, {type: has, to: product_surface}]
+    boundaries:
+      - {term: system_context, says: "Context says what the system is and what it can do; the scope says which code and which surfaces are it."}
+  - key: product_surface
+    band: system
+    status: declared
+    where: "conjecture.yaml: scope.surfaces"
+    definition: A part of the system a person or another system reaches — a conversation, a page, an API — declared by the project, with the paths that implement it where they are known. Verification over product surfaces is planned against these.
+    relations: [{type: part_of, to: system_scope}]
+    boundaries:
+      - {term: system_map, says: "The surfaces a host derives from its own code are an inventory of the implementation; a product surface is declared, as the people who use it see it."}
   - key: engineering_context
     band: system
     status: declared

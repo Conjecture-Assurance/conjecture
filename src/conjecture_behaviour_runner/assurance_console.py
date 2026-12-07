@@ -531,7 +531,8 @@ async function asPosture() {
 
   // 1 · The standing, in four figures and its limits.
   const limits = [];
-  if (snap) limits.push('No product surface is declared, so coverage is over the surfaces the host derives.');
+  const surfacesDeclared = (((reg && reg.scope) || {}).surfaces || []).length;
+  if (snap) limits.push(surfacesDeclared ? surfacesDeclared + ' product surfaces are declared; coverage is still measured over the surfaces the host derives.' : 'No product surface is declared, so coverage is over the surfaces the host derives.');
   if (unassessed.length) limits.push(unassessed.map(r => r[1]).join(' and ') + ' not assessed.');
   const risk = axes.find(r => r[0] === 'risk');
   if (risk && risk[3] === 'none') limits.push('Risk allocation not recorded.');
@@ -615,7 +616,7 @@ async function asPosture() {
       + '<span style="width:' + pctOf(fc.cells, fc.all) + '%;background:#64748b;color:#fff">' + Math.round(pctOf(fc.cells, fc.all)) + '% applicable</span><span style="width:' + pctOf(fc.na, fc.all) + '%;background:#f4f4f5;color:#52525b">' + Math.round(pctOf(fc.na, fc.all)) + '% not applicable</span></div>'
       + '<div class="muted" style="font-size:12px">' + asNum(fc.na) + ' of ' + asNum(fc.all) + ' cells are not applicable and not counted</div></div>' : '')
     + '<p class="muted" data-testid="fm-coverage-denominator" style="font-size:12px;margin:.4rem 0 0">Denominator: ' + asNum(fc.surfaces) + ' surfaces the host derives from its own code × '
-    + asNum(fc.modes) + ' failure modes = ' + asNum(fc.all) + ' cells, ' + asNum(fc.cells) + ' applicable. Verification coverage over those cells, not conformance, and not product surface coverage: no product surface is declared yet.</p>'
+    + asNum(fc.modes) + ' failure modes = ' + asNum(fc.all) + ' cells, ' + asNum(fc.cells) + ' applicable. Verification coverage over those cells, not conformance, and not product surface coverage' + (surfacesDeclared ? '.' : ': no product surface is declared yet.') + '</p>'
     + (fc.other.n ? '<p class="muted" data-testid="fm-coverage-reconcile" style="font-size:12px;margin:.3rem 0 0">The host\'s snapshot covers ' + asNum(fc.hostEntries) + ' registry entries. '
       + fc.other.n + ' of them are typed as other knowledge, not failure modes (' + fc.other.names.map(escapeHtml).join(', ') + '), with ' + asNum(fc.other.cells)
       + ' applicable cells, ' + asNum(fc.other.any) + ' verified or partly verified. They are not counted on this page.</p>' : '')
@@ -1110,7 +1111,17 @@ async function asContext() {
   const access = { white_box: 'white box', grey_box: 'grey box', black_box: 'black box' }[prof.access] || null;
   const rows = AS_CAPS.map(c => { const key = Object.keys(AS_CAP_KEYS).find(k => AS_CAP_KEYS[k] === c[0]); return [c[0], c[1], declared ? caps[key] : undefined]; });
   Object.keys(caps).filter(k => !AS_CAP_KEYS[k]).forEach(k => rows.push([k.replace(/_/g, ' '), 'Declared by the project', caps[k]]));
-  document.getElementById('asContext').innerHTML = '<div class="card"><strong>Assessed system</strong> <span class="muted">' + escapeHtml((reg.systems || []).join(', ') || '—') + '</span><p style="font-size:.82rem;margin:.3rem 0">'
+  // The system under test: a repository, or the part of one the scope names, and its product surfaces.
+  const sc = (reg && reg.scope) || { declared: false, include: [], exclude: [], surfaces: [] }, mono = x => '<span class="mono">' + escapeHtml(x) + '</span>';
+  const sut = '<div class="card" data-testid="system-under-test"><strong>System under test</strong> <span class="muted" style="font-size:12px">the repository is the asset under test; a scope narrows it to the product surface sought</span>'
+    + '<table class="kv" style="font-size:13px;margin-top:.4rem"><tr><th>Repository</th><td>' + (reg && reg.repository ? mono(reg.repository) : '<span class="muted">not known</span>') + '</td></tr>'
+    + '<tr><th>Scope</th><td data-testid="sut-scope">' + (sc.declared && sc.include.length ? 'includes ' + sc.include.map(mono).join(', ') : 'the whole repository')
+    + (sc.exclude.length ? '; leaves out ' + sc.exclude.map(mono).join(', ') : '') + (sc.declared ? '' : ' <span class="muted">(no scope declared)</span>') + '</td></tr>'
+    + '<tr><th>Product surfaces</th><td data-testid="sut-surfaces">' + (sc.surfaces.length ? sc.surfaces.map(x => '<div><strong>' + escapeHtml(x.name) + '</strong>' + (x.paths.length ? ' <span class="muted">' + x.paths.map(mono).join(', ') + '</span>' : '') + (x.description ? '<div class="muted" style="font-size:12px">' + escapeHtml(x.description) + '</div>' : '') + '</div>').join('')
+      : '<span class="muted">None declared. Coverage is measured over the surfaces the host derives from its code.</span>') + '</td></tr></table>'
+    + (sc.description ? '<p style="font-size:12px;margin:.35rem 0 0">' + escapeHtml(sc.description) + '</p>' : '')
+    + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Declared in conjecture.yaml under <span class="mono">scope</span> (include, exclude, surfaces).</p></div>';
+  document.getElementById('asContext').innerHTML = sut + '<div class="card"><strong>Assessed system</strong> <span class="muted">' + escapeHtml((reg.systems || []).join(', ') || '—') + '</span><p style="font-size:.82rem;margin:.3rem 0">'
     + (declared ? 'Architecture: <strong>' + escapeHtml((prof.architecture || 'not declared').replace(/_/g, ' ')) + '</strong>. Types: <strong>' + ((prof.types || []).map(t => escapeHtml(((AS_SYSTEM_TYPES.find(x => x.key === t) || {}).label) || t)).join(', ') || 'not declared') + '</strong> (they overlap; capabilities decide applicability). Access: <strong>' + (access || 'not declared') + '</strong>. Declared in conjecture.yaml (<span class="mono">profile</span>).'
       : 'No profile is declared. Add <span class="mono">profile</span> (architecture, access, capabilities, boundaries) to conjecture.yaml.') + '</p></div>'
     + '<div class="card"><strong>Capability inventory</strong> <span class="muted" style="font-size:.78rem">applicability follows capability</span><table style="width:100%;font-size:.82rem;margin-top:.4rem;border-collapse:collapse">'

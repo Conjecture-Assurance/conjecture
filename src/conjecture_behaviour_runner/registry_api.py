@@ -39,6 +39,12 @@ def _registry(project: Optional[str] = None) -> dict[str, Any]:
             with session() as s:
                 d = read_registry(s, project)
             d["store"] = "database"
+            # The scope is Git's: read from conjecture.yaml when it describes the same project.
+            if "scope" not in d:
+                from .registry import load_project
+                p = load_project()
+                if p.file is not None and p.project == d.get("project"):
+                    d["scope"], d["repository"] = p.scope, _repository_name(p.root)
             return d
         except Exception as e:  # the database is down or not migrated: say so, fall back to files
             fallback = _from_files()
@@ -47,12 +53,32 @@ def _registry(project: Optional[str] = None) -> dict[str, Any]:
     return _from_files()
 
 
+def _repository_name(root) -> str:
+    """The repository's own name: its origin remote's last segment when it has one (a mounted
+    checkout's directory name says nothing), else the directory name. Read from .git/config, so it
+    needs no git binary; never returns the remote's URL."""
+    import configparser
+    from pathlib import Path
+    cfg = Path(root) / ".git" / "config"
+    url = ""
+    if cfg.is_file():
+        cp = configparser.ConfigParser(strict=False, interpolation=None)
+        try:
+            cp.read(cfg, encoding="utf-8")
+            url = cp.get('remote "origin"', "url", fallback="").strip()
+        except configparser.Error:
+            url = ""
+    name = url.rstrip("/").rsplit("/", 1)[-1].rsplit(":", 1)[-1].removesuffix(".git") if url else ""
+    return name or Path(root).name
+
+
 def _from_files(path=None) -> dict[str, Any]:
     from .registry import category_row, entry_row, load_project
     p = load_project(path)
     if p.file is None:
         return {"available": False, "store": "files", "hint": " ".join(p.problems)}
-    return {"available": True, "store": "files", "project": p.project, "projects": [p.project], "systems": [p.system], "profile": p.profile, "context_parts": p.context_parts,
+    return {"available": True, "store": "files", "project": p.project, "projects": [p.project], "systems": [p.system], "profile": p.profile, "scope": p.scope,
+            "repository": _repository_name(p.root), "context_parts": p.context_parts,
             "failure_modes": [entry_row(m) for m in p.modes],
             "knowledge": [entry_row(m) for m in p.knowledge],
             "exclusions": p.exclusions,

@@ -107,8 +107,24 @@ The authoritative declaration of the system being assured — its characteristic
 - has **characteristic**
 - has **boundary**
 - adopts **pack**
+- has **system scope**
 - _Not applicability:_ Context says what the system is and what knowledge it takes in; applicability is determined from that, not declared.
 - _Not engineering context:_ The engineering context is how the team builds; the system context is what is being assured.
+
+### system scope · _declared_
+
+Which part of a repository is the system under assurance — the paths it includes and the paths it leaves out — and the product surfaces being evaluated. A repository is the asset under test; a scope narrows it to the product surface sought. Undeclared, the whole repository is in scope.
+
+- is about **system**
+- has **product surface**
+- _Not system context:_ Context says what the system is and what it can do; the scope says which code and which surfaces are it.
+
+### product surface · _declared_
+
+A part of the system a person or another system reaches — a conversation, a page, an API — declared by the project, with the paths that implement it where they are known. Verification over product surfaces is planned against these.
+
+- is part of **system scope**
+- _Not system map:_ The surfaces a host derives from its own code are an inventory of the implementation; a product surface is declared, as the people who use it see it.
 
 ### engineering context · _declared_
 

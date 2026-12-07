@@ -160,6 +160,8 @@ class Project:
     context: list[dict[str, Any]] = field(default_factory=list)
     rules: list[dict[str, Any]] = field(default_factory=list)
     profile: dict[str, Any] = field(default_factory=dict)
+    # Which part of the repository is the system under assurance, and its product surfaces.
+    scope: dict[str, Any] = field(default_factory=dict)
     pack_categories: list[tuple[str, Any]] = field(default_factory=list)
     # A pack's entries this project leaves out, each with its reason (declared in conjecture.yaml).
     exclusions: list[dict[str, Any]] = field(default_factory=list)
@@ -589,6 +591,56 @@ def _resolve_relations(proj: Project) -> None:
                 target["related_from"].append({"type": r["type"], "from": m["key"]})
 
 
+def _scope_path(ref: Any, root: Path, where: str, problems: list[str]) -> Optional[str]:
+    """One path of a scope: relative to the repository root, inside it, and present."""
+    ref = str(ref or "").strip()
+    if not ref:
+        problems.append(f"{where}: an empty path")
+        return None
+    if Path(ref).is_absolute():
+        problems.append(f"{where} {ref}: a path is relative to the repository root")
+        return None
+    target = (root / ref).resolve()
+    try:
+        target.relative_to(root.resolve())
+    except ValueError:
+        problems.append(f"{where} {ref}: outside the repository")
+        return None
+    if not target.exists():
+        problems.append(f"{where} {ref}: not found in the repository")
+    return ref.rstrip("/") or "."
+
+
+def _system_scope(raw: Any, root: Path, problems: list[str]) -> dict[str, Any]:
+    """The system scope: the repository is the asset under test, narrowed by the paths it includes
+    and excludes, with the product surfaces being evaluated. Undeclared, the whole repository."""
+    if raw is None:
+        return {"declared": False, "include": [], "exclude": [], "surfaces": []}
+    if not isinstance(raw, dict):
+        problems.append("scope: must be a mapping (include, exclude, surfaces)")
+        return {"declared": False, "include": [], "exclude": [], "surfaces": []}
+    out: dict[str, Any] = {"declared": True, "description": str(raw.get("description") or "")}
+    for k in ("include", "exclude"):
+        vals = raw.get(k) or []
+        if not isinstance(vals, list):
+            problems.append(f"scope.{k}: must be a list of paths")
+            vals = []
+        out[k] = [p for p in (_scope_path(v, root, f"scope.{k}", problems) for v in vals) if p]
+    surfaces = []
+    for i, s in enumerate(raw.get("surfaces") or []):
+        s = {"name": s} if isinstance(s, str) else s
+        if not isinstance(s, dict) or not str(s.get("name") or "").strip():
+            problems.append(f"scope.surfaces[{i}]: needs a name")
+            continue
+        paths = [p for p in (_scope_path(v, root, f"scope.surfaces {s['name']}", problems) for v in (s.get("paths") or [])) if p]
+        surfaces.append({"name": str(s["name"]).strip(), "description": str(s.get("description") or ""), "paths": paths})
+    names = [x["name"] for x in surfaces]
+    for n in sorted({n for n in names if names.count(n) > 1}):
+        problems.append(f"scope.surfaces: {n!r} is declared more than once")
+    out["surfaces"] = surfaces
+    return out
+
+
 def load_project(path: Optional[Path] = None) -> Project:
     """Read ``conjecture.yaml`` and every source it names. Never raises on bad content: each
     problem is listed in ``Project.problems`` so ``registry check`` can show all of them."""
@@ -613,6 +665,7 @@ def load_project(path: Optional[Path] = None) -> Project:
     if prof.get("access") and prof["access"] not in ACCESS:
         proj.problems.append(f"profile.access {prof['access']!r} is not one of {', '.join(ACCESS)}")
     proj.profile = prof
+    proj.scope = _system_scope(cfg.get("scope"), root, proj.problems)
     for item in cfg.get("packs") or []:
         ref = str(item.get("path") or item.get("name") or "") if isinstance(item, dict) else str(item)
         p = _pack_path(ref, root)
