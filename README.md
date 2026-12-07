@@ -12,6 +12,10 @@ Conjecture connects engineering principles, architectural invariants, failure mo
 and verification evidence to establish justified confidence in the architecture, behaviour and
 operation of agentic systems throughout their engineering lifecycle.
 
+**Conjecture defines what needs to be established, determines where it applies, specifies what
+constitutes sufficient evidence, and adjudicates whether it has been established.** It ships the
+normative knowledge; a project supplies its implementation and its evidence.
+
 ---
 
 ## What Conjecture assures
@@ -219,6 +223,7 @@ rules:
   - id: code_owns_payments
     principle: The model proposes a refund; code decides and issues it.
     section: principle                      # principle | constraint | remediation | verification | practice | governance
+    from: [AGENTS.md]                       # the declared document this rule codifies
     enforcement: required                   # required | recommended | advisory
     enforced_by: [tests/test_refunds.py]    # a file, a folder, or one test: path::Class::test
     guards: [refund_without_approval]       # the failure modes this rule prevents
@@ -366,35 +371,47 @@ one; the gate never guesses a binding.
 
 ---
 
-## Risk-informed assessment: risks, checks and scans
+## Risk-informed assessment: risks, checks and evidence
 
-Failure modes are how a system fails. **Risks** are what could go wrong for the people it serves.
-Conjecture ships a risk registry for agentic AI (`agentic_ai`, about 150 risks, each with its threat,
-examples, mitigations and references into public frameworks such as OWASP and NIST), and a project
-adopts it to inform what its security, safety and reliability assessments probe.
+Conjecture ships three things a project adopts rather than writes:
+
+- **A risk registry** for agentic AI (`agentic_ai`: about 150 risks, each with its threat, examples,
+  mitigations, references into public frameworks such as OWASP and NIST, and one of Conjecture's four
+  domains: cognition, knowledge, operations, governance).
+- **A check catalog** (`checks/catalog.yaml`, 33 checks across security, safety and reliability).
+  Each says what it **verifies**, the failure modes it **exercises**, the weaknesses it **detects**
+  and the risks it **contributes to** — partial assurance, never "covers". It names the kind of
+  evidence that counts, the tools whose results count, its pass rule, how fresh the evidence must be,
+  and the capabilities a system must have for it to apply.
+- **Evidence judgement.** A check passes only when its evidence holds on five tests: provenance
+  (where it came from), freshness, scope (what it covered), completeness (the run or scan finished)
+  and sufficiency (it meets the pass rule). A pass inferred from a run that lists only its failures
+  is not accepted unless the project says so (`assessment: {accept_inferred: true}`).
+
+A project binds catalog checks to its own tests, scans and reviews, and may declare checks of its own:
 
 ```yaml
 risk_registries: [agentic_ai]
 checks:
-  - {id: tenant_isolation, name: Tenant isolation sweep, lens: security,
-     test: tests/test_tenant_isolation.py, risks: [ASI-03, PRV-01]}
-  - {id: semgrep, name: Static analysis, lens: security, scan: semgrep, risks: [ASI-05, ASI-14]}
-  - {id: outside_pen_test, name: Pen test of the public surface, lens: security,
-     review: an outside pen test against the deployed system, risks: [ASI-03]}
+  - {uses: tenant_isolation, test: tests/test_tenant_isolation.py}
+  - {id: python_dependencies, uses: dependency_audit, scan: pip-audit}
+  - {uses: external_pen_test, review: an outside pen test against the deployed system}
 ```
 
-A **declared check** is exactly one of a test, a scan by a named tool, or a person's review. Its
-state is read only from what is on record: a test check from the latest complete run, a scan check
-from the latest filed scan that ran its tool (failing on an open high-severity finding), a review
-as awaiting review until one is recorded. A lens's measure is its declared checks that pass. A lens
-with no declared checks has no measure, and the console says so instead of inventing one.
+**Where a check applies** is decided from three sources: what the project declares, what discovery
+observed (once a person accepts it), and what the declaration's own structure implies (an agent that
+hands work to another delegates). A check is *applicable*, *not applicable*, *undetermined* or
+*disputed* (declared absent, found present). Undetermined and disputed checks stay in the count:
+missing context never improves a score.
 
-**You run the scanners; Conjecture keeps the evidence.** Conjecture installs and runs no scanner.
-Run the tools your project chose, with SARIF output, and file each log in `.conjecture/scans/`
-(or have a coding agent call `file_scan_results`). Each finding is mapped to the adopted risks by
-its code — a CWE, an OWASP LLM or OWASP agentic identifier — through the crosswalk that ships
-beside the registry (`risks/agentic_ai/crosswalk.yaml`), never by its wording. A finding with no
-code reaches no risk, and is counted as unmapped.
+**Coverage is not the same as assurance.** Each lens reports both: how many applicable checks are
+**covered** by a binding, and how many are **established** — their evidence holds.
+
+**You run the scanners; Conjecture judges the evidence.** Conjecture installs and runs no scanner.
+Run the tools your project chose, with SARIF output, and file each log in `.conjecture/scans/` (or
+have a coding agent call `file_scan_results`, stating who ran it and what was scanned). Each finding
+is mapped to the adopted risks by its code — a CWE, an OWASP LLM or OWASP agentic identifier — never
+by its wording.
 
 ---
 

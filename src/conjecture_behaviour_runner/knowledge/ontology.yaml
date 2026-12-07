@@ -218,8 +218,10 @@ concepts:
     band: knowledge
     status: declared
     where: "engineering_context: kind constitution"
-    definition: The project's principles as versioned rules — the engineering discipline distilled into statements a gate can hold the system to.
-    relations: [{type: part_of, to: engineering_context}]
+    definition: The project's own rules, versioned — the engineering discipline distilled into statements a gate can hold the system to. Each rule names the declared document it codifies; a document never acquires rules from a rule's section.
+    relations: [{type: part_of, to: engineering_context}, {type: rests_on, to: engineering_context}]
+    boundaries:
+      - {term: engineering_context, says: "The engineering context is the documents the team writes — agent instructions, guidance, practices; the constitution is the one rule file codified from them, and the only thing the word names."}
   - key: enforcement_level
     band: knowledge
     status: built
@@ -526,6 +528,30 @@ concepts:
     relations: [{type: is_a, to: check}, {type: addresses, to: risk}]
     boundaries:
       - {term: check, says: "A check is any unit a verification requirement names; a declared check is one a project states for a lens, so the lens has a measure."}
+  - key: catalog_check
+    band: verification
+    status: built
+    where: assessment.py
+    symbol: load_check_catalog
+    definition: A check Conjecture ships as content — what it verifies, the failure modes it exercises, the weaknesses it detects, the risks it contributes to, the evidence and tools that count, its pass rule, how fresh its evidence must be, and the capabilities that make it apply. A project binds it to its own test, scan or review.
+    relations: [{type: is_a, to: check}, {type: requires, to: capability}, {type: detects, to: failure_mode}]
+    boundaries:
+      - {term: declared_check, says: "A catalog check is what needs to be established; a declared check is a project's binding of it, or a check of its own."}
+  - key: check_applicability
+    band: verification
+    status: built
+    where: assessment.py
+    symbol: check_applicability
+    definition: Whether a catalog check applies to the system — applicable, not applicable, undetermined or disputed — decided from what is declared, what discovery observed and what the declaration implies. Undetermined and disputed checks stay in the count, so missing context never improves a measure.
+    domain: check_applicability
+    relations: [{type: about, to: catalog_check}, {type: reads, to: capability}]
+  - key: evidence_judgement
+    band: evidence
+    status: built
+    where: assessment.py
+    symbol: check_status
+    definition: Conjecture's decision on whether a check's evidence holds, on five tests — provenance, freshness, scope, completeness and sufficiency. A pass is awarded only when all hold; coverage (a check is bound) is never assurance (its evidence holds).
+    relations: [{type: judges, to: evidence}, {type: about, to: declared_check}]
   - key: scan_result
     band: evidence
     status: built
@@ -1188,6 +1214,7 @@ domains:
   gate_decision: {source: "gate.EXIT", values: [MET, MET_WITH_WARNINGS, NOT_MET, INSUFFICIENT, UNDECIDABLE]}
   disposition: {source: "ledger.DISPOSITIONS", values: [confirmed_weakness, false_positive, inconclusive, verified_mitigation]}
   enforcement: {source: "registry.ENFORCEMENT", values: [required, recommended, advisory]}
+  check_applicability: {source: "assessment.APPLICABILITY_STATES", values: [applicable, not_applicable, undetermined, disputed]}
   rule_section: {source: "registry.SECTIONS", values: [principle, constraint, remediation, verification, practice, governance]}
   ladder_rung: {source: "coverage.RUNGS", values: [named, governed, verified, evidenced]}
   method_stage: {source: "skills.stages()", values: [frame, baseline, diagnose, seal, evidence, adjudicate, recommend]}

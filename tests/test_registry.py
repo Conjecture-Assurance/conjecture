@@ -217,3 +217,28 @@ engineering_context:
     assert parts["security_policy"]["label"] == "Security policy"
     assert [c["kind"] for c in p.context] == ["security_policy", "not_a_part"]
     assert any("not_a_part" in x and "not a declared part" in x for x in p.problems)
+
+
+def test_a_rule_names_the_declared_document_it_codifies(tmp_path):
+    # Which document a rule came from is stated, never inferred from its section: a constraint
+    # rule codified from the agent instructions must not appear to come from the guidance.
+    _w(tmp_path / "AGENTS.md", "x")
+    _w(tmp_path / "GUIDE.md", "x")
+    _w(tmp_path / "rules.yaml", """
+rules:
+  - {id: a, principle: A., section: constraint, from: [AGENTS.md]}
+  - {id: b, principle: B., section: constraint, from: NOTES.md}
+  - {id: c, principle: C., section: constraint}
+""")
+    _w(tmp_path / "conjecture.yaml", """
+system: s
+engineering_context:
+  - {path: rules.yaml, kind: constitution}
+  - {path: AGENTS.md, kind: agent_instructions}
+  - {path: GUIDE.md, kind: guidance}
+""")
+    p = load_project(tmp_path / "conjecture.yaml")
+    by = {r["key"]: r["from"] for r in p.rules}
+    assert by == {"a": ["AGENTS.md"], "b": ["NOTES.md"], "c": []}
+    assert [x for x in p.problems if "codified from" in x] == [
+        "rules.yaml: b is codified from NOTES.md, which engineering_context does not declare"]

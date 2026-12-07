@@ -307,9 +307,11 @@ Also called: rule, constitution rule, engineering rule.
 
 ### constitution · _declared_
 
-The project's principles as versioned rules — the engineering discipline distilled into statements a gate can hold the system to.
+The project's own rules, versioned — the engineering discipline distilled into statements a gate can hold the system to. Each rule names the declared document it codifies; a document never acquires rules from a rule's section.
 
 - is part of **engineering context**
+- rests on **engineering context**
+- _Not engineering context:_ The engineering context is the documents the team writes — agent instructions, guidance, practices; the constitution is the one rule file codified from them, and the only thing the word names.
 
 ### enforcement level · _built_
 
@@ -726,6 +728,23 @@ A check a project declares for a lens — security, safety or reliability — as
 - addresses **risk**
 - _Not check:_ A check is any unit a verification requirement names; a declared check is one a project states for a lens, so the lens has a measure.
 
+### catalog check · _built_
+
+A check Conjecture ships as content — what it verifies, the failure modes it exercises, the weaknesses it detects, the risks it contributes to, the evidence and tools that count, its pass rule, how fresh its evidence must be, and the capabilities that make it apply. A project binds it to its own test, scan or review.
+
+- is a kind of **check**
+- requires **capability**
+- detects **failure mode**
+- _Not declared check:_ A catalog check is what needs to be established; a declared check is a project's binding of it, or a check of its own.
+
+### check applicability · _built_
+
+Whether a catalog check applies to the system — applicable, not applicable, undetermined or disputed — decided from what is declared, what discovery observed and what the declaration implies. Undetermined and disputed checks stay in the count, so missing context never improves a measure.
+
+- is about **catalog check**
+- reads **capability**
+- Values: `applicable`, `not_applicable`, `undetermined`, `disputed`
+
 ### test case · _built_
 
 One executable assertion — inputs, an action and an expected outcome — and the unit a test report records as passed, failed, errored or skipped.
@@ -909,6 +928,13 @@ An observed adverse operational event — what happened, where, and the state it
 
 - produces **evidence**
 - _Not failure mode:_ An incident is not by itself evidence of a particular failure mode. Its association with one is a claim, confirmed only by trace evidence; a failure mode needs no incident to exist.
+
+### evidence judgement · _built_
+
+Conjecture's decision on whether a check's evidence holds, on five tests — provenance, freshness, scope, completeness and sufficiency. A pass is awarded only when all hold; coverage (a check is bound) is never assurance (its evidence holds).
+
+- judges **evidence**
+- is about **declared check**
 
 ### scan result · _built_
 

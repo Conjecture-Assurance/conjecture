@@ -9,6 +9,40 @@
 #                   having none.
 status: draft
 
+# The domain of each risk category: the same four domains Conjecture's failure modes carry, so
+# risks, failure modes and anti-patterns line up on one axis. Cognition: how the system reasons and
+# how a proposal hardens into an act. Knowledge: what it holds as true. Operations: execution,
+# continuity, delivery, side effects. Governance: who may act, within which boundaries.
+# A single risk can be placed apart from its category under domain_by_risk.
+domains:
+  Model Risks: cognition
+  AI Behavior & Alignment: cognition
+  Data Integrity: knowledge
+  Human Factors: knowledge
+  Operational / Agency: operations
+  Multi-Agent / Emergent: operations
+  Supply Chain / Security: operations
+  Agent Security: governance
+  Security: governance
+  Privacy: governance
+  Alignment / Loss-of-Control: governance
+  Autonomy / Containment: governance
+  Governance: governance
+  Trust / Compliance: governance
+  Legal & IP: governance
+  Ethics / Societal: governance
+  Societal / Systemic: governance
+  Frontier / Catastrophic Capability: governance
+domain_by_risk:
+  ASI-06: knowledge          # memory and context poisoning corrupts what the system holds as true
+  MEM-01: knowledge
+  ENT-03: knowledge          # stale data propagated
+  ENT-34: knowledge
+  AVA-01: operations         # availability is execution, whatever its category
+  AVA-02: operations
+  ENT-13: operations
+  SEC-01: operations
+
 evidence_kinds:
   # static_analysis: a code scanner (Semgrep, Bandit, CodeQL) · dependency_audit: pip-audit, npm audit,
   # osv-scanner · secret_scan: gitleaks · dynamic_test: a pen test against the running system (ZAP) ·

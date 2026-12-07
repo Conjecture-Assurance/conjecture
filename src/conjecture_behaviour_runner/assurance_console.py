@@ -482,11 +482,15 @@ function asNoData(box, msg) { box.innerHTML = '<div class="card"><p class="muted
 const AS_LENS_STATE = { measured: ['Measured', '#047857', '#ecfdf5'], partial: ['Partly measured', '#b45309', '#fffbeb'],
   declared: ['Declared only', '#1d4ed8', '#eff6ff'], none: ['Not assessed', '#52525b', '#f4f4f5'] };
 // A lens measured by the project's declared checks (conjecture.yaml checks:), read from what is on record.
-function asLensDeclared(lens) { const a = window._asAssessment; return !!(a && a.lenses && a.lenses[lens] && a.lenses[lens].declared); }
+function asLensDeclared(lens) { const a = window._asAssessment; return !!(a && a.lenses && a.lenses[lens] && a.lenses[lens].covered); }
+// Coverage (applicable checks with a binding) and what is established (their evidence holds) are
+// two figures, never one. Undetermined and disputed checks stay in the count: missing context is
+// never a reason for a better score.
 function asLensChecksText(lens) {
   const l = window._asAssessment.lenses[lens];
-  return l.declared + ' checks declared · ' + [['passing', 'passing'], ['failing', 'failing'], ['not_run', 'not run'], ['awaiting_review', 'awaiting review']].filter(x => l[x[0]]).map(x => l[x[0]] + ' ' + x[1]).join(' · ')
-    + ' · ' + l.risks_on_record + ' of the ' + l.risks_named + ' risks they name have a check on record';
+  return l.established + ' of ' + l.total + ' applicable checks established · ' + l.covered + ' covered by a binding'
+    + (l.undetermined ? ' · ' + l.undetermined + ' undetermined' : '') + (l.disputed ? ' · ' + l.disputed + ' disputed' : '')
+    + ' · ' + [['failing', 'failing'], ['stale', 'stale'], ['insufficient', 'insufficient evidence'], ['not_run', 'not run'], ['awaiting_review', 'awaiting review']].filter(x => l[x[0]]).map(x => l[x[0]] + ' ' + x[1]).join(' · ');
 }
 function asLensRows(snap, reg, ev, sec) {
   const laws = (snap && snap.laws) || [], sc = ((snap && snap.surface_coverage) || {}).summary || {};
@@ -591,7 +595,7 @@ async function asPosture() {
   const evidenced = rules.filter(x => asRuleStatus(x, ev) === 'evidenced').length;
   const lensFigure = r => r[0] === 'functional' && laws.length ? { n: fc.any, max: fc.cells, label: 'surface verification coverage', color: '#0d9488' }
     : r[0] === 'architectural' && rules.length ? { n: evidenced, max: rules.length, label: 'constitution rules evidenced', color: '#0d9488' }
-    : asLensDeclared(r[0]) ? { n: window._asAssessment.lenses[r[0]].passing, max: window._asAssessment.lenses[r[0]].declared, label: 'declared checks with a passing run on record', color: '#0d9488' } : null;
+    : asLensDeclared(r[0]) ? { n: window._asAssessment.lenses[r[0]].established, max: window._asAssessment.lenses[r[0]].total, label: 'applicable checks established', color: '#0d9488' } : null;
   const lensBody = r => {
     const f = lensFigure(r);
     const fig = f ? '<div style="margin-top:.3rem" data-testid="lens-figure"><span style="font-size:20px;font-weight:700">' + asPct(f.n, f.max) + '</span> <span class="muted" style="font-size:12px">' + f.label + ' · ' + asNum(f.n) + ' of ' + asNum(f.max) + '</span>' + asHBar(f.n, f.max, f.color) + '</div>'
@@ -942,31 +946,54 @@ function asIcon(name, color) {
 }
 const AS_INT_ICON = ['chart', 'brain', 'cubes', 'tubes', 'shield', 'key', 'net', 'scale'];
 const AS_INT_WHERE = ['', 'content', 'journeys', 'run-records', 'security', '', 'laws', 'backlog'];
-const AS_CHECK_CHIP = { passing: ['passing', '#047857', '#ecfdf5'], failing: ['failing', '#b91c1c', '#fef2f2'], not_run: ['not run', '#52525b', '#f4f4f5'], awaiting_review: ['awaiting review', '#b45309', '#fffbeb'] };
+const AS_CHECK_CHIP = { passing: ['established', '#047857', '#ecfdf5'], failing: ['failing', '#b91c1c', '#fef2f2'], stale: ['stale', '#b45309', '#fffbeb'],
+  insufficient: ['insufficient evidence', '#b45309', '#fffbeb'], not_run: ['not run', '#52525b', '#f4f4f5'], awaiting_review: ['awaiting review', '#b45309', '#fffbeb'] };
+const AS_APPLIES_CHIP = { applicable: ['applies', '#18181b', '#f4f4f5'], undetermined: ['undetermined', '#b45309', '#fffbeb'], disputed: ['disputed', '#b91c1c', '#fef2f2'], not_applicable: ['does not apply', '#71717a', '#fafafa'] };
+const AS_EVIDENCE_TESTS = ['provenance', 'freshness', 'scope', 'completeness', 'sufficiency'];
+function asEvidenceLine(c) {
+  const ev = c.evidence || {};
+  if (!Object.keys(ev).length) return '';
+  return '<div style="display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.2rem">' + AS_EVIDENCE_TESTS.map(k => { const v = ev[k] || {};
+    const col = v.ok === true ? '#047857' : v.ok === false ? '#b91c1c' : '#b45309';
+    return '<span style="font-size:11px;color:' + col + '" data-tooltip="' + escapeHtml(v.says || 'not judged') + '">' + (v.ok === true ? '✓' : v.ok === false ? '✗' : '?') + ' ' + k + '</span>'; }).join('') + '</div>';
+}
 async function asRiskAssessment() {
   const box = document.getElementById('asRiskAssessment');
   const a = await fetch('/api/assessment' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => ({ available: false }));
   if (!a.available) return asNoData(box, 'No project could be read.');
-  const mono = x => '<span class="mono">' + escapeHtml(x) + '</span>', st = window._asRa || (window._asRa = { risks: 'named' });
+  const mono = x => '<span class="mono">' + escapeHtml(x) + '</span>', st = window._asRa || (window._asRa = { risks: 'named', lens: 'security' });
   const regs = a.risk_registries || [];
-  let h = '<div class="card" data-testid="ra-registries"><strong>Risk registries adopted</strong> ' + (regs.length ? regs.map(r => '<div style="font-size:12px;margin-top:.3rem"><strong>' + escapeHtml(r.title) + '</strong> ' + mono(r.name) + ' <span class="muted">· ' + r.risks + ' risks · ships with Conjecture</span><div class="muted">' + escapeHtml(r.description) + '</div></div>').join('')
-    : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">None. Add <span class="mono">risk_registries: [agentic_ai]</span> to conjecture.yaml to adopt the registry that ships with Conjecture.</p>') + '</div>';
-  h += '<div class="card" data-testid="ra-checks"><strong>Declared checks</strong> <span class="muted" style="font-size:12px">' + (a.scan ? 'latest scan on record: ' + mono(a.scan.name) + ' (' + escapeHtml((a.scan.tools || []).join(', ')) + ')' : 'no scan on record') + '</span>';
-  if (!(a.checks || []).length) h += '<p class="muted" style="font-size:12px;margin:.3rem 0 0">None declared. Add <span class="mono">checks</span> to conjecture.yaml: each names its lens, a test, a scan tool or a review, and the risks it bears on.</p>';
-  else ['security', 'safety', 'reliability'].forEach(lens => { const cs = a.checks.filter(c => c.lens === lens); if (!cs.length) return; const l = a.lenses[lens];
-    h += '<div style="margin-top:.6rem"><div style="font-size:13px;font-weight:700">' + asHumanize(lens) + ' <span class="muted" style="font-weight:400;font-size:12px">' + l.passing + ' of ' + l.declared + ' passing</span></div><table style="width:100%;font-size:12px;margin-top:.2rem">'
-      + cs.map(c => { const chip = AS_CHECK_CHIP[c.state] || AS_CHECK_CHIP.not_run; return '<tr data-testid="ra-check-' + escapeHtml(c.id) + '" style="border-top:1px solid #f4f4f5"><td style="padding:.25rem 0"><strong>' + escapeHtml(c.name) + '</strong><div class="muted">' + (c.kind === 'test' ? 'test ' + c.test.map(mono).join(', ') : c.kind === 'scan' ? 'scan by ' + mono(c.scan) : 'review: ' + escapeHtml(c.review)) + '</div></td>'
-        + '<td class="muted">' + c.risks.map(mono).join(' ') + '</td><td style="text-align:right">' + asChip(chip[0], chip[1], chip[2]) + asTip(c.basis || '') + '</td></tr>'; }).join('') + '</table></div>'; });
-  h += '</div>';
+  let h = '<div class="card" data-testid="ra-registries">' + asCardHead('What Conjecture holds', '', 'Conjecture defines what needs to be established, determines where it applies, specifies what constitutes sufficient evidence, and adjudicates whether it has been established. The project supplies its implementation and its evidence.')
+    + '<div style="font-size:13px">' + (regs.length ? regs.map(r => '<strong>' + escapeHtml(r.title) + '</strong> · ' + r.risks + ' risks').join('; ') : 'No risk registry adopted (add <span class="mono">risk_registries: [agentic_ai]</span>)')
+    + ' · <strong>' + escapeHtml(a.catalog_title || 'Check catalog') + '</strong> · ' + (a.catalog || []).length + ' checks</div>'
+    + '<div class="muted" style="font-size:12px;margin-top:.3rem">A check passes only when its evidence holds on provenance, freshness, scope, completeness and sufficiency.' + (a.accept_inferred ? ' This project accepts a pass inferred from a failure list.' : ' A pass inferred from a run that lists only its failures is not accepted here.') + (a.scan ? ' Latest scan on record: ' + mono(a.scan.name) + '.' : '') + '</div></div>';
+  const lb = (v, label) => '<button type="button" class="' + (st.lens === v ? '' : 'secondary') + ' asRaL" data-v="' + v + '" data-testid="ra-lens-' + v + '">' + label + '</button>';
+  h += '<div class="row" style="gap:.35rem;margin:.2rem 0 .6rem">' + lb('security', 'Security') + lb('safety', 'Safety') + lb('reliability', 'Reliability') + '</div>';
+  const l = (a.lenses || {})[st.lens] || {}, cat = (a.catalog || []).filter(x => x.lens === st.lens), own = (a.checks || []).filter(c => c.lens === st.lens && !c.uses);
+  const byId = {}; (a.checks || []).forEach(c => { byId[c.id] = c; });
+  h += '<div class="card" data-testid="ra-checks">' + asCardHead(asHumanize(st.lens) + ' checks', '<span class="muted" style="font-size:12px">' + (l.not_applicable || 0) + ' do not apply</span>')
+    + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem;margin-bottom:.6rem">'
+    + [['Established', l.established, '#047857'], ['Covered by a binding', l.covered, '#18181b'], ['Applicable', l.total, '#18181b'], ['Undetermined or disputed', (l.undetermined || 0) + (l.disputed || 0), '#b45309']].map(x => '<div><div style="font-size:22px;font-weight:700;color:' + x[2] + '">' + (x[1] || 0) + '</div><div class="muted" style="font-size:12px">' + x[0] + '</div></div>').join('') + '</div>'
+    + cat.filter(x => x.applicability.state !== 'not_applicable').concat(cat.filter(x => x.applicability.state === 'not_applicable')).map(x => {
+      const ap = AS_APPLIES_CHIP[x.applicability.state], bound = x.bound.map(id => byId[id]).filter(Boolean);
+      const apTip = (x.requires.length ? 'Needs: ' + x.requires.join(', ') + '. ' : 'Applies to every system. ') + (x.applicability.undetermined.length ? 'Not declared: ' + x.applicability.undetermined.join(', ') + '. ' : '') + (x.applicability.disputed.length ? 'Declared absent but found present: ' + x.applicability.disputed.join(', ') + '.' : '');
+      return '<div data-testid="ra-entry-' + escapeHtml(x.id) + '" style="border-top:1px solid #f4f4f5;padding:.5rem 0' + (x.applicability.state === 'not_applicable' ? ';opacity:.6' : '') + '"><div style="display:flex;justify-content:space-between;gap:1rem"><div><strong style="font-size:13px">' + escapeHtml(x.name) + '</strong> ' + asChip(ap[0], ap[1], ap[2]) + asTip(apTip)
+        + '<div class="muted" style="font-size:12px">' + escapeHtml(x.verifies || '') + '</div>'
+        + '<div class="muted" style="font-size:12px">' + (x.contributes_to.length ? 'contributes to ' + x.contributes_to.map(mono).join(' ') : '') + (x.exercises.length ? ' · exercises ' + x.exercises.map(mono).join(' ') : '') + (x.detects.length ? ' · detects ' + x.detects.map(mono).join(' ') : '') + '</div></div>'
+        + '<div style="text-align:right;white-space:nowrap">' + (bound.length ? '' : x.applicability.state === 'not_applicable' ? '' : '<span class="muted" style="font-size:12px">not bound</span>') + '</div></div>'
+        + bound.map(c => { const chip = AS_CHECK_CHIP[c.state] || AS_CHECK_CHIP.not_run; return '<div data-testid="ra-check-' + escapeHtml(c.id) + '" style="margin:.3rem 0 0 1rem;font-size:12px"><div style="display:flex;justify-content:space-between;gap:1rem"><span>' + (c.kind === 'test' ? 'test ' + c.test.map(mono).join(', ') : c.kind === 'scan' ? 'scan by ' + mono(c.scan) : 'review: ' + escapeHtml(c.review)) + '</span>' + asChip(chip[0], chip[1], chip[2]) + '</div><div class="muted">' + escapeHtml(c.basis || '') + '</div>' + asEvidenceLine(c) + '</div>'; }).join('') + '</div>'; }).join('')
+    + (own.length ? '<div style="font-size:13px;font-weight:600;margin-top:.8rem">The project\'s own checks</div>' + own.map(c => { const chip = AS_CHECK_CHIP[c.state] || AS_CHECK_CHIP.not_run; return '<div data-testid="ra-check-' + escapeHtml(c.id) + '" style="border-top:1px solid #f4f4f5;padding:.4rem 0;font-size:12px"><div style="display:flex;justify-content:space-between"><strong>' + escapeHtml(c.name) + '</strong>' + asChip(chip[0], chip[1], chip[2]) + '</div><div class="muted">' + escapeHtml(c.basis || '') + '</div>' + asEvidenceLine(c) + '</div>'; }).join('') : '')
+    + '</div>';
   const risks = (a.risks || []).filter(r => st.risks === 'all' || (st.risks === 'named' ? r.checks.length : st.risks === 'open' ? r.open_findings : !r.checks.length));
   const fb = (v, label) => '<button type="button" class="secondary asRaF" data-v="' + v + '" data-testid="ra-filter-' + v + '" style="' + (st.risks === v ? 'background:#202124;color:#fff' : '') + '">' + label + '</button>';
-  h += '<div class="card" data-testid="ra-risks"><strong>Risks</strong> <span class="muted" style="font-size:12px">' + a.risks_on_record + ' of ' + a.risks_total + ' have a check on record</span>'
-    + '<div style="display:flex;gap:.3rem;flex-wrap:wrap;margin:.4rem 0">' + fb('named', 'Named by a check') + fb('open', 'With open findings') + fb('none', 'No check yet') + fb('all', 'All') + '</div>'
-    + '<table style="width:100%;font-size:12px">' + risks.slice(0, 200).map(r => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.25rem 0;white-space:nowrap">' + mono(r.id) + '</td><td><strong>' + escapeHtml(r.name || '') + '</strong><div class="muted">' + escapeHtml(r.category || '') + (r.level ? ' · ' + escapeHtml(r.level) : '') + (r.evidence_kinds.length ? ' · evidence: ' + r.evidence_kinds.map(k => k.replace(/_/g, ' ')).join(', ') : '') + '</div></td>'
-      + '<td class="muted">' + (r.checks.length ? r.checks.map(mono).join(' ') : 'no check') + '</td><td style="text-align:right">' + (r.open_findings ? asChip(r.open_findings + ' open', '#b45309', '#fffbeb') : '') + '</td></tr>').join('') + '</table>'
+  h += '<div class="card" data-testid="ra-risks">' + asCardHead('Risks', '<span class="muted" style="font-size:12px">' + a.risks_on_record + ' of ' + a.risks_total + ' have a check with evidence on record</span>', 'A check contributes to a risk: it gives partial assurance. No single check establishes that a risk is controlled.')
+    + '<div style="display:flex;gap:.3rem;flex-wrap:wrap;margin:.4rem 0">' + fb('named', 'With a bound check') + fb('open', 'With open findings') + fb('none', 'No bound check') + fb('all', 'All') + '</div>'
+    + '<table style="width:100%;font-size:12px">' + risks.slice(0, 200).map(r => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.25rem 0;white-space:nowrap;vertical-align:top">' + mono(r.id) + '</td><td><strong>' + escapeHtml(r.name || '') + '</strong><div class="muted">' + escapeHtml(asHumanize(r.domain || '')) + ' · ' + escapeHtml(r.category || '') + (r.level ? ' · ' + escapeHtml(r.level) : '') + '</div></td>'
+      + '<td class="muted" style="vertical-align:top">' + (r.checks.length ? 'contributing: ' + r.checks.map(mono).join(' ') : r.recommended.length ? 'recommended: ' + r.recommended.map(mono).join(' ') : 'no check in the catalog') + '</td><td style="text-align:right;vertical-align:top">' + (r.open_findings ? asChip(r.open_findings + ' open', '#b45309', '#fffbeb') : '') + '</td></tr>').join('') + '</table>'
     + (risks.length ? '' : '<p class="muted" style="font-size:12px">None.</p>') + '</div>';
   box.innerHTML = h;
   box.querySelectorAll('.asRaF').forEach(b => { b.onclick = () => { st.risks = b.getAttribute('data-v'); asRiskAssessment(); }; });
+  box.querySelectorAll('.asRaL').forEach(b => { b.onclick = () => { st.lens = b.getAttribute('data-v'); asRiskAssessment(); }; });
 }
 function asIntegrations() {
   const box = document.getElementById('asIntegrations');
@@ -1373,7 +1400,7 @@ async function asRegistry(force) {
 }
 const AS_SECTION_LABEL = { principle: 'Principle', constraint: 'Constraint', remediation: 'Remediation', verification: 'Verification', practice: 'Practice', governance: 'Governance' };
 const AS_CTX_PARTS = [
-  ['constitution', 'Engineering constitution', 'Principles, doctrine, architectural laws and non-negotiable constraints'],
+  ['constitution', 'Engineering constitution', "The project's own rules, each with a stable id and the checks that enforce it, codified from the documents beside it"],
   ['practices', 'Engineering practices', 'Development methodology, specification practice, design and change management'],
   ['guidance', 'Engineering guidance', 'Coding standards, construction rules and preferred patterns'],
   ['agent_instructions', 'Agent instructions', 'Instructions coding agents work under (AGENTS.md, CLAUDE.md)'],
@@ -1408,6 +1435,7 @@ async function asEngContext() {
   const ev = await asRuleEvidence(), rules = reg.constitution || [];
   const st = {}; rules.forEach(r => { const k = asRuleStatus(r, ev); st[k] = (st[k] || 0) + 1; });
   const ctx = (reg.sources || []).filter(x => x.kind.startsWith('engineering_context:'));
+  const unsourced = ref => rules.filter(r => r.source === ref && !(r.from || []).length).length;
   let h = '<div class="card"><div class="row" style="gap:1.4rem;flex-wrap:wrap"><div><div class="muted" style="font-size:.75rem">Project</div><strong>' + escapeHtml(reg.project) + '</strong></div>'
     + '<div><div class="muted" style="font-size:.75rem">Rules</div><strong>' + rules.length + '</strong></div>'
     + Object.keys(AS_RULE_CHIP).map(k => '<div><div class="muted" style="font-size:.75rem">' + AS_RULE_CHIP[k][0] + '</div><strong>' + (st[k] || 0) + '</strong></div>').join('')
@@ -1416,10 +1444,15 @@ async function asEngContext() {
   const parts = (reg.context_parts && reg.context_parts.length) ? reg.context_parts : AS_CTX_PARTS.map(([key, label, description]) => ({ key, label, description }));
   h += '<div class="card"><strong>Engineering context</strong> <span class="muted" style="font-size:.78rem">parts and sources are declared in conjecture.yaml (<span class="mono">engineering_context_parts</span>, <span class="mono">engineering_context</span>)</span><div style="margin-top:.6rem">' + asCards(parts.map(pt => {
     const docs = ctx.filter(x => x.kind === 'engineering_context:' + pt.key);
-    const rs = pt.rule_section ? rules.filter(r => r.section === pt.rule_section) : [];
-    const page = { principle: 'constitution-principles', constraint: 'constitution-constraints', remediation: 'constitution-remediation', verification: 'constitution-verification' }[pt.rule_section];
-    const body = docs.map(x => '<div class="mono" style="font-size:.74rem">' + escapeHtml(x.ref) + (x.entries ? ' · ' + x.entries + ' rules' : '') + (x.present ? '' : ' <span style="color:#b91c1c">missing</span>') + '</div>').join('')
-      + (rs.length ? '<div style="font-size:.76rem">' + (page ? '<a href="#/' + page + '">' : '') + rs.length + ' constitution rule' + (rs.length === 1 ? '' : 's') + (page ? '</a>' : '') + '</div>' : '');
+    // The rule file is the constitution; every other document shows only the rules that say they
+    // codify it (`from:`). A rule's section never places it under a document.
+    const body = docs.map(x => {
+      const n = rules.filter(r => r.source === x.ref).length;
+      const codified = rules.filter(r => (r.from || []).includes(x.ref)).length;
+      return '<div class="mono" style="font-size:.74rem">' + escapeHtml(x.ref) + (x.present ? '' : ' <span style="color:#b91c1c">missing</span>') + '</div>'
+        + (n ? '<div style="font-size:.76rem">' + n + ' rule' + (n === 1 ? '' : 's') + (unsourced(x.ref) ? ' · ' + unsourced(x.ref) + ' name no source document' : '') + '</div>' : '')
+        + (codified ? '<div style="font-size:.76rem">' + codified + ' rule' + (codified === 1 ? '' : 's') + ' of the constitution codified from it</div>' : '');
+    }).join('');
     return asBox(escapeHtml(pt.label || pt.key), '<div class="muted" style="margin-bottom:.35rem">' + escapeHtml(pt.description || '') + '</div>' + (body || '<div class="muted" style="font-size:.74rem">Not declared</div>'));
   }), 16) + '</div><p class="muted" style="font-size:.78rem;margin:.5rem 0 0">Sources can be AGENTS.md, CLAUDE.md, OpenSpec rules, engineering standards, custom YAML or repository policies. Relabel a part, or add your own, under <span class="mono">engineering_context_parts</span>.</p></div>';
   h += '<div class="card"><strong>Adoption models</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem">'

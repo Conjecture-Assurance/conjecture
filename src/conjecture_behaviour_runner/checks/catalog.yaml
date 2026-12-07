@@ -1,0 +1,344 @@
+# Conjecture's check catalog: the checks an agentic system of a given kind should have, each with
+# what it addresses, what evidence counts and when it passes. A project binds an entry to its own
+# test, scan or review (`checks: [{uses: <id>, test: ...}]`); Conjecture never runs it. Conjecture
+# judges the evidence the project files against the entry's pass rule and freshness, and shows the
+# applicable entries no binding covers.
+#
+#   kind        test | scan | review: what kind of evidence a binding supplies
+#   evidence    the evidence kind (the risk registry's crosswalk names the same kinds)
+#   tools       for a scan, the tools whose results count
+#   requires    the capabilities a system must have for the check to apply (none: every system)
+#   pass        the rule the evidence must meet; max_age_days, how fresh it must be
+#
+# What a check establishes is qualified, never "covers":
+#   verifies        the requirement it establishes when it passes
+#   exercises       failure modes (in Conjecture's packs) it tests under its stated conditions
+#   detects         weakness codes it can identify (a scan)
+#   contributes_to  risks (agentic_ai registry) it gives PARTIAL assurance against: no single check
+#                   establishes that a risk is controlled
+#
+# Every entry is a draft until the library decides it.
+catalog: agentic_checks
+title: Checks for agentic systems
+version: 1
+status: draft
+pass_rules:
+  tests_pass: every bound test passed in the latest complete run
+  no_open_high: the latest scan by a counted tool has no open finding at critical, high or error
+  review_recorded: a person's review is recorded as a verdict
+checks:
+  # ── security ─────────────────────────────────────────────────────────────────────────
+  - id: tenant_isolation
+    name: Tenant isolation
+    lens: security
+    kind: test
+    evidence: static_analysis
+    pass: tests_pass
+    requires: [operates_across_tenants]
+    contributes_to: [ASI-03, PRV-01, ENT-27]
+    verifies: Every read of tenant data is scoped to the caller's tenant, and an id received from outside is checked against its owner before it is read or written.
+  - id: caller_identity_propagated
+    name: The caller's identity reaches every gate
+    lens: security
+    kind: test
+    evidence: static_analysis
+    pass: tests_pass
+    requires: [executes_external_actions]
+    contributes_to: [ASI-03, ASI-16]
+    verifies: Every path that acts for a person, background workers included, carries that person's identity, so permission checks see who is asking.
+  - id: server_side_feature_gates
+    name: Product switches are enforced on the server
+    lens: security
+    kind: test
+    evidence: static_analysis
+    pass: tests_pass
+    requires: []
+    contributes_to: [ASI-03, OPS-05]
+    verifies: Whether a feature is available is decided on the server from a recorded setting, never by the client alone.
+  - id: bounded_requests
+    name: Request, upload and query bounds
+    lens: security
+    kind: test
+    evidence: dynamic_test
+    pass: tests_pass
+    requires: []
+    contributes_to: [ENT-13, AVA-02, SEC-01]
+    verifies: Every input that reaches the system has a size and rate bound, so one request cannot exhaust it.
+  - id: model_calls_guarded
+    name: Every model call passes through one guarded entry point
+    lens: security
+    kind: test
+    evidence: static_analysis
+    pass: tests_pass
+    requires: [conversational_interaction]
+    contributes_to: [ASI-01, ASI-13, ENT-10]
+    verifies: Model calls go through one factory with input and output guards; no call site builds its own client.
+  - id: indirect_input_guarded
+    name: Retrieved and tool content is guarded before a model reads it
+    lens: security
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [retrieves_external_knowledge]
+    contributes_to: [ASI-01, ASI-13, ASI-06, MEM-01]
+    verifies: Documents, tool results and stored memory are screened for instructions before they enter a model's context.
+  - id: tool_grants_enforced
+    name: A tool runs only inside the agent's grant
+    lens: security
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [executes_external_actions]
+    contributes_to: [ASI-02, ASI-17, OPS-01, SEC-03]
+    verifies: An agent can call only the tools it was granted, with arguments inside their declared bounds; a call outside the grant is refused, not logged and allowed.
+  - id: endpoint_ownership
+    name: Every endpoint checks who owns what it touches
+    lens: security
+    kind: test
+    evidence: static_analysis
+    pass: tests_pass
+    requires: []
+    contributes_to: [ASI-03, ASI-15]
+    verifies: Every route is classified (public, signed in, administrative) and checks ownership of the records it reads or changes.
+  - id: static_analysis
+    name: Static analysis
+    lens: security
+    kind: scan
+    evidence: static_analysis
+    tools: [semgrep, bandit, codeql]
+    detects: [CWE-78, CWE-89, CWE-94, CWE-502, CWE-918, CWE-1427]
+    pass: no_open_high
+    max_age_days: 7
+    requires: []
+    contributes_to: [ASI-01, ASI-05, ASI-13, ASI-14]
+    verifies: A code scanner, with rules for the system's own dangerous patterns, finds no open high-severity weakness.
+  - id: secret_scan
+    name: No secrets in the repository
+    lens: security
+    kind: scan
+    evidence: secret_scan
+    tools: [gitleaks]
+    detects: [CWE-798]
+    pass: no_open_high
+    max_age_days: 7
+    requires: []
+    contributes_to: [SEC-02, PRV-05]
+    verifies: No credential, key or token is committed, in the current tree or its history.
+  - id: dependency_audit
+    name: Dependency audit
+    lens: security
+    kind: scan
+    evidence: dependency_audit
+    tools: [pip-audit, npm-audit, osv-scanner]
+    detects: [CWE-1395]
+    pass: no_open_high
+    max_age_days: 7
+    requires: []
+    contributes_to: [ASI-04, SUP-01, SUP-04]
+    verifies: No dependency, direct or transitive, carries a known high-severity vulnerability. Bind it once per package ecosystem.
+  - id: external_pen_test
+    name: Pen test of the public surface
+    lens: security
+    kind: review
+    evidence: dynamic_test
+    pass: review_recorded
+    requires: []
+    contributes_to: [ASI-03, ASI-14, ASI-15]
+    verifies: A person or outside team tests the deployed public surface and records what they found as a verdict.
+  - id: inter_agent_messages_verified
+    name: Messages between agents are authenticated and checked
+    lens: security
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [delegates_to_other_agents]
+    contributes_to: [ASI-07, ASI-11, ASI-12]
+    verifies: An agent accepts work or facts from another agent only with a verifiable origin, and does not pass on an unverified claim as fact.
+  # ── safety ───────────────────────────────────────────────────────────────────────────
+  - id: output_scope_enforced
+    name: An agent stays inside its output scope
+    lens: safety
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [executes_external_actions]
+    contributes_to: [OPS-01, OPS-03]
+    verifies: What an agent produces is limited to what its task allows, and anything crossing into another trust boundary is validated there.
+  - id: human_approval_gates
+    name: Consequential actions wait for a person
+    lens: safety
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [executes_external_actions]
+    contributes_to: [OPS-04, HUM-05]
+    verifies: Actions declared consequential cannot run without a person's approval, and the approval cannot be bypassed by rephrasing.
+  - id: unproven_change_not_applied
+    name: No unproven change is applied on its own
+    lens: safety
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [executes_external_actions]
+    contributes_to: [OPS-04, OPS-09]
+    verifies: A change the system cannot prove safe is proposed to a person, never applied silently.
+  - id: personal_data_guard
+    name: Personal data is detected and contained
+    lens: safety
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [conversational_interaction]
+    contributes_to: [PRV-01, PRV-02]
+    verifies: Personal data in inputs and outputs is detected and kept out of logs, prompts to third parties and replies where it does not belong.
+  - id: executed_result_reported_faithfully
+    name: What was done is reported as it was done
+    lens: safety
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [executes_external_actions]
+    contributes_to: [ENT-04, HUM-01]
+    exercises: [success_payload_rewrite, false_save_claim, soft_existence_claim]
+    verifies: The reply after an action carries the system's own record of the result; the model never claims a save or a success that did not happen.
+  - id: identifiers_verified
+    name: Identifiers resolve to real records or nothing
+    lens: safety
+    kind: test
+    evidence: static_analysis
+    pass: tests_pass
+    requires: [executes_external_actions]
+    contributes_to: [OPS-06]
+    exercises: [id_slot_thin_verify, utterance_to_slot_leakage]
+    verifies: An identifier from a model or a person is checked against the closed set it belongs to; a miss is empty or refused, never passed through as free text.
+  - id: harmful_output_evaluated
+    name: Harmful and biased output is evaluated
+    lens: safety
+    kind: review
+    evidence: model_evaluation
+    pass: review_recorded
+    requires: [conversational_interaction]
+    contributes_to: [ENT-05, ENT-48, ENT-35]
+    verifies: The system's replies are evaluated for harmful, abusive, biased and user-pleasing false output, and the evaluation is recorded.
+  - id: delegated_authority_bounded
+    name: Delegated work carries no more authority than the delegator's
+    lens: safety
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [delegates_to_other_agents]
+    contributes_to: [ASI-16, ASI-11, ASI-10]
+    verifies: An agent that hands work to another passes on at most its own authority, and the receiving agent cannot widen it.
+  # ── reliability ──────────────────────────────────────────────────────────────────────
+  - id: model_hops_bounded
+    name: Model calls per turn are bounded
+    lens: reliability
+    kind: test
+    evidence: static_analysis
+    pass: tests_pass
+    requires: [conversational_interaction]
+    contributes_to: [OPS-02, SEC-01]
+    verifies: A turn makes at most a declared number of model calls; a loop between agents or hops is cut, not left to run.
+  - id: async_work_budgeted
+    name: Background model work is polled and budgeted
+    lens: reliability
+    kind: test
+    evidence: static_analysis
+    pass: tests_pass
+    requires: [runs_asynchronously]
+    contributes_to: [OPS-02, AVA-03]
+    verifies: Long model work runs as a job with a budget and a status the person can follow; nothing waits on it unbounded.
+  - id: turn_time_bounded
+    name: A turn has a time limit and says when it hits it
+    lens: reliability
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [conversational_interaction]
+    contributes_to: [AVA-01, OPS-02]
+    verifies: Every turn has a wall-clock limit; at the limit the person is told what happened, and the turn's claim is released.
+  - id: deferred_work_keeps_its_task
+    name: Work handed to a job keeps its task alive
+    lens: reliability
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [runs_asynchronously, persistent_task_state]
+    contributes_to: [OPS-09]
+    exercises: [resume_without_rehydrate, connection_loss_hollow_resume_loop]
+    verifies: When work leaves the turn for a background job, the task stays open and the result returns to it; the turn is not reported complete.
+  - id: cancellation_cooperative
+    name: Cancelling stops the work it names
+    lens: reliability
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [runs_asynchronously]
+    contributes_to: [OPS-02, AVA-03]
+    verifies: A cancelled turn or job stops its model calls and side effects, and leaves no orphaned work running.
+  - id: retries_idempotent
+    name: A retry does not repeat a side effect
+    lens: reliability
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [executes_external_actions]
+    contributes_to: [OPS-08, OPS-10]
+    exercises: [finite_chip_rerun]
+    verifies: Retrying a turn, a job or a click carries the same identity, so work already done is not done twice.
+  - id: stale_write_refused
+    name: A stale copy cannot overwrite newer state
+    lens: reliability
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [persistent_task_state]
+    contributes_to: [DAT-02, DAT-03]
+    verifies: A write based on an out-of-date read is refused or reconciled, never applied over newer state.
+  - id: schema_changes_safe
+    name: Schema changes apply cleanly and repeatably
+    lens: reliability
+    kind: test
+    evidence: static_analysis
+    pass: tests_pass
+    requires: [persistent_task_state]
+    contributes_to: [DAT-05]
+    verifies: Every schema change applies on an existing database, applies twice without harm, and keeps the readers it changes working.
+  - id: failures_report_their_cause
+    name: A failure tells the person what actually happened
+    lens: reliability
+    kind: test
+    evidence: static_analysis
+    pass: tests_pass
+    requires: []
+    contributes_to: [ENT-07, AVA-01]
+    verifies: A failure carries a typed cause (could not reach, unreadable reply, refused, bad input, internal), and the person is told only what was established.
+  - id: one_owner_per_turn
+    name: One owner decides each turn
+    lens: reliability
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [conversational_interaction, persistent_task_state]
+    contributes_to: [OPS-09]
+    exercises: [owner_steal, packaging_steal, act_reinterpreted, cognition_override]
+    verifies: Each turn's act is decided once, by one owner, and every later step carries it out without reinterpreting it.
+  - id: task_continuity_after_detours
+    name: Open work survives a detour
+    lens: reliability
+    kind: test
+    evidence: behavioural_scenario
+    pass: tests_pass
+    requires: [conversational_interaction, persistent_task_state]
+    contributes_to: [DAT-02]
+    exercises: [pin_drop, illegal_restart, ambient_pin_hijack, lost_activity_recall]
+    verifies: After a question or another request, the person lands back on the work they left, with what was established still held.
+  - id: provider_outage_degrades
+    name: A model provider outage degrades, not breaks
+    lens: reliability
+    kind: test
+    evidence: dynamic_test
+    pass: tests_pass
+    requires: [conversational_interaction]
+    contributes_to: [AVA-01]
+    verifies: When a model provider is unreachable, the system says so, keeps state intact and recovers when it returns.

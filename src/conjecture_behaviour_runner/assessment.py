@@ -36,9 +36,14 @@ EVIDENCE_KINDS = ("static_analysis", "dependency_audit", "secret_scan", "dynamic
 CHECK_STATES = {
     "passing": "Its latest run on record passed",
     "failing": "Its latest run on record failed",
+    "stale": "Its latest run on record is older than the check allows",
+    "insufficient": "It reads as a pass, but its evidence does not establish it",
     "not_run": "No run on record",
     "awaiting_review": "A person's review, not yet recorded",
 }
+DOMAINS = ("cognition", "knowledge", "operations", "governance")
+# The order in which one catalog entry's bindings combine: the worst binding decides.
+_WORST = ("failing", "stale", "not_run", "awaiting_review", "passing")
 # Severities a scan finding must be at or above to fail a check, when it is still open.
 BLOCKING = {"critical", "high", "error"}
 _CWE = re.compile(r"\bCWE[-_ ]?(\d{1,5})\b", re.IGNORECASE)
@@ -93,6 +98,17 @@ def _read_registry(name: str, f: Path, cw_file: Path) -> dict[str, Any]:
     for rid in (cw.get("cwe") or {}):
         if rid not in ids:
             problems.append(f"risk registry {name}: crosswalk names {rid}, which is not a risk in it")
+    doms, by_risk = cw.get("domains") or {}, cw.get("domain_by_risk") or {}
+    for d in list(doms.values()) + list(by_risk.values()):
+        if d not in DOMAINS:
+            problems.append(f"risk registry {name}: crosswalk domain {d!r} is not one of {', '.join(DOMAINS)}")
+    for rid in by_risk:
+        if rid not in ids:
+            problems.append(f"risk registry {name}: crosswalk places {rid}, which is not a risk in it")
+    if doms:
+        for c in sorted({r.get("category") for r in risks if r.get("category") not in doms and r["id"] not in by_risk}):
+            problems.append(f"risk registry {name}: category {c!r} has no domain in the crosswalk")
+    risks = [{**r, "domain": by_risk.get(r["id"]) or doms.get(r.get("category")) or ""} for r in risks]
     for cat, kinds in (cw.get("evidence_kinds") or {}).items():
         for k in kinds or []:
             if k not in EVIDENCE_KINDS:
@@ -113,38 +129,76 @@ def project_risks(names: list[str]) -> tuple[list[dict[str, Any]], list[dict[str
     return regs, risks, problems
 
 
+# ── the check catalog ────────────────────────────────────────────────────────────────────
+
+_CATALOG: dict[tuple, dict[str, Any]] = {}
+
+
+def load_check_catalog() -> dict[str, Any]:
+    """The checks Conjecture recommends for agentic systems (``checks/catalog.yaml``), by id."""
+    f = Path(os.getenv("CONJECTURE_CHECK_CATALOG") or Path(__file__).parent / "checks" / "catalog.yaml")
+    key = (str(f), f.stat().st_mtime_ns if f.is_file() else 0)
+    if key not in _CATALOG:
+        doc = (yaml.safe_load(f.read_text(encoding="utf-8")) or {}) if f.is_file() else {}
+        _CATALOG[key] = {"title": doc.get("title") or "", "status": doc.get("status") or "",
+                         "pass_rules": doc.get("pass_rules") or {},
+                         "checks": {c["id"]: c for c in doc.get("checks") or [] if isinstance(c, dict) and c.get("id")}}
+    return _CATALOG[key]
+
+
 # ── declared checks ──────────────────────────────────────────────────────────────────────
 
 def parse_checks(raw: Any, risk_ids: set[str], problems: list[str]) -> list[dict[str, Any]]:
-    """The project's declared checks. Each is exactly one of: a test (one or more test files or test
-    ids), a scan (a named tool), or a person's review."""
+    """The project's checks. A check either binds a catalog entry (``uses: <id>``), inheriting its
+    name, lens, risks and pass rule, or is the project's own. Either way it names exactly one of: a
+    test (one or more test files), a scan (a named tool), or a person's review."""
     if raw is None:
         return []
     if not isinstance(raw, list):
         problems.append("checks: must be a list")
         return []
+    catalog = load_check_catalog()["checks"]
     out = []
     for i, c in enumerate(raw):
-        if not isinstance(c, dict) or not _ID.match(str(c.get("id") or "")):
-            problems.append(f"checks[{i}]: needs an id (lower_snake_case)")
+        if not isinstance(c, dict):
+            problems.append(f"checks[{i}]: must be a mapping")
             continue
-        where = f"checks {c['id']}"
-        lens = str(c.get("lens") or "")
+        uses = str(c.get("uses") or "")
+        entry = catalog.get(uses) if uses else None
+        cid = str(c.get("id") or uses)
+        if not _ID.match(cid):
+            problems.append(f"checks[{i}]: needs an id (lower_snake_case), or uses: a catalog entry")
+            continue
+        where = f"checks {cid}"
+        if uses and entry is None:
+            problems.append(f"{where}: uses {uses!r}, which is not in the check catalog")
+        e = entry or {}
+        lens = str(c.get("lens") or e.get("lens") or "")
         if lens not in LENSES:
             problems.append(f"{where}: lens must be one of {', '.join(LENSES)}")
         kinds = [k for k in ("test", "scan", "review") if c.get(k)]
         if len(kinds) != 1:
             problems.append(f"{where}: name exactly one of test, scan or review")
+        elif e.get("kind") and kinds[0] != e["kind"]:
+            problems.append(f"{where}: {uses} is evidenced by a {e['kind']}, not a {kinds[0]}")
+        if c.get("scan") and e.get("tools") and str(c["scan"]).lower() not in [x.lower() for x in e["tools"]]:
+            problems.append(f"{where}: {c['scan']!r} is not one of the tools {uses} counts ({', '.join(e['tools'])})")
         tests = c.get("test") or []
         tests = [tests] if isinstance(tests, str) else tests
-        risks = [str(x) for x in (c.get("risks") or [])]
-        for r in risks:
+        own = [str(x) for x in (c.get("contributes_to") or c.get("risks") or [])]
+        for r in own:
             if risk_ids and r not in risk_ids:
                 problems.append(f"{where}: risk {r!r} is not in an adopted risk registry")
-        out.append({"id": c["id"], "name": str(c.get("name") or c["id"]), "lens": lens,
+        risks = list(dict.fromkeys([str(x) for x in e.get("contributes_to") or []] + own))
+        out.append({"id": cid, "uses": uses if entry else "", "name": str(c.get("name") or e.get("name") or cid), "lens": lens,
                     "kind": kinds[0] if len(kinds) == 1 else "", "test": [str(t) for t in tests],
                     "scan": str(c.get("scan") or ""), "review": str(c.get("review") or ""),
-                    "risks": risks, "description": str(c.get("description") or "")})
+                    "risks": [r for r in risks if not risk_ids or r in risk_ids],
+                    "exercises": [str(x) for x in e.get("exercises") or []] + [str(x) for x in c.get("exercises") or []],
+                    "detects": [str(x) for x in e.get("detects") or []],
+                    "pass": str(c.get("pass") or e.get("pass") or {"test": "tests_pass", "scan": "no_open_high", "review": "review_recorded"}.get((kinds[:1] or [""])[0], "")),
+                    "max_age_days": c.get("max_age_days") or e.get("max_age_days") or (7 if (kinds[:1] or [""])[0] in ("test", "scan") else None),
+                    "verifies": str(c.get("verifies") or c.get("description") or e.get("verifies") or "")})
     ids = [c["id"] for c in out]
     for n in sorted({n for n in ids if ids.count(n) > 1}):
         problems.append(f"checks: {n!r} is declared more than once")
@@ -226,7 +280,7 @@ def scans(project_root: Optional[Path], host_dir: Optional[Path]) -> list[dict[s
             fs = from_sarif(doc)
             meta = doc.get("conjecture") or {}
             rows.append({"name": f.name, "at": meta.get("filed_at") or "", "tools": sorted({x["tool"] for x in fs} | set(meta.get("tools") or [])),
-                         "findings": fs, "source": "filed"})
+                         "findings": fs, "source": "filed", "filed_by": meta.get("filed_by") or "", "scope": meta.get("scope") or ""})
     if host_dir is not None and host_dir.is_dir():
         for f in host_dir.glob("security_scan_*.json"):
             try:
@@ -241,52 +295,173 @@ def scans(project_root: Optional[Path], host_dir: Optional[Path]) -> list[dict[s
 
 # ── status and measures ──────────────────────────────────────────────────────────────────
 
+def _age_days(at: str, now: Optional[float] = None) -> Optional[float]:
+    import calendar
+    import time as _t
+    try:
+        ts = calendar.timegm(_t.strptime(str(at)[:19], "%Y-%m-%dT%H:%M:%S"))
+    except ValueError:
+        return None
+    return ((now if now is not None else _t.time()) - ts) / 86400
+
+
+# Evidence is judged before a check passes. Each test names what it establishes; a check passes only
+# when every one holds. A result that "says pass" without them is not a pass.
+EVIDENCE_TESTS = {
+    "provenance": "Where the evidence came from is recorded: the run and its commit, or who filed the scan",
+    "freshness": "It is no older than the check allows",
+    "scope": "It covers what the check is about: the full suite, or the scanned part of the system is stated",
+    "completeness": "The run or scan finished, and the bound tests or tool were part of it",
+    "sufficiency": "It meets the check's pass rule; a pass inferred from a failure list counts only if the project accepts inferred evidence",
+}
+
+
+def _ev(ok: Optional[bool], says: str) -> dict[str, Any]:
+    return {"ok": ok, "says": says}
+
+
 def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: list[str],
-                 scan_rows: list[dict[str, Any]]) -> dict[str, Any]:
+                 scan_rows: list[dict[str, Any]], now: Optional[float] = None,
+                 accept_inferred: bool = False) -> dict[str, Any]:
+    """The check's state from the evidence on record, with the judgement of that evidence. The states:
+    passing, failing, stale, insufficient, not_run, awaiting_review."""
+    limit = check.get("max_age_days")
+    if check["kind"] == "review":
+        return {"state": "awaiting_review", "basis": "a person's review is not recorded yet", "evidence": {}}
     if check["kind"] == "test":
         if not run:
-            return {"state": "not_run", "basis": "no complete full regression run is recorded"}
+            return {"state": "not_run", "basis": "no complete full regression run is recorded", "evidence": {}}
         names = [t.split("::")[0].split("/")[-1].removesuffix(".py") for t in check["test"]]
         bad = [n for n in names if any(n in f for f in failed)]
-        return ({"state": "failing", "basis": f"failed in {run.get('file') or 'the latest full run'}: {', '.join(bad)}"} if bad
-                else {"state": "passing", "basis": f"passed in {run.get('file') or 'the latest full run'}"})
-    if check["kind"] == "scan":
+        age = _age_days(run.get("ran_at") or "", now)
+        ev = {"provenance": _ev(bool(run.get("commit")), f"{run.get('file') or 'run'} at commit {run.get('commit') or 'not recorded'}"),
+              "freshness": _ev(None if age is None else (not limit or age <= float(limit)), "age not recorded" if age is None else f"{int(age)} days old; allowed {limit}"),
+              "scope": _ev(run.get("mode") == "full", f"a {run.get('mode') or 'unknown'} run"),
+              "completeness": _ev(run.get("complete") is not False, "the run finished" if run.get("complete") is not False else "the run did not finish")}
+        if bad:
+            ev["sufficiency"] = _ev(True, "a failure is positive evidence")
+            st, basis = "failing", f"failed in {run.get('file') or 'the latest full run'}: {', '.join(bad)}"
+        else:
+            inferred = not run.get("passed")   # a run that lists only its failures
+            ev["sufficiency"] = _ev(accept_inferred or not inferred, "inferred: the run lists only failures, and these were not among them"
+                                    + (" (the project accepts inferred evidence)" if accept_inferred else "") if inferred else "the bound tests are recorded as passed")
+            st, basis = "passing", f"passed in {run.get('file') or 'the latest full run'}"
+    else:
         tool = check["scan"].lower()
         latest = next((s for s in scan_rows if tool in s["tools"]), None)
         if latest is None:
-            return {"state": "not_run", "basis": f"no scan on record ran {tool}"}
+            return {"state": "not_run", "basis": f"no scan on record ran {tool}", "evidence": {}}
         blocking = [f for f in latest["findings"] if f["tool"] == tool and f["open"] and f["severity"] in BLOCKING]
-        return ({"state": "failing", "basis": f"{len(blocking)} open high-severity finding(s) in {latest['name']}"} if blocking
-                else {"state": "passing", "basis": f"no open high-severity finding in {latest['name']}"})
-    return {"state": "awaiting_review", "basis": "a person's review is not recorded yet"}
+        age = _age_days(latest.get("at") or "", now)
+        ev = {"provenance": _ev(bool(latest.get("source") == "host" or latest.get("filed_by")),
+                                "the host's scan report" if latest.get("source") == "host" else f"filed by {latest.get('filed_by') or 'nobody recorded'}"),
+              "freshness": _ev(None if age is None else (not limit or age <= float(limit)), "age not recorded" if age is None else f"{int(age)} days old; allowed {limit}"),
+              "scope": _ev(bool(latest.get("source") == "host" or latest.get("scope")), "the whole repository (the host's scan)" if latest.get("source") == "host" else (latest.get("scope") or "what was scanned is not stated")),
+              "completeness": _ev(tool in latest["tools"], f"{tool} ran in {latest['name']}"),
+              "sufficiency": _ev(True, "no open finding at critical, high or error" if not blocking else f"{len(blocking)} open at critical, high or error")}
+        st, basis = ("failing", f"{len(blocking)} open high-severity finding(s) in {latest['name']}") if blocking else ("passing", f"no open high-severity finding in {latest['name']}")
+    out = {"state": st, "basis": basis, "evidence": ev}
+    if st == "passing" and ev["freshness"]["ok"] is False or st == "failing" and ev["freshness"]["ok"] is False:
+        return {**out, "state": "stale", "last": st, "basis": f"{st} {ev['freshness']['says']}: {basis}"}
+    if st == "passing":
+        short = [k for k, v in ev.items() if v["ok"] is not True]
+        if short:
+            return {**out, "state": "insufficient", "basis": basis + "; not established: " + ", ".join(short)}
+    return out
+
+
+# ── applicability ────────────────────────────────────────────────────────────────────────
+
+APPLICABILITY_STATES = ("applicable", "not_applicable", "undetermined", "disputed")
+
+
+def _inferred_capabilities(proj: Any) -> dict[str, str]:
+    """Capabilities the project's own declaration implies by its structure, with why: an agent that
+    hands work to another delegates; an agent with tools acts. Measured from structure, never read
+    from prose."""
+    out: dict[str, str] = {}
+    for a in ((getattr(proj, "agents", None) or {}).get("list") or []):
+        if a.get("delegates_to"):
+            out.setdefault("delegates_to_other_agents", f"{a['name']} declares a hand-off")
+        if a.get("tools"):
+            out.setdefault("executes_external_actions", f"{a['name']} declares tools")
+    if len(((getattr(proj, "agents", None) or {}).get("list") or [])) > 1:
+        out.setdefault("delegates_to_other_agents", "more than one agent is declared")
+    return out
+
+
+def check_applicability(requires: list[str], proj: Any) -> dict[str, Any]:
+    """Whether a catalog entry applies, from three sources: what the project declares, what discovery
+    observed (accepted by a person), and what the declaration's own structure implies. Undetermined is
+    never read as not applicable; a source that contradicts the declaration makes it disputed."""
+    prof = getattr(proj, "profile", None) or {}
+    caps, seen, inferred = prof.get("capabilities") or {}, set(prof.get("observed_present") or []), _inferred_capabilities(proj)
+    req, sources, disputed, absent, unknown = list(requires or []), {}, [], [], []
+    for c in req:
+        d = caps.get(c)
+        present_elsewhere = [s for s, on in (("discovered", c in seen), ("inferred", c in inferred)) if on]
+        sources[c] = {"declared": d, "discovered": c in seen, "inferred": inferred.get(c)}
+        if d is False and present_elsewhere:
+            disputed.append(c)
+        elif d is False:
+            absent.append(c)
+        elif d is not True and not present_elsewhere:
+            unknown.append(c)
+    state = ("disputed" if disputed else "not_applicable" if absent else "undetermined" if unknown else "applicable")
+    return {"state": state, "sources": sources, "disputed": disputed, "absent": absent, "undetermined": unknown}
 
 
 def assess(proj: Any, run: Optional[dict[str, Any]] = None, failed: Optional[list[str]] = None,
-           host_scans: Optional[Path] = None) -> dict[str, Any]:
-    """The project's checks with their state, each lens's measure, and every adopted risk with the
-    checks and open findings that bear on it."""
+           host_scans: Optional[Path] = None, now: Optional[float] = None) -> dict[str, Any]:
+    """The project's checks with their state and the judgement of their evidence; every catalog entry
+    with its applicability and whether a binding covers it; per lens, coverage (applicable entries
+    with a binding) apart from what is established (their evidence passes); and every adopted risk
+    with the checks that contribute to it."""
     regs, risks, _ = project_risks(getattr(proj, "risk_registries", []) or [])
     rows = scans(getattr(proj, "root", None) if getattr(proj, "file", None) else None, host_scans)
-    checks = [{**c, **check_status(c, run, failed or [], rows)} for c in getattr(proj, "checks", []) or []]
+    accept_inferred = bool(((getattr(proj, "assessment", None) or {}).get("accept_inferred")))
+    checks = [{**c, **check_status(c, run, failed or [], rows, now, accept_inferred)} for c in getattr(proj, "checks", []) or []]
     latest = rows[0] if rows else None
     open_by_risk: dict[str, int] = {}
     for f in (latest["findings"] if latest else []):
         if f["open"]:
             for rid in finding_risks(f, regs):
                 open_by_risk[rid] = open_by_risk.get(rid, 0) + 1
-    on_record = {r for c in checks if c["state"] in ("passing", "failing") for r in c["risks"]}
+    # The catalog, entry by entry: applicability, the bindings, and the worst binding's state.
+    cat = load_check_catalog()
+    entries = []
+    for cid, e in cat["checks"].items():
+        ap = check_applicability(e.get("requires") or [], proj)
+        bound = [c for c in checks if c.get("uses") == cid]
+        state = next((s for s in _WORST if any(c["state"] == s for c in bound)), None) if bound else None
+        entries.append({"id": cid, "name": e.get("name"), "lens": e.get("lens"), "kind": e.get("kind"), "verifies": e.get("verifies"),
+                        "requires": e.get("requires") or [], "tools": e.get("tools") or [], "contributes_to": e.get("contributes_to") or [],
+                        "exercises": e.get("exercises") or [], "detects": e.get("detects") or [], "pass": e.get("pass"),
+                        "applicability": ap, "bound": [c["id"] for c in bound], "state": state})
+    own = [c for c in checks if not c.get("uses")]
     lenses = {}
     for lens in LENSES:
-        mine = [c for c in checks if c["lens"] == lens]
-        lr = {r for c in mine for r in c["risks"]}
-        lenses[lens] = {"declared": len(mine), **{s: sum(1 for c in mine if c["state"] == s) for s in CHECK_STATES},
-                        "risks_named": len(lr), "risks_on_record": len(lr & on_record)}
+        mine = [x for x in entries if x["lens"] == lens]
+        counted = [x for x in mine if x["applicability"]["state"] != "not_applicable"]
+        ownl = [c for c in own if c["lens"] == lens]
+        total = len(counted) + len(ownl)
+        covered = sum(1 for x in counted if x["bound"]) + len(ownl)
+        established = sum(1 for x in counted if x["state"] == "passing") + sum(1 for c in ownl if c["state"] == "passing")
+        lchecks = [c for c in checks if c["lens"] == lens]
+        lenses[lens] = {"total": total, "covered": covered, "established": established,
+                        **{s: sum(1 for x in counted if x["applicability"]["state"] == s) for s in APPLICABILITY_STATES if s != "not_applicable"},
+                        "not_applicable": len(mine) - len(counted), "own": len(ownl),
+                        "uncovered": [x["id"] for x in counted if not x["bound"]],
+                        "declared": len(lchecks), **{s: sum(1 for c in lchecks if c["state"] == s) for s in CHECK_STATES}}
+    on_record = {r for c in checks if c["state"] in ("passing", "failing") for r in c["risks"]}
     cw_kinds = {reg["name"]: (reg["crosswalk"].get("evidence_kinds") or {}) for reg in regs}
     return {"risk_registries": [{k: r[k] for k in ("name", "title", "description", "provenance")} | {"risks": len(r["risks"])} for r in regs],
-            "checks": checks, "lenses": lenses, "check_states": CHECK_STATES,
+            "checks": checks, "catalog": entries, "catalog_title": cat["title"], "lenses": lenses,
+            "check_states": CHECK_STATES, "evidence_tests": EVIDENCE_TESTS, "accept_inferred": accept_inferred,
             "scan": {k: latest[k] for k in ("name", "at", "tools", "source")} if latest else None,
-            "risks": [{"id": r["id"], "name": r.get("name"), "category": r.get("category"), "level": r.get("level"),
+            "risks": [{"id": r["id"], "name": r.get("name"), "category": r.get("category"), "domain": r.get("domain"), "level": r.get("level"),
                        "registry": r["registry"], "checks": [c["id"] for c in checks if r["id"] in c["risks"]],
+                       "recommended": [x["id"] for x in entries if r["id"] in x["contributes_to"] and x["applicability"]["state"] != "not_applicable"],
                        "on_record": r["id"] in on_record, "open_findings": open_by_risk.get(r["id"], 0),
                        "evidence_kinds": cw_kinds.get(r["registry"], {}).get(r.get("category"), [])} for r in risks],
             "risks_on_record": len(on_record & {r["id"] for r in risks}), "risks_total": len(risks)}

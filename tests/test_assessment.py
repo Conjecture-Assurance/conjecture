@@ -76,53 +76,118 @@ def test_findings_reach_risks_by_code_never_by_wording() -> None:
 
 
 def test_a_checks_state_comes_only_from_what_is_on_record() -> None:
-    test = {"kind": "test", "test": ["tests/test_tenant.py"], "scan": ""}
-    assert check_status(test, None, [], [])["state"] == "not_run"
-    assert check_status(test, {"file": "r.json"}, ["tests/test_tenant.py::x"], [])["state"] == "failing"
-    assert check_status(test, {"file": "r.json"}, ["tests/test_other.py"], [])["state"] == "passing"
-    scan = {"kind": "scan", "scan": "bandit", "test": []}
-    assert check_status(scan, None, [], [])["state"] == "not_run"
-    row = {"name": "s.sarif", "tools": ["bandit"], "findings": [
-        {"tool": "bandit", "open": True, "severity": "high"}]}
-    assert check_status(scan, None, [], [row])["state"] == "failing"
+    now = 1_765_000_000.0   # 2025-12-06
+    fresh = {"file": "r.json", "ran_at": "2025-12-05T00:00:00Z", "commit": "abc", "mode": "full", "complete": True}
+    test = {"kind": "test", "test": ["tests/test_tenant.py"], "scan": "", "max_age_days": 7}
+    assert check_status(test, None, [], [], now)["state"] == "not_run"
+    assert check_status(test, fresh, ["tests/test_tenant.py::x"], [], now)["state"] == "failing"
+    # a run that lists only failures implies a pass; it is not evidence unless the project accepts it
+    inferred = check_status(test, fresh, ["tests/test_other.py"], [], now)
+    assert inferred["state"] == "insufficient" and inferred["evidence"]["sufficiency"]["ok"] is False
+    assert check_status(test, fresh, ["tests/test_other.py"], [], now, accept_inferred=True)["state"] == "passing"
+    old = {**fresh, "ran_at": "2025-11-01T00:00:00Z"}
+    assert check_status(test, old, [], [], now, accept_inferred=True)["state"] == "stale"
+    assert check_status(test, {**fresh, "mode": "scoped"}, [], [], now, accept_inferred=True)["state"] == "insufficient"
+    scan = {"kind": "scan", "scan": "bandit", "test": [], "max_age_days": 7}
+    assert check_status(scan, None, [], [], now)["state"] == "not_run"
+    row = {"name": "s.sarif", "at": "2025-12-05T00:00:00Z", "source": "filed", "filed_by": "an agent", "scope": "whole repository",
+           "tools": ["bandit"], "findings": [{"tool": "bandit", "open": True, "severity": "high"}]}
+    assert check_status(scan, None, [], [row], now)["state"] == "failing"
     row["findings"][0]["open"] = False
-    assert check_status(scan, None, [], [row])["state"] == "passing"
+    assert check_status(scan, None, [], [row], now)["state"] == "passing"
+    # what was scanned must be stated, or the pass is not established
+    assert check_status(scan, None, [], [{**row, "scope": ""}], now)["state"] == "insufficient"
     assert check_status({"kind": "review"}, None, [], [])["state"] == "awaiting_review"
+
+
+def test_the_catalog_ships_and_cites_only_real_risks_and_failure_modes() -> None:
+    from conjecture_behaviour_runner.assessment import LENSES, load_check_catalog
+    from conjecture_behaviour_runner.registry import load_project as _lp  # noqa: F401
+    cat = load_check_catalog()["checks"]
+    assert len(cat) >= 30 and {c["lens"] for c in cat.values()} == set(LENSES)
+    risks = {r["id"] for r in load_risk_registry("agentic_ai")["risks"]}
+    import yaml as _y
+    from conjecture_behaviour_runner import registry as _r
+    pack = {e["id"] for e in _y.safe_load((Path(_r.__file__).parent / "packs" / "conversational_stateful" / "failure-modes.yaml").read_text())["entries"]}
+    for c in cat.values():
+        assert c["kind"] in ("test", "scan", "review") and c.get("verifies"), c["id"]
+        assert set(c.get("contributes_to") or []) <= risks, c["id"]
+        assert set(c.get("exercises") or []) <= pack, c["id"]
+
+
+def test_every_risk_has_a_domain() -> None:
+    reg = load_risk_registry("agentic_ai")
+    assert reg["problems"] == []
+    assert {r["domain"] for r in reg["risks"]} <= {"cognition", "knowledge", "operations", "governance"}
+    assert all(r["domain"] for r in reg["risks"])
+
+
+def test_applicability_has_four_states_and_three_sources(tmp_path: Path) -> None:
+    from conjecture_behaviour_runner.assessment import check_applicability
+    f = tmp_path / "conjecture.yaml"
+    f.write_text("project: demo\nprofile:\n  capabilities: {executes_external_actions: true, delegates_to_other_agents: false}\n"
+                 "agents:\n  - {name: A, id: a, delegates_to: [b]}\n  - {name: B, id: b}\n")
+    p = load_project(f)
+    assert check_applicability(["executes_external_actions"], p)["state"] == "applicable"
+    assert check_applicability([], p)["state"] == "applicable"
+    # declared absent, but the declaration's own structure says it hands work on: disputed, not excluded
+    d = check_applicability(["delegates_to_other_agents"], p)
+    assert d["state"] == "disputed" and d["sources"]["delegates_to_other_agents"]["inferred"]
+    assert check_applicability(["runs_asynchronously"], p)["state"] == "undetermined"
+    f.write_text("project: demo\nprofile:\n  capabilities: {runs_asynchronously: false}\n")
+    assert check_applicability(["runs_asynchronously"], load_project(f))["state"] == "not_applicable"
 
 
 def _project(tmp_path: Path) -> Path:
     f = tmp_path / "conjecture.yaml"
     f.write_text(
-        "project: demo\nrisk_registries: [agentic_ai]\nchecks:\n"
-        "  - {id: ssrf_scan, name: Static analysis, lens: security, scan: codeql, risks: [ASI-14]}\n"
-        "  - {id: pen_test, lens: security, review: an outside pen test, risks: [ASI-03]}\n"
+        "project: demo\nrisk_registries: [agentic_ai]\n"
+        "profile:\n  capabilities: {conversational_interaction: true, executes_external_actions: true, runs_asynchronously: false}\n"
+        "checks:\n"
+        "  - {uses: static_analysis, scan: codeql}\n"
+        "  - {uses: external_pen_test, review: an outside pen test}\n"
         "  - {id: safety_suite, lens: safety, test: tests/test_safety.py, risks: [ASI-10]}\n")
     return f
 
 
-def test_a_lens_measures_its_declared_checks(tmp_path: Path) -> None:
+def test_coverage_and_established_are_measured_apart(tmp_path: Path) -> None:
     proj = load_project(_project(tmp_path))
     assert proj.problems == [] and len(proj.checks) == 3
+    sa = next(c for c in proj.checks if c["id"] == "static_analysis")
+    assert sa["uses"] == "static_analysis" and "ASI-14" in sa["risks"] and sa["lens"] == "security"
     a = assess(proj)
-    assert a["lenses"]["security"]["declared"] == 2 and a["lenses"]["security"]["passing"] == 0
-    assert a["lenses"]["safety"]["not_run"] == 1 and a["lenses"]["reliability"]["declared"] == 0
-    assert a["risks_on_record"] == 0 and a["risks_total"] > 100
+    sec = a["lenses"]["security"]
+    # two catalog entries bound, none established yet; the rest of the applicable security checks are uncovered
+    assert sec["covered"] == 2 and sec["established"] == 0 and sec["total"] > sec["covered"]
+    assert "tenant_isolation" in sec["uncovered"] or sec["undetermined"]   # tenants undeclared: undetermined, still counted
+    rel = a["lenses"]["reliability"]
+    assert rel["not_applicable"] >= 1                     # async declared absent excludes the async checks
+    assert rel["total"] == rel["applicable"] + rel["undetermined"] + rel["disputed"] + rel["own"]
+    assert a["lenses"]["safety"]["own"] == 1
+
+
+def test_a_binding_must_match_its_catalog_entry(tmp_path: Path) -> None:
+    f = tmp_path / "conjecture.yaml"
+    f.write_text("project: demo\nchecks:\n  - {uses: dependency_audit, scan: semgrep}\n  - {uses: secret_scan, test: t.py}\n  - {uses: nope, test: t.py}\n")
+    joined = " ".join(load_project(f).problems)
+    assert "'semgrep' is not one of the tools dependency_audit counts" in joined
+    assert "secret_scan is evidenced by a scan, not a test" in joined and "'nope', which is not in the check catalog" in joined
 
 
 def test_an_agent_reads_the_plan_and_files_its_scan(tmp_path: Path) -> None:
     p = str(_project(tmp_path))
     plan = agent_api.call("risk_test_plan", {"lens": "security", "project": p})
-    assert plan["ok"] and {c["id"] for c in plan["checks"]} == {"ssrf_scan", "pen_test"}
-    assert "static_analysis" in plan["evidence_kinds"] and plan["uncovered"]
-    refused = agent_api.call("file_scan_results", {"sarif": {"runs": []}, "author": "", "project": p})
-    assert refused["ok"] is False and len(refused["problems"]) == 2
+    assert plan["ok"] and {c["id"] for c in plan["checks"]} == {"static_analysis", "external_pen_test"}
+    assert any(x["id"] == "tenant_isolation" for x in plan["recommended"]) and "provenance" in plan["evidence_tests"]
+    refused = agent_api.call("file_scan_results", {"sarif": {"runs": []}, "author": "", "scope": "", "project": p})
+    assert refused["ok"] is False and len(refused["problems"]) == 3
     doc = _sarif("CodeQL", [{"ruleId": "py/ssrf", "level": "error"}],
                  rules=[{"id": "py/ssrf", "properties": {"tags": ["external/cwe/cwe-918"]}}])
-    out = agent_api.call("file_scan_results", {"sarif": doc, "author": "an agent", "project": p})
+    out = agent_api.call("file_scan_results", {"sarif": doc, "author": "an agent", "scope": "whole repository", "project": p})
     assert out["ok"] and out["tools"] == ["codeql"] and out["risks"].get("ASI-14") == 1
     filed = json.loads((tmp_path / out["filed"]).read_text())
-    assert filed["conjecture"]["filed_by"] == "an agent"
+    assert filed["conjecture"]["filed_by"] == "an agent" and filed["conjecture"]["scope"] == "whole repository"
     a = assess(load_project(Path(p)))
-    ssrf = next(c for c in a["checks"] if c["id"] == "ssrf_scan")
-    assert ssrf["state"] == "failing" and a["lenses"]["security"]["failing"] == 1
+    sa = next(c for c in a["checks"] if c["id"] == "static_analysis")
+    assert sa["state"] == "failing" and all(v["ok"] for k, v in sa["evidence"].items() if k != "sufficiency")
     assert next(r for r in a["risks"] if r["id"] == "ASI-14")["open_findings"] == 1

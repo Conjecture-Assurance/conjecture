@@ -125,7 +125,7 @@ ACCESS = ("white_box", "grey_box", "black_box")
 # The default parts of an engineering context. A project may relabel them or add its own
 # under `engineering_context_parts` in conjecture.yaml; a source's `kind` names one of the parts.
 DEFAULT_CONTEXT_PARTS = [
-    {"key": "constitution", "label": "Engineering constitution", "description": "Principles, doctrine, architectural laws and non-negotiable constraints", "rule_section": "principle"},
+    {"key": "constitution", "label": "Engineering constitution", "description": "The project's own rules, each with a stable id and the checks that enforce it, codified from the documents beside it"},
     {"key": "practices", "label": "Engineering practices", "description": "Development methodology, specification practice, design and change management", "rule_section": "practice"},
     {"key": "guidance", "label": "Engineering guidance", "description": "Coding standards, construction rules and preferred patterns", "rule_section": "constraint"},
     {"key": "agent_instructions", "label": "Agent instructions", "description": "Instructions coding agents work under (AGENTS.md, CLAUDE.md)"},
@@ -167,6 +167,9 @@ class Project:
     # The risk registries the project adopts (names), and the checks it declares against them.
     risk_registries: list[str] = field(default_factory=list)
     checks: list[dict[str, Any]] = field(default_factory=list)
+    # How the project's evidence is judged: accept_inferred lets a pass inferred from a run that lists
+    # only failures count. Off unless the project says so.
+    assessment: dict[str, Any] = field(default_factory=dict)
     pack_categories: list[tuple[str, Any]] = field(default_factory=list)
     # A pack's entries this project leaves out, each with its reason (declared in conjecture.yaml).
     exclusions: list[dict[str, Any]] = field(default_factory=list)
@@ -795,6 +798,11 @@ def load_project(path: Optional[Path] = None) -> Project:
     _, risks, risk_problems = project_risks(proj.risk_registries)
     proj.problems += risk_problems
     proj.checks = parse_checks(cfg.get("checks"), {r["id"] for r in risks}, proj.problems)
+    asm = cfg.get("assessment") or {}
+    if not isinstance(asm, dict) or not isinstance(asm.get("accept_inferred", False), bool):
+        proj.problems.append("assessment: accept_inferred must be true or false")
+    else:
+        proj.assessment = {"accept_inferred": bool(asm.get("accept_inferred", False))}
     # A surface cannot have what the system as a whole is declared not to have.
     for sf in proj.scope.get("surfaces") or []:
         for k, v in (sf.get("capabilities") or {}).items():
@@ -850,6 +858,13 @@ def load_project(path: Optional[Path] = None) -> Project:
         else:
             proj.problems.append(f"engineering_context {ref}: file not found")
         proj.context.append(entry)
+    # A rule names the document it codifies (`from:`). That document must be one the project
+    # declares, so the console can say which rules came from which document and never infer it.
+    declared = {c["ref"] for c in proj.context}
+    for r in proj.rules:
+        for f in r["from"]:
+            if f not in declared:
+                proj.problems.append(f"{r['source']}: {r['key']} is codified from {f}, which engineering_context does not declare")
     return proj
 
 
@@ -890,6 +905,8 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
         for g in guards:
             if g not in known:
                 proj.problems.append(f"{ref}: {r['id']} guards an unknown failure mode: {g}")
+        codifies = r.get("from") or []
+        codifies = [str(x) for x in (codifies if isinstance(codifies, list) else [codifies])]
         related = r.get("related_domains") or []
         if not isinstance(related, list):
             proj.problems.append(f"{ref}: {r['id']} related_domains must be a list")
@@ -904,6 +921,8 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
                            "status": "enforced" if present else "documented", "source": ref,
                            "guards": [g for g in guards if g in known],
                            "source_section": r.get("source_section"),
+                           # the declared documents this rule codifies (its doctrine), when stated
+                           "from": codifies,
                            "scope": _scope(proj, ref, r["id"], r.get("scope"), [])[0] if r.get("scope") else None,
                            "properties": _properties(proj, ref, r["id"], r.get("properties")),
                            # a rule's domain is optional (it may apply across domains); who placed it, when stated

@@ -276,18 +276,22 @@ def op_risk_test_plan(lens: str = "", project: Optional[str] = None) -> dict[str
     a = assess_project(proj, home=own.file is not None and own.file == proj.file)
     checks = [c for c in a["checks"] if not lens or c["lens"] == lens]
     risks = [r for r in a["risks"] if not lens or any(c["lens"] == lens for c in a["checks"] if c["id"] in r["checks"]) or not r["checks"]]
+    catalog = [x for x in a["catalog"] if (not lens or x["lens"] == lens) and x["applicability"]["state"] != "not_applicable"]
     return {"ok": True, "project": proj.project, "risk_registries": a["risk_registries"],
             "evidence_kinds": list(EVIDENCE_KINDS), "checks": checks, "lenses": a["lenses"],
+            "recommended": catalog, "evidence_tests": a["evidence_tests"],
             "risks": risks, "uncovered": [r["id"] for r in risks if not r["checks"]],
-            "how": ("Run the tools your project uses for the evidence kinds each risk names. File scan "
-                    "results as SARIF with file_scan_results; findings reach risks by their CWE or OWASP "
-                    "codes. To add a check, propose a change to conjecture.yaml's checks.")}
+            "how": ("recommended lists the catalog checks that apply (or may: undetermined, disputed) and "
+                    "whether the project binds each. Bind one by proposing a change to conjecture.yaml's "
+                    "checks: {uses: <id>, test|scan|review: ...}. Run the tools yourself; file scan results "
+                    "as SARIF with file_scan_results, stating what was scanned. A check passes only when its "
+                    "evidence holds on provenance, freshness, scope, completeness and sufficiency.")}
 
 
 _MAX_SARIF = 5 * 1024 * 1024
 
 
-def op_file_scan_results(sarif: Any, author: str = "", project: Optional[str] = None) -> dict[str, Any]:
+def op_file_scan_results(sarif: Any, author: str = "", scope: str = "", project: Optional[str] = None) -> dict[str, Any]:
     """File the results of a scan you ran (SARIF 2.1), as evidence. Conjecture maps each finding to the
     adopted risks by code and the declared scan checks read it. Filing is evidence, not a decision: it
     changes no verdict and no file of the project."""
@@ -305,13 +309,15 @@ def op_file_scan_results(sarif: Any, author: str = "", project: Optional[str] = 
         problems.append("sarif: larger than 5 MB; file one log per tool")
     if not author.strip():
         problems.append("author: who filed it (agent and model)")
+    if not scope.strip():
+        problems.append("scope: what was scanned (the whole repository, or the paths), so the evidence can be judged against the check")
     if problems:
         return {"ok": False, "problems": problems}
     findings = from_sarif(doc)
     tools = sorted({f["tool"] for f in findings} | {str(((r.get("tool") or {}).get("driver") or {}).get("name") or "").lower()
                                                      for r in doc["runs"]} - {""})
     stamp = _t.strftime("%Y%m%dT%H%M%SZ", _t.gmtime())
-    doc = {**doc, "conjecture": {"filed_at": _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime()), "filed_by": author, "tools": tools}}
+    doc = {**doc, "conjecture": {"filed_at": _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime()), "filed_by": author, "scope": scope, "tools": tools}}
     d = proj.root / ".conjecture" / "scans"
     d.mkdir(parents=True, exist_ok=True)
     f = d / f"{stamp}_{'-'.join(tools) or 'scan'}.sarif"
@@ -456,9 +462,10 @@ OPERATIONS: dict[str, dict[str, Any]] = {
     "note_gap": {"fn": op_note_gap, "params": _DISCOVERY["note_gap"], "required": ["subject_type", "subject", "question"]},
     "risk_test_plan": {"fn": op_risk_test_plan, "required": [],
                        "params": {"lens": {"type": "string", "enum": ["", "security", "safety", "reliability"]}, **_PROJ}},
-    "file_scan_results": {"fn": op_file_scan_results, "required": ["sarif", "author"],
+    "file_scan_results": {"fn": op_file_scan_results, "required": ["sarif", "author", "scope"],
                           "params": {"sarif": {"type": "object", "description": "A SARIF 2.1 log, as produced by the scanner"},
-                                     "author": {"type": "string", "description": "Who ran and filed it (agent and model name)"}, **_PROJ}},
+                                     "author": {"type": "string", "description": "Who ran and filed it (agent and model name)"},
+                                     "scope": {"type": "string", "description": "What was scanned: the whole repository, or the paths"}, **_PROJ}},
     "list_proposals": {"fn": op_list_proposals, "params": {"status": _S, **_PROJ}, "required": []},
     "coverage": {"fn": op_coverage, "params": {"rung": _S, **_PROJ}, "required": []},
     "list_verdicts": {"fn": op_list_verdicts, "params": {"subject_type": _S, "subject_key": _S, **_PROJ},
