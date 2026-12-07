@@ -25,7 +25,7 @@ VIEWS = (
     "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "investigations", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
     "vocabulary", "projects", "system-map", "surface-map", "programs", "assurance-gaps", "anti-patterns",
     "controls", "verification", "project-file", "journey-setup", "plan", "risks", "failure-modes",
-    "mechanisms", "test-assets", "providers", "evidence-records", "evidence-artifacts", "evidence-quality",
+    "campaigns", "mechanisms", "test-assets", "providers", "evidence-records", "evidence-artifacts", "evidence-quality",
 )
 
 
@@ -120,6 +120,11 @@ SECTIONS_HTML = "\n".join([
           "left to read it on the right, with the checks that bear on it and what their evidence shows. "
           "A risk is a possibility the system faces; a failure mode is how the system itself goes wrong.",
           "asRisks"),
+    _page("campaigns", "Campaigns",
+          "<strong>One recorded run of the plan.</strong> A campaign fixes what is in the assessment and "
+          "what is left out, assesses it, and keeps the posture it yielded; running again with a "
+          "different selection is a new campaign, compared with the last.",
+          "asCampaignsView"),
     _page("mechanisms", "Mechanisms",
           "<strong>Configure and apply the mechanisms that execute your assurance plan.</strong> Each "
           "mechanism states its provider, what it can assess, whether it is ready, and where its "
@@ -621,6 +626,7 @@ function asPosture() {
   return _asPostureRun;
 }
 async function asPostureRender() {
+  setTimeout(asCampaignLine, 0);
   const box = document.getElementById('asPosture');
   const [snap, reg] = await Promise.all([asSnapshot().catch(() => null), asRegistry().catch(() => null)]);
   const ev = await asRuleEvidence().catch(() => ({ run: null, failed: [] }));
@@ -649,7 +655,7 @@ async function asPostureRender() {
     + '<div style="font-size:24px;font-weight:700;line-height:1.3">' + value + '</div><div class="muted" style="font-size:12px">' + sub + '</div>' + (extra || '') + '</div>';
   const crit = su.open_critical_count, open = su.backlog_open;
   let h = '<div class="card" data-testid="posture-summary"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:.5rem;flex-wrap:wrap">'
-    + '<div><strong style="font-size:16px">Standing</strong><div class="muted" style="font-size:12px;margin-top:.15rem">' + (project ? escapeHtml(project) + ' · ' : '') + 'computed snapshot · ' + escapeHtml(when) + '</div></div>'
+    + '<div><strong style="font-size:16px">Standing</strong><div class="muted" style="font-size:12px;margin-top:.15rem">' + (project ? escapeHtml(project) + ' · ' : '') + 'computed snapshot · ' + escapeHtml(when) + '</div><div id="asPostureCampaign" data-testid="posture-campaign" class="muted" style="font-size:12px;margin-top:.1rem"></div></div>'
     + '<div class="row" style="gap:.5rem;align-items:center">' + (measured < lenses.length ? asChip('Incomplete assessment', '#b45309', '#fffbeb') : asChip('Every lens measured', '#047857', '#ecfdf5'))
     + (snap ? '<button type="button" class="secondary" id="asPostureRebuild">Rebuild snapshot</button>' : '') + '</div></div>'
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.25rem 1.5rem;border-top:1px solid #f4f4f5;margin-top:.6rem;padding-top:.3rem">'
@@ -1267,6 +1273,99 @@ function asAuditWorkspace(data) {
     document.querySelectorAll('#auditCriteria [data-aap]').forEach(b => { b.onclick = () => { st.param = b.getAttribute('data-aap'); window.asAuditCriteriaDraw(); }; });
   };
   window.asAuditCriteriaDraw();
+}
+/* Assurance campaigns: a campaign fixes the selection, assesses it and keeps the posture it yielded.
+   Each is a record; re-running with a different selection is a new one, compared with the last. */
+const asCampaigns = () => fetch('/api/campaigns').then(r => r.json()).catch(() => ({ available: false, campaigns: [] }));
+function asCampaignLine(tries) {
+  asCampaigns().then(d => {
+    const el = document.getElementById('asPostureCampaign');
+    // Posture draws after its own reads; wait for the line to exist, briefly.
+    if (!el) { if ((tries || 0) < 40) setTimeout(() => asCampaignLine((tries || 0) + 1), 250); return; }
+    const c = (d.campaigns || [])[0];
+    el.innerHTML = c ? 'Latest campaign: <a href="#/campaigns" style="color:inherit">' + escapeHtml(c.name) + '</a>, recorded ' + escapeHtml(asWhen(c.recorded_at)) + ' · this page computes the live standing'
+      : 'No campaign recorded: this is the live standing. <a href="#/campaigns" style="color:inherit">Record a campaign</a>';
+  });
+}
+const AS_SRC_LABEL = { foundation: 'Foundation', pack: 'Packs', project: "Project's own" };
+function asCampaignDetail(c) {
+  const sel = c.selection || {}, po = c.posture || {}, cmp = c.compared;
+  const sec = (t, b) => '<div style="border-top:1px solid #e4e4e7;padding:.7rem 0 .2rem"><div style="font-size:14px;font-weight:600;margin-bottom:.3rem">' + t + '</div>' + b + '</div>';
+  const kv = (k, v) => '<div style="display:flex;justify-content:space-between;font-size:13px;padding:.1rem 0"><span class="muted">' + escapeHtml(k) + '</span><span>' + escapeHtml(String(v)) + '</span></div>';
+  let h = '<div class="muted" style="font-size:11px;letter-spacing:.05em;text-transform:uppercase">Assurance campaign</div><div style="font-size:17px;font-weight:700;margin-top:.3rem" data-testid="campaign-name">' + escapeHtml(c.name) + '</div>'
+    + '<div class="muted" style="font-size:13px">' + escapeHtml(asWhen(c.recorded_at)) + (c.project_file_digest ? ' · project file ' + escapeHtml(c.project_file_digest) : '') + '</div>'
+    + (c.note ? '<div style="font-size:13px;margin-top:.4rem">' + escapeHtml(c.note) + '</div>' : '');
+  h += sec('Selection', Object.entries(sel.by_source || {}).map(([k, n]) => kv(AS_SRC_LABEL[k] || k, n + ' entries')).join('') + kv('Constitution rules', sel.constitution_rules || 0)
+    + kv('Left out', (sel.left_out || []).length) + ((sel.left_out || []).length ? '<ul style="margin:.2rem 0;padding-left:1.1rem;font-size:12px">' + sel.left_out.map(x => '<li>' + escapeHtml(x.name || x.key) + ' <span class="muted">· ' + escapeHtml(x.reason || 'no reason') + '</span></li>').join('') + '</ul>' : ''));
+  const ap = po.applicability || {}, ck = po.checks || {};
+  h += '<div data-testid="campaign-posture">' + sec('Posture it yielded', Object.entries(ap).map(([k, n]) => kv(asHumanize(k), n)).join('')
+    + kv('Checks', po.checks_total || 0) + Object.entries(ck).map(([k, n]) => kv('  ' + asHumanize(k), n)).join('')
+    + kv('Risks with evidence on record', (po.risks_on_record || 0) + ' of ' + (po.risks_total || 0)) + kv('Open findings', po.open_findings || 0)) + '</div>';
+  if (cmp) {
+    const lines = [];
+    if (cmp.entries_added.length) lines.push(cmp.entries_added.length + ' entries added');
+    if (cmp.entries_removed.length) lines.push(cmp.entries_removed.length + ' entries removed');
+    cmp.newly_left_out.forEach(x => lines.push('Left out: ' + (x.name || x.key) + ' (' + (x.reason || 'no reason') + ')'));
+    cmp.included_again.forEach(x => lines.push('Included again: ' + (x.name || x.key)));
+    Object.entries(cmp.posture || {}).forEach(([k, v]) => { if ('before' in v) lines.push(asHumanize(k) + ': ' + v.before + ' → ' + v.after); else Object.entries(v).forEach(([kk, vv]) => lines.push(asHumanize(k) + ', ' + asHumanize(kk) + ': ' + vv.before + ' → ' + vv.after)); });
+    h += '<div data-testid="campaign-compared">' + sec('Against ' + escapeHtml(cmp.against_name || 'the previous campaign'), lines.length ? '<ul style="margin:.1rem 0;padding-left:1.1rem;font-size:13px">' + lines.map(l => '<li>' + escapeHtml(l) + '</li>').join('') + '</ul>' : '<div class="muted" style="font-size:13px">No change in selection or posture.</div>') + '</div>';
+  } else h += sec('Against the previous campaign', '<div class="muted" style="font-size:13px">The first campaign recorded: nothing to compare.</div>');
+  return h;
+}
+async function asCampaignsView() {
+  const box = document.getElementById('asCampaignsView');
+  const st = window._asCp || (window._asCp = { sel: '' });
+  const d = await asCampaigns(), rows = d.campaigns || [];
+  if (!d.available) return asNoData(box, 'No conjecture.yaml found.');
+  if (!rows.some(c => c.id === st.sel)) st.sel = rows.length ? rows[0].id : '';
+  const c = rows.find(x => x.id === st.sel);
+  box.innerHTML = '<div class="card" data-testid="campaign-run"><div style="font-size:14px;font-weight:600">Record a campaign</div>'
+    + '<div class="muted" style="font-size:12px;margin:.2rem 0 .5rem">Fixes the selection as the project file states it now (what is in, what is left out and why), assesses it with the evidence on record, and keeps the posture it yields. To run again with more or less included, change the selection under Knowledge selection first.</div>'
+    + '<div style="display:flex;gap:.5rem;flex-wrap:wrap"><input id="asCpName" data-testid="campaign-name-input" placeholder="Name (optional)" style="flex:1;min-width:12rem;padding:.4rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
+    + '<input id="asCpNote" placeholder="Why this campaign (optional)" style="flex:2;min-width:16rem;padding:.4rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
+    + '<button type="button" id="asCpRun" data-testid="campaign-record" style="padding:.4rem .9rem;border-radius:999px;border:1px solid #202124;background:#202124;color:#fff;font-size:13px;cursor:pointer">Run and record</button></div>'
+    + '<div id="asCpMsg" data-testid="campaign-message" style="font-size:12px;margin-top:.4rem"></div></div>'
+    + '<div class="card">' + (rows.length ? asMasterDetailShell('campaigns', 4) : '<p class="muted" data-testid="campaigns-none" style="font-size:13px;margin:0">No campaign recorded yet.</p>') + '</div>';
+  if (rows.length) {
+    document.getElementById('campaignsList').innerHTML = rows.map(x => asRow(x.id === st.sel, 'check', x.name, '<span class="muted" style="display:block;font-size:12px">' + escapeHtml(asWhen(x.recorded_at)) + '</span><span style="display:block;font-size:12px">'
+      + (x.selection || {}).included + ' in · ' + ((x.selection || {}).left_out || []).length + ' left out</span>', null, 'campaign-row', x.id)).join('');
+    document.querySelectorAll('#campaignsList .asMdRow').forEach(b => { b.onclick = () => { st.sel = b.getAttribute('data-k'); asCampaignsView(); }; });
+    document.getElementById('campaignsDetail').innerHTML = c ? asCampaignDetail(c) : '';
+  }
+  document.getElementById('asCpRun').onclick = async () => {
+    const msg = document.getElementById('asCpMsg'); msg.textContent = 'Assessing…';
+    const r = await fetch('/api/campaigns/run', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: document.getElementById('asCpName').value, note: document.getElementById('asCpNote').value }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+    if (!r.ok) { msg.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not recorded.') + '</span>'; return; }
+    st.sel = r.campaign.id; asCampaignsView();
+  };
+}
+/* The whole knowledge base, every entry by source, with what is in and what is left out. */
+function asWholeKnowledge(reg, pk) {
+  const notAdopted = ((pk || {}).installed || []).filter(i => !((pk || {}).adopted || []).includes(i.name));
+  const st = window._asWk || (window._asWk = { q: '', src: '', state: '' });
+  const entries = [...(reg.failure_modes || []), ...(reg.knowledge || [])].map(m => ({ key: m.key, name: m.name, tk: m.type || 'failure_mode', src: m.provenance === 'foundation' ? 'foundation' : String(m.provenance || '').startsWith('pack:') ? 'pack' : 'project', out: null }));
+  (reg.constitution || []).forEach(r => entries.push({ key: r.key, name: asHumanize(r.key), tk: 'constitution', src: 'project', out: null }));
+  (reg.exclusions || []).forEach(x => entries.push({ key: x.key, name: x.name || x.key, tk: '', src: x.pack === 'foundation' ? 'foundation' : 'pack', out: x.reason || 'no reason' }));
+  const n = (src, out) => entries.filter(e => e.src === src && (out ? e.out != null : e.out == null)).length;
+  const q = st.q.trim().toLowerCase();
+  const rows = entries.filter(e => (!st.src || e.src === st.src) && (!st.state || (st.state === 'out') === (e.out != null)) && (!q || (e.name + ' ' + e.key).toLowerCase().includes(q)));
+  const btn = (cls, v, label, on) => '<button type="button" class="secondary ' + cls + '" data-v="' + v + '" data-testid="' + cls + '-' + (v || 'all') + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + label + '</button>';
+  return '<div class="card" data-testid="whole-knowledge"><strong>The whole knowledge base</strong> <span class="muted" style="font-size:12px">' + entries.length + ' entries · ' + entries.filter(e => e.out != null).length + ' left out</span>'
+    + '<table style="width:100%;font-size:13px;margin:.4rem 0;border-collapse:collapse" data-testid="whole-knowledge-sources">'
+    + ['foundation', 'pack', 'project'].map(s => '<tr style="border-top:1px solid #f4f4f5"><td>' + AS_SRC_LABEL[s] + '</td><td>' + n(s, false) + ' in</td><td class="muted">' + (s === 'project' ? 'always in: the project defines it' : n(s, true) + ' left out' + (s === 'pack' && notAdopted.length ? ' · ' + notAdopted.length + ' installed, not adopted (' + notAdopted.reduce((a, i) => a + Number(i.failure_modes || 0), 0) + ' failure modes not in this assessment)' : '')) + '</td></tr>').join('') + '</table>'
+    + '<input id="asWkQ" type="search" placeholder="Search every entry…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.4rem .6rem;font-size:13px;border:1px solid #e4e4e7;border-radius:.5rem">'
+    + '<div style="display:flex;gap:.3rem;flex-wrap:wrap;margin:.4rem 0;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asWkS', '', 'All', !st.src) + ['foundation', 'pack', 'project'].map(s => btn('asWkS', s, AS_SRC_LABEL[s], st.src === s)).join('')
+    + '<span class="muted" style="font-size:11px;margin-left:.6rem">State</span>' + btn('asWkT', '', 'All', !st.state) + btn('asWkT', 'in', 'In', st.state === 'in') + btn('asWkT', 'out', 'Left out', st.state === 'out') + '</div>'
+    + '<div class="muted" style="font-size:12px" data-testid="whole-knowledge-count">' + rows.length + ' of ' + entries.length + '</div>'
+    + '<div style="max-height:22rem;overflow:auto"><table style="width:100%;font-size:12px;border-collapse:collapse">' + rows.map(e => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.25rem .2rem">' + (e.out == null && e.tk !== 'constitution' ? asEntryLink(reg, e.key) : escapeHtml(e.name)) + '</td><td class="muted">' + escapeHtml(e.tk ? asTypeLabel(e.tk) : '') + '</td><td class="muted">' + AS_SRC_LABEL[e.src]
+      + '</td><td>' + (e.out == null ? asChip('in', '#047857', '#ecfdf5') : asChip('left out', '#92400e', '#fffbeb') + ' <span class="muted">' + escapeHtml(e.out) + '</span>') + '</td></tr>').join('') + '</table></div></div>';
+}
+function asWholeKnowledgeWire() {
+  const st = window._asWk; if (!st) return;
+  const q = document.getElementById('asWkQ'); if (q) q.onchange = e => { st.q = e.target.value; asAdoptedKnowledge(); };
+  document.querySelectorAll('.asWkS').forEach(b => { b.onclick = () => { st.src = b.getAttribute('data-v'); asAdoptedKnowledge(); }; });
+  document.querySelectorAll('.asWkT').forEach(b => { b.onclick = () => { st.state = b.getAttribute('data-v'); asAdoptedKnowledge(); }; });
 }
 function asRiskDetail(r, fw, rec, checks) {
   const el = document.getElementById('asRkDetail'); if (!el) return;
@@ -2887,6 +2986,7 @@ const AS_SECTIONS = [
   // is judged by, and the baseline the dashboard reads against.
   { key: 'plan', label: 'Assurance Plan', icon: '▧', lead: 'What must be established: the knowledge selected, the obligations that apply, the policy evidence is judged by, and the confirmed baseline the dashboard reads against.', tabs: [
     { label: 'Overview', views: [['plan', 'Assurance plan']] },
+    { label: 'Campaigns', views: [['campaigns', 'Campaigns']] },
     { label: 'Knowledge selection', views: [['adopted-knowledge', 'Adopted knowledge']] },
     { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] },
     // Risk-informed assurance directs the plan; it is not an execution mechanism.
@@ -3572,6 +3672,7 @@ async function asAdoptedKnowledge() {
         + (on ? asChip('adopted', '#1d4ed8', '#eff6ff') : asChip('installed, not adopted', '#52525b', '#f4f4f5')) + '</td><td class="muted">' + (on ? n + ' of ' + i.failure_modes + ' failure modes available' : i.failure_modes + ' failure modes, none available') + '</td></tr>'; }).join('')
       : '<tr><td class="muted">No pack is installed.</td></tr>')
     + '</table><p class="muted" style="font-size:12px;margin:.4rem 0 0">' + (adopted.length ? 'Adopted in conjecture.yaml (<span class="mono">packs</span>).' : 'This project adopts no pack: all its knowledge is its own. Adopt one with <span class="mono">packs: [name]</span> in conjecture.yaml.') + '</p></div>';
+  h += asWholeKnowledge(reg, pk);
   h += asFoundationSelection(reg);
   h += '<div class="card" data-testid="own-knowledge"><strong>The project\'s own knowledge</strong><p style="font-size:13px;margin:.3rem 0 0"><strong>' + own(fm) + '</strong> failure modes and <strong>' + own(kn) + '</strong> other knowledge entries in its own registry. <a href="#/library">Search them</a></p></div>';
   // Adoption makes knowledge available; applicability decides which of it is relevant here.
@@ -3586,6 +3687,7 @@ async function asAdoptedKnowledge() {
     + (spec.length ? spec.map(m => '<tr style="border-top:1px solid #f4f4f5"><td><span class="mono">' + escapeHtml(m.key) + '</span> specialises <span class="mono">' + escapeHtml(m.specialises) + '</span></td></tr>').join('')
       : '<tr><td class="muted">none declared</td></tr>') + '</table></div>';
   box.innerHTML = h;
+  asWholeKnowledgeWire();
 }
 /* ---- Which of the foundation this project assesses. Every foundation entry is in unless the
    project leaves it out, with its reason, in conjecture.yaml (foundation.exclude). Leaving one out is
@@ -3879,6 +3981,7 @@ window.assuranceShow = function (v) {
   if (v === 'families') return asFamilies();
   if (v === 'risks') return asRisks();
   if (v === 'failure-modes') return asFailureModes();
+  if (v === 'campaigns') return asCampaignsView();
   if (v === 'mechanisms') return asMechanisms();
   if (v === 'test-assets') return asTestAssets();
   if (v === 'providers') return asProviders();

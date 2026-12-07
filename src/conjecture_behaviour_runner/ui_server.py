@@ -5531,6 +5531,18 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 _json_response(self, 200, {"adopted": adopted, "problems": problems, "risks": risks,
                                            "registries": [{k: r.get(k) for k in ("name", "title", "description", "provenance", "frameworks")} for r in regs]})
                 return
+            if path == "/api/campaigns":
+                # The recorded campaigns of this console's project, newest first, each compared with
+                # the one before it.
+                from conjecture_behaviour_runner import campaigns as _cp
+                from conjecture_behaviour_runner.registry import load_project
+
+                home = load_project()
+                rows = _cp.list_campaigns(home.file)
+                for i, c in enumerate(rows):
+                    c["compared"] = _cp.compare(rows[i + 1], c) if i + 1 < len(rows) else None
+                _json_response(self, 200, {"available": home.file is not None, "project": home.project, "campaigns": rows})
+                return
             if path == "/api/assessment":
                 # Declared checks against what is on record, and the adopted risks they bear on.
                 from pathlib import Path as _P
@@ -5768,6 +5780,28 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     from conjecture_behaviour_runner import journey_agent
 
                     _json_response(self, 200, journey_agent.validate(str(_read_json_body(self).get("text") or "")))
+                    return
+                if path == "/api/campaigns/run":
+                    # Record one campaign: the selection as the project file states it now, assessed with
+                    # the evidence on record. Nothing is changed but the new record.
+                    import os as _os
+
+                    from conjecture_behaviour_runner import campaigns as _cp
+                    from conjecture_behaviour_runner.assessment import assess_project
+                    from conjecture_behaviour_runner.registry import load_project
+                    from conjecture_behaviour_runner.registry_api import registry as _registry
+
+                    body = _read_json_body(self)
+                    home = load_project()
+                    if home.file is None:
+                        _json_response(self, 404, {"ok": False, "error": "No conjecture.yaml was found for this console."})
+                        return
+                    if not _os.access(home.file.parent, _os.W_OK):
+                        _json_response(self, 403, {"ok": False, "error": "This console may not write beside the project file, so it cannot record a campaign."})
+                        return
+                    rec = _cp.record(home.file, _registry(None), assess_project(home, home=True),
+                                     name=str(body.get("name") or "")[:80], note=str(body.get("note") or "")[:500])
+                    _json_response(self, 200, {"ok": True, "campaign": rec})
                     return
                 if path == "/api/project-file/foundation-exclusion":
                     # Leave a foundation entry out of assurance, or take it back in: the edit is made to
