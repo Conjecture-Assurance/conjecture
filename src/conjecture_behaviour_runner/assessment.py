@@ -338,7 +338,28 @@ def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: l
               "freshness": _ev(None if age is None else (not limit or age <= float(limit)), "age not recorded" if age is None else f"{int(age)} days old; allowed {limit}"),
               "scope": _ev(run.get("mode") == "full", f"a {run.get('mode') or 'unknown'} run"),
               "completeness": _ev(run.get("complete") is not False, "the run finished" if run.get("complete") is not False else "the run did not finish")}
-        if bad:
+        mods = run.get("outcomes")
+        if isinstance(mods, dict) and not bad:
+            # The run records every outcome: judge each bound test on its own record, never by absence.
+            where = run.get("file") or "the latest full run"
+            got = {n: [c for m, c in mods.items() if m == n or m.endswith("." + n) or m.endswith("/" + n)] for n in names}
+            missing = [n for n, cs in got.items() if not cs]
+            failed_now = [n for n, cs in got.items() if any(c.get("failed") or c.get("errors") for c in cs)]
+            only_skipped = [n for n, cs in got.items() if cs and not any(c.get("passed") for c in cs) and n not in failed_now]
+            ran = sum(c.get("passed", 0) for cs in got.values() for c in cs)
+            if failed_now:
+                ev["sufficiency"] = _ev(True, "a failure is positive evidence")
+                st, basis = "failing", f"failed in {where}: {', '.join(failed_now)}"
+            elif missing:
+                ev["sufficiency"] = _ev(False, "not in the run: " + ", ".join(missing))
+                st, basis = "insufficient", f"the run records every outcome, and {', '.join(missing)} did not run"
+            elif only_skipped:
+                ev["sufficiency"] = _ev(False, "skipped, not passed: " + ", ".join(only_skipped))
+                st, basis = "insufficient", f"skipped in {where}: {', '.join(only_skipped)}"
+            else:
+                ev["sufficiency"] = _ev(True, f"the bound tests are recorded as passed ({ran} tests)")
+                st, basis = "passing", f"passed in {where}"
+        elif bad:
             ev["sufficiency"] = _ev(True, "a failure is positive evidence")
             st, basis = "failing", f"failed in {run.get('file') or 'the latest full run'}: {', '.join(bad)}"
         else:
@@ -478,6 +499,8 @@ def assess_project(proj: Any, *, home: bool) -> dict[str, Any]:
             d = regression_run(full["file"]) if full and full.get("file") else None
             if d and d.get("complete") is not False:
                 run, failed = full, [str(x) for x in (d.get("failed") or []) + (d.get("errored") or [])]
+                if isinstance(d.get("outcomes"), dict):   # every outcome recorded: judged test by test
+                    run = {**full, "outcomes": d["outcomes"], "passed": d.get("passed")}
         except Exception:  # no run catalog here: test checks read as not run
             run, failed = None, []
     host_scans = None

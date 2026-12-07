@@ -191,3 +191,28 @@ def test_an_agent_reads_the_plan_and_files_its_scan(tmp_path: Path) -> None:
     sa = next(c for c in a["checks"] if c["id"] == "static_analysis")
     assert sa["state"] == "failing" and all(v["ok"] for k, v in sa["evidence"].items() if k != "sufficiency")
     assert next(r for r in a["risks"] if r["id"] == "ASI-14")["open_findings"] == 1
+
+
+def test_a_run_that_records_every_outcome_is_judged_test_by_test() -> None:
+    now = 1_765_000_000.0
+    test = {"kind": "test", "test": ["tests/test_tenant.py"], "scan": "", "max_age_days": 7}
+
+    def run(outcomes):
+        return {"file": "r.json", "ran_at": "2025-12-05T00:00:00Z", "commit": "abc", "mode": "full",
+                "complete": True, "outcomes": outcomes}
+
+    passed = check_status(test, run({"suite.test_tenant": {"passed": 4, "skipped": 1}}), [], [], now)
+    assert passed["state"] == "passing" and passed["evidence"]["sufficiency"]["ok"] is True
+    assert "recorded as passed" in passed["evidence"]["sufficiency"]["says"]
+    errored = check_status(test, run({"suite.test_tenant": {"passed": 3, "errors": 1}}), [], [], now)
+    assert errored["state"] == "failing"
+    skipped = check_status(test, run({"suite.test_tenant": {"skipped": 5}}), [], [], now)
+    assert skipped["state"] == "insufficient" and "skipped" in skipped["basis"]
+    # absent from a run that records everything: it did not run, which is not a pass
+    absent = check_status(test, run({"suite.test_other": {"passed": 9}}), [], [], now, accept_inferred=True)
+    assert absent["state"] == "insufficient" and "did not run" in absent["basis"]
+    # a name that only contains the bound test's name is not the bound test
+    assert check_status(test, run({"suite.test_tenant_extra": {"passed": 2}}), [], [], now)["state"] == "insufficient"
+    # recorded outcomes are still judged for age
+    old = {**run({"suite.test_tenant": {"passed": 4}}), "ran_at": "2025-11-01T00:00:00Z"}
+    assert check_status(test, old, [], [], now)["state"] == "stale"
