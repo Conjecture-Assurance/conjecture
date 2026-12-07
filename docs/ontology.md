@@ -1288,5 +1288,10 @@ Which relation may join which kinds of entry. A relation an entry declares must 
 | verification requirement | establishes | assurance property | `has` | `properties` |
 | pack | includes | knowledge entry | `names` | `includes` |
 | skill | supports | method stage | `serves` | `stage` |
+| constitution | specialises | principle, law, invariant, contextual constraint | `specialises` | relations |
+| constitution | operationalizes | principle, law, invariant | `rests_on` | relations |
+| constitution | prohibits | anti pattern, failure mode | `addresses` | relations |
+| constitution | adopts | principle, law, invariant, engineering practice, architectural pattern | `adopts` | relations |
+| constitution | supports | principle, law, invariant | `serves` | relations |
 
 Everyday words this vocabulary does not adopt as concepts: bug, regression, testing. A boundary above says what Conjecture calls the thing instead.

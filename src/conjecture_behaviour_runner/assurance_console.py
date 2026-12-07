@@ -1627,6 +1627,8 @@ function asEntryRelations(o, reg, m) {
   (m.supersedes || (m.metadata && m.metadata.supersedes) || []).forEach(k => out.push('<li data-testid="entry-supersedes"><span class="muted">supersedes</span> <span class="mono">' + escapeHtml(k) + '</span> <span class="muted">(retired; its construction rule moved to the engineering practices pack)</span></li>'));
   const inn = (m.related_from || []).map(r => { const src = asEntryOf(reg, r.from);
     return '<li data-relation-in="' + escapeHtml(r.type) + '">' + asEntryLink(reg, r.from) + ' <span class="muted">' + escapeHtml(asReadsAs(o, src ? src.type : '', r.type, m.type)) + ' this</span></li>'; });
+  // The project's constitution rules that relate to this entry: a semantic mapping, a draft until accepted.
+  (m.rules || []).forEach(r => inn.push('<li data-testid="entry-rule-relation"><span class="mono">' + escapeHtml(r.rule) + '</span> <span class="muted">(project rule) ' + escapeHtml(r.reads_as) + ' this' + (r.extent === 'partial' ? ', in part' : '') + '</span> ' + asRuleRelationChip(r) + '</li>'));
   return { out, inn };
 }
 function asRelationBlock(o, reg, m) {
@@ -2520,23 +2522,41 @@ async function asEngContext() {
   }).join('') + '</table></div>';
   box.innerHTML = h;
 }
+function asRuleRelationChip(r) {
+  const tip = r.status === 'accepted' ? 'Accepted by ' + (r.by || '') + ' on ' + (r.date || '')
+    : 'A proposed mapping, not yet decided by a person. It is semantic only: it adopts nothing and claims no conformance.';
+  return '<span data-tooltip="' + escapeHtml(tip) + '">' + (r.status === 'accepted' ? asChip('accepted', '#047857', '#ecfdf5') : asChip('draft', '#b45309', '#fffbeb')) + '</span>';
+}
+// How a rule relates to library knowledge. A rule with none is the project's own doctrine; a target
+// in a pack the project has not adopted is said so, for information, and is not an error.
+function asRuleRelations(reg, r) {
+  const rel = r.relations || [];
+  if (!rel.length) return '<div class="muted" data-testid="rule-relations" style="font-size:.76rem;margin-top:.3rem">The project\u2019s own doctrine: no library entry is related to it.</div>';
+  return '<div data-testid="rule-relations" style="font-size:.78rem;margin-top:.3rem"><span class="muted">Library knowledge</span><ul style="margin:.15rem 0;padding-left:1.1rem">'
+    + rel.map(x => '<li><span class="muted">' + escapeHtml(x.reads_as) + (x.extent === 'partial' ? ' (in part)' : '') + '</span> '
+      + (x.in_project ? asEntryLink(reg, x.to) : escapeHtml(x.to_name) + ' <span class="muted" style="font-size:11px">' + escapeHtml((AS_ENTRY_TYPE[x.to_type] || x.to_type).toLowerCase()) + '</span>')
+      + ' ' + asRuleRelationChip(x)
+      + (x.in_project ? '' : ' <span class="muted" data-testid="rule-relation-pack">in the ' + escapeHtml(asHumanize(x.pack || '')) + ' pack, which this project has not adopted</span>') + '</li>').join('')
+    + '</ul></div>';
+}
 async function asRules(section, boxId) {
   const box = document.getElementById(boxId), reg = await asRegistry();
   if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
   const ev = await asRuleEvidence(), rules = (reg.constitution || []).filter(r => r.section === section);
   if (!rules.length) return asNoData(box, 'No ' + section + ' rules in the active constitution.');
-  box.innerHTML = rules.map(r => {
+  box.innerHTML = '<div data-testid="rules-' + section + '">' + rules.map(r => {
     const k = asRuleStatus(r, ev), c = AS_RULE_CHIP[k], dom = AS_DIMS[r.domain];
     return '<div class="card"' + (dom ? ' style="border-left:3px solid ' + dom.color + '"' : '') + '><div class="row" style="justify-content:space-between;gap:.5rem"><div><strong>' + escapeHtml(asHumanize(r.key)) + '</strong> <span class="muted mono" style="font-size:.74rem">v' + escapeHtml(r.version) + '</span></div><div>'
       + asChip(c[0], c[1], c[2]) + ' ' + asChip(r.enforcement, '#3f3f46', '#f4f4f5') + (dom ? ' ' + asChip(dom.label, dom.color, '#fff') : '') + '</div></div>'
       + '<p style="font-size:.86rem;margin:.4rem 0">' + escapeHtml(r.principle) + '</p>'
       + '<div class="muted" style="font-size:.76rem">Applies to: ' + (r.applicability || []).map(a => escapeHtml(a.replace(/_/g, ' '))).join(', ') + ' · Verified by: ' + (r.verification || []).map(a => escapeHtml(a.replace(/_/g, ' '))).join(', ') + '</div>'
+      + asRuleRelations(reg, r)
       + ((r.measured_by || []).length ? '<div data-testid="rule-measure" style="font-size:.78rem;margin-top:.3rem">Measured from version history'
           + (ev.measure ? ' on ' + escapeHtml(String(ev.measure.created_at || '').slice(0, 10)) + ', last ' + escapeHtml(String((ev.measure.window || {}).since_days || '')) + ' days: ' + r.measured_by.map(k => AS_MEASURE[k] ? escapeHtml(AS_MEASURE[k][2](ev.measure)) : '').join('; ')
             + '. <span class="muted">Evidence for a person\u2019s verdict, not a verdict: a busy file can see real new bugs, and a record can be kept outside version history.</span>'
             : ': <span class="muted">no measurement is filed yet. Run <span class="mono">conjecture measure fix-loops --out &lt;reports folder&gt;</span>.</span>') + '</div>'
         : (r.enforced_by || []).length ? '<div class="mono" style="font-size:.72rem;margin-top:.3rem">' + r.enforced_by.map(escapeHtml).join('<br>') + '</div>' : '<div class="muted" style="font-size:.76rem;margin-top:.3rem">No check enforces this rule; it is documented guidance.</div>') + '</div>';
-  }).join('');
+  }).join('') + '</div>';
 }
 async function asHistory() {
   const box = document.getElementById('asHistory'), reg = await asRegistry();

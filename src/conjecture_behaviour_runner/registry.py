@@ -629,11 +629,11 @@ def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior:
 ENTRY_FIELDS = ("key", "type", "name", "definition", "domain", "related_domains", "family", "context", "provenance",
                 "overrides", "override_reason", "specialises", "attached", "source", "verified_by", "requires", "requires_any",
                 "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs",
-                "subject_scope", "supersedes")
+                "subject_scope", "supersedes", "rules")
 # Fields kept on the entry beyond its own columns, in the store's metadata.
 ENTRY_META_FIELDS = ("related_domains", "override_reason", "specialises", "attached", "verified_by", "requires", "requires_any",
                      "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs",
-                     "subject_scope", "supersedes")
+                     "subject_scope", "supersedes", "rules")
 CATEGORY_FIELDS = ("kind", "key", "label", "parent", "provenance", "description")
 # A family's own knowledge, kept on its category (empty for a domain).
 FAMILY_FIELDS = ("declared", "definition", "status", "scope", "properties", "placement", "includes", "excludes",
@@ -1181,6 +1181,7 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
         for f in r["from"]:
             if f not in declared:
                 proj.problems.append(f"{r['source']}: {r['key']} is codified from {f}, which engineering_context does not declare")
+    _resolve_rule_relations(proj)
     # A retired id is never reused: it would carry the old meaning in every record that cites it.
     gone = retired_ids()
     for m in [*proj.modes, *proj.knowledge]:
@@ -1266,12 +1267,82 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
                            # a rule's domain is optional (it may apply across domains); who placed it, when stated
                            "placement": None})
         rule = proj.rules[-1]
+        rule["relations"] = _rule_relations(proj, ref, r["id"], r.get("relations"))
         rule["placement"] = _placement(proj, ref, r["id"], r.get("placement"),
                                        {"primary_domain": bool(r.get("domain")), "related_domains": bool(related),
                                         "scope": bool(rule["scope"]),
                                         "properties": bool(rule["properties"])})
         n += 1
     return n
+
+
+RULE_RELATION_STATUS = ("draft", "accepted")
+
+
+def _rule_relations(proj: Project, ref: str, key: str, raw: Any) -> list[dict[str, Any]]:
+    """How a rule relates to library knowledge: typed relations, each a draft until a person accepts
+    it (by, date). ``extent: partial`` says the rule covers only part of the target. A relation is a
+    semantic mapping: it adopts nothing, decides no applicability and claims no conformance; a rule
+    with none is the project's own doctrine, as legitimate as one with many."""
+    out = []
+    for r in _relations(proj, ref, key, raw):
+        src = next(x for x in raw if isinstance(x, dict) and x.get("type") == r["type"] and str(x.get("to")) == r["to"])
+        status = str(src.get("status") or "draft")
+        if status not in RULE_RELATION_STATUS:
+            proj.problems.append(f"{ref}: {key} relation {r['type']} {r['to']}: status {status!r} is not one of {', '.join(RULE_RELATION_STATUS)}")
+            continue
+        if status == "accepted" and not (src.get("by") and src.get("date")):
+            proj.problems.append(f"{ref}: {key} relation {r['type']} {r['to']}: an accepted relation names who accepted it and when (by, date)")
+            continue
+        extent = src.get("extent")
+        if extent not in (None, "partial"):
+            proj.problems.append(f"{ref}: {key} relation {r['type']} {r['to']}: extent {extent!r} is not partial")
+            continue
+        out.append({**r, "status": status, **({"by": str(src["by"]), "date": str(src["date"])} if status == "accepted" else {}),
+                    **({"extent": "partial"} if extent else {})})
+    return out
+
+
+def _resolve_rule_relations(proj: Project) -> None:
+    """A rule's relation names an entry of this project, or of any installed pack: referencing a pack
+    entry does not adopt the pack, and the relation says which pack holds it. The ontology decides
+    which relation may join a rule to which kind of entry; a retired id is never a target."""
+    from conjecture_behaviour_runner.ontology import ontology
+    rows = [r for r in ontology().get("knowledge_relations") or [] if "constitution" in (r.get("from") or [])]
+    entries = {m["key"]: m for m in [*proj.modes, *proj.knowledge]}
+    installed = {}
+    for p in available_packs():
+        for e in p["entries"]:
+            installed.setdefault(e["id"], {**e, "pack": p["name"]})
+    gone = retired_ids()
+    for rule in proj.rules:
+        kept = []
+        for r in rule.get("relations") or []:
+            if r["to"] in gone:
+                proj.problems.append(f"{rule['source']}: {rule['key']} {r['type']} {r['to']}: a retired id is never a target" + _retired_note(r["to"]))
+                continue
+            e = entries.get(r["to"])
+            if e is not None:
+                to_type, name, prov = e["type"], e.get("name") or e["key"], e.get("provenance") or ""
+                pack = prov[5:] if prov.startswith("pack:") else ("foundation" if prov == "foundation" else None)
+            elif r["to"] in installed:
+                i = installed[r["to"]]
+                to_type, name, pack = i["type"], i["name"], i["pack"]
+            else:
+                proj.problems.append(f"{rule['source']}: {rule['key']} {r['type']} {r['to']}: no entry of this project or of an installed pack has that id")
+                continue
+            row = next((x for x in rows if x["type"] == r["type"] and to_type in (x.get("to") or [])), None)
+            if row is None:
+                proj.problems.append(f"{rule['source']}: {rule['key']} {r['type']} {r['to']}: the ontology allows no "
+                                     f"{r['type']} relation from a constitution rule to a {to_type}")
+                continue
+            kept.append({**r, "reads_as": row["reads_as"], "to_type": to_type, "to_name": name, "pack": pack,
+                         # in this project's knowledge (foundation, an adopted pack, its own) or only installed
+                         "in_project": e is not None})
+            if e is not None:
+                e.setdefault("rules", []).append({"rule": rule["key"], "type": r["type"], "reads_as": row["reads_as"],
+                                                  "status": r["status"], **({"extent": "partial"} if r.get("extent") else {})})
+        rule["relations"] = kept
 
 
 _STARTER_REGISTRY = """\

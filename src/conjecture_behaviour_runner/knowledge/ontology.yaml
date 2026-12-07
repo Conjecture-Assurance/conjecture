@@ -1278,6 +1278,13 @@ knowledge_relations:
   - {from: [verification_requirement], type: has, to: [assurance_property], reads_as: establishes, via: properties}
   - {from: [pack], type: names, to: [knowledge_entry], reads_as: includes, via: includes}
   - {from: [skill], type: serves, to: [method_stage], reads_as: supports, via: stage}
+  # A project's constitution rule and library knowledge (from: constitution names a rule in it). A semantic
+  # mapping only: it adopts nothing, decides no applicability and claims no conformance. Drafts until accepted.
+  - {from: [constitution], type: specialises, to: [principle, law, invariant, contextual_constraint], reads_as: specialises}
+  - {from: [constitution], type: rests_on, to: [principle, law, invariant], reads_as: operationalizes}
+  - {from: [constitution], type: addresses, to: [anti_pattern, failure_mode], reads_as: prohibits}
+  - {from: [constitution], type: adopts, to: [principle, law, invariant, engineering_practice, architectural_pattern], reads_as: adopts}
+  - {from: [constitution], type: serves, to: [principle, law, invariant], reads_as: supports}
 
 # Everyday words a boundary may name that this vocabulary deliberately does not adopt as concepts; the
 # boundary says what Conjecture calls the thing instead.
