@@ -666,7 +666,8 @@ __ASSURANCE_NAV__
         <thead>
           <tr>
             <th title="Failure mode id (registry)">failure mode</th>
-            <th title="Quality categories: authority · laundry · antipattern · voice · purity · memory">categories</th>
+            <th data-tooltip="Where the failure mode comes from: this project's own registry, or a pack that ships with Conjecture. A mode of your own that a pack also carries says so.">source</th>
+            <th data-tooltip="The quality programs that track this failure mode: authority, laundry, anti-patterns, product voice, purity, memory. Separate from its domain and family (Knowledge → Risks and failure modes).">programs</th>
             <th title="Where in the control plane it breaks — not category">slice</th>
             <th title="In the book: named / unit sealed — not surface-wide proven">named?</th>
             <th title="Honest: unit-only / surface_proven / overclaim">honest status</th>
@@ -2777,6 +2778,7 @@ async function loadLaws(focusId) {
       return;
     }
     window._lawsAll = snap.laws || [];
+    await loadFmSources();
     renderLawsTable(focusId || window._lawFocusId);
     st.textContent = 'laws registry ' + window._lawsAll.length
       + ' · lifecycle-sealed ' + ((snap.summary || {}).modes_lifecycle_sealed
@@ -2797,6 +2799,30 @@ function _lawCategories(r) {
   // A mode in no program has no category; it is not an authority mode by default.
   return [];
 }
+// Where each failure mode comes from: the project's own registry, or a pack Conjecture ships.
+// Read once from the registry and the installed packs; a mode of the project's own that a pack also
+// carries says so, so a shipped generalisation is never mistaken for the project's record or back.
+async function loadFmSources() {
+  if (window._fmSrc) return window._fmSrc;
+  const [reg, pk] = await Promise.all([
+    fetch('/api/registry' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => ({})),
+    fetch('/api/packs').then(r => r.json()).catch(() => ({}))]);
+  const prov = {}, inPack = {};
+  (reg.failure_modes || []).forEach(m => { prov[m.key] = m.provenance || ''; });
+  (pk.installed || []).forEach(p => (p.keys || []).forEach(k => { (inPack[k] = inPack[k] || []).push(p.name); }));
+  window._fmSrc = { prov, inPack, project: reg.project || 'this project' };
+  return window._fmSrc;
+}
+function fmSourceHtml(rid) {
+  const s = window._fmSrc;
+  if (!s) return '—';
+  const p = s.prov[rid], packs = s.inPack[rid] || [];
+  const own = '<span class="badge" style="background:#18181b;color:#fff;margin:0 2px 2px 0">' + escapeHtml(s.project) + '</span>';
+  const lib = n => '<span class="badge" style="background:#f4f4f5;color:#3f3f46;margin:0 2px 2px 0">Conjecture · ' + escapeHtml(n.replace(/_/g, ' ')) + '</span>';
+  if (p === 'local' || p === 'project') return own + (packs.length ? '<div class="muted" style="font-size:11px">also shipped in ' + packs.map(n => escapeHtml(n.replace(/_/g, ' '))).join(', ') + '</div>' : '');
+  if (p) return lib(p);
+  return packs.length ? lib(packs[0]) : '—';
+}
 function renderLawsCategoryPills() {
   const el = document.getElementById('lawsCategoryPills');
   if (!el) return;
@@ -2811,7 +2837,7 @@ function renderLawsCategoryPills() {
   });
   const catSel = document.getElementById('lawsCategory');
   const cur = catSel ? catSel.value : '';
-  let html = '<span class="muted" style="font-size:.75rem;margin-right:.25rem">Category:</span>'
+  let html = '<span class="muted" style="font-size:.75rem;margin-right:.25rem">Program:</span>'
     + '<button type="button" class="secondary laws-cat-pill' + (!cur ? ' active-pill' : '')
     + '" data-cat="" style="font-size:.78rem" title="All failure modes">all ('
     + all.length + ')</button>';
@@ -2924,6 +2950,7 @@ function renderLawsTable(focusId) {
       : '<span class="mono">' + escapeHtml(r.plane || '—') + '</span>';
     return '<tr class="' + sel + '" data-rid="' + escapeHtml(rid) + '">'
       + '<td><a href="#/laws/' + encodeURIComponent(rid) + '">' + modeLabelHtml(rid) + '</a></td>'
+      + '<td data-testid="fm-source-' + escapeHtml(rid) + '">' + fmSourceHtml(rid) + '</td>'
       + '<td>' + (catBadges || '—') + '</td>'
       + '<td>' + planeBadge + '</td>'
       + '<td title="Doctrine/unit claim only — not surface board">' + escapeHtml(r.lifecycle || '') + '</td>'
@@ -2938,7 +2965,7 @@ function renderLawsTable(focusId) {
       + (miss ? ' <span class="badge open">⚠' + miss + '</span>' : '') + '</td>'
       + '<td><a class="deep-link" href="#/seek?registry=' + encodeURIComponent(rid) + '">Observe</a></td>'
       + '</tr>';
-  }).join('') || '<tr><td colspan="13" class="muted">No modes match filters — click <strong>Show all</strong> or clear category/slice.</td></tr>';
+  }).join('') || '<tr><td colspan="14" class="muted">No modes match filters — click <strong>Show all</strong> or clear category/slice.</td></tr>';
   body.querySelectorAll('tr[data-rid]').forEach(tr => {
     tr.onclick = (e) => {
       if (e.target.tagName === 'A') return;

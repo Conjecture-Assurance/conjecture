@@ -225,7 +225,7 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
            "proposed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     (d / f"{pid}.json").write_text(json.dumps(rec, indent=2), encoding="utf-8")
     return {"ok": True, "id": pid, "file": str(d / f"{pid}.json"),
-            "next": "A person reviews it in the console (Context → Proposals) or: conjecture proposals"}
+            "next": "A person reviews it in the console (Findings → Review inbox) or: conjecture proposals"}
 
 
 def op_discovery_contract(project: Optional[str] = None) -> dict[str, Any]:
@@ -342,14 +342,29 @@ def op_list_proposals(status: str = "", project: Optional[str] = None) -> dict[s
 def decide_proposal(id: str, decision: str, note: str = "", project: Optional[str] = None,
                     decided_by: str = "person") -> dict[str, Any]:
     """A PERSON's decision (console / CLI). Not exposed to agents: approval is not theirs to give."""
-    if decision not in ("accepted", "rejected"):
-        return {"ok": False, "error": "decision must be accepted or rejected"}
+    if decision not in ("accepted", "rejected", "reopened"):
+        return {"ok": False, "error": "decision must be accepted, rejected or reopened"}
     if not re.fullmatch(r"prop_[A-Za-z0-9_]+", id or ""):
         return {"ok": False, "error": "bad proposal id"}
     f = _proposal_dir(project) / f"{id}.json"
     if not f.is_file():
         return {"ok": False, "error": f"no proposal {id!r}"}
     r = json.loads(f.read_text(encoding="utf-8"))
+    if decision == "reopened":
+        # A decision can be taken back until it has reached a file or the verdict ledger: an applied
+        # proposal is undone by reverting its diff, and a verdict stands (verdicts are append-only).
+        if r.get("status") not in ("accepted", "rejected"):
+            return {"ok": False, "error": f"only an accepted or rejected proposal is reopened (this one is {r.get('status')})"}
+        if r.get("kind") == "verdict" and r.get("status") == "accepted":
+            return {"ok": False, "error": "an accepted verdict is on the ledger, which is append-only: record a new verdict instead"}
+        history = list(r.get("history") or [])
+        history.append({k: r.get(k) for k in ("status", "decided_at", "decided_by", "note")})
+        r.update(status="proposed", history=history, reopened_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                 reopened_by=decided_by, reopen_note=note)
+        for k in ("decided_at", "decided_by", "note"):
+            r.pop(k, None)
+        f.write_text(json.dumps(r, indent=2), encoding="utf-8")
+        return {"ok": True, "id": id, "status": "proposed", "reopened": True}
     applied = None
     if decision == "accepted" and r.get("kind") == "verdict":
         # The one proposal kind that applies itself: the record names both who proposed and who decided.

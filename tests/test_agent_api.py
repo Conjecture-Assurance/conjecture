@@ -209,3 +209,20 @@ def test_a_test_run_never_writes_into_the_project_it_was_started_from(tmp_path_f
     assert find_project_file() is None, "a test must not resolve the project it was started from"
     assert tmp_path_factory.getbasetemp().resolve() in here.parents
     assert (here / ".conjecture" / "operations.jsonl").is_file()
+
+
+def test_a_decision_can_be_reopened_until_it_is_applied(tmp_path):
+    p = _project(tmp_path)
+    out = agent_api.call("propose", {"kind": "guards", "payload": {"rule": "r", "failure_modes": ["pin_drop"]},
+                                     "rationale": "why", "evidence": ["reg.yaml"], "project": p})
+    pid = out["id"]
+    assert agent_api.decide_proposal(pid, "reopened", project=p)["ok"] is False  # nothing decided yet
+    agent_api.decide_proposal(pid, "accepted", note="looks right", project=p)
+    back = agent_api.decide_proposal(pid, "reopened", note="second thoughts", project=p)
+    assert back["ok"] and back["status"] == "proposed"
+    rec = json.loads((tmp_path / ".conjecture" / "proposals" / f"{pid}.json").read_text())
+    assert rec["status"] == "proposed" and rec["history"][0]["status"] == "accepted" and rec["history"][0]["note"] == "looks right"
+    assert "reopen" not in {op["fn"].__name__ for op in agent_api.OPERATIONS.values()}  # a person's act, not an agent's
+    rec["status"] = "applied"
+    (tmp_path / ".conjecture" / "proposals" / f"{pid}.json").write_text(json.dumps(rec))
+    assert agent_api.decide_proposal(pid, "reopened", project=p)["ok"] is False  # applied: revert the change instead

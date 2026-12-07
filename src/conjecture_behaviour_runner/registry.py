@@ -947,6 +947,7 @@ def available_packs() -> list[dict[str, Any]]:
             out.append({"name": name, "title": doc.get("title") or name.replace("_", " "),
                         "version": doc.get("version"), "context": doc.get("context"),
                         "failure_modes": len(_entries(doc)), "digest": digest,
+                        "keys": sorted(str(e.get("id") or e.get("key") or "") for e in _entries(doc) if isinstance(e, dict)),
                         "installed_with": "conjecture" if base == bases[-1] else "CONJECTURE_PACKS_DIR"})
     return out
 

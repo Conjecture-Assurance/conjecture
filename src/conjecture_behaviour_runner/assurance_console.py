@@ -238,11 +238,12 @@ SECTIONS_HTML = "\n".join([
           "that prove it) → evidenced (the latest full run passed those checks). The verdict that stands "
           "is shown beside it; a person records verdicts here. Security scans sit on the same page: an "
           "out-of-date scan is a gap too.", "asLadder"),
-    _page("proposals", "Proposals",
-          "<strong>What agents have proposed for this project.</strong> A coding agent that adopts "
-          "Conjecture studies the repository and proposes: a project file, failure modes, rules, and the "
-          "links between them. It cannot apply anything. You accept or reject each proposal here; an "
-          "accepted one is then applied to the named files.", "asProposals"),
+    _page("proposals", "Review inbox",
+          "<strong>Every decision waiting for a person.</strong> Coding agents propose: what discovery "
+          "observed, a project file, failure modes, rules and their links, checks, verdicts, release "
+          "criteria. None of it takes effect until you decide. Each proposal names the page it changes. "
+          "An accepted proposal is applied to the named files and committed through review; a decision "
+          "can be reopened until it is applied.", "asProposals"),
     _page("skills", "Method and skills",
           "<strong>How a competent person uses Conjecture, written down so an agent can do it too.</strong> "
           "The assurance method has seven stages. A skill is the procedure for doing a stage well, in the "
@@ -1209,7 +1210,7 @@ function asCtxOverview(reg, sc, dv, rows, ag, accessLabel) {
       + '<div data-testid="discovery-summary" style="display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;margin-top:.4rem">'
       + [['agrees', 'Agreements', '#047857'], ['discrepancy', 'Discrepancies', '#b91c1c'], ['undeclared', 'Undeclared', '#18181b'], ['unobserved', 'Not observed', '#b45309']].map(x => '<div><div style="font-size:20px;font-weight:700;color:' + x[2] + '">' + (x[0] === 'unobserved' ? total - seen : n(x[0])) + '</div><div class="muted" style="font-size:12px">' + x[1] + '</div></div>').join('') + '</div>'
       + (dv.pending ? '<div style="margin-top:.4rem">' + asChip(dv.pending + ' waiting for review', '#1d4ed8', '#eff6ff') + '</div>' : '')
-      + '<p data-testid="discovery-independence" class="muted" style="font-size:12px;margin:.5rem 0 0">' + (!dv.accepted ? 'Run discovery with a coding agent (the <span class="mono">conjecture-discover</span> skill) and review what it files under Context → Proposals.'
+      + '<p data-testid="discovery-independence" class="muted" style="font-size:12px;margin:.5rem 0 0">' + (!dv.accepted ? 'Run discovery with a coding agent (the <span class="mono">conjecture-discover</span> skill) and review what it files under Findings → Review inbox.'
         : dv.independent ? 'Includes observations by Conjecture\'s own discovery agent, independent of the project.' : 'Observed by the project\'s own agent: evidence, not independent verification.') + '</p>';
     if ((dv.undeclared_surfaces || []).length) h += '<div data-testid="discovery-undeclared-surfaces" style="font-size:12px;margin-top:.45rem"><strong>Found in the code, under no declared surface:</strong> ' + dv.undeclared_surfaces.map(x => escapeHtml(x.name)).join(' · ') + '</div>';
     if ((dv.gaps || []).length) h += '<div data-testid="discovery-gaps" style="font-size:12px;margin-top:.45rem"><strong>Not settled:</strong><ul style="margin:.2rem 0 0">' + dv.gaps.map(g => '<li>' + escapeHtml(g.subject) + ': ' + escapeHtml(g.question) + '</li>').join('') + '</ul></div>';
@@ -1536,24 +1537,44 @@ async function asLadder() {
 const AS_PROPOSAL_KIND = { observed_capability: 'Observed capability', observed_surface: 'Observed surface', observation_gap: 'Discovery gap', project_file: 'Project file', failure_mode: 'Failure mode', rule: 'Constitution rule',
   guards: 'Rule guards failure modes', verified_by: 'Verified by checks', host: 'Host bindings', verdict: 'Verdict', skill: 'Skill',
   release_criteria: 'Release criteria' };
+// The page each kind of proposal changes, so a decision is made with what it changes in view.
+const AS_PROPOSAL_TARGET = { observed_capability: ['system-context?tab=capabilities', 'System context · Capabilities'], observed_surface: ['system-context', 'System context'],
+  observation_gap: ['system-context', 'System context'], project_file: ['system-context', 'System context'], host: ['integrations', 'Integrations'],
+  failure_mode: ['laws', 'Failure modes'], rule: ['engineering-context', 'Active constitution'], guards: ['engineering-context', 'Active constitution'],
+  verified_by: ['engineering-context', 'Active constitution'], verdict: ['investigations', 'Investigations'], skill: ['skills', 'Method and skills'],
+  release_criteria: ['release-readiness', 'Release readiness'] };
+const AS_PROPOSAL_STATE = { proposed: ['waiting', '#1d4ed8', '#eff6ff'], accepted: ['accepted', '#166534', '#f0fdf4'], applied: ['applied', '#166534', '#f0fdf4'], rejected: ['rejected', '#991b1b', '#fef2f2'] };
 async function asProposals() {
   const box = document.getElementById('asProposals');
   const r = await fetch('/api/proposals').then(x => x.json()).catch(() => ({ items: [] }));
   const items = (r.items || []).slice().reverse(), open = items.filter(p => p.status === 'proposed');
-  let h = '<div class="card"><strong>' + open.length + ' waiting for review</strong> <span class="muted" style="font-size:.78rem">· ' + items.length + ' in all</span>'
-    + '<p class="muted" style="font-size:.78rem;margin:.35rem 0 0">Agents propose through <span class="mono">conjecture agent propose</span> or the MCP tool <span class="mono">propose</span> (<span class="mono">conjecture mcp</span>). Approval is a person\'s decision: agents have no accept tool.</p></div>';
-  if (!items.length) h += '<div class="card"><p class="muted" style="margin:0">No proposals yet. Point a coding agent at this repository with the Conjecture skill or MCP server and ask it to adopt Conjecture.</p></div>';
-  h += items.map(p => '<div class="card"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + escapeHtml(AS_PROPOSAL_KIND[p.kind] || p.kind) + '</strong> '
-      + asChip(p.status, (p.status === 'accepted' || p.status === 'applied') ? '#166534' : p.status === 'rejected' ? '#991b1b' : '#1d4ed8', (p.status === 'accepted' || p.status === 'applied') ? '#f0fdf4' : p.status === 'rejected' ? '#fef2f2' : '#eff6ff')
-      + '<div class="muted" style="font-size:.75rem">' + escapeHtml(p.author || 'agent') + ' · ' + escapeHtml((p.proposed_at || '').replace('T', ' ').slice(0, 16)) + '</div></div>'
-      + (p.status === 'accepted' ? '<div class="muted" style="font-size:12px">Accepted. Apply it to your files with <code>conjecture proposals apply ' + escapeHtml(p.id) + '</code>, then review and commit the diff.</div>' : '')
-      + (p.status === 'applied' ? '<div class="muted" style="font-size:12px">Applied to ' + escapeHtml(p.applied_to || '') + '.</div>' : '')
-      + (p.status === 'proposed' ? '<div class="row" style="gap:.4rem"><button type="button" class="secondary" data-prop-decide="rejected" data-prop-id="' + escapeHtml(p.id) + '">Reject</button><button type="button" data-prop-decide="accepted" data-prop-id="' + escapeHtml(p.id) + '">Accept</button></div>' : '') + '</div>'
-      + (p.rationale ? '<p style="font-size:.85rem;margin:.5rem 0 .3rem">' + escapeHtml(p.rationale) + '</p>' : '')
-      + ((p.evidence || []).length ? '<div class="muted" style="font-size:.75rem">Rests on: ' + p.evidence.map(e => '<span class="mono">' + escapeHtml(e) + '</span>').join(', ') + '</div>' : '')
-      + '<pre class="mono" style="font-size:.72rem;color:#27272a;opacity:1;background:#fafafa;border-radius:.5rem;padding:.5rem;max-height:16rem;overflow:auto;margin:.4rem 0 0">' + escapeHtml((p.kind === 'project_file' || p.kind === 'release_criteria') ? (p.payload || {}).content || '' : JSON.stringify(p.payload, null, 2)) + '</pre>'
-      + (p.note ? '<div class="muted" style="font-size:.75rem;margin-top:.3rem">Note: ' + escapeHtml(p.note) + '</div>' : '') + '</div>').join('');
+  const f = window._asInboxFilter || 'waiting';
+  const shown = items.filter(p => f === 'all' || (f === 'waiting' ? p.status === 'proposed' : p.status !== 'proposed'));
+  const pill = (k, l) => '<button type="button" class="' + (f === k ? '' : 'secondary') + '" data-inbox-filter="' + k + '" data-testid="inbox-filter-' + k + '">' + l + '</button>';
+  let h = '<div class="card" data-testid="review-inbox"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + open.length + ' waiting for a decision</strong> <span class="muted" style="font-size:12px">· ' + items.length + ' in all</span></div>'
+    + '<div class="row" style="gap:.35rem">' + pill('waiting', 'Waiting') + pill('decided', 'Decided') + pill('all', 'All') + '</div></div>'
+    + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Agents propose through the <span class="mono">propose</span> tool and the discovery tools. Deciding is a person\'s: agents have no accept tool.</p></div>';
+  if (!shown.length) h += '<div class="card"><p class="muted" style="margin:0">' + (items.length ? 'Nothing here under this filter.' : 'No proposals yet. Point a coding agent at this repository with the Conjecture skills or MCP server.') + '</p></div>';
+  h += shown.map(p => { const st = AS_PROPOSAL_STATE[p.status] || [p.status, '#52525b', '#f4f4f5'], tg = AS_PROPOSAL_TARGET[p.kind];
+    const canReopen = (p.status === 'accepted' && p.kind !== 'verdict') || p.status === 'rejected';
+    return '<div class="card" data-testid="proposal-' + escapeHtml(p.id) + '"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + escapeHtml(AS_PROPOSAL_KIND[p.kind] || p.kind) + '</strong> ' + asChip(st[0], st[1], st[2])
+      + '<div class="muted" style="font-size:12px">' + escapeHtml(p.author || 'agent') + ' · ' + escapeHtml((p.proposed_at || '').replace('T', ' ').slice(0, 16))
+      + (tg ? ' · changes <a href="#/' + tg[0] + '" data-testid="proposal-target">' + escapeHtml(tg[1]) + '</a>' : '') + '</div></div>'
+      + '<div class="row" style="gap:.4rem;align-items:center">'
+      + (p.status === 'proposed' ? '<button type="button" class="secondary" data-prop-decide="rejected" data-prop-id="' + escapeHtml(p.id) + '">Reject</button><button type="button" data-prop-decide="accepted" data-prop-id="' + escapeHtml(p.id) + '">Accept</button>' : '')
+      + (canReopen ? '<button type="button" class="secondary" data-prop-decide="reopened" data-prop-id="' + escapeHtml(p.id) + '" data-testid="proposal-reopen">Reopen</button>' : '') + '</div></div>'
+      + (p.status === 'accepted' ? '<div class="muted" style="font-size:12px;margin-top:.3rem">' + (p.kind === 'verdict' ? 'Recorded on the verdict ledger, which is append-only: a later verdict supersedes it.'
+          : ['project_file', 'host', 'release_criteria'].includes(p.kind) ? 'Accepted. Nothing is written for this kind: copy it into the file by hand and commit it through review. Until then it has no effect, and it can be reopened.'
+          : 'Accepted. Apply it with <code>conjecture proposals apply ' + escapeHtml(p.id) + '</code>, then review and commit the diff. Until it is applied it can be reopened.') + '</div>' : '')
+      + (p.status === 'applied' ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Applied to ' + escapeHtml(p.applied_to || '') + '. To undo it, revert that change in the repository.</div>' : '')
+      + (p.rationale ? '<p style="font-size:13px;margin:.5rem 0 .3rem">' + escapeHtml(p.rationale) + '</p>' : '')
+      + ((p.evidence || []).length ? '<div class="muted" style="font-size:12px">Rests on: ' + p.evidence.map(e => '<span class="mono">' + escapeHtml(e) + '</span>').join(', ') + '</div>' : '')
+      + '<details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:12px">What it proposes</summary><pre class="mono" style="font-size:.72rem;color:#27272a;opacity:1;background:#fafafa;border-radius:.5rem;padding:.5rem;max-height:16rem;overflow:auto;margin:.4rem 0 0">' + escapeHtml((p.kind === 'project_file' || p.kind === 'release_criteria') ? (p.payload || {}).content || '' : JSON.stringify(p.payload, null, 2)) + '</pre></details>'
+      + (p.note ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Note: ' + escapeHtml(p.note) + '</div>' : '')
+      + ((p.history || []).length ? '<div class="muted" data-testid="proposal-history" style="font-size:12px;margin-top:.3rem">Earlier: ' + p.history.map(x => escapeHtml(x.status) + ' ' + escapeHtml((x.decided_at || '').slice(0, 10)) + (x.note ? ' (' + escapeHtml(x.note) + ')' : '')).join(' · ') + ', then reopened</div>' : '')
+      + '</div>'; }).join('');
   box.innerHTML = h;
+  box.querySelectorAll('[data-inbox-filter]').forEach(b => b.onclick = () => { window._asInboxFilter = b.dataset.inboxFilter; asProposals(); });
   box.querySelectorAll('[data-prop-decide]').forEach(b => b.onclick = async () => {
     b.disabled = true;
     await fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1748,8 +1769,7 @@ const AS_SECTIONS = [
     { label: 'System map', views: [['system-map', 'System map']] },
     { label: 'Engineering', views: [['engineering-context', 'Active constitution'], ['constitution-principles', 'Principles'], ['constitution-constraints', 'Constraints'], ['constitution-remediation', 'Remediation protocol'], ['constitution-verification', 'Verification'], ['constitution-history', 'Version history']] },
     { label: 'Adopted knowledge', views: [['adopted-knowledge', 'Adopted knowledge']] },
-    { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] },
-    { label: 'Proposals', views: [['proposals', 'Proposals']] }] },
+    { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] }] },
   { key: 'knowledge', label: 'Knowledge', icon: '▥', lead: 'Explore reusable and system-specific engineering knowledge.', tabs: [
     { label: 'Layers', views: [['knowledge-layers', 'Knowledge layers']] },
     { label: 'Search', views: [['library', 'Knowledge library']] },
@@ -1773,6 +1793,7 @@ const AS_SECTIONS = [
     { label: 'Run records', views: [['run-records', 'Run records']] }, { label: 'Incidents', views: [['incidents', 'Incidents']] }] },
   { key: 'findings', label: 'Findings', icon: '⌕', lead: 'Investigate, adjudicate and structurally resolve weaknesses.', tabs: [
     { label: 'Overview', views: [['findings-stages', 'Overview']] },
+    { label: 'Review inbox', views: [['proposals', 'Review inbox']] },
     { label: 'Investigations', views: [['investigations', 'Investigations']] }, { label: 'Assurance gaps', views: [['assurance-gaps', 'Assurance gaps']] },
     { label: 'Remediation', views: [['remediation', 'Remediation']] }] },
   { key: 'coverage', label: 'Coverage', icon: '▤', lead: 'Understand what is proven, unproven and exposed.', tabs: [
@@ -1952,7 +1973,7 @@ async function asProjectPicker() {
   // A long name is cut with an ellipsis in the menu; the whole name is in the open list and here.
   sel.setAttribute('data-tooltip', sel.value || '');
   sel.onchange = async () => {
-    window._asProject = sel.value; _asReg = null; _asEvidence = null; sel.setAttribute('data-tooltip', sel.value);
+    window._asProject = sel.value; _asReg = null; _asEvidence = null; window._fmSrc = null; sel.setAttribute('data-tooltip', sel.value);
     // Opening a project only reads: say what is being read, step by step, in the panel itself.
     const s = asBusy('Opening ' + sel.value, ['Reading its registry from the database and its conjecture.yaml (scope, surfaces, agents)',
       'Working out which failure modes apply', 'Showing the page']);
