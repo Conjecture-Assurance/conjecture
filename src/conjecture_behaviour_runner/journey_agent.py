@@ -72,7 +72,21 @@ INVARIANT_FORMS: dict[str, str] = {
 _ID = re.compile(r"^[a-z0-9][a-z0-9_.-]*$")
 _VAR = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 _BUDGET = re.compile(r"^(step_)?llm_calls_at_most:\d+$")
-_TICKET = re.compile(r"\s*\((?:B-\d+[^)]*|Walid[^)]*)\)")
+# A parenthetical that cites a record row or a date is where a description came from, not what
+# the maneuver does: it is dropped before the description is shown to an author.
+_TICKET = re.compile(r"\s*\([^)]*\b(?:[A-Z]{1,3}-\d+|\d{2}-\d{2})\b[^)]*\)")
+# A sentence that quotes someone on a date ("<Name> 10-25: ...") is a record of a decision.
+_ATTRIBUTED = re.compile(r"\b[A-Z][a-z]+ \d{2}-\d{2}\b")
+# A bare record row leading a clause ("XY-12: ...").
+_ROW = re.compile(r"\b[A-Z]{1,3}-\d+\b:?\s*")
+
+
+def _clean(text: str) -> str:
+    """A maneuver's description as an author needs it: what it does, without where it came from."""
+    text = _TICKET.sub("", text)
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    kept = [_ROW.sub("", x) for x in sentences if not _ATTRIBUTED.search(x)]
+    return re.sub(r"\s{2,}", " ", " ".join(x for x in kept if x.strip())).strip()
 
 
 def _project_block() -> tuple[dict[str, Any], Optional[Path]]:
@@ -133,7 +147,7 @@ def maneuvers() -> dict[str, Any]:
     out: dict[str, Any] = {}
     for name, meta in (fn() or {}).items():
         meta = meta if isinstance(meta, dict) else {"description": str(meta)}
-        desc = _TICKET.sub("", str(meta.get("description") or "")).strip()
+        desc = _clean(str(meta.get("description") or ""))
         out[str(name)] = {"description": desc, "writes": bool(meta.get("writes", True)),
                           "runs_in": str(meta.get("runs_in") or "")}
     return {"ok": True, "driver": drv, "maneuvers": dict(sorted(out.items()))}

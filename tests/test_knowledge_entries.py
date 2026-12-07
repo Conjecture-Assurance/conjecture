@@ -42,7 +42,9 @@ def test_an_entry_of_another_type_is_knowledge_of_its_own_and_never_counted_as_a
     assert {k["key"]: k["type"] for k in own} == {"dispatch_ladder": "anti_pattern",
                                                   "glossary_detour": "negative_verification_scenario"}
     assert p.summary()["failure_modes"] == 1
-    assert p.summary()["knowledge_entries"] == {"anti_pattern": 1, "negative_verification_scenario": 1, "principle": 10}
+    from collections import Counter
+    foundation = Counter(k["type"] for k in p.knowledge if k["provenance"] == "foundation")
+    assert p.summary()["knowledge_entries"] == dict(Counter({"anti_pattern": 1, "negative_verification_scenario": 1}) + foundation)
     family = next(c for c in p.categories if c["key"] == "authority_failure")
     assert family["measures"]["members"] == 1  # the anti-pattern is not a member of a failure family
 

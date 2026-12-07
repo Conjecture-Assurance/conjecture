@@ -820,7 +820,8 @@ function asReadsAs(o, fromType, relType, toType) {
 }
 function asEntryStatus(m) {
   const pl = ((m && m.placement) || {}).type;
-  if (m && m.provenance === 'foundation') return asChip('foundation', '#3f3f46', '#f4f4f5');
+  // A foundation entry is Conjecture's own; it is still a draft until its placement is recorded.
+  if (m && m.provenance === 'foundation') return asChip('foundation', '#3f3f46', '#f4f4f5') + (pl && pl.status === 'accepted' ? '' : ' ' + asPlacementChip({ status: 'draft' }));
   return asPlacementChip(pl || { status: 'draft' });
 }
 function asEntryLink(reg, key) {

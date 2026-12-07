@@ -110,3 +110,11 @@ def test_the_agent_tools_and_skills_exist(proj):
     assert "propose_journey" in agent_api.WRITE_OPERATIONS and "validate_journey" not in agent_api.WRITE_OPERATIONS
     for name in ("conjecture-author-journey", "conjecture-read-journey-run"):
         assert agent_api.call("get_skill", {"name": name}).get("name") == name
+
+
+def test_a_maneuver_description_drops_where_it_came_from() -> None:
+    from conjecture_behaviour_runner.journey_agent import _clean
+    text = ("Reads the run (X-12). AB-397: what each run reports. "
+            "Pat 10-25: \"keep the newest\". Stops at the first error (10-19).")
+    out = _clean(text)
+    assert out == "Reads the run. what each run reports. Stops at the first error."
