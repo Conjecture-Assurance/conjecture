@@ -5359,6 +5359,11 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     _json_response(self, 500, {"ok": False, "error": str(exc)})
                 return
             # Static security scans (host monorepo reports).
+            if path == "/api/process-measures":
+                from conjecture_behaviour_runner.quality_console_api import latest_process_measure
+
+                _json_response(self, 200, latest_process_measure())
+                return
             if path == "/api/security-scans":
                 from conjecture_behaviour_runner.quality_console_api import list_security_scans
 

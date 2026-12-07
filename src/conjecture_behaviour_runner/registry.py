@@ -1081,6 +1081,15 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
         for f in r["from"]:
             if f not in declared:
                 proj.problems.append(f"{r['source']}: {r['key']} is codified from {f}, which engineering_context does not declare")
+    # An operating boundary names an entry that already states it ({entry: id}); free text is kept,
+    # and the console shows it as not linked, so the same rule is never written twice in two words.
+    named = {m["key"] for m in proj.knowledge} | {r["key"] for r in proj.rules}
+    for i, b in enumerate((proj.profile or {}).get("boundaries") or []):
+        if isinstance(b, dict):
+            if str(b.get("entry") or "") not in named:
+                proj.problems.append(f"profile.boundaries: item {i} names {b.get('entry')!r}, which is no entry or rule of this project")
+        elif not isinstance(b, str):
+            proj.problems.append(f"profile.boundaries: item {i} must be {{entry: <id>}} or a sentence")
     return proj
 
 
@@ -1115,6 +1124,13 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
             proj.problems.append(f"{ref}: {r['id']} names a check that does not exist: {c}")
             proj.dangling.append(proj.problems[-1])
         present = [c for c in checks if c not in missing]
+        # measured_by: a process rule's evidence is a measurement of version history, not a test.
+        from conjecture_behaviour_runner.process_measures import MEASURES
+        measured = [str(x) for x in (r.get("measured_by") or [])]
+        for x in measured:
+            if x not in MEASURES:
+                proj.problems.append(f"{ref}: {r['id']} measured_by {x!r} is not one of {', '.join(MEASURES)}")
+        measured = [x for x in measured if x in MEASURES]
         # guards: the failure modes this rule prevents — ids in the project's registry.
         known = {m["key"] for m in proj.modes}
         guards = [str(g) for g in (r.get("guards") or [])]
@@ -1134,7 +1150,8 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
                            "verification": r.get("verification") or [], "enforced_by": present,
                            # named but absent: the release gate reports these as missing evidence
                            "enforced_by_missing": missing,
-                           "status": "enforced" if present else "documented", "source": ref,
+                           "measured_by": measured,
+                           "status": "enforced" if present else ("measured" if measured else "documented"), "source": ref,
                            "guards": [g for g in guards if g in known],
                            "source_section": r.get("source_section"),
                            # the declared documents this rule codifies (its doctrine), when stated

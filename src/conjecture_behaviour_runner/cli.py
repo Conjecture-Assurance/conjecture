@@ -333,6 +333,22 @@ def _cmd_proposals(args: argparse.Namespace) -> int:
     return 1 if out.get("ok") is False else 0
 
 
+def _cmd_measure(args: argparse.Namespace) -> int:
+    from conjecture_behaviour_runner import process_measures as pm
+
+    cfg = pm.config_from_project(args.repo)
+    out = pm.measure(args.repo, since_days=args.since_days, depth=args.depth, window_days=args.window_days,
+                     limit=args.limit,
+                     symptom_pattern=args.symptom_pattern or str(cfg.get("symptom_pattern") or ""),
+                     record_paths=args.record_path or [str(x) for x in (cfg.get("record_paths") or [])],
+                     seal_pattern=args.seal_pattern or str(cfg.get("seal_pattern") or "") or pm.DEFAULT_SEAL)
+    if args.out:
+        print(pm.write_report(out, args.out))
+    else:
+        print(json.dumps(out, indent=2))
+    return 0
+
+
 def _cmd_ontology(args: argparse.Namespace) -> int:
     """Conjecture's vocabulary: list | define <term> | check (exit 1 on a problem) | write (docs/ontology.md)."""
     from . import ontology
@@ -782,6 +798,18 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_sk.add_argument("name", nargs="?", default="")
     p_sk.add_argument("--dir", default=".")
     p_sk.set_defaults(func=_cmd_skill)
+    p_me = sub.add_parser("measure", help="Engineering-process rules measured from version history: fix-loops")
+    p_me.add_argument("what", choices=["fix-loops"])
+    p_me.add_argument("--repo", default=".")
+    p_me.add_argument("--since-days", type=int, default=90)
+    p_me.add_argument("--depth", type=int, default=0, help="0: an area is one source file; N: the first N directory components")
+    p_me.add_argument("--window-days", type=int, default=14)
+    p_me.add_argument("--limit", type=int, default=3)
+    p_me.add_argument("--seal-pattern", default="", help="Regex for a file whose addition seals an area (default *_contract.py)")
+    p_me.add_argument("--symptom-pattern", default="", help="Regex for a symptom identifier cited in commit messages")
+    p_me.add_argument("--record-path", action="append", default=[], help="Path prefix whose change records a pause; repeatable")
+    p_me.add_argument("--out", default="", help="File the report as process_measure_<time>.json in this directory")
+    p_me.set_defaults(func=_cmd_measure)
     p_db = sub.add_parser("db", help="Conjecture's own database: upgrade")
     p_db.add_argument("db_cmd", choices=["upgrade"])
     p_db.set_defaults(func=_cmd_db)

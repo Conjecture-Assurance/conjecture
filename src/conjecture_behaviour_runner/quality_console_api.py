@@ -424,6 +424,18 @@ __all__ = [
 _scan_proc: Any = None
 
 
+def latest_process_measure() -> dict[str, Any]:
+    """The newest version-history measurement the project filed (``host.reports.process_measures``)."""
+    from conjecture_behaviour_runner.host_adapter import host_report
+    from conjecture_behaviour_runner.process_measures import latest_report
+
+    d = host_report("process_measures")
+    rep = latest_report(d)
+    if rep is None:
+        return {"available": False, "hint": "Run: conjecture measure fix-loops --out " + (str(d) if d else "<host.reports.process_measures>")}
+    return {"available": True, **rep}
+
+
 def _security_dir() -> Optional[Path]:
     from conjecture_behaviour_runner.host_adapter import host_report
     return host_report("security_scans")

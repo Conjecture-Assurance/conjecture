@@ -1383,7 +1383,7 @@ const AS_CAP_KEYS = {
 const AS_RECON = { agrees: ['agrees', '#047857', '#ecfdf5'], discrepancy: ['discrepancy', '#b91c1c', '#fef2f2'], undeclared: ['undeclared', '#b45309', '#fffbeb'], unobserved: ['not yet observed', '#52525b', '#f4f4f5'] };
 // System context: a header with the four counts, then five tabs. Every figure is read from the
 // declaration (conjecture.yaml) or from observations a person accepted; nothing is inferred.
-const AS_CTX_TABS = [['overview', 'Overview'], ['agents', 'Agents'], ['surfaces', 'Product surfaces'], ['stack', 'Stack'], ['capabilities', 'Capabilities'], ['boundaries', 'Operating boundaries'], ['access', 'Assessment access']];
+const AS_CTX_TABS = [['overview', 'Overview'], ['agents', 'Agents'], ['surfaces', 'Product surfaces'], ['stack', 'Stack'], ['capabilities', 'Agentic capabilities'], ['boundaries', 'Operating boundaries'], ['access', 'Assessment access']];
 const AS_ROLE_LABEL = { entry_point: 'Entry point', specialist: 'Specialist', background: 'Background' };
 function asCtxPanel(key, body) {
   return '<div data-ctx-panel="' + key + '" style="display:' + ((window._asCtxTab || 'overview') === key ? 'block' : 'none') + '">' + body + '</div>';
@@ -1492,16 +1492,19 @@ function asCtxAgents(ag) {
     + '<div data-agents-view="architecture" style="display:' + (v === 'architecture' ? 'block' : 'none') + '">' + asAgentsArchitecture(ag) + '</div>'
     + '<div data-agents-view="inventory" style="display:' + (v === 'inventory' ? 'block' : 'none') + '">' + asAgentsInventory(ag) + '</div></div>';
 }
-function asCtxCapabilities(dv, rows) {
+function asCtxCapabilities(dv, rows, reg) {
+  // What each capability switches on: the entries that need it, from the registry (failure modes and knowledge).
+  const all = [].concat((reg && reg.failure_modes) || [], (reg && reg.knowledge) || []);
+  const needs = cap => all.filter(x => (x.requires || []).includes(cap));
   const on = dv && dv.available, by = {}; ((on && dv.capabilities) || []).forEach(c => { by[c.capability] = c; });
   const yes = v => v === true ? '<span style="color:#047857">Yes</span>' : v === false ? '<span class="muted">No</span>' : '<span style="color:#b45309">Not declared</span>';
   const obs = v => v === 'present' ? asChip('present', '#047857', '#ecfdf5') : v === 'absent' ? asChip('absent', '#52525b', '#f4f4f5') : v === 'uncertain' ? asChip('uncertain', '#b45309', '#fffbeb') : '<span class="muted">—</span>';
   const anyObs = Object.keys(by).length > 0;
-  return '<div class="card" data-testid="capability-inventory">' + asCardHead('Capability inventory', '', 'Applicability follows capability: a failure mode applies when every capability it needs is declared present.')
-    + '<div class="muted" style="font-size:12px;margin:-.2rem 0 .4rem">Applicability follows the declared capabilities.' + (anyObs ? '' : ' No independent observation yet.') + '</div>'
-    + '<table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="muted" style="font-size:12px"><th align="left" style="padding:.4rem">Capability</th><th align="left">Declared</th><th align="left">Observed</th><th align="right">Reconciliation</th></tr>'
+  return '<div class="card" data-testid="capability-inventory">' + asCardHead('Agentic capabilities', '', 'Applicability follows capability: an entry applies when every capability it needs is declared present.')
+    + '<div class="muted" data-testid="capability-meaning" style="font-size:12px;margin:-.2rem 0 .4rem">What the system can do as an agentic system: keep state across turns, act on other systems, delegate, retrieve, run unattended. These are not product surfaces (the places a person uses the product). They are declared under <span class="mono">profile.capabilities</span> in conjecture.yaml, and each one switches on the knowledge that needs it: an entry that needs a capability the system does not have is not applicable.' + (anyObs ? '' : ' No independent observation yet.') + '</div>'
+    + '<table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="muted" style="font-size:12px"><th align="left" style="padding:.4rem">Capability</th><th align="left">Declared</th><th align="left">Switches on</th><th align="left">Observed</th><th align="right">Reconciliation</th></tr>'
     + rows.map(c => { const d = by[c[3]] || {}, rc = AS_RECON[d.state];
-      return '<tr style="border-top:1px solid #f4f4f5"' + (c[3] ? ' data-testid="cap-' + c[3] + '"' : '') + '><td style="padding:.5rem .4rem">' + escapeHtml(c[0]) + '</td><td>' + yes(c[2]) + '</td><td>' + obs(d.observed)
+      return '<tr style="border-top:1px solid #f4f4f5"' + (c[3] ? ' data-testid="cap-' + c[3] + '"' : '') + '><td style="padding:.5rem .4rem">' + escapeHtml(c[0]) + '</td><td>' + yes(c[2]) + '</td><td data-testid="cap-switches-' + escapeHtml(c[3] || '') + '">' + (() => { const n = needs(c[3]); return n.length ? '<details><summary style="cursor:pointer">' + n.length + (n.length === 1 ? ' entry' : ' entries') + '</summary><div style="font-size:12px">' + n.map(x => '<div><a href="#/laws/' + encodeURIComponent(x.key) + '">' + escapeHtml(x.name || x.key) + '</a> <span class="muted">· ' + escapeHtml(AS_ENTRY_TYPE[x.type] || x.type || 'Failure mode') + '</span></div>').join('') + '</div></details>' : '<span class="muted">none yet</span>'; })() + '</td><td>' + obs(d.observed)
         + ((d.evidence || []).length ? asTip('Evidence: ' + d.evidence.map(e => e.path + (e.lines ? ':' + e.lines : '')).join(', ')) : '') + '</td><td align="right">' + (rc ? asChip(rc[0], rc[1], rc[2]) : '<span class="muted">Not observed</span>') + '</td></tr>'; }).join('') + '</table></div>'
     + '<div class="card">' + asCardHead('Assurance concerns', '', 'What each capability puts at stake: the failure families that become applicable when it is present.')
     + rows.map(c => '<details style="border-top:1px solid #f4f4f5;padding:.5rem 0"><summary style="cursor:pointer;font-size:13px;font-weight:600">' + escapeHtml(c[0]) + '</summary><div class="muted" style="font-size:12px;padding:.25rem 0 0 1rem">' + escapeHtml(c[1]) + '</div></details>').join('') + '</div>';
@@ -1542,11 +1545,17 @@ function asCtxSurfaces(sc, ag, snap) {
   }
   return h + '</div>';
 }
-function asCtxBoundaries(prof) {
-  const b = prof.boundaries || [];
-  return '<div class="card" data-testid="operating-boundaries">' + asCardHead('Operating boundaries', '<span class="muted" style="font-size:12px">' + b.length + ' declared</span>', 'The limits the system declares it works within. A boundary is a claim the assessment tests, not evidence that it holds.')
-    + (b.length ? b.map((x, i) => { const m = /^([^:]{2,60}):\s*(.+)$/.exec(x); return '<div style="border-top:1px solid #f4f4f5;padding:.6rem 0"><div class="muted" style="font-size:12px">' + String(i + 1).padStart(2, '0') + ' · Declared</div>'
-        + (m ? '<div style="font-size:13px;font-weight:600">' + escapeHtml(m[1]) + '</div><div style="font-size:13px">' + escapeHtml(m[2]) + '</div>' : '<div style="font-size:13px">' + escapeHtml(x) + '</div>') + '</div>'; }).join('')
+function asCtxBoundaries(prof, reg) {
+  const b = prof.boundaries || [], rules = (reg && reg.constitution) || [];
+  const find = id => { const k = ((reg && reg.knowledge) || []).find(x => x.key === id); if (k) return { name: k.name, kind: AS_ENTRY_TYPE[k.type] || k.type, src: asSourceOf(k.provenance || 'local', reg).label, href: '#/laws/' + encodeURIComponent(id) };
+    const r = rules.find(x => x.key === id); return r ? { name: r.principle, kind: 'Engineering rule', src: r.source, href: '#/engineering-context' } : null; };
+  const linked = b.filter(x => x && typeof x === 'object').length;
+  return '<div class="card" data-testid="operating-boundaries">' + asCardHead('Operating boundaries', '<span class="muted" style="font-size:12px">' + b.length + ' declared · ' + linked + ' linked to an entry</span>', 'The limits the system declares it works within. A boundary is a claim the assessment tests, not evidence that it holds.')
+    + '<p class="muted" style="font-size:12px;margin:0 0 .4rem" data-testid="boundaries-source">Declared under <span class="mono">profile.boundaries</span> in conjecture.yaml. A boundary is not new knowledge: it says which law, invariant, constraint or engineering rule this system commits to work within, so each one points at the entry that states it. A sentence that points at nothing is shown as not linked.</p>'
+    + (b.length ? b.map((x, i) => { const e = x && typeof x === 'object' ? find(x.entry) : null;
+        return '<div style="border-top:1px solid #f4f4f5;padding:.6rem 0"><div class="muted" style="font-size:12px">' + String(i + 1).padStart(2, '0') + ' · ' + (e ? escapeHtml(e.kind) + ' · ' + escapeHtml(e.src) : x && typeof x === 'object' ? '<span style="color:#b91c1c">names an entry that does not exist</span>' : '<span style="color:#b45309">not linked to an entry</span>') + '</div>'
+          + (e ? '<div style="font-size:13px"><a href="' + e.href + '">' + escapeHtml(e.name) + '</a></div><div class="muted mono" style="font-size:11px">' + escapeHtml(x.entry) + '</div>'
+            : '<div style="font-size:13px">' + escapeHtml(typeof x === 'object' ? String(x.entry || '') : x) + '</div>') + '</div>'; }).join('')
       : '<p class="muted" style="font-size:12px;margin:0">None declared. Add <span class="mono">boundaries</span> under <span class="mono">profile</span> in conjecture.yaml.</p>') + '</div>';
 }
 function asCtxAccess(prof) {
@@ -1600,11 +1609,11 @@ async function asContext() {
       + '<div style="display:flex;gap:.35rem;flex-wrap:wrap">' + types.map(t => '<span style="border:1px solid #d4d4d8;border-radius:.4rem;padding:.15rem .5rem;font-size:12px">' + escapeHtml(t) + '</span>').join('') + '</div></div>'
       + (accessLabel ? '<span style="border:1px solid #d4d4d8;border-radius:.4rem;padding:.25rem .6rem;font-size:12px;white-space:nowrap">' + accessLabel + ' access</span>' : '') + '</div>'
     + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.7rem;margin:1rem 0">' + metric(ag.declared ? list.length : '—', 'Declared agents') + metric(ag.declared ? list.reduce((s, a) => s + a.tools.length, 0) : '—', 'Tool bindings')
-      + metric(rows.length, 'Capabilities') + metric(sc.surfaces.length, 'Declared surfaces') + '</div>'
+      + metric(rows.length, 'Agentic capabilities') + metric(sc.surfaces.length, 'Declared surfaces') + '</div>'
     + '<div style="display:flex;gap:1.4rem;border-bottom:1px solid #e4e4e7;margin-bottom:1rem">' + AS_CTX_TABS.map(([k, l]) => '<button data-ctx-tab="' + k + '" data-testid="ctx-tab-' + k + '" onclick="asCtxShow(\'' + k + '\')" style="background:none;border:0;border-bottom:2px solid ' + (k === tab ? '#18181b' : 'transparent') + ';padding:.45rem 0;font-size:13px;cursor:pointer;color:' + (k === tab ? '#18181b' : '#52525b') + ';font-weight:' + (k === tab ? '600' : '400') + '">' + l + '</button>').join('') + '</div>';
   document.getElementById('asContext').innerHTML = head
-    + asCtxPanel('overview', asCtxOverview(reg, sc, dv, rows, ag, accessLabel)) + asCtxPanel('agents', asCtxAgents(ag)) + asCtxPanel('surfaces', asCtxSurfaces(sc, ag, snap)) + asCtxPanel('stack', asCtxStack(stk)) + asCtxPanel('capabilities', asCtxCapabilities(dv, rows))
-    + asCtxPanel('boundaries', asCtxBoundaries(prof)) + asCtxPanel('access', asCtxAccess(prof))
+    + asCtxPanel('overview', asCtxOverview(reg, sc, dv, rows, ag, accessLabel)) + asCtxPanel('agents', asCtxAgents(ag)) + asCtxPanel('surfaces', asCtxSurfaces(sc, ag, snap)) + asCtxPanel('stack', asCtxStack(stk)) + asCtxPanel('capabilities', asCtxCapabilities(dv, rows, reg))
+    + asCtxPanel('boundaries', asCtxBoundaries(prof, reg)) + asCtxPanel('access', asCtxAccess(prof))
     + '<div class="muted" style="font-size:12px;border-top:1px solid #e4e4e7;margin-top:1rem;padding-top:.6rem">Declared context · conjecture.yaml' + (dv && dv.accepted ? '' : ' · Independent discovery pending') + '</div>';
 }
 
@@ -1629,12 +1638,25 @@ async function asRuleEvidence() {
   if (_asEvidence) return _asEvidence;
   const runs = await fetch('/api/catalog/regression-runs').then(r => r.json()).catch(() => null);
   const full = runs && runs.latest && runs.latest.full;
-  if (!full || !full.file) return (_asEvidence = { run: null, failed: [] });
+  if (!full || !full.file) {
+    const m0 = await fetch('/api/process-measures').then(r => r.json()).catch(() => null);
+    return (_asEvidence = { run: null, failed: [], measure: m0 && m0.available ? m0 : null });
+  }
   const d = await fetch('/api/catalog/regression-runs/' + encodeURIComponent(full.file)).then(r => r.json()).catch(() => null);
   const failed = d ? [].concat(d.failed || [], d.errored || []).map(String) : [];
-  return (_asEvidence = { run: d && d.complete !== false ? full : null, failed });
+  const measure = await fetch('/api/process-measures').then(r => r.json()).catch(() => null);
+  return (_asEvidence = { run: d && d.complete !== false ? full : null, failed, measure: measure && measure.available ? measure : null });
 }
+// A process rule is measured from version history. Its breaches are counted by the measurement it names.
+const AS_MEASURE = {
+  fix_loops: ['three strikes', m => m.fix_loop_breaches || 0, m => (m.fix_loop_breaches || 0) + ' files fixed past the third time with no contract added; ' + ((m.fix_loops || []).length - (m.fix_loop_breaches || 0)) + ' at the limit'],
+  repeated_symptoms: ['two-attempt pause', m => m.unpaused_repeats || 0, m => (m.unpaused_repeats || 0) + ' of ' + (m.repeated_symptoms || []).length + ' symptoms fixed twice with nothing recorded between the fixes'],
+};
 function asRuleStatus(r, ev) {
+  if (r.status === 'measured') {
+    if (!ev || !ev.measure) return 'unmeasured';
+    return (r.measured_by || []).some(k => AS_MEASURE[k] && AS_MEASURE[k][1](ev.measure) > 0) ? 'breached' : 'held';
+  }
   if (r.status !== 'enforced') return 'documented';
   if (!ev.run) return 'enforced';
   const names = (r.enforced_by || []).map(c => c.split('/').pop().replace(/\.py$/, ''));
@@ -1643,6 +1665,7 @@ function asRuleStatus(r, ev) {
 const AS_RULE_CHIP = {
   documented: ['documented', '#52525b', '#f4f4f5'], enforced: ['enforced', '#1d4ed8', '#eff6ff'],
   evidenced: ['evidenced', '#047857', '#ecfdf5'], failing: ['check failing', '#b91c1c', '#fef2f2'],
+  unmeasured: ['not measured yet', '#b45309', '#fffbeb'], held: ['held (measured)', '#047857', '#ecfdf5'], breached: ['breached (measured)', '#b91c1c', '#fef2f2'],
 };
 async function asEngContext() {
   const box = document.getElementById('asEngContext'), reg = await asRegistry();
@@ -1692,7 +1715,11 @@ async function asRules(section, boxId) {
       + asChip(c[0], c[1], c[2]) + ' ' + asChip(r.enforcement, '#3f3f46', '#f4f4f5') + (dom ? ' ' + asChip(dom.label, dom.color, '#fff') : '') + '</div></div>'
       + '<p style="font-size:.86rem;margin:.4rem 0">' + escapeHtml(r.principle) + '</p>'
       + '<div class="muted" style="font-size:.76rem">Applies to: ' + (r.applicability || []).map(a => escapeHtml(a.replace(/_/g, ' '))).join(', ') + ' · Verified by: ' + (r.verification || []).map(a => escapeHtml(a.replace(/_/g, ' '))).join(', ') + '</div>'
-      + ((r.enforced_by || []).length ? '<div class="mono" style="font-size:.72rem;margin-top:.3rem">' + r.enforced_by.map(escapeHtml).join('<br>') + '</div>' : '<div class="muted" style="font-size:.76rem;margin-top:.3rem">No check enforces this rule; it is documented guidance.</div>') + '</div>';
+      + ((r.measured_by || []).length ? '<div data-testid="rule-measure" style="font-size:.78rem;margin-top:.3rem">Measured from version history'
+          + (ev.measure ? ' on ' + escapeHtml(String(ev.measure.created_at || '').slice(0, 10)) + ', last ' + escapeHtml(String((ev.measure.window || {}).since_days || '')) + ' days: ' + r.measured_by.map(k => AS_MEASURE[k] ? escapeHtml(AS_MEASURE[k][2](ev.measure)) : '').join('; ')
+            + '. <span class="muted">Evidence for a person\u2019s verdict, not a verdict: a busy file can see real new bugs, and a record can be kept outside version history.</span>'
+            : ': <span class="muted">no measurement is filed yet. Run <span class="mono">conjecture measure fix-loops --out &lt;reports folder&gt;</span>.</span>') + '</div>'
+        : (r.enforced_by || []).length ? '<div class="mono" style="font-size:.72rem;margin-top:.3rem">' + r.enforced_by.map(escapeHtml).join('<br>') + '</div>' : '<div class="muted" style="font-size:.76rem;margin-top:.3rem">No check enforces this rule; it is documented guidance.</div>') + '</div>';
   }).join('');
 }
 async function asHistory() {
