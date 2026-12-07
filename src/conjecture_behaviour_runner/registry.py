@@ -79,7 +79,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
-__all__ = ["Project", "load_project", "find_project_file", "init_project", "available_packs", "PROJECT_FILE"]
+__all__ = ["Project", "load_project", "find_project_file", "available_packs", "PROJECT_FILE"]
 
 PROJECT_FILE = "conjecture.yaml"
 _ID = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -783,22 +783,6 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
     return n
 
 
-_STARTER_PROJECT = """\
-# Conjecture project file. Git owns this; `conjecture registry sync` applies it to the database.
-system: {system}
-packs: []                     # e.g. [conversational_stateful] once a pack is installed
-registries:
-  - path: assurance/failure-modes.yaml
-categories:                   # your own domains and families (optional)
-  domains:
-    - {{key: cognition, label: Cognition}}
-    - {{key: knowledge, label: Knowledge}}
-    - {{key: operations, label: Operations}}
-    - {{key: governance, label: Governance}}
-  families: []
-engineering_context: []       # e.g. [{{path: AGENTS.md, kind: agent_instructions}}]
-"""
-
 _STARTER_REGISTRY = """\
 # Your failure modes. One entry per named way your system fails.
 entries:
@@ -808,22 +792,6 @@ entries:
     dimension: cognition
     failure_family: Example family
 """
-
-
-def init_project(directory: Path, system: Optional[str] = None) -> list[Path]:
-    """Write a starter ``conjecture.yaml`` and own registry; never overwrites."""
-    directory = Path(directory)
-    written = []
-    pf = directory / PROJECT_FILE
-    if not pf.exists():
-        pf.write_text(_STARTER_PROJECT.format(system=system or directory.resolve().name), encoding="utf-8")
-        written.append(pf)
-    rf = directory / "assurance" / "failure-modes.yaml"
-    if not rf.exists():
-        rf.parent.mkdir(parents=True, exist_ok=True)
-        rf.write_text(_STARTER_REGISTRY, encoding="utf-8")
-        written.append(rf)
-    return written
 
 
 def available_packs() -> list[dict[str, Any]]:

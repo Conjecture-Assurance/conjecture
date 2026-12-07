@@ -23,7 +23,7 @@ VIEWS = (
     "engineering-context", "constitution-principles", "constitution-constraints", "constitution-remediation",
     "constitution-verification", "constitution-history", "registry-sources",
     "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "investigations", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
-    "vocabulary", "system-map", "surface-map", "programs", "assurance-gaps", "anti-patterns",
+    "vocabulary", "projects", "system-map", "surface-map", "programs", "assurance-gaps", "anti-patterns",
 )
 
 
@@ -117,6 +117,14 @@ SECTIONS_HTML = "\n".join([
           "model-eval regressions against the last release and governance conformance into one "
           "release verdict with its evidence. Until then it lists the inputs that exist.",
           "asRelease"),
+    _page("projects", "Projects",
+          "<strong>Add a project to this console.</strong> Initialize a new project writes a "
+          "conjecture.yaml into a repository that has none; register an existing project reads the "
+          "one a repository already has and writes nothing into it. Either way you select the "
+          "repository, see exactly what would happen, and authorize it before anything is written. "
+          "Nothing is committed or pushed: the files are left for you to review in Git. The command "
+          "line does the same through the same service.",
+          "asProjects"),
     _page("integrations", "Evidence integrations",
           "<strong>Evidence providers are replaceable; the laws, failure classification and assurance "
           "judgements are not.</strong> Category-first and vendor-independent: each row says which "
@@ -368,11 +376,14 @@ function asBar(sealed, partial, empty) {
     + seg(sealed, '#0d9488') + seg(partial, '#d97706') + seg(empty, '#ef4444') + '</div>';
 }
 async function asSnapshot() {
+  // The snapshot describes the console's home project: another project is never shown its figures.
+  const reg = await asRegistry().catch(() => null);
+  if (reg && reg.home && reg.project && reg.project !== reg.home) return null;
   const snap = window._qcSnapshot || (await loadQualitySnapshot({ rebuild: false })).snapshot || null;
   if (!snap) return null;
   // An entry the registry types as something other than a failure mode (an anti-pattern, a negative
   // verification scenario) is knowledge of its own: these pages never count it as a failure mode.
-  const reg = await asRegistry().catch(() => null), other = new Set(((reg && reg.knowledge) || []).map(k => k.key));
+  const other = new Set(((reg && reg.knowledge) || []).map(k => k.key));
   if (!other.size) return snap;
   return Object.assign({}, snap, { laws: (snap.laws || []).filter(m => !other.has(m.registry_id)),
     other_entries: (snap.laws || []).filter(m => other.has(m.registry_id)) });
@@ -1580,6 +1591,7 @@ const AS_SECTIONS = [
     { label: 'Coverage matrix', views: [['program-surface', 'Coverage verification']] }, { label: 'Seal integrity', views: [['program-purity', 'Seal integrity']] },
     { label: 'Residual risk', views: [['residual-risk', 'Residual risk']] }, { label: 'Release readiness', views: [['release-readiness', 'Release readiness']] }] },
   { key: 'settings', label: 'Settings', icon: '⚙', lead: 'Where this project\'s knowledge comes from, the tools that contribute evidence, and the console.', footer: true, tabs: [
+    { label: 'Projects', views: [['projects', 'Projects']] },
     { label: 'Registry sources', views: [['registry-sources', 'Registry sources']] }, { label: 'Integrations', views: [['integrations', 'Integrations']] },
     { label: 'Agent access', views: [['agent-access', 'Agent access (MCP)']] },
     { label: 'Configuration', views: [['admin', 'Configuration']] }, { label: 'Demo', views: [['demo', 'Demo']] }] },
@@ -1629,6 +1641,75 @@ function asRenderSection(view) {
   if (lead) h += '<div data-testid="section-page-lead" class="muted" style="font-size:12px;margin-top:.45rem">About this page' + asTip(lead) + '</div>';
   bar.innerHTML = h + '</div>';
 }
+// Projects: initialize a new project or register an existing one, through the same service as the
+// command line. Preview writes nothing; Authorize sends the preview's digest, so what is written is
+// what was shown. Changing any field discards the preview.
+async function asProjects() {
+  const box = document.getElementById('asProjects');
+  if (!box) return;
+  const [info, reg] = await Promise.all([fetch('/api/projects').then(r => r.json()).catch(() => ({ roots: [], known: {} })), asRegistry().catch(() => ({}))]);
+  const st = window._asPj || (window._asPj = { mode: 'init', plan: null, result: null });
+  const caps = ((reg && reg.taxonomy) || {}).capabilities || {}, init = st.mode === 'init';
+  const inp = (id, label, ph, help) => '<label style="display:block;font-size:12px;margin-top:.55rem"><span style="font-weight:600">' + label + '</span>' + (help ? asTip(help) : '')
+    + '<input id="' + id + '" data-testid="' + id + '" placeholder="' + escapeHtml(ph) + '" value="' + escapeHtml(st[id] || '') + '" style="display:block;width:100%;max-width:36rem;margin-top:.2rem;padding:.4rem .55rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px"></label>';
+  const modeBtn = (m, label, sub) => '<button type="button" data-testid="projects-mode-' + m + '" onclick="window._asPj={mode:\'' + m + '\',plan:null,result:null};asProjects()" style="text-align:left;flex:1;min-width:14rem;padding:.6rem .8rem;border-radius:.7rem;cursor:pointer;color:#202124;border:1px solid ' + (st.mode === m ? '#202124' : '#e4e4e7') + ';background:' + (st.mode === m ? '#f4f4f5' : '#fff') + '"><div style="font-size:13px;font-weight:700">' + label + '</div><div class="muted" style="font-size:12px;margin-top:.15rem">' + sub + '</div></button>';
+  let h = '<div class="card" data-testid="projects"><div style="display:flex;gap:.6rem;flex-wrap:wrap">'
+    + modeBtn('init', 'Initialize new project', 'The repository has no conjecture.yaml. One is written for you to review and commit.')
+    + modeBtn('register', 'Register existing project', 'The repository already has a conjecture.yaml. It is validated and made known here; nothing is written into the repository.')
+    + '</div>';
+  h += inp('pj-dir', 'Repository', '/path/to/repository', 'The directory of a Git repository inside the workspace: ' + ((info.roots || []).join(', ') || 'none configured') + '. Set CONJECTURE_WORKSPACE_ROOTS to allow others.');
+  h += '<div class="muted" data-testid="projects-roots" style="font-size:12px;margin-top:.2rem">Workspace: ' + ((info.roots || []).map(r => '<span class="mono">' + escapeHtml(r) + '</span>').join(', ') || 'none') + '</div>';
+  if (init) {
+    h += inp('pj-name', 'Project', 'defaults to the repository\'s folder name', 'Lowercase letters, digits, - and _. It names the project in this console.')
+      + inp('pj-system', 'System', 'the system under test, e.g. Customer assistant', 'What is being assured.')
+      + inp('pj-include', 'Scope: paths that are the system', 'e.g. app/, services/chat (blank: the whole repository)', 'Relative to the repository root, separated by commas.')
+      + inp('pj-surfaces', 'Product surfaces', 'e.g. Chat, API, Admin console', 'The parts of the product being evaluated, separated by commas.');
+    h += '<div style="margin-top:.8rem"><span style="font-size:12px;font-weight:600">What can the system do?</span>' + asTip('These decide which failure modes apply. A failure mode applies when every capability it needs is answered yes, and does not when one is answered no. Undetermined means not yet established: it never counts as no, and you do not need to know everything about the system to begin.')
+      + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:.3rem .9rem;margin-top:.35rem">'
+      + Object.entries(caps).map(([k, c]) => { const v = (st.caps || {})[k]; const o = (val, l) => '<option value="' + val + '"' + (String(v === undefined ? '' : v) === val ? ' selected' : '') + '>' + l + '</option>';
+        return '<label style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;font-size:12px;border-bottom:1px solid #f4f4f5;padding:.2rem 0"><span>' + escapeHtml(c.label || k) + (c.risks ? asTip('Risks: ' + c.risks) : '') + '</span><select data-testid="pj-cap-' + k + '" data-cap="' + k + '" style="font-size:12px;padding:.15rem .3rem;border:1px solid #e4e4e7;border-radius:.4rem">' + o('', 'Undetermined') + o('true', 'Yes') + o('false', 'No') + '</select></label>'; }).join('')
+      + '</div></div>';
+  }
+  h += '<div style="margin-top:.9rem;display:flex;gap:.5rem"><button type="button" data-testid="pj-preview" onclick="asProjectsSend(false)" style="padding:.4rem .9rem;border-radius:999px;border:1px solid #e4e4e7;background:#fff;color:#202124;font-size:13px;cursor:pointer">Preview</button>'
+    + '<button type="button" data-testid="pj-authorize" onclick="asProjectsSend(true)"' + (st.plan && st.plan.ok ? '' : ' disabled') + ' style="padding:.4rem .9rem;border-radius:999px;border:1px solid #202124;background:' + (st.plan && st.plan.ok ? '#202124;color:#fff;cursor:pointer' : '#f4f4f5;color:#a1a1aa') + ';font-size:13px">' + (init ? 'Authorize and write' : 'Authorize and register') + '</button></div>';
+  const pl = st.plan;
+  if (pl) {
+    h += '<div data-testid="pj-preview-out" style="margin-top:.8rem">';
+    if ((pl.problems || []).length) h += '<div style="font-size:13px;font-weight:600">Cannot ' + (init ? 'initialize' : 'register') + ' yet</div><ul data-testid="pj-problems" style="margin:.3rem 0;font-size:12px">' + pl.problems.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>'
+      + (pl.existing ? '<button type="button" data-testid="pj-switch-register" onclick="window._asPj.mode=\'register\';window._asPj.plan=null;asProjects()" style="font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.2rem .6rem;cursor:pointer">Register the existing project instead</button>' : '')
+      + (pl.missing ? '<button type="button" data-testid="pj-switch-init" onclick="window._asPj.mode=\'init\';window._asPj.plan=null;asProjects()" style="font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.2rem .6rem;cursor:pointer">Initialize a new project instead</button>' : '');
+    else h += '<div style="font-size:13px">' + (init ? 'Authorizing writes these files into <span class="mono">' + escapeHtml(pl.repository) + '</span>. Nothing is committed.' : 'Registering reads this file from <span class="mono">' + escapeHtml(pl.repository) + '</span>; nothing is written into the repository.') + '</div>';
+    (pl.files || []).forEach(f => { h += '<div style="font-size:12px;font-weight:600;margin-top:.5rem"><span class="mono">' + escapeHtml(f.path) + '</span> <span class="muted">' + (init ? 'would be written' : 'as it is') + '</span></div><pre class="mono" style="font-size:11.5px;color:#202124;background:#fafafa;border:1px solid #f4f4f5;border-radius:.5rem;padding:.5rem;max-height:18rem;overflow:auto;white-space:pre-wrap">' + escapeHtml(f.content) + '</pre>'; });
+    (pl.kept || []).forEach(k => { h += '<div class="muted" style="font-size:12px"><span class="mono">' + escapeHtml(k) + '</span> already exists and is kept as it is.</div>'; });
+    h += '</div>';
+  }
+  if (st.result) h += '<div data-testid="pj-result" style="margin-top:.8rem;font-size:13px;padding:.6rem .8rem;border-radius:.6rem;background:#f4f4f5">'
+    + (st.result.ok ? (init ? 'Initialized <strong>' + escapeHtml(st.result.project) + '</strong>: wrote ' + (st.result.written || []).map(w => '<span class="mono">' + escapeHtml(w) + '</span>').join(', ') + '. ' + escapeHtml(st.result.note || '') : 'Registered <strong>' + escapeHtml(st.result.project) + '</strong>.' + (st.result.synced ? ' Synced to the database.' : '')) + ' It is in the project picker.'
+      : 'Nothing was written. ' + escapeHtml((st.result.problems || []).join(' '))) + '</div>';
+  h += '</div>';
+  const known = Object.entries(info.known || {});
+  h += '<div class="card" data-testid="projects-known"><strong>Projects added here</strong> <span class="muted" style="font-size:12px">' + (reg && reg.home ? 'besides the console\'s own project, <span class="mono">' + escapeHtml(reg.home) + '</span>' : '') + '</span>'
+    + (known.length ? '<table style="width:100%;font-size:12px;margin-top:.4rem">' + known.map(([k, f]) => '<tr><td><strong>' + escapeHtml(k) + '</strong></td><td class="mono muted">' + escapeHtml(f) + '</td></tr>').join('') + '</table>' : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">None yet.</p>') + '</div>';
+  box.innerHTML = h;
+  const discard = () => { asProjectsRead(); if (window._asPj.plan || window._asPj.result) { window._asPj.plan = null; window._asPj.result = null; asProjects(); } };
+  box.querySelectorAll('input,select').forEach(el => { el.onchange = discard; });
+}
+function asProjectsRead() {
+  const st = window._asPj, v = id => { const el = document.getElementById(id); return el ? el.value.trim() : (st[id] || ''); };
+  ['pj-dir', 'pj-name', 'pj-system', 'pj-include', 'pj-surfaces'].forEach(id => { st[id] = v(id); });
+  const caps = {}; document.querySelectorAll('[data-cap]').forEach(el => { if (el.value) caps[el.getAttribute('data-cap')] = el.value === 'true'; });
+  if (st.mode === 'init') st.caps = caps;
+}
+window.asProjectsSend = async function (authorize) {
+  asProjectsRead();
+  const st = window._asPj, list = x => (x || '').split(',').map(t => t.trim()).filter(Boolean);
+  const scope = {}; if (list(st['pj-include']).length) scope.include = list(st['pj-include']); if (list(st['pj-surfaces']).length) scope.surfaces = list(st['pj-surfaces']).map(n => ({ name: n }));
+  const body = { mode: st.mode, directory: st['pj-dir'], project: st['pj-name'], system: st['pj-system'], scope: Object.keys(scope).length ? scope : null, capabilities: st.caps || {}, digest: authorize && st.plan ? st.plan.digest : '' };
+  const out = await fetch('/api/projects/' + (authorize ? 'create' : 'preview'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(e => ({ ok: false, problems: [String(e)] }));
+  if (authorize) { st.result = out; st.plan = out.ok ? null : st.plan; if (out.ok) { _asReg = null; asProjectPicker(); } }
+  else { st.plan = out; st.result = null; }
+  asProjects();
+};
 async function asProjectPicker() {
   const sel = document.getElementById('asProject');
   if (!sel) return;
@@ -1636,6 +1717,7 @@ async function asProjectPicker() {
   const ps = (reg && reg.projects) || [];
   sel.innerHTML = ps.length ? ps.map(p => '<option value="' + escapeHtml(p) + '"' + (p === reg.project ? ' selected' : '') + '>' + escapeHtml(p) + '</option>').join('') : '<option>No project</option>';
   sel.disabled = ps.length < 2;
+  if (!document.getElementById('asAddProject')) sel.insertAdjacentHTML('afterend', '<a id="asAddProject" data-testid="add-project" href="#/projects" class="muted" style="font-size:11px;margin-right:.4rem;text-decoration:none">+ Add</a>');
   sel.onchange = () => { window._asProject = sel.value; _asReg = null; _asEvidence = null; window.assuranceShow(window._appView || 'posture'); };
 }
 async function asLibrary() {
@@ -2303,6 +2385,7 @@ window.assuranceShow = function (v) {
   else if (v === 'residual-risk') asResidual();
   else if (v === 'release-readiness') asRelease();
   else if (v === 'integrations') asIntegrations();
+  else if (v === 'projects') asProjects();
 };
 // The console routes on load, before this script has run: route again now that these pages exist.
 (function () {

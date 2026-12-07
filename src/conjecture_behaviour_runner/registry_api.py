@@ -27,6 +27,29 @@ def _with_applicability(d: dict[str, Any]) -> dict[str, Any]:
 
 
 def _registry(project: Optional[str] = None) -> dict[str, Any]:
+    """One project's registry, with every project this console knows listed beside it: those in
+    the database and those initialized or registered here (project_init's known projects). The
+    console's home project, the one its host snapshot describes, is named too."""
+    from pathlib import Path
+
+    from .project_init import known_projects
+    from .registry import load_project
+    known = known_projects()
+    d = _registry_one(project, known)
+    if d.get("available"):
+        d["projects"] = sorted(set(d.get("projects") or []) | set(known))
+        home = load_project()
+        d["home"] = home.project if home.file is not None else None
+        # The scope is Git's: read from the project's own conjecture.yaml.
+        if "scope" not in d:
+            f = Path(known[d["project"]]) if d.get("project") in known else (home.file if home.project == d.get("project") else None)
+            if f is not None and Path(f).is_file():
+                p = load_project(Path(f))
+                d["scope"], d["repository"] = p.scope, _repository_name(p.root)
+    return d
+
+
+def _registry_one(project: Optional[str], known: dict[str, str]) -> dict[str, Any]:
     from pathlib import Path
 
     from .store.db import database_url
@@ -39,18 +62,15 @@ def _registry(project: Optional[str] = None) -> dict[str, Any]:
             with session() as s:
                 d = read_registry(s, project)
             d["store"] = "database"
-            # The scope is Git's: read from conjecture.yaml when it describes the same project.
-            if "scope" not in d:
-                from .registry import load_project
-                p = load_project()
-                if p.file is not None and p.project == d.get("project"):
-                    d["scope"], d["repository"] = p.scope, _repository_name(p.root)
-            return d
         except Exception as e:  # the database is down or not migrated: say so, fall back to files
-            fallback = _from_files()
+            fallback = _from_files(Path(known[project]) if project in known else None)
             fallback["store_error"] = f"{e.__class__.__name__}: database unavailable, showing the Git files"
             return fallback
-    return _from_files()
+        # A project known here but never synced is read from its files, never shown as another.
+        if project in known and (not d.get("available") or d.get("project") != project):
+            return _from_files(Path(known[project]))
+        return d
+    return _from_files(Path(known[project]) if project in known else None)
 
 
 def _repository_name(root) -> str:

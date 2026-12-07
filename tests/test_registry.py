@@ -10,7 +10,7 @@ import pytest
 
 yaml = pytest.importorskip("yaml")
 
-from conjecture_behaviour_runner.registry import init_project, load_project  # noqa: E402
+from conjecture_behaviour_runner.registry import load_project  # noqa: E402
 
 
 def _w(p: Path, text: str) -> None:
@@ -158,14 +158,6 @@ def test_a_rule_is_enforced_only_when_its_check_exists(tmp_path):
     assert any("does not exist: checks/missing.py" in x for x in p.problems)
     assert any("AGENTS.md: file not found" in x for x in p.problems)
     assert p.profile["access"] == "grey_box"
-
-
-def test_init_writes_a_project_that_loads_cleanly_and_never_overwrites(tmp_path):
-    written = init_project(tmp_path, system="mine")
-    assert {w.name for w in written} == {"conjecture.yaml", "failure-modes.yaml"}
-    p = load_project(tmp_path / "conjecture.yaml")
-    assert p.problems == [] and [m["key"] for m in p.modes] == ["example_failure_mode"]
-    assert init_project(tmp_path) == []
 
 
 @pytest.mark.skipif(not os.getenv("CONJECTURE_TEST_ADMIN_URL"),

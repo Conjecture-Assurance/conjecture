@@ -149,10 +149,40 @@ def _cmd_registry(args: argparse.Namespace) -> int:
     import json
     from pathlib import Path
 
-    from .registry import init_project, load_project
-    if args.registry_cmd == "init":
-        for p in init_project(Path(args.dir), system=args.system):
-            print(f"wrote {p}")
+    from .registry import load_project
+    if args.registry_cmd in ("init", "register"):
+        # The same service the console calls: preview, authorize, then write (never overwrite).
+        from . import project_init as pi
+        caps: dict = {}
+        for c in getattr(args, "capability", None) or []:  # name=true|false; anything else is reported by the service
+            k, _, v = c.partition("=")
+            caps[k.strip()] = {"true": True, "false": False}.get(v.strip().lower(), v.strip())
+        plan = (pi.plan_init(args.dir, project=args.name or "", system=args.system or "", capabilities=caps) if args.registry_cmd == "init"
+                else pi.plan_register(args.dir))
+        for f in plan.get("files") or []:
+            print(f"--- {f['path']}" + (" (already exists, read only)" if args.registry_cmd == "register" else " (would be written)"))
+            print(f["content"].rstrip())
+        for k in plan.get("kept") or []:
+            print(f"--- {k} (already exists, kept)")
+        if not plan["ok"]:
+            print("\n".join(plan["problems"]), file=sys.stderr)
+            return 2
+        if not args.yes:
+            if not sys.stdin.isatty():
+                print("Nothing written. Re-run with --yes to authorize.", file=sys.stderr)
+                return 2
+            if input("Authorize? [y/N] ").strip().lower() not in ("y", "yes"):
+                print("Nothing written.")
+                return 1
+        out = (pi.initialize(args.dir, plan["digest"], project=args.name or "", system=args.system or "",
+                             capabilities=caps, door="cli")
+               if args.registry_cmd == "init" else pi.register(args.dir, plan["digest"], door="cli"))
+        if not out["ok"]:
+            print("\n".join(out["problems"]), file=sys.stderr)
+            return 2
+        for w in out.get("written") or []:
+            print(f"wrote {w}")
+        print(out.get("note") or f"registered {out['project']}")
         return 0
     proj = load_project(Path(args.project) if args.project else None)
     if args.registry_cmd == "check":
@@ -174,7 +204,7 @@ def _cmd_registry(args: argparse.Namespace) -> int:
         print(json.dumps({k: out[k] for k in ("project", "system", "failure_modes", "by_provenance", "categories",
                                               "added", "updated", "removed", "problems")}, indent=2))
         return 0
-    print("Usage: conjecture registry {init|check|sync}", file=sys.stderr)
+    print("Usage: conjecture registry {init|register|check|sync}", file=sys.stderr)
     return 2
 
 
@@ -611,9 +641,16 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     p_reg = sub.add_parser("registry", help="Your own failure modes and categories: init | check | sync")
     p_reg_sub = p_reg.add_subparsers(dest="registry_cmd")
-    p_ri = p_reg_sub.add_parser("init", help="Write a starter conjecture.yaml and own registry (never overwrites)")
-    p_ri.add_argument("--dir", default=".")
+    p_ri = p_reg_sub.add_parser("init", help="Initialize a new project in a repository: preview, authorize, write (never overwrites)")
+    p_ri.add_argument("--dir", default=".", help="The repository (inside CONJECTURE_WORKSPACE_ROOTS, default your home directory)")
+    p_ri.add_argument("--name", default=None, help="Project name (default: the repository's directory name)")
     p_ri.add_argument("--system", default=None)
+    p_ri.add_argument("--capability", action="append", metavar="NAME=true|false",
+                      help="What the system can do; decides which failure modes apply (repeatable). Unanswered stays undetermined")
+    p_ri.add_argument("--yes", action="store_true", help="Authorize the previewed files without asking")
+    p_rr = p_reg_sub.add_parser("register", help="Register an existing project with this installation (writes nothing into the repository)")
+    p_rr.add_argument("--dir", default=".")
+    p_rr.add_argument("--yes", action="store_true", help="Authorize without asking")
     for name, hlp in (("check", "Validate conjecture.yaml and every file it names"),
                       ("sync", "Apply the files to the database (CONJECTURE_DATABASE_URL)")):
         pr = p_reg_sub.add_parser(name, help=hlp)

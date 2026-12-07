@@ -5939,6 +5939,11 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
 
                 _json_response(self, 200, packs())
                 return
+            if path == "/api/projects":
+                from conjecture_behaviour_runner import project_init as pi
+
+                _json_response(self, 200, {"roots": [str(r) for r in pi.workspace_roots()], "known": pi.known_projects()})
+                return
             if path == "/api/registry":
                 from conjecture_behaviour_runner.registry_api import registry
 
@@ -6067,6 +6072,27 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     body = _read_json_body(self)
                     out = console_exchange(str(body.get("method") or ""), body.get("params") or {})
                     _json_response(self, 200 if out.get("ok") else 400, out)
+                    return
+                if path in ("/api/projects/preview", "/api/projects/create"):
+                    # Initialize a new project or register an existing one: the CLI's service, called
+                    # with the console as its door. Preview writes nothing; create needs its digest.
+                    from conjecture_behaviour_runner import project_init as pi
+
+                    body = _read_json_body(self)
+                    mode, d = str(body.get("mode") or ""), str(body.get("directory") or "")
+                    name, system = str(body.get("project") or ""), str(body.get("system") or "")
+                    scope = body.get("scope") if isinstance(body.get("scope"), dict) else None
+                    caps = body.get("capabilities") if isinstance(body.get("capabilities"), dict) else None
+                    if mode not in ("init", "register"):
+                        _json_response(self, 400, {"ok": False, "problems": ["mode must be init or register"]})
+                        return
+                    if path.endswith("preview"):
+                        out = pi.plan_init(d, name, system, scope, caps) if mode == "init" else pi.plan_register(d)
+                    elif mode == "init":
+                        out = pi.initialize(d, str(body.get("digest") or ""), name, system, scope, caps, door="console")
+                    else:
+                        out = pi.register(d, str(body.get("digest") or ""), door="console")
+                    _json_response(self, 200, out)
                     return
                 if path == "/api/proposals/decide":
                     from conjecture_behaviour_runner.agent_api import decide_proposal
