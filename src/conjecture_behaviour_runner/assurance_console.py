@@ -1239,7 +1239,7 @@ function asCtxBar(part, whole, color) {
 function asCtxOverview(reg, sc, dv, rows, ag, accessLabel) {
   const mono = x => '<span class="mono">' + escapeHtml(x) + '</span>', amber = s => '<span style="color:#b45309">' + s + '</span>';
   const scope = (sc.declared && sc.include.length ? 'includes ' + sc.include.map(mono).join(', ') : 'the whole repository') + (sc.exclude.length ? '; leaves out ' + sc.exclude.map(mono).join(', ') : '');
-  const surf = sc.surfaces.length ? sc.surfaces.map(x => '<div><strong>' + escapeHtml(x.name) + '</strong>' + (Object.keys(x.capabilities || {}).length ? '<div data-testid="surface-capabilities" class="muted" style="font-size:12px">' + Object.entries(x.capabilities).map(([k, v]) => (v ? '' : 'not ') + escapeHtml(asHumanizeKey(k).toLowerCase())).join(' · ') + '</div>' : '') + '</div>').join('') : amber('None declared');
+  const surf = sc.surfaces.length ? sc.surfaces.map(x => '<div><strong>' + escapeHtml(x.name) + '</strong>' + (Object.keys(x.characteristics || {}).length ? '<div data-testid="surface-capabilities" class="muted" style="font-size:12px">' + Object.entries(x.characteristics).map(([k, v]) => (v ? '' : 'not ') + escapeHtml(asHumanizeKey(k).toLowerCase())).join(' · ') + '</div>' : '') + '</div>').join('') : amber('None declared');
   let h = '<div class="card" data-testid="system-under-test">' + asCardHead('System under test', '<span class="muted" style="font-size:12px">conjecture.yaml</span>', 'The repository is the asset under test; a scope narrows it to the product surface sought. Declared under scope (include, exclude, surfaces).')
     + asCtxRow('Repository', reg.repository ? '<strong>' + escapeHtml(reg.repository) + '</strong>' : '<span class="muted">not known</span>')
     + asCtxRow('Scope', scope, 'sut-scope') + asCtxRow('<a href="#/system-context?tab=surfaces" onclick="asCtxShow(\'surfaces\');return false" style="color:inherit">Product surfaces</a>', surf, 'sut-surfaces') + asCtxRow('Assessment access', accessLabel || amber('Not declared'));
@@ -1345,13 +1345,20 @@ function asCtxCapabilities(dv, rows) {
 function asCtxSurfaces(sc, ag, snap) {
   const mono = x => '<span class="mono">' + escapeHtml(x) + '</span>', list = (ag && ag.list) || [];
   let h = '<div class="card" data-testid="declared-surfaces">' + asCardHead('Declared product surfaces', '<span class="muted" style="font-size:12px">' + sc.surfaces.length + ' declared</span>',
-    'A product surface is a way a person reaches the system: a chat, an editor, an API. The project declares them under scope.surfaces; coverage is measured per surface.');
+    'A product surface is an area of the product a person reaches: a chat, an editor, an API. Each holds the capabilities a person uses there, the dimensions each traverses, the stack it is built on and the agents reached through it. The project declares them under scope.surfaces; coverage is measured per surface.');
   if (!sc.surfaces.length) h += '<p style="font-size:13px;margin:0">None declared. Add <span class="mono">surfaces</span> under <span class="mono">scope</span> in conjecture.yaml (a name, the paths that implement it, and what it can do). Until then coverage is measured over the surfaces derived from the implementation, below.</p>';
-  else h += sc.surfaces.map(x => { const on = list.filter(a => (a.surfaces || []).includes(x.name));
-    return '<div style="border-top:1px solid #f4f4f5;padding:.6rem 0"><div style="font-size:13px;font-weight:600">' + escapeHtml(x.name) + '</div>'
+  else h += sc.surfaces.map(x => { const on = list.filter(a => (a.surfaces || []).some(s => s === x.name || s === x.id));
+    const chip = s => '<span style="border:1px solid #e4e4e7;border-radius:.4rem;padding:.05rem .4rem;font-size:12px">' + escapeHtml(s) + '</span>';
+    return '<div data-testid="surface-' + escapeHtml(x.id || '') + '" style="border-top:1px solid #f4f4f5;padding:.6rem 0"><div style="display:flex;justify-content:space-between;gap:1rem"><div style="font-size:13px;font-weight:600">' + escapeHtml(x.name)
+      + (x.id ? ' <span class="muted mono" style="font-weight:400;font-size:12px">' + escapeHtml(x.id) + '</span>' : '') + '</div>' + (x.owner ? '<span class="muted" style="font-size:12px">Owner: ' + escapeHtml(x.owner) + '</span>' : '') + '</div>'
       + (x.description ? '<div style="font-size:13px">' + escapeHtml(x.description) + '</div>' : '')
       + (x.paths.length ? '<div class="muted" style="font-size:12px">Implemented in ' + x.paths.map(mono).join(', ') + '</div>' : '')
-      + (Object.keys(x.capabilities || {}).length ? '<div data-testid="surface-capabilities" class="muted" style="font-size:12px">' + Object.entries(x.capabilities).map(([k, v]) => (v ? '' : 'not ') + escapeHtml(asHumanizeKey(k).toLowerCase())).join(' · ') + '</div>' : '')
+      + ((x.evidence || []).length ? '<div class="muted" style="font-size:12px">Cites ' + x.evidence.map(mono).join(', ') + '</div>' : '')
+      + ((x.stack || []).length ? '<div data-testid="surface-stack" style="display:flex;gap:.3rem;flex-wrap:wrap;margin:.3rem 0"><span class="muted" style="font-size:12px">Built on</span>' + x.stack.map(chip).join('') + '</div>' : '')
+      + ((x.capabilities || []).length ? '<div data-testid="surface-product-capabilities" style="margin:.35rem 0 .2rem"><div class="muted" style="font-size:12px">What a person does here</div>'
+        + x.capabilities.map(c => '<div style="display:flex;justify-content:space-between;gap:1rem;font-size:13px;padding:.15rem 0 .15rem .6rem"><span>' + escapeHtml(c.name) + ((c.unknowns || []).length ? ' <span style="color:#b45309;font-size:12px">· ' + c.unknowns.length + ' unknown</span>' : '') + '</span><span class="muted" style="font-size:12px">' + (c.dimensions || []).map(asHumanizeKey).join(' · ') + '</span></div>').join('') + '</div>' : '')
+      + ((x.unknowns || []).length ? '<div style="font-size:12px;color:#b45309">Not known yet: ' + x.unknowns.map(escapeHtml).join('; ') + '</div>' : '')
+      + (Object.keys(x.characteristics || {}).length ? '<div data-testid="surface-capabilities" class="muted" style="font-size:12px">' + Object.entries(x.characteristics).map(([k, v]) => (v ? '' : 'not ') + escapeHtml(asHumanizeKey(k).toLowerCase())).join(' · ') + '</div>' : '')
       + (on.length ? '<div class="muted" style="font-size:12px">Agents here: ' + on.map(a => escapeHtml(a.name)).join(', ') + '</div>' : '') + '</div>'; }).join('');
   h += '</div>';
   const sv = (snap && snap.surface_coverage) || {}, rows = sv.surface_rollup || sv.surfaces || [];

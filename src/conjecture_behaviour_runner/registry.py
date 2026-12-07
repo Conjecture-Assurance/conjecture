@@ -641,13 +641,68 @@ def _surface_capabilities(raw: Any, name: str, problems: list[str]) -> dict[str,
     return out
 
 
+# The ways a product capability can engage the system; a capability may traverse several.
+# These are SURFACE dimensions, a different axis from the profile's dimensions.
+SURFACE_DIMENSIONS = ("functional", "interaction", "cognitive", "execution", "information", "governance",
+                      "coordination", "integration")
+SURFACE_DECLARATION_VERSION = "1"
+
+
+def _product_capabilities(raw: Any, surface: str, root: Path, problems: list[str]) -> list[dict[str, Any]]:
+    """What a person does on one surface: each a stable id, a name, the dimensions it traverses, and
+    optionally the paths that implement it and what is not yet known about it."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        problems.append(f"scope.surfaces {surface}: capabilities must be a list of product capabilities")
+        return []
+    out, ids = [], set()
+    for i, c in enumerate(raw):
+        c = {"name": c} if isinstance(c, str) else c
+        if not isinstance(c, dict) or not str(c.get("name") or "").strip():
+            problems.append(f"scope.surfaces {surface}: capability {i} needs a name")
+            continue
+        cid = str(c.get("id") or _slug(c["name"]))
+        if not _ID.match(cid):
+            problems.append(f"scope.surfaces {surface}: capability id {cid!r} must be lower_snake_case")
+        if cid in ids:
+            problems.append(f"scope.surfaces {surface}: capability {cid!r} is declared more than once")
+        ids.add(cid)
+        dims = c.get("dimensions") or []
+        if not isinstance(dims, list):
+            problems.append(f"scope.surfaces {surface}: {cid} dimensions must be a list")
+            dims = []
+        for d in dims:
+            if d not in SURFACE_DIMENSIONS:
+                problems.append(f"scope.surfaces {surface}: {cid} dimension {d!r} is not one of {', '.join(SURFACE_DIMENSIONS)}")
+        paths = [p for p in (_scope_path(v, root, f"scope.surfaces {surface} {cid}", problems) for v in (c.get("paths") or [])) if p]
+        out.append({"id": cid, "name": str(c["name"]).strip(), "description": str(c.get("description") or ""),
+                    "dimensions": [d for d in dims if d in SURFACE_DIMENSIONS], "paths": paths,
+                    "unknowns": _strings(c.get("unknowns"), f"scope.surfaces {surface} {cid}: unknowns", problems)})
+    return out
+
+
+def _strings(raw: Any, where: str, problems: list[str]) -> list[str]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or not all(isinstance(x, str) and x.strip() for x in raw):
+        problems.append(f"{where} must be a list of statements")
+        return []
+    return [" ".join(x.split()) for x in raw]
+
+
+def _slug(name: Any) -> str:
+    s = re.sub(r"[^a-z0-9]+", "_", str(name).lower()).strip("_")
+    return s if s and s[0].isalpha() else ("s_" + s if s else "")
+
+
 def surface_applicability(requires: list[str], surface: dict[str, Any], profile: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     """Whether a mode applies at one surface: the surface's own capabilities decide. A capability the
     system declares absent is absent at every surface; one the surface leaves unstated is undetermined
     there, even when the system has it somewhere else."""
     sys_caps = (profile or {}).get("capabilities") or {}
     caps = {k: False for k, v in sys_caps.items() if v is False}
-    caps.update(surface.get("capabilities") or {})
+    caps.update(surface.get("characteristics") or {})
     seen = [k for k in ((profile or {}).get("observed_present_at") or {}).get(surface.get("name"), [])]
     return applicability(requires, {"capabilities": caps, "observed_present": seen})
 
@@ -667,18 +722,40 @@ def _system_scope(raw: Any, root: Path, problems: list[str]) -> dict[str, Any]:
             problems.append(f"scope.{k}: must be a list of paths")
             vals = []
         out[k] = [p for p in (_scope_path(v, root, f"scope.{k}", problems) for v in vals) if p]
+    version = str(raw.get("version") or SURFACE_DECLARATION_VERSION)
+    if version != SURFACE_DECLARATION_VERSION:
+        problems.append(f"scope.version {version!r}: this Conjecture reads surface declarations of version {SURFACE_DECLARATION_VERSION}")
+    out["version"] = version
     surfaces = []
     for i, s in enumerate(raw.get("surfaces") or []):
         s = {"name": s} if isinstance(s, str) else s
         if not isinstance(s, dict) or not str(s.get("name") or "").strip():
             problems.append(f"scope.surfaces[{i}]: needs a name")
             continue
-        paths = [p for p in (_scope_path(v, root, f"scope.surfaces {s['name']}", problems) for v in (s.get("paths") or [])) if p]
-        surfaces.append({"name": str(s["name"]).strip(), "description": str(s.get("description") or ""), "paths": paths,
-                         "capabilities": _surface_capabilities(s.get("capabilities"), str(s["name"]).strip(), problems)})
-    names = [x["name"] for x in surfaces]
-    for n in sorted({n for n in names if names.count(n) > 1}):
-        problems.append(f"scope.surfaces: {n!r} is declared more than once")
+        name = str(s["name"]).strip()
+        sid = str(s.get("id") or _slug(name))
+        if not _ID.match(sid):
+            problems.append(f"scope.surfaces {name}: id {sid!r} must be lower_snake_case")
+        paths = [p for p in (_scope_path(v, root, f"scope.surfaces {name}", problems) for v in (s.get("paths") or [])) if p]
+        evidence = [p for p in (_scope_path(v, root, f"scope.surfaces {name}: evidence", problems) for v in (s.get("evidence") or [])) if p]
+        # A surface's traits (persistent_task_state, ...) are its characteristics. Older files put that
+        # mapping under `capabilities`; a mapping there still means characteristics. A list there is
+        # the surface's product capabilities: what a person does on it.
+        raw_caps = s.get("capabilities")
+        chars = s.get("characteristics") if s.get("characteristics") is not None else (raw_caps if isinstance(raw_caps, dict) else None)
+        stack = _names(s.get("stack"), f"scope.surfaces {name}: stack", problems)
+        surfaces.append({"id": sid, "name": name, "description": str(s.get("description") or ""), "paths": paths,
+                         "evidence": evidence, "owner": str(s.get("owner") or ""), "stack": stack,
+                         "characteristics": _surface_capabilities(chars, name, problems),
+                         "capabilities": _product_capabilities(raw_caps if isinstance(raw_caps, list) else None, name, root, problems),
+                         "unknowns": _strings(s.get("unknowns"), f"scope.surfaces {name}: unknowns", problems)})
+        # A surface cites the repository, or says plainly what it cannot cite yet.
+        if not (s.get("paths") or s.get("evidence")) and not surfaces[-1]["unknowns"]:
+            problems.append(f"scope.surfaces {name}: cites nothing in the repository (give paths or evidence, or state it under unknowns)")
+    for key in ("name", "id"):
+        vals = [x[key] for x in surfaces]
+        for n in sorted({n for n in vals if vals.count(n) > 1}):
+            problems.append(f"scope.surfaces: {key} {n!r} is declared more than once")
     out["surfaces"] = surfaces
     return out
 
@@ -790,7 +867,7 @@ def load_project(path: Optional[Path] = None) -> Project:
         proj.profile = {**prof, "observed_present": seen, **({"observed_present_at": at} if at else {})}
     proj.scope = _system_scope(cfg.get("scope"), root, proj.problems)
     proj.agents = _system_agents(cfg.get("agents"), cfg.get("agent_registry"),
-                                 [s["name"] for s in proj.scope.get("surfaces") or []], proj.problems)
+                                 [k for s in proj.scope.get("surfaces") or [] for k in (s["name"], s["id"])], proj.problems)
     from .assessment import parse_checks, project_risks
     rr = cfg.get("risk_registries") or []
     if not isinstance(rr, list) or not all(isinstance(x, str) for x in rr):
@@ -815,9 +892,27 @@ def load_project(path: Optional[Path] = None) -> Project:
             proj.stack = {"path": str(st["path"]), "exclude": [str(e) for e in exclude]}
             if not (proj.root / proj.stack["path"]).is_file():
                 proj.problems.append(f"stack {proj.stack['path']}: file not found (conjecture stack scan --write writes it)")
+    # A surface's stack names components of the declared inventory: a package, an image, a cloud
+    # service as the inventory labels it, or a deployment unit.
+    named = [(sf["name"], c) for sf in proj.scope.get("surfaces") or [] for c in sf.get("stack") or []]
+    if named:
+        known: Optional[set[str]] = None
+        if proj.stack and (proj.root / proj.stack["path"]).is_file():
+            from . import stack as _stack
+            try:
+                inv = _stack.load(proj.root / proj.stack["path"])
+                known = {c["name"] for c in inv["components"]} | {c["service"] for c in inv["components"] if c["service"]}
+            except ValueError:
+                known = None
+        if known is None:
+            proj.problems.append("scope.surfaces: a surface names stack components, but no readable stack inventory is declared")
+        else:
+            for sname, c in named:
+                if c not in known:
+                    proj.problems.append(f"scope.surfaces {sname}: stack component {c!r} is not in {proj.stack['path']}")
     # A surface cannot have what the system as a whole is declared not to have.
     for sf in proj.scope.get("surfaces") or []:
-        for k, v in (sf.get("capabilities") or {}).items():
+        for k, v in (sf.get("characteristics") or {}).items():
             if v is True and (prof.get("capabilities") or {}).get(k) is False:
                 proj.problems.append(f"scope.surfaces {sf['name']}: declares {k} present, but profile.capabilities declares it absent")
     for item in cfg.get("packs") or []:

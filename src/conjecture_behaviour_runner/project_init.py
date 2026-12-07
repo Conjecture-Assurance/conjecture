@@ -137,6 +137,12 @@ def plan_init(directory: str, project: str = "", system: str = "",
         problems.append(f"project {project!r}: lowercase letters, digits, - and _, up to 64 characters")
     if not system:
         problems.append("system: a name is required")
+    if scope and scope.get("surfaces"):
+        # A surface named at initialization cites nothing yet; the file says so rather than leave it silent.
+        scope = {**scope, "surfaces": [
+            {**s, "unknowns": ["the paths that implement it are not stated yet"]}
+            if isinstance(s, dict) and not (s.get("paths") or s.get("evidence") or s.get("unknowns")) else s
+            for s in scope["surfaces"]]}
     caps, cap_problems = _profile(capabilities)
     problems += cap_problems
     # The stack, read from the repository's own manifests, so the project starts with its inventory.

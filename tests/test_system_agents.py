@@ -17,7 +17,7 @@ def _load(tmp_path: Path, body: str):
 
 def test_agents_are_read_with_skills_tools_and_prompts(tmp_path):
     p = _load(tmp_path, """
-scope: {surfaces: [{name: Chat}]}
+scope: {surfaces: [{name: Chat, unknowns: [the paths that implement it are not stated yet]}]}
 agent_registry: {path: app/agents.py, symbol: AGENTS}
 agents:
   - name: Builder
