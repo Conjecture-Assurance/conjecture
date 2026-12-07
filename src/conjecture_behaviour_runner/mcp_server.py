@@ -19,15 +19,17 @@ from conjecture_behaviour_runner import agent_api
 PROTOCOL = "2025-06-18"
 
 INSTRUCTIONS = (
-    "Conjecture is an engineering-assurance registry for agentic systems: failure modes, the "
-    "project's engineering constitution, and the checks that prove them. Use survey and project "
-    "to learn the repository, search_failure_modes / get_failure_mode / list_rules to find what "
-    "applies, and propose to suggest a change. get_method shows the assurance method's stages and "
-    "the skill (procedure) for each; get_skill reads one: follow it. Speak Conjecture's vocabulary: "
-    "list_concepts gives every concept (risk, failure mode, check, evidence, ratchet, …) and define "
-    "gives one with its boundaries — read them to tell which concept a request means, and use the "
-    "concept's key when you propose. You propose; a person approves in the Conjecture "
-    "console. Never copy a repository's agent-instruction files into a proposal — cite their paths."
+    "Conjecture is an engineering assurance platform for agentic systems. It holds a body of "
+    "knowledge (principles, laws, failure modes, anti-patterns, controls and checks, organised by "
+    "an ontology), this project's engineering constitution, and the evidence and verdicts recorded "
+    "against them. Start with survey and project to learn the repository and what is declared about "
+    "it. Use search_failure_modes, get_failure_mode and list_rules to find what applies, and "
+    "get_method and get_skill for the assurance method: get_skill returns a procedure; follow it. "
+    "Use list_concepts and define to tell which concept a request means, and give the concept's key "
+    "when you propose. Operations that write (propose, note_gap, observe_surface, "
+    "observe_capability, file_scan_results) record a proposal, an observation or scan evidence; "
+    "none of them changes the registry, a verdict or a project file. A person accepts or rejects it in the Conjecture console. Never copy a "
+    "repository's agent-instruction files into a proposal; cite their paths."
 )
 
 

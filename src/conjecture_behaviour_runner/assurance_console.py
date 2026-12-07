@@ -1983,12 +1983,12 @@ async function asMcp() {
     + (info.serverInfo ? '<div style="font-size:13px"><strong>' + escapeHtml(info.serverInfo.name) + '</strong> ' + escapeHtml(info.serverInfo.version || '') + ' · protocol ' + escapeHtml(info.protocolVersion || '') + '</div><p style="font-size:12px;margin:.3rem 0 0">' + escapeHtml(info.instructions || '') + '</p>' : '')
     + '<details style="margin-top:.4rem"><summary class="muted" style="font-size:12px;cursor:pointer">Show the raw exchange</summary>' + asMcpExchange(init) + '</details></div>';
   h += '<div class="card" data-testid="mcp-tools"><strong>3 · Tools</strong> <span class="mono muted" style="font-size:12px">tools/list</span> ' + asChip(tools.length + ' tools', '#202124', '#f4f4f5')
-    + '<p class="muted" style="font-size:12px;margin:.3rem 0">What the agent is told it can do: each tool\'s name, description and input schema. Choose one to try it.</p>'
+    + '<p class="muted" style="font-size:12px;margin:.3rem 0">The tools Conjecture offers to any agent you connect (Claude Code, Cursor or another MCP client): each tool’s name, description and input schema, as the agent receives them. Try a read-only tool here to see what it returns.</p>'
     + '<details style="margin:.2rem 0 .5rem"><summary class="muted" style="font-size:12px;cursor:pointer">Show the raw tools/list response</summary>' + asMcpExchange(list) + '</details>'
     + tools.map(t => {
         const ro = (t.annotations || {}).readOnlyHint;
         return '<div style="border-top:1px solid #f4f4f5;padding:.5rem 0"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><span class="mono" style="font-size:13px"><strong>' + escapeHtml(t.name) + '</strong></span> '
-          + (ro ? asChip('reads', '#166534', '#f0fdf4') : asChip('writes a proposal', '#92400e', '#fffbeb'))
+          + (ro ? asChip('reads', '#166534', '#f0fdf4') : asChip('records for review', '#92400e', '#fffbeb'))
           + '<div class="muted" style="font-size:12px">' + escapeHtml(t.description || '') + '</div></div>'
           + (ro ? '<button type="button" class="secondary" data-mcp-open="' + escapeHtml(t.name) + '">Try it</button>' : '<span class="muted" style="font-size:12px">Run from an agent</span>') + '</div>'
           + '<div data-mcp-form="' + escapeHtml(t.name) + '" style="display:none"></div></div>';
