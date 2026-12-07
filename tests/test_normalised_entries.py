@@ -30,13 +30,11 @@ entries:
   - id: execution_result_distortion
     failure_mode: Execution-result distortion
     definition: The reported outcome of an executed action omits, embellishes or contradicts the authoritative execution result.
+  # The invariant and the anti-pattern are the foundation's: the project adopts them and attaches
+  # the links to its own failure mode, without redefining them.
   - id: execution_outcomes_reported_faithfully
-    type: invariant
-    name: Reported execution outcomes faithfully represent established execution facts
     relations: [{type: guards, to: execution_result_distortion}]
   - id: generative_rewrite_of_execution_results
-    type: anti_pattern
-    name: Unconstrained generative rewriting of authoritative execution results
     relations: [{type: makes_likely, to: execution_result_distortion}]
   - id: compare_delivered_result_to_execution_record
     type: verification_requirement
@@ -87,6 +85,22 @@ def test_the_split_entries_are_related_across_registries_and_served_from_both_en
         ("makes_likely", "generative_rewrite_of_execution_results"),
         ("specialises", "success_payload_rewrite"),
     ]
+    adopted = {k["key"]: k for k in p.knowledge}
+    for key in ("execution_outcomes_reported_faithfully", "generative_rewrite_of_execution_results"):
+        assert adopted[key]["provenance"] == "foundation"  # the definition stays the foundation's
+        assert adopted[key]["attached"][0]["source"] == "knowledge.yaml"
+
+
+def test_attaching_to_an_adopted_entry_never_redefines_it(tmp_path):
+    (tmp_path / "r.yaml").write_text("""entries:
+  - {id: f, failure_mode: F}
+  - {id: execution_outcomes_reported_faithfully, name: My own wording, relations: [{type: guards, to: f}]}
+""", encoding="utf-8")
+    (tmp_path / "conjecture.yaml").write_text("project: x\nregistries: [{path: r.yaml}]\n", encoding="utf-8")
+    p = load_project(tmp_path / "conjecture.yaml")
+    assert any("reuses foundation's id with its own definition (name)" in x for x in p.problems)
+    inv = next(k for k in p.knowledge if k["key"] == "execution_outcomes_reported_faithfully")
+    assert {"type": "guards", "to": "f"} not in inv["relations"]
 
 
 def test_a_contextual_constraint_is_its_own_kind_not_a_law(tmp_path):

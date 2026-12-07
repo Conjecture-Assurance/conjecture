@@ -212,15 +212,18 @@ entries:
     relations: [{type: rests_on, to: state_over_narrative_verification}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation invariant}
-  - id: presented_state_matches_recorded_state
+  - id: execution_outcomes_reported_faithfully
     type: invariant
-    name: What a surface presents matches the recorded state
+    name: Reported execution outcomes faithfully represent established execution facts
     definition: >-
-      What any interface presents about the result of a change (counts, names, success) matches
-      the recorded state after the change.
+      Reported execution outcomes must faithfully represent established execution facts: what any
+      reply or interface reports about the result of an action (success, counts, names, what
+      changed) omits, embellishes or contradicts nothing the execution record holds.
+    primary_domain: operations
+    requires: [executes_external_actions]
     relations: [{type: rests_on, to: state_over_narrative_verification}]
     placement:
-      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation invariant}
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: lifted from a project's accepted invariant; replaces the narrower presented-state draft}
 
   # ── Anti-patterns ────────────────────────────────────────────────────────────────────
   - id: free_text_sole_arbiter
@@ -296,4 +299,37 @@ entries:
     relations: [{type: undermines, to: separation_of_grounding}, {type: undermines, to: unresolved_reference_is_asked}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
+  - id: generative_rewrite_of_execution_results
+    type: anti_pattern
+    name: Unconstrained generative rewriting of authoritative execution results
+    definition: >-
+      A model is free to rewrite an authoritative execution result before it is reported, so the
+      report can drift from what was executed.
+    primary_domain: operations
+    requires: [executes_external_actions]
+    relations: [{type: undermines, to: execution_outcomes_reported_faithfully}, {type: undermines, to: code_owned_values_are_never_generated}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "lifted from a project's accepted entry"}
 
+  # ── Controls and verification requirements ─────────────────────────────────────────────────
+  - id: authoritative_result_projection
+    type: control
+    name: Authoritative result projection with validated presentation
+    definition: >-
+      The reported result is projected from the authoritative execution record, and any
+      presentation added to it is validated against that record before delivery.
+    primary_domain: operations
+    requires: [executes_external_actions]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "lifted from a project's accepted entry"}
+  - id: delivered_result_matches_execution_record
+    type: verification_requirement
+    name: The delivered result matches the authoritative execution record
+    definition: >-
+      It is established that the result delivered to the person matches the authoritative execution
+      record: nothing in it is omitted, embellished or contradicted. It states what must be
+      established, not how.
+    primary_domain: operations
+    requires: [executes_external_actions]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "lifted from a project's accepted entry", condition: "it states what must be established, not the procedure"}

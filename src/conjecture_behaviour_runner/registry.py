@@ -63,9 +63,13 @@ adopted pack is declared, in one of four ways:
   both stand, and the provenance is kept;
 * **override**: the pack's id with ``overrides: {id: <pack id>, reason: ...}``; the project's
   definition replaces the pack's and is shown as a conflict, with its reason;
-* **exclude**: ``exclude: [{id, reason}]`` on the pack in ``conjecture.yaml``;
-* **attach requirements**: the pack's id with only ``verified_by`` (and no definition fields), which
-  adds the project's checks to the pack's entry without touching its definition.
+* **exclude**: ``exclude: [{id, reason}]`` on the pack in ``conjecture.yaml``; the foundation's
+  entries likewise, under ``foundation: {exclude: [...]}``. An excluded entry is not assessed and
+  is listed with its reason, never dropped silently;
+* **attach requirements**: the pack's id with only ``verified_by`` and ``relations`` (and no other
+  definition fields), which adds the project's checks to the pack's entry, and links it to the
+  project's own entries (an adopted invariant guarding the project's failure mode), without
+  touching its definition.
 
 A local entry that reuses a pack's id in any other way is a problem in ``registry check``, and the
 pack's definition stands.
@@ -296,6 +300,10 @@ def _load_modes(proj: Project, path: Path, provenance: str, kind: str, ref: str)
             proj.problems.append(f"{ref}: {key} overrides {target!r}, which no adopted pack defines" if target == key
                                  else f"{ref}: {key} overrides {target!r}; an override keeps the pack's id")
             continue
+        if not name and any(x["key"] == key for x in proj.exclusions):
+            proj.problems.append(f"{ref}: {key} attaches to an entry this project excludes; "
+                                 "remove the exclusion or the attachment")
+            continue
         if not name:
             proj.problems.append(f"{ref}: {key} has no name (failure_mode or name)")
             continue
@@ -336,16 +344,18 @@ def _compose_packs(proj: Project, composed: list[tuple[str, str, Path]]) -> None
 
 
 def _exclude(proj: Project, ref: str, provenance: str, items: list[Any]) -> None:
-    """Leave some of a pack's entries out of the project, each with its reason. An excluded entry is
-    not adopted, so nothing assures it; it is listed, never shown as *not applicable*."""
+    """Leave some of a pack's or the foundation's entries out of the project, each with its reason.
+    An excluded entry is not adopted, so nothing assures it; it is listed, never shown as *not
+    applicable*."""
+    where = "foundation" if provenance == "foundation" else f"pack {ref}"
     for x in items:
         x = x if isinstance(x, dict) else {"id": str(x)}
         key, reason = str(x.get("id") or ""), " ".join(str(x.get("reason") or "").split())
         hit = next((m for m in proj.modes if m["key"] == key and m["provenance"] == provenance), None)
         if hit is None:
-            proj.problems.append(f"pack {ref}: exclude names {key!r}, which the pack does not define")
+            proj.problems.append(f"{where}: exclude names {key!r}, which it does not define")
         elif not reason:
-            proj.problems.append(f"pack {ref}: exclude {key} has no reason")
+            proj.problems.append(f"{where}: exclude {key} has no reason")
         else:
             proj.modes.remove(hit)
             proj.exclusions.append({"key": key, "name": hit["name"], "pack": provenance, "reason": reason})
@@ -518,8 +528,8 @@ def _relations(proj: Project, ref: str, key: str, raw: Any) -> list[dict[str, st
 
 def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior: dict[str, Any], checks: list[str]) -> int:
     """A local entry that names an adopted pack's id. It overrides the definition (declared, with a
-    reason) or attaches requirements (no definition fields). Anything else is refused and the pack's
-    definition stands. Returns 1 when the entry was taken."""
+    reason) or attaches requirements: checks and relations, no other definition fields. Anything
+    else is refused and the pack's definition stands. Returns 1 when the entry was taken."""
     over, pack = e.get("overrides"), prior["provenance"]
     if over:
         if _override_id(over) != key:
@@ -532,15 +542,17 @@ def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior:
             proj.modes[proj.modes.index(prior)] = _mode(proj, ref, key, e, "local", checks, overrides=pack)
             return 1
         return 0
-    stated = [k for k in DEFINITION_KEYS if e.get(k) not in (None, "", [])]
+    stated = [k for k in DEFINITION_KEYS if k != "relations" and e.get(k) not in (None, "", [])]
     if stated:
         proj.problems.append(
             f"{ref}: {key} reuses {pack}'s id with its own definition ({', '.join(stated)}). Give it a new id "
             f"with specialises: {key}, declare overrides: {{id: {key}, reason: ...}}, exclude it from the pack, "
-            f"or keep only verified_by to attach your checks. The pack's definition stands.")
+            f"or keep only verified_by and relations to attach your checks and links. The pack's definition stands.")
         return 0
+    links = _relations(proj, ref, key, e.get("relations"))
     prior["verified_by"] = prior["verified_by"] + [c for c in checks if c not in prior["verified_by"]]
-    prior["attached"].append({"source": ref, "verified_by": checks})
+    prior["relations"] = prior["relations"] + [r for r in links if r not in prior["relations"]]
+    prior["attached"].append({"source": ref, "verified_by": checks, **({"relations": links} if links else {})})
     return 1
 
 
@@ -663,9 +675,14 @@ def _resolve_relations(proj: Project) -> None:
     families = {c["key"]: c for c in proj.categories if c["kind"] == "family"}
     for f in families.values():
         f["related_from"] = []
+    # A relation to an entry the project excluded has no target here; that is the exclusion's
+    # consequence, stated with its reason, not a broken relation.
+    excluded = {x["key"] for x in proj.exclusions}
     for m in entries.values():
         out = [*m["relations"], *([{"type": "specialises", "to": m["specialises"]}] if m.get("specialises") else [])]
         for r in m["relations"]:
+            if r["to"] in excluded:
+                continue
             if r["to"] not in entries and r["to"] not in families:
                 proj.problems.append(f"{m['source']}: {m['key']} relation {r['type']} names {r['to']!r}, which is not an entry or a family here")
                 continue
@@ -999,6 +1016,11 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
     # Foundation knowledge first: every project holds it, and a pack that names one of its entries
     # references that entry rather than defining a second copy.
     _load_modes(proj, FOUNDATION_FILE, "foundation", "foundation", "conjecture:knowledge/foundation.yaml")
+    found = cfg.get("foundation") or {}
+    if not isinstance(found, dict):
+        proj.problems.append("foundation: must be a mapping (exclude: [{id, reason}])")
+    else:
+        _exclude(proj, "foundation", "foundation", found.get("exclude") or [])
     composed: list[tuple[str, str, Path]] = []
     for item in cfg.get("packs") or []:
         ref = str(item.get("path") or item.get("name") or "") if isinstance(item, dict) else str(item)

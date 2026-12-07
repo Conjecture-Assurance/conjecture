@@ -298,3 +298,40 @@ def test_the_foundation_is_accepted_scoped_and_related():
             assert e.get("subject_scope"), f"{e['id']} states no subject scope"
         if e["type"] == "anti_pattern":
             assert any(r["type"] == "undermines" for r in e.get("relations") or []), f"{e['id']} works against nothing"
+
+
+def test_a_project_excludes_a_foundation_entry_with_its_reason(tmp_path):
+    p = _load(tmp_path, """
+  - {id: f, failure_mode: F}
+""", categories="""foundation:
+  exclude:
+    - {id: work_is_bounded, reason: this system runs no model calls of its own}
+    - {id: one_decider_per_decision}
+    - {id: no_such_entry, reason: whatever}
+""")
+    keys = {k["key"] for k in p.knowledge}
+    assert "work_is_bounded" not in keys
+    assert {"key": "work_is_bounded", "name": "Every unit of work runs within a declared budget",
+            "pack": "foundation", "reason": "this system runs no model calls of its own"} in p.exclusions
+    assert "one_decider_per_decision" in keys  # no reason, so not excluded
+    assert any("foundation: exclude one_decider_per_decision has no reason" in x for x in p.problems)
+    assert any("foundation: exclude names 'no_such_entry'" in x for x in p.problems)
+
+
+def test_excluding_a_principle_leaves_the_laws_that_rest_on_it_unbroken(tmp_path):
+    p = _load(tmp_path, "  - {id: f, failure_mode: F}\n", categories="""foundation:
+  exclude: [{id: hybrid_architectural_integrity, reason: assessed by another programme}]
+""")
+    assert not [x for x in p.problems if "hybrid_architectural_integrity" in x]
+    law = next(k for k in p.knowledge if k["key"] == "work_is_bounded")
+    assert law["relations"] == [{"type": "rests_on", "to": "hybrid_architectural_integrity"}]
+
+
+def test_attaching_to_an_excluded_foundation_entry_is_named(tmp_path):
+    p = _load(tmp_path, """
+  - {id: f, failure_mode: F}
+  - {id: work_is_bounded, verified_by: [tests/test_x.py]}
+""", categories="""foundation:
+  exclude: [{id: work_is_bounded, reason: not ours}]
+""")
+    assert any("work_is_bounded attaches to an entry this project excludes" in x for x in p.problems)

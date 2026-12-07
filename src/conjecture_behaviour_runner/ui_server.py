@@ -5739,6 +5739,47 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
 
                     _json_response(self, 200, journey_agent.validate(str(_read_json_body(self).get("text") or "")))
                     return
+                if path == "/api/project-file/foundation-exclusion":
+                    # Leave a foundation entry out of assurance, or take it back in: the edit is made to
+                    # the project file as text, checked like any edit, and saved only when the console
+                    # may write the file. Otherwise the edited file comes back to copy into an editor.
+                    import re as _re
+
+                    from conjecture_behaviour_runner import project_file
+
+                    body = _read_json_body(self)
+                    key = str(body.get("id") or "")
+                    if not _re.match(r"^[a-z][a-z0-9_]*$", key):
+                        _json_response(self, 400, {"ok": False, "error": "Not an entry id."})
+                        return
+                    cur = project_file.read()
+                    if not cur.get("ok"):
+                        _json_response(self, 404, cur)
+                        return
+                    reason = body.get("reason")
+                    edit = project_file.with_foundation_exclusion(cur["text"], key, None if body.get("include") else str(reason or ""))
+                    if not edit.get("ok"):
+                        _json_response(self, 400, edit)
+                        return
+                    verdict = project_file.check(edit["text"])
+                    if not verdict.get("ok"):
+                        _json_response(self, 400, {**verdict, "error": "Not saved: the edit would add a problem to the project file."})
+                        return
+                    if not cur.get("writable"):
+                        import difflib as _difflib
+
+                        change = [ln for ln in _difflib.unified_diff(cur["text"].splitlines(), edit["text"].splitlines(), lineterm="", n=2)
+                                  if not ln.startswith(("---", "+++"))]
+                        _json_response(self, 200, {"ok": False, "read_only": True, "text": edit["text"], "change": change, "path": cur["path"],
+                                                   "error": "This console cannot write conjecture.yaml here. Make this change in your editor (lines marked + are added, − removed); the whole edited file is below it."})
+                        return
+                    out = project_file.save(edit["text"], cur["digest"])
+                    if out.get("ok"):
+                        from conjecture_behaviour_runner.registry_api import sync
+
+                        out["sync"] = sync()
+                    _json_response(self, 200 if out.get("ok") else 409, out)
+                    return
                 if path in ("/api/project-file/check", "/api/project-file/save"):
                     from conjecture_behaviour_runner import project_file
 

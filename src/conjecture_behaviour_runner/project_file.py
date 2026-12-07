@@ -88,3 +88,57 @@ def save(text: str, base_digest: str) -> dict[str, Any]:
         fh.write(data)
         fh.truncate()
     return {"ok": True, "digest": _digest(data), **{k: verdict[k] for k in ("kept_problems", "fixed_problems")}}
+
+
+def _excluded(doc: Any) -> list[dict[str, Any]]:
+    found = (doc or {}).get("foundation") if isinstance(doc, dict) else None
+    items = (found or {}).get("exclude") if isinstance(found, dict) else None
+    return [x for x in (items or []) if isinstance(x, dict)]
+
+
+def with_foundation_exclusion(text: str, key: str, reason: Optional[str]) -> dict[str, Any]:
+    """``text`` with one foundation entry left out (``reason`` given) or taken back in (``reason``
+    None). Only the ``foundation.exclude`` list is touched, as text, so every comment and every
+    other line stays as written. The result is parsed again and refused unless the list changed
+    exactly as asked; a file whose foundation block is written another way is left to the editor."""
+    import json
+    import re
+    from .registry import _yaml
+    doc = _yaml().safe_load(text) or {}
+    before = [str(x.get("id")) for x in _excluded(doc)]
+    lines = text.splitlines(keepends=True)
+    head = next((i for i, ln in enumerate(lines) if re.match(r"^foundation:\s*(#.*)?$", ln)), None)
+    if reason is not None:
+        reason = " ".join(reason.split())
+        if not reason:
+            return {"ok": False, "error": "Say why this entry is left out; an exclusion without a reason is not recorded."}
+        if key in before:
+            return {"ok": False, "error": f"{key} is already left out."}
+        item = "    - {id: %s, reason: %s}\n" % (key, json.dumps(reason, ensure_ascii=False))
+        if head is None:
+            if "foundation" in doc:
+                return {"ok": False, "error": "The foundation block is written in a form this page does not edit; change it in your editor."}
+            sep = "" if not text or text.endswith("\n") else "\n"
+            new = text + sep + "\n# Foundation entries this project leaves out of assurance, each with its reason.\nfoundation:\n  exclude:\n" + item
+        else:
+            sub = next((i for i in range(head + 1, len(lines)) if re.match(r"^  exclude:\s*(#.*)?$", lines[i])), None)
+            if sub is None or any(re.match(r"^\S", ln) for ln in lines[head + 1:sub]):
+                return {"ok": False, "error": "The foundation block is written in a form this page does not edit; change it in your editor."}
+            end = sub + 1
+            while end < len(lines) and (lines[end].startswith("    ") or not lines[end].strip()):
+                end += 1
+            while end > sub + 1 and not lines[end - 1].strip():
+                end -= 1
+            new = "".join(lines[:end]) + item + "".join(lines[end:])
+    else:
+        if key not in before:
+            return {"ok": False, "error": f"{key} is not left out."}
+        hits = [i for i, ln in enumerate(lines) if re.match(r"^    - \{id: %s[,}]" % re.escape(key), ln)]
+        if len(hits) != 1:
+            return {"ok": False, "error": "The exclusion is written in a form this page does not edit; change it in your editor."}
+        new = "".join(lines[:hits[0]] + lines[hits[0] + 1:])
+    after = [str(x.get("id")) for x in _excluded(_yaml().safe_load(new) or {})]
+    expected = before + [key] if reason is not None else [k for k in before if k != key]
+    if after != expected:
+        return {"ok": False, "error": "The edit did not come out as intended, so nothing was changed; edit the file in your editor."}
+    return {"ok": True, "text": new}

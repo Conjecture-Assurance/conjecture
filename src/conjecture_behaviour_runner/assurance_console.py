@@ -2804,6 +2804,7 @@ async function asAdoptedKnowledge() {
         + (on ? asChip('adopted', '#1d4ed8', '#eff6ff') : asChip('installed, not adopted', '#52525b', '#f4f4f5')) + '</td><td class="muted">' + (on ? n + ' of ' + i.failure_modes + ' failure modes available' : i.failure_modes + ' failure modes, none available') + '</td></tr>'; }).join('')
       : '<tr><td class="muted">No pack is installed.</td></tr>')
     + '</table><p class="muted" style="font-size:12px;margin:.4rem 0 0">' + (adopted.length ? 'Adopted in conjecture.yaml (<span class="mono">packs</span>).' : 'This project adopts no pack: all its knowledge is its own. Adopt one with <span class="mono">packs: [name]</span> in conjecture.yaml.') + '</p></div>';
+  h += asFoundationSelection(reg);
   h += '<div class="card" data-testid="own-knowledge"><strong>The project\'s own knowledge</strong><p style="font-size:13px;margin:.3rem 0 0"><strong>' + own(fm) + '</strong> failure modes and <strong>' + own(kn) + '</strong> other knowledge entries in its own registry. <a href="#/library">Search them</a></p></div>';
   // Adoption makes knowledge available; applicability decides which of it is relevant here.
   const all = [...fm, ...kn], cnt = st => all.filter(m => m.applicability_state === st).length;
@@ -2818,6 +2819,54 @@ async function asAdoptedKnowledge() {
       : '<tr><td class="muted">none declared</td></tr>') + '</table></div>';
   box.innerHTML = h;
 }
+/* ---- Which of the foundation this project assesses. Every foundation entry is in unless the
+   project leaves it out, with its reason, in conjecture.yaml (foundation.exclude). Leaving one out is
+   an edit to the project file, checked before it is saved; where the console cannot write the file,
+   the edited file comes back to copy. An entry left out is listed, never hidden. ---- */
+const AS_FOUNDATION_ORDER = [['principle', 'Principles'], ['law', 'Laws'], ['invariant', 'Invariants'], ['anti_pattern', 'Anti-patterns'], ['control', 'Controls'], ['verification_requirement', 'Verification requirements']];
+function asFoundationSelection(reg) {
+  const all = [...(reg.knowledge || []), ...(reg.failure_modes || [])].filter(m => m.provenance === 'foundation');
+  const out = (reg.exclusions || []).filter(x => x.pack === 'foundation');
+  const row = (key, name, type, reason) => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top" data-foundation-entry="' + escapeHtml(key) + '"><td>'
+    + (reason == null ? asEntryLink(reg, key) : '<span class="muted">' + escapeHtml(name) + '</span>') + '</td><td>'
+    + (reason == null ? asChip('assessed', '#047857', '#ecfdf5') : asChip('left out', '#92400e', '#fffbeb') + ' <span class="muted">' + escapeHtml(reason) + '</span>') + '</td><td style="text-align:right">'
+    + '<button type="button" class="secondary" data-foundation-toggle="' + escapeHtml(key) + '" data-foundation-out="' + (reason == null ? '1' : '') + '">' + (reason == null ? 'Leave out' : 'Assess again') + '</button>'
+    + '<div data-foundation-reason="' + escapeHtml(key) + '" style="display:none;margin-top:.3rem"><input type="text" placeholder="Why this project leaves it out" style="width:18rem;font-size:12px"> <button type="button" data-foundation-confirm="' + escapeHtml(key) + '">Record</button></div></td></tr>';
+  let body = '';
+  AS_FOUNDATION_ORDER.forEach(([t, label]) => {
+    const rows = all.filter(m => m.type === t);
+    if (!rows.length) return;
+    body += '<tr><td colspan="3" style="padding-top:.5rem"><strong style="font-size:12px">' + label + '</strong></td></tr>' + rows.map(m => row(m.key, m.name, t, null)).join('');
+  });
+  if (out.length) body += '<tr><td colspan="3" style="padding-top:.5rem"><strong style="font-size:12px">Left out</strong></td></tr>' + out.map(x => row(x.key, x.name, '', x.reason)).join('');
+  return '<div class="card" data-testid="foundation-selection"><strong>Foundation knowledge in this assessment</strong>'
+    + ' <span class="muted" style="font-size:12px">' + all.length + ' assessed · ' + out.length + ' left out</span>'
+    + '<p class="muted" style="font-size:12px;margin:.3rem 0 0">Every foundation entry is assessed unless this project leaves it out, with its reason. The choice is written to <span class="mono">conjecture.yaml</span> under <span class="mono">foundation.exclude</span> and checked before it is saved. An entry left out is not assessed and stays listed here.</p>'
+    + '<div data-testid="foundation-selection-result" style="font-size:12px;margin-top:.3rem"></div>'
+    + '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.3rem">' + body + '</table></div>';
+}
+async function asFoundationExclusion(key, reason, include) {
+  const res = document.querySelector('[data-testid="foundation-selection-result"]');
+  const r = await fetch('/api/project-file/foundation-exclusion', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(include ? { id: key, include: true } : { id: key, reason }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+  if (r.ok) { await asRegistry(true); return asAdoptedKnowledge(); }
+  res.innerHTML = '<div style="color:#92400e">' + escapeHtml(r.error || 'Not changed.') + '</div>'
+    + (r.read_only && (r.change || []).length ? '<pre data-testid="foundation-selection-change" style="background:#fafafa;border:1px solid #e4e4e7;padding:.4rem;font-size:12px;color:#18181b;white-space:pre-wrap">'
+      + r.change.filter(l => !l.startsWith('@@')).map(l => '<span style="color:' + (l.startsWith('+') ? '#047857' : l.startsWith('-') ? '#b91c1c' : '#71717a') + '">' + escapeHtml(l) + '</span>').join('\n') + '</pre>' : '')
+    + (r.read_only && r.text ? '<details><summary class="muted">The whole edited file</summary><pre data-testid="foundation-selection-edited" style="max-height:16rem;overflow:auto;background:#fafafa;border:1px solid #e4e4e7;padding:.4rem;font-size:12px;color:#18181b">' + escapeHtml(r.text) + '</pre></details>' : '')
+    + ((r.new_problems || []).length ? '<ul>' + r.new_problems.map(p => '<li>' + escapeHtml(p) + '</li>').join('') + '</ul>' : '');
+}
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('[data-foundation-toggle]');
+  if (t) {
+    const key = t.dataset.foundationToggle;
+    if (t.dataset.foundationOut) { const box = document.querySelector('[data-foundation-reason="' + key + '"]'); if (box) { box.style.display = 'block'; const i = box.querySelector('input'); if (i) i.focus(); } }
+    else asFoundationExclusion(key, null, true);
+    return;
+  }
+  const c = ev.target.closest('[data-foundation-confirm]');
+  if (c) { const key = c.dataset.foundationConfirm, i = document.querySelector('[data-foundation-reason="' + key + '"] input'); asFoundationExclusion(key, i ? i.value : '', false); }
+});
 /* ---- System map. The frame is Conjecture's reference model; only what the project
    declares fills it. Nothing undeclared is drawn, and an overlay without data says what would
    supply it. ---- */

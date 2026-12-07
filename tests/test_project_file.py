@@ -53,3 +53,27 @@ def test_a_save_over_a_newer_file_is_refused(proj):
     r = project_file.save(BASE + "host:\n  email: x@example.com\n", stale)
     assert r["ok"] is False and r["conflict"] is True
     assert "changed in an editor" in proj.read_text(encoding="utf-8")
+
+
+def test_leaving_a_foundation_entry_out_keeps_every_other_line(proj):
+    text = BASE + "# a comment the person wrote\npacks: []\n"
+    r = project_file.with_foundation_exclusion(text, "work_is_bounded", "this system makes no model calls")
+    assert r["ok"] and r["text"].startswith(text)  # nothing before it moved
+    assert project_file.check(r["text"])["ok"]
+    from conjecture_behaviour_runner.registry import load_project
+    p = load_project(text=r["text"])
+    assert [x["key"] for x in p.exclusions] == ["work_is_bounded"]
+    back = project_file.with_foundation_exclusion(r["text"], "work_is_bounded", None)
+    assert back["ok"] and not load_project(text=back["text"]).exclusions
+
+
+def test_an_exclusion_needs_a_reason_and_a_known_shape(proj):
+    assert not project_file.with_foundation_exclusion(BASE, "work_is_bounded", "   ")["ok"]
+    flow = BASE + "foundation: {exclude: []}\n"
+    assert "does not edit" in project_file.with_foundation_exclusion(flow, "work_is_bounded", "r")["error"]
+
+
+def test_an_exclusion_of_an_unknown_id_is_refused_by_the_check(proj):
+    r = project_file.with_foundation_exclusion(BASE, "no_such_entry", "r")
+    assert r["ok"]  # the text edit is made...
+    assert project_file.check(r["text"])["ok"] is False  # ...and the check refuses what it would add
