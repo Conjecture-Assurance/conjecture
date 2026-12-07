@@ -257,14 +257,14 @@ def load_scenario_from_yaml(path: str) -> Scenario:
 
     Requires optional dependency ``PyYAML``::
 
-        pip install conjecture-behaviour-runner[scenarios]
+        pip install conjecture-assurance[scenarios]
     """
     try:
         import yaml  # type: ignore[import-untyped]
     except ImportError as exc:  # pragma: no cover - depends on install
         raise ImportError(
             "load_scenario_from_yaml requires PyYAML — install the optional "
-            "extra: pip install conjecture-behaviour-runner[scenarios]"
+            "extra: pip install conjecture-assurance[scenarios]"
         ) from exc
     with open(path, "r", encoding="utf-8") as fh:
         data = yaml.safe_load(fh)
