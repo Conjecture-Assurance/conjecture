@@ -366,6 +366,38 @@ one; the gate never guesses a binding.
 
 ---
 
+## Risk-informed assessment: risks, checks and scans
+
+Failure modes are how a system fails. **Risks** are what could go wrong for the people it serves.
+Conjecture ships a risk registry for agentic AI (`agentic_ai`, about 150 risks, each with its threat,
+examples, mitigations and references into public frameworks such as OWASP and NIST), and a project
+adopts it to inform what its security, safety and reliability assessments probe.
+
+```yaml
+risk_registries: [agentic_ai]
+checks:
+  - {id: tenant_isolation, name: Tenant isolation sweep, lens: security,
+     test: tests/test_tenant_isolation.py, risks: [ASI-03, PRV-01]}
+  - {id: semgrep, name: Static analysis, lens: security, scan: semgrep, risks: [ASI-05, ASI-14]}
+  - {id: outside_pen_test, name: Pen test of the public surface, lens: security,
+     review: an outside pen test against the deployed system, risks: [ASI-03]}
+```
+
+A **declared check** is exactly one of a test, a scan by a named tool, or a person's review. Its
+state is read only from what is on record: a test check from the latest complete run, a scan check
+from the latest filed scan that ran its tool (failing on an open high-severity finding), a review
+as awaiting review until one is recorded. A lens's measure is its declared checks that pass. A lens
+with no declared checks has no measure, and the console says so instead of inventing one.
+
+**You run the scanners; Conjecture keeps the evidence.** Conjecture installs and runs no scanner.
+Run the tools your project chose, with SARIF output, and file each log in `.conjecture/scans/`
+(or have a coding agent call `file_scan_results`). Each finding is mapped to the adopted risks by
+its code — a CWE, an OWASP LLM or OWASP agentic identifier — through the crosswalk that ships
+beside the registry (`risks/agentic_ai/crosswalk.yaml`), never by its wording. A finding with no
+code reaches no risk, and is counted as unmapped.
+
+---
+
 ## Coding agents: the doors, proposals and skills
 
 Conjecture is built to be adopted by a coding agent on a developer's behalf.
@@ -377,11 +409,13 @@ conjecture agent                             # the same operations as a JSON CLI
 conjecture agent define --term ratchet
 ```
 
-There are 21 operations: `project`, `survey`, `search_failure_modes`, `list_system_types`,
+There are 23 operations: `project`, `survey`, `search_failure_modes`, `list_system_types`,
 `get_failure_mode`, `list_categories`, `list_rules`, `get_rule`, `get_method`, `get_skill`,
 `list_packs`, `list_concepts`, `define`, `propose`, `discovery_contract`, `observe_capability`,
-`observe_surface`, `note_gap`, `list_proposals`, `coverage` and `list_verdicts`. Only `propose` and
-the three observation tools write, and only a proposal file under `.conjecture/proposals/`.
+`observe_surface`, `note_gap`, `risk_test_plan`, `file_scan_results`, `list_proposals`, `coverage`
+and `list_verdicts`. Only `propose` and the three observation tools write a proposal file under
+`.conjecture/proposals/`; `file_scan_results` writes a scan log under `.conjecture/scans/`. None
+of them records a verdict or edits the project.
 
 **Discovery.** The declaration in `conjecture.yaml` is a claim. Ask the coding agent to run
 discovery (`conjecture-discover`): it reads `discovery_contract`, reads the code, and reports each
@@ -412,7 +446,7 @@ works, an agent proposes it as a skill and a person decides.
 | baseline | which failure modes apply, and how far each is carried | `conjecture-adopt`, `conjecture-check-before-change` |
 | diagnose | find what actually failed, at the earliest wrong layer, and name its class | none yet |
 | seal | make the class unable to return: rule, check, links | `conjecture-check-before-change` |
-| evidence | run the checks within a declared budget, keep the record | none yet |
+| evidence | run the checks within a declared budget, keep the record | `conjecture-assess-risks` |
 | adjudicate | decide what each finding is, on its evidence | none yet |
 | recommend | state residual risk and release readiness | none yet |
 

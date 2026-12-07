@@ -229,11 +229,28 @@ concepts:
     domain: enforcement
   - key: risk
     band: knowledge
-    status: proposed
+    status: built
+    where: assessment.py
+    symbol: project_risks
     definition: A potential adverse consequence, weighing likelihood and severity, in the terms of the people the system serves — financial loss from unauthorised purchases; work reported done that was not done. Conjecture links a risk to the failure modes that realise it; assessing business risk belongs to the people and processes that own it.
     relations: [{type: realised_as, to: failure_mode}]
     boundaries:
       - {term: failure_mode, says: "A risk is what could go wrong for people; a failure mode is how the system could fail. Several modes can realise one risk, and one mode can create several risks."}
+  - key: risk_registry
+    band: knowledge
+    status: built
+    where: assessment.py
+    symbol: load_risk_registry
+    definition: A published collection of risks — each with its threat, examples, mitigations and its references into public frameworks — that a project adopts to inform what an assessment probes. Conjecture ships one for agentic AI. Adopting a registry asserts nothing about the system; it names what is worth checking.
+    relations: [{type: has, to: risk}]
+    boundaries:
+      - {term: failure_mode, says: "A failure-mode registry holds the ways a system fails, stated as laws; a risk registry holds what could go wrong for people. The two are mapped, never merged."}
+  - key: risk_crosswalk
+    band: knowledge
+    status: declared
+    where: "risks/<registry>/crosswalk.yaml"
+    definition: Conjecture's own mapping beside a risk registry — the kinds of evidence that can address each category of risk, and the weakness codes (CWE) a scanner reports for a risk — so a finding reaches a risk by its code, never by its wording. Every row is a draft until a person decides it.
+    relations: [{type: about, to: risk_registry}]
   - key: failure_mode
     band: knowledge
     status: built
@@ -501,6 +518,21 @@ concepts:
     definition: The unit a verification requirement names — a test file, one test, a script or scenario, an eval or a scanner rule — bound exactly to the evidence that is about it.
     boundaries:
       - {term: test_case, says: "A check may hold many test cases; the requirement names the check, the evidence reports the cases."}
+  - key: declared_check
+    band: verification
+    status: declared
+    where: "conjecture.yaml: checks"
+    definition: A check a project declares for a lens — security, safety or reliability — as exactly one of a test, a scan by a named tool, or a person's review, naming the risks it bears on. Its state (passing, failing, not run, awaiting review) is read only from what is on record; a lens's measure is the declared checks that pass.
+    relations: [{type: is_a, to: check}, {type: addresses, to: risk}]
+    boundaries:
+      - {term: check, says: "A check is any unit a verification requirement names; a declared check is one a project states for a lens, so the lens has a measure."}
+  - key: scan_result
+    band: evidence
+    status: built
+    where: assessment.py
+    symbol: from_sarif
+    definition: The findings of a scanner the project ran itself — Semgrep, Bandit, CodeQL, gitleaks, a dependency audit, a pen-test tool — filed as SARIF with who filed it. Conjecture does not run scanners; it keeps their results as evidence and maps each finding to the adopted risks by its code.
+    relations: [{type: produces, to: finding}, {type: rests_on, to: evidence}]
   - key: test_case
     band: verification
     status: built

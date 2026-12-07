@@ -264,6 +264,68 @@ def op_note_gap(subject_type: str, subject: str, question: str, would_settle: st
     return dv.file_observation("observation_gap", payload, problems, author, project)
 
 
+def op_risk_test_plan(lens: str = "", project: Optional[str] = None) -> dict[str, Any]:
+    """The assessment plan: every risk the project adopts, with the kinds of evidence that can address
+    it, the declared checks that bear on it and their state, and the risks no check covers yet. You run
+    your own tests, scans and pen tests; then file scan results with file_scan_results."""
+    from conjecture_behaviour_runner.assessment import EVIDENCE_KINDS, assess_project
+    proj = _project(project)
+    if proj.file is None:
+        return {"ok": False, "error": "no conjecture.yaml found"}
+    own = _project(None)
+    a = assess_project(proj, home=own.file is not None and own.file == proj.file)
+    checks = [c for c in a["checks"] if not lens or c["lens"] == lens]
+    risks = [r for r in a["risks"] if not lens or any(c["lens"] == lens for c in a["checks"] if c["id"] in r["checks"]) or not r["checks"]]
+    return {"ok": True, "project": proj.project, "risk_registries": a["risk_registries"],
+            "evidence_kinds": list(EVIDENCE_KINDS), "checks": checks, "lenses": a["lenses"],
+            "risks": risks, "uncovered": [r["id"] for r in risks if not r["checks"]],
+            "how": ("Run the tools your project uses for the evidence kinds each risk names. File scan "
+                    "results as SARIF with file_scan_results; findings reach risks by their CWE or OWASP "
+                    "codes. To add a check, propose a change to conjecture.yaml's checks.")}
+
+
+_MAX_SARIF = 5 * 1024 * 1024
+
+
+def op_file_scan_results(sarif: Any, author: str = "", project: Optional[str] = None) -> dict[str, Any]:
+    """File the results of a scan you ran (SARIF 2.1), as evidence. Conjecture maps each finding to the
+    adopted risks by code and the declared scan checks read it. Filing is evidence, not a decision: it
+    changes no verdict and no file of the project."""
+    import time as _t
+
+    from conjecture_behaviour_runner.assessment import finding_risks, from_sarif, project_risks
+    proj = _project(project)
+    if proj.file is None:
+        return {"ok": False, "problems": ["no conjecture.yaml found"]}
+    doc = json.loads(sarif) if isinstance(sarif, str) else sarif
+    problems = []
+    if not isinstance(doc, dict) or not str(doc.get("version", "")).startswith("2.1") or not isinstance(doc.get("runs"), list):
+        problems.append("sarif: a SARIF 2.1 log (version 2.1.0, with runs) is required")
+    elif len(json.dumps(doc)) > _MAX_SARIF:
+        problems.append("sarif: larger than 5 MB; file one log per tool")
+    if not author.strip():
+        problems.append("author: who filed it (agent and model)")
+    if problems:
+        return {"ok": False, "problems": problems}
+    findings = from_sarif(doc)
+    tools = sorted({f["tool"] for f in findings} | {str(((r.get("tool") or {}).get("driver") or {}).get("name") or "").lower()
+                                                     for r in doc["runs"]} - {""})
+    stamp = _t.strftime("%Y%m%dT%H%M%SZ", _t.gmtime())
+    doc = {**doc, "conjecture": {"filed_at": _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime()), "filed_by": author, "tools": tools}}
+    d = proj.root / ".conjecture" / "scans"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"{stamp}_{'-'.join(tools) or 'scan'}.sarif"
+    f.write_text(json.dumps(doc), encoding="utf-8")
+    regs, _, _ = project_risks(proj.risk_registries)
+    mapped = {}
+    for fd in findings:
+        for rid in finding_risks(fd, regs):
+            mapped[rid] = mapped.get(rid, 0) + 1
+    return {"ok": True, "filed": str(f.relative_to(proj.root)), "tools": tools, "findings": len(findings),
+            "open": sum(1 for x in findings if x["open"]), "risks": mapped,
+            "unmapped": sum(1 for x in findings if not finding_risks(x, regs))}
+
+
 def op_list_proposals(status: str = "", project: Optional[str] = None) -> dict[str, Any]:
     d = _proposal_dir(project)
     rows = []
@@ -377,6 +439,11 @@ OPERATIONS: dict[str, dict[str, Any]] = {
     "observe_surface": {"fn": op_observe_surface, "params": _DISCOVERY["observe_surface"],
                         "required": ["name", "paths", "reason"]},
     "note_gap": {"fn": op_note_gap, "params": _DISCOVERY["note_gap"], "required": ["subject_type", "subject", "question"]},
+    "risk_test_plan": {"fn": op_risk_test_plan, "required": [],
+                       "params": {"lens": {"type": "string", "enum": ["", "security", "safety", "reliability"]}, **_PROJ}},
+    "file_scan_results": {"fn": op_file_scan_results, "required": ["sarif", "author"],
+                          "params": {"sarif": {"type": "object", "description": "A SARIF 2.1 log, as produced by the scanner"},
+                                     "author": {"type": "string", "description": "Who ran and filed it (agent and model name)"}, **_PROJ}},
     "list_proposals": {"fn": op_list_proposals, "params": {"status": _S, **_PROJ}, "required": []},
     "coverage": {"fn": op_coverage, "params": {"rung": _S, **_PROJ}, "required": []},
     "list_verdicts": {"fn": op_list_verdicts, "params": {"subject_type": _S, "subject_key": _S, **_PROJ},
@@ -385,7 +452,7 @@ OPERATIONS: dict[str, dict[str, Any]] = {
 
 
 # The operations that file something for a person to review; every other operation only reads.
-WRITE_OPERATIONS = ("propose", "observe_capability", "observe_surface", "note_gap")
+WRITE_OPERATIONS = ("propose", "observe_capability", "observe_surface", "note_gap", "file_scan_results")
 
 
 def description(name: str) -> str:

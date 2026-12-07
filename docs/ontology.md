@@ -317,12 +317,25 @@ How strongly a principle binds — required, recommended or advisory. At a gate 
 
 - Values: `required`, `recommended`, `advisory`
 
-### risk · _proposed_
+### risk · _built_
 
 A potential adverse consequence, weighing likelihood and severity, in the terms of the people the system serves — financial loss from unauthorised purchases; work reported done that was not done. Conjecture links a risk to the failure modes that realise it; assessing business risk belongs to the people and processes that own it.
 
 - is realised as **failure mode**
 - _Not failure mode:_ A risk is what could go wrong for people; a failure mode is how the system could fail. Several modes can realise one risk, and one mode can create several risks.
+
+### risk registry · _built_
+
+A published collection of risks — each with its threat, examples, mitigations and its references into public frameworks — that a project adopts to inform what an assessment probes. Conjecture ships one for agentic AI. Adopting a registry asserts nothing about the system; it names what is worth checking.
+
+- has **risk**
+- _Not failure mode:_ A failure-mode registry holds the ways a system fails, stated as laws; a risk registry holds what could go wrong for people. The two are mapped, never merged.
+
+### risk crosswalk · _declared_
+
+Conjecture's own mapping beside a risk registry — the kinds of evidence that can address each category of risk, and the weakness codes (CWE) a scanner reports for a risk — so a finding reaches a risk by its code, never by its wording. Every row is a draft until a person decides it.
+
+- is about **risk registry**
 
 ### failure mode · _built_
 
@@ -705,6 +718,14 @@ The unit a verification requirement names — a test file, one test, a script or
 
 - _Not test case:_ A check may hold many test cases; the requirement names the check, the evidence reports the cases.
 
+### declared check · _declared_
+
+A check a project declares for a lens — security, safety or reliability — as exactly one of a test, a scan by a named tool, or a person's review, naming the risks it bears on. Its state (passing, failing, not run, awaiting review) is read only from what is on record; a lens's measure is the declared checks that pass.
+
+- is a kind of **check**
+- addresses **risk**
+- _Not check:_ A check is any unit a verification requirement names; a declared check is one a project states for a lens, so the lens has a measure.
+
 ### test case · _built_
 
 One executable assertion — inputs, an action and an expected outcome — and the unit a test report records as passed, failed, errored or skipped.
@@ -888,6 +909,13 @@ An observed adverse operational event — what happened, where, and the state it
 
 - produces **evidence**
 - _Not failure mode:_ An incident is not by itself evidence of a particular failure mode. Its association with one is a claim, confirmed only by trace evidence; a failure mode needs no incident to exist.
+
+### scan result · _built_
+
+The findings of a scanner the project ran itself — Semgrep, Bandit, CodeQL, gitleaks, a dependency audit, a pen-test tool — filed as SARIF with who filed it. Conjecture does not run scanners; it keeps their results as evidence and maps each finding to the adopted risks by its code.
+
+- produces **finding**
+- rests on **evidence**
 
 ### evidence · _built_
 

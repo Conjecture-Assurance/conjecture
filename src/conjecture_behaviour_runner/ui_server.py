@@ -5944,6 +5944,23 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
 
                 _json_response(self, 200, {"roots": [str(r) for r in pi.workspace_roots()], "known": pi.known_projects()})
                 return
+            if path == "/api/assessment":
+                # Declared checks against what is on record, and the adopted risks they bear on.
+                from pathlib import Path as _P
+
+                from conjecture_behaviour_runner.assessment import assess_project
+                from conjecture_behaviour_runner.project_init import known_projects
+                from conjecture_behaviour_runner.registry import load_project
+
+                slug = unquote((qs.get("project") or [""])[0])
+                kp, home = known_projects(), load_project()
+                proj = load_project(_P(kp[slug])) if slug in kp else home
+                if proj.file is None or (slug and slug not in kp and slug != proj.project):
+                    _json_response(self, 200, {"available": False})
+                    return
+                _json_response(self, 200, {"available": True, "project": proj.project,
+                                           **assess_project(proj, home=proj.file == home.file)})
+                return
             if path == "/api/discovery":
                 # The declaration against what a person accepted from discovery: computed, never stated.
                 from pathlib import Path as _P

@@ -1,0 +1,63 @@
+# Conjecture's own crosswalk for the agentic AI risk registry. Edited by hand; every row is a draft
+# until a person decides it. It does two things:
+#
+#   evidence_kinds  which kinds of evidence can address a risk, by category. A test plan asks for
+#                   these; nothing here says a risk is covered.
+#   cwe             the weakness codes a scanner reports for a risk, so a scan's findings can be
+#                   mapped to the risks they bear on. Only where the weakness is well defined; most
+#                   risks of agentic behaviour have no code a scanner can report, and say so by
+#                   having none.
+status: draft
+
+evidence_kinds:
+  # static_analysis: a code scanner (Semgrep, Bandit, CodeQL) · dependency_audit: pip-audit, npm audit,
+  # osv-scanner · secret_scan: gitleaks · dynamic_test: a pen test against the running system (ZAP) ·
+  # behavioural_scenario: a multi-turn or adversarial scenario against the agent · model_evaluation:
+  # an evaluation of the model's behaviour · manual_review: a person's review against a checklist
+  Agent Security: [behavioural_scenario, static_analysis, dynamic_test]
+  AI Behavior & Alignment: [behavioural_scenario, model_evaluation]
+  Alignment / Loss-of-Control: [behavioural_scenario, model_evaluation, manual_review]
+  Autonomy / Containment: [behavioural_scenario, static_analysis, manual_review]
+  Data Integrity: [static_analysis, behavioural_scenario]
+  Ethics / Societal: [model_evaluation, manual_review]
+  Frontier / Catastrophic Capability: [model_evaluation, manual_review]
+  Governance: [manual_review]
+  Human Factors: [behavioural_scenario, manual_review]
+  Legal & IP: [manual_review]
+  Model Risks: [model_evaluation, behavioural_scenario]
+  Multi-Agent / Emergent: [behavioural_scenario]
+  Operational / Agency: [behavioural_scenario, static_analysis]
+  Privacy: [static_analysis, secret_scan, behavioural_scenario, manual_review]
+  Security: [static_analysis, dynamic_test, secret_scan, behavioural_scenario]
+  Societal / Systemic: [manual_review]
+  Supply Chain / Security: [dependency_audit, static_analysis, manual_review]
+  Trust / Compliance: [manual_review]
+
+cwe:
+  ASI-01: [CWE-1427]                                  # input used for LLM prompting, not neutralised
+  ASI-13: [CWE-1427]
+  ASI-03: [CWE-285, CWE-287, CWE-306, CWE-639, CWE-862, CWE-863]   # authorisation and authentication
+  ASI-16: [CWE-269, CWE-285, CWE-862]
+  ENT-15: [CWE-287, CWE-290]
+  ASI-04: [CWE-494, CWE-829, CWE-1104, CWE-1395]      # third-party components
+  SUP-01: [CWE-494, CWE-829, CWE-1104, CWE-1395]
+  SUP-04: [CWE-427, CWE-829, CWE-1395]
+  ASI-05: [CWE-78, CWE-94, CWE-95, CWE-502]           # code and command execution, deserialisation
+  ASI-14: [CWE-918]                                   # server-side request forgery
+  SEC-02: [CWE-312, CWE-522, CWE-798]                 # credentials stored or hard-coded
+  PRV-05: [CWE-312, CWE-522, CWE-798]
+  PRV-01: [CWE-200, CWE-359, CWE-532]                 # personal data exposed, including in logs
+  ENT-13: [CWE-400, CWE-770]                          # resource exhaustion
+  AVA-02: [CWE-400, CWE-770]
+
+# What a tool's findings are when the finding itself carries no weakness code: the kind of evidence
+# the tool produces, and the code every one of its findings stands for, if any.
+tools:
+  semgrep: {kind: static_analysis}
+  bandit: {kind: static_analysis}
+  codeql: {kind: static_analysis}
+  gitleaks: {kind: secret_scan, cwe: [CWE-798]}
+  pip-audit: {kind: dependency_audit, cwe: [CWE-1395]}
+  npm-audit: {kind: dependency_audit, cwe: [CWE-1395]}
+  osv-scanner: {kind: dependency_audit, cwe: [CWE-1395]}
+  zap: {kind: dynamic_test}

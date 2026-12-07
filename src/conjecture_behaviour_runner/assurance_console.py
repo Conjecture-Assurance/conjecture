@@ -19,7 +19,7 @@ from __future__ import annotations
 VIEWS = (
     "posture", "domain-cognition", "domain-knowledge", "domain-operations", "domain-governance",
     "bok-laws", "incidents", "run-records", "mitigations", "regressions", "fixtures", "residual-risk",
-    "release-readiness", "integrations", "about", "families", "packs", "system-context",
+    "release-readiness", "integrations", "risk-assessment", "about", "families", "packs", "system-context",
     "engineering-context", "constitution-principles", "constitution-constraints", "constitution-remediation",
     "constitution-verification", "constitution-history", "registry-sources",
     "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "investigations", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
@@ -130,6 +130,12 @@ SECTIONS_HTML = "\n".join([
           "judgements are not.</strong> Category-first and vendor-independent: each row says which "
           "tool contributes evidence today, and which are roadmap.",
           "asIntegrations"),
+    _page("risk-assessment", "Risk-informed assessment",
+          "<strong>The risks a project adopts inform what its assessments probe.</strong> The project "
+          "runs its own tests, scans and pen tests; Conjecture reads what is on record and measures it "
+          "against the risks. A check names its lens, what it is and the risks it bears on; scan "
+          "findings reach a risk by code, never by their wording.",
+          "asRiskAssessment"),
     _page("about", "About Conjecture",
           "<strong>Open-source Agentic Engineering Assurance.</strong> Correct answers are not sufficient "
           "evidence of a correct system.",
@@ -346,7 +352,7 @@ const AS_INTEGRATIONS = [
   ['Model and agent evaluation', 'DeepEval', 'built', 'DeepEval grades the answer stage of content evals (faithfulness and relevancy) when a run includes that stage. Retrieval and selection are graded by code. MLflow Evaluate is not used.'],
   ['Simulation and scenario testing', 'Collinear AI · custom environments', 'roadmap', 'Not integrated. Scenario geometry runs on the built-in stub.'],
   ['Regression and integration testing', 'pytest · Playwright', 'built', 'The regression suite (scoped and full) and the headless UI driver.'],
-  ['Security and vulnerability analysis', 'Semgrep · Bandit · pip-audit · npm audit · gitleaks · osv-scanner', 'built', 'Run in their own container; candidates are triaged before a fix.'],
+  ['Security and vulnerability analysis', 'Semgrep · Bandit · CodeQL · pip-audit · npm audit · gitleaks · osv-scanner · ZAP', 'partial', 'Conjecture runs no scanner. A project runs its own, in its CI or through its coding agent, and files the results as SARIF; Conjecture maps each finding to the risks it bears on by code and measures the declared checks (Assurance → Risk-informed). A project may also run scanners through a host extension it declares, as this console\'s own project does.'],
   ['Identity and policy enforcement', 'OPA · SPIFFE/SPIRE', 'partial', 'Grant controls compile to Rego and are decided with OPA; workload identity is roadmap.'],
   ['Architectural and invariant assurance', 'Conjecture assessors and proof runners', 'built', 'Failure-mode registry, multi-turn proof, coverage, verdicts.'],
   ['Expert review and adjudication', 'Human experts · LLM-assisted review', 'partial', 'Verdict is built; LLM-assisted review is partial.'],
@@ -474,6 +480,13 @@ function asNoData(box, msg) { box.innerHTML = '<div class="card"><p class="muted
    complications that no failure-mode count can show. */
 const AS_LENS_STATE = { measured: ['Measured', '#047857', '#ecfdf5'], partial: ['Partly measured', '#b45309', '#fffbeb'],
   declared: ['Declared only', '#1d4ed8', '#eff6ff'], none: ['Not assessed', '#52525b', '#f4f4f5'] };
+// A lens measured by the project's declared checks (conjecture.yaml checks:), read from what is on record.
+function asLensDeclared(lens) { const a = window._asAssessment; return !!(a && a.lenses && a.lenses[lens] && a.lenses[lens].declared); }
+function asLensChecksText(lens) {
+  const l = window._asAssessment.lenses[lens];
+  return l.declared + ' checks declared · ' + [['passing', 'passing'], ['failing', 'failing'], ['not_run', 'not run'], ['awaiting_review', 'awaiting review']].filter(x => l[x[0]]).map(x => l[x[0]] + ' ' + x[1]).join(' · ')
+    + ' · ' + l.risks_on_record + ' of the ' + l.risks_named + ' risks they name have a check on record';
+}
 function asLensRows(snap, reg, ev, sec) {
   const laws = (snap && snap.laws) || [], sc = ((snap && snap.surface_coverage) || {}).summary || {};
   const regOk = !!reg && reg.available !== false;
@@ -491,11 +504,13 @@ function asLensRows(snap, reg, ev, sec) {
       rules.length ? rules.length + ' constitution rules · ' + Object.keys(AS_RULE_CHIP).filter(k => rst[k]).map(k => rst[k] + ' ' + AS_RULE_CHIP[k][0]).join(' · ')
         + (ev && ev.run ? '' : ' · no complete full regression run is recorded, so none is shown as evidenced')
         : regOk ? 'No constitution rule is declared.' : 'The project registry could not be read.', '#/engineering-context'],
+    asLensDeclared('security') ? ['security', 'Security', 'How could the system be compromised or abused?', 'measured', asLensChecksText('security')
+      + (high === null ? '' : ' · latest scan ' + escapeHtml((sec.created_at || '').slice(0, 10)) + ': ' + high + ' open high-severity'), '#/risk-assessment'] :
     ['security', 'Security', 'How could the system be compromised or abused?', high === null ? 'none' : 'partial',
       (high === null ? 'No security scan is recorded. ' : high + ' open high-severity scan ' + (high === 1 ? 'candidate' : 'candidates') + ' (scan ' + escapeHtml((sec.created_at || '').slice(0, 10)) + '). ')
         + 'Conjecture does not record threat models, attack surfaces or linguistic attack techniques yet.', '#/security'],
-    ['safety', 'Safety', 'Under what conditions could harm occur?', 'none', notRecorded('hazards, unsafe conditions or harm scenarios'), ''],
-    ['reliability', 'Reliability', 'How could dependable operation deteriorate?', 'none', notRecorded('an operating envelope or operating conditions'), ''],
+    ['safety', 'Safety', 'Under what conditions could harm occur?', asLensDeclared('safety') ? 'measured' : 'none', asLensDeclared('safety') ? asLensChecksText('safety') : notRecorded('hazards, unsafe conditions or harm scenarios'), '#/risk-assessment'],
+    ['reliability', 'Reliability', 'How could dependable operation deteriorate?', asLensDeclared('reliability') ? 'measured' : 'none', asLensDeclared('reliability') ? asLensChecksText('reliability') : notRecorded('an operating envelope or operating conditions'), '#/risk-assessment'],
     ['risk', 'Risk allocation', 'Downstream of the lenses: where is assurance deepest, and which residual risk is accepted, and why?', 'none',
       notRecorded('risks or a per-surface assurance priority') + ' No verdict records accepting a residual risk.', '', 'Risk'],
     ['intent', 'Intent-relative behaviour', 'Where is an outcome wrong only against what the user wanted?', 'none',
@@ -532,6 +547,9 @@ async function asPosture() {
   const ev = await asRuleEvidence().catch(() => ({ run: null, failed: [] }));
   let sec = null;
   try { sec = ((await (await fetch('/api/security-scans')).json()).scans || [])[0] || null; } catch (e) {}
+  // Declared checks against what is on record (security, safety, reliability lenses).
+  const asm = await fetch('/api/assessment' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => null);
+  window._asAssessment = asm && asm.available ? asm : null;
   const all = asLensRows(snap, reg, ev, sec), lenses = all.filter(r => !r[6]), axes = all.filter(r => r[6]);
   const laws = (snap && snap.laws) || [], fc = asFmCoverage(snap), su = (snap && snap.summary) || {};
   const sealed = laws.filter(m => m.lifecycle === 'sealed').length;
@@ -571,7 +589,8 @@ async function asPosture() {
   const rules = ((reg && reg.available !== false && reg.constitution) || []);
   const evidenced = rules.filter(x => asRuleStatus(x, ev) === 'evidenced').length;
   const lensFigure = r => r[0] === 'functional' && laws.length ? { n: fc.any, max: fc.cells, label: 'surface verification coverage', color: '#0d9488' }
-    : r[0] === 'architectural' && rules.length ? { n: evidenced, max: rules.length, label: 'constitution rules evidenced', color: '#0d9488' } : null;
+    : r[0] === 'architectural' && rules.length ? { n: evidenced, max: rules.length, label: 'constitution rules evidenced', color: '#0d9488' }
+    : asLensDeclared(r[0]) ? { n: window._asAssessment.lenses[r[0]].passing, max: window._asAssessment.lenses[r[0]].declared, label: 'declared checks with a passing run on record', color: '#0d9488' } : null;
   const lensBody = r => {
     const f = lensFigure(r);
     const fig = f ? '<div style="margin-top:.3rem" data-testid="lens-figure"><span style="font-size:20px;font-weight:700">' + asPct(f.n, f.max) + '</span> <span class="muted" style="font-size:12px">' + f.label + ' · ' + asNum(f.n) + ' of ' + asNum(f.max) + '</span>' + asHBar(f.n, f.max, f.color) + '</div>'
@@ -922,6 +941,32 @@ function asIcon(name, color) {
 }
 const AS_INT_ICON = ['chart', 'brain', 'cubes', 'tubes', 'shield', 'key', 'net', 'scale'];
 const AS_INT_WHERE = ['', 'content', 'journeys', 'run-records', 'security', '', 'laws', 'backlog'];
+const AS_CHECK_CHIP = { passing: ['passing', '#047857', '#ecfdf5'], failing: ['failing', '#b91c1c', '#fef2f2'], not_run: ['not run', '#52525b', '#f4f4f5'], awaiting_review: ['awaiting review', '#b45309', '#fffbeb'] };
+async function asRiskAssessment() {
+  const box = document.getElementById('asRiskAssessment');
+  const a = await fetch('/api/assessment' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => ({ available: false }));
+  if (!a.available) return asNoData(box, 'No project could be read.');
+  const mono = x => '<span class="mono">' + escapeHtml(x) + '</span>', st = window._asRa || (window._asRa = { risks: 'named' });
+  const regs = a.risk_registries || [];
+  let h = '<div class="card" data-testid="ra-registries"><strong>Risk registries adopted</strong> ' + (regs.length ? regs.map(r => '<div style="font-size:12px;margin-top:.3rem"><strong>' + escapeHtml(r.title) + '</strong> ' + mono(r.name) + ' <span class="muted">· ' + r.risks + ' risks · ships with Conjecture</span><div class="muted">' + escapeHtml(r.description) + '</div></div>').join('')
+    : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">None. Add <span class="mono">risk_registries: [agentic_ai]</span> to conjecture.yaml to adopt the registry that ships with Conjecture.</p>') + '</div>';
+  h += '<div class="card" data-testid="ra-checks"><strong>Declared checks</strong> <span class="muted" style="font-size:12px">' + (a.scan ? 'latest scan on record: ' + mono(a.scan.name) + ' (' + escapeHtml((a.scan.tools || []).join(', ')) + ')' : 'no scan on record') + '</span>';
+  if (!(a.checks || []).length) h += '<p class="muted" style="font-size:12px;margin:.3rem 0 0">None declared. Add <span class="mono">checks</span> to conjecture.yaml: each names its lens, a test, a scan tool or a review, and the risks it bears on.</p>';
+  else ['security', 'safety', 'reliability'].forEach(lens => { const cs = a.checks.filter(c => c.lens === lens); if (!cs.length) return; const l = a.lenses[lens];
+    h += '<div style="margin-top:.6rem"><div style="font-size:13px;font-weight:700">' + asHumanize(lens) + ' <span class="muted" style="font-weight:400;font-size:12px">' + l.passing + ' of ' + l.declared + ' passing</span></div><table style="width:100%;font-size:12px;margin-top:.2rem">'
+      + cs.map(c => { const chip = AS_CHECK_CHIP[c.state] || AS_CHECK_CHIP.not_run; return '<tr data-testid="ra-check-' + escapeHtml(c.id) + '" style="border-top:1px solid #f4f4f5"><td style="padding:.25rem 0"><strong>' + escapeHtml(c.name) + '</strong><div class="muted">' + (c.kind === 'test' ? 'test ' + c.test.map(mono).join(', ') : c.kind === 'scan' ? 'scan by ' + mono(c.scan) : 'review: ' + escapeHtml(c.review)) + '</div></td>'
+        + '<td class="muted">' + c.risks.map(mono).join(' ') + '</td><td style="text-align:right">' + asChip(chip[0], chip[1], chip[2]) + asTip(c.basis || '') + '</td></tr>'; }).join('') + '</table></div>'; });
+  h += '</div>';
+  const risks = (a.risks || []).filter(r => st.risks === 'all' || (st.risks === 'named' ? r.checks.length : st.risks === 'open' ? r.open_findings : !r.checks.length));
+  const fb = (v, label) => '<button type="button" class="secondary asRaF" data-v="' + v + '" data-testid="ra-filter-' + v + '" style="' + (st.risks === v ? 'background:#202124;color:#fff' : '') + '">' + label + '</button>';
+  h += '<div class="card" data-testid="ra-risks"><strong>Risks</strong> <span class="muted" style="font-size:12px">' + a.risks_on_record + ' of ' + a.risks_total + ' have a check on record</span>'
+    + '<div style="display:flex;gap:.3rem;flex-wrap:wrap;margin:.4rem 0">' + fb('named', 'Named by a check') + fb('open', 'With open findings') + fb('none', 'No check yet') + fb('all', 'All') + '</div>'
+    + '<table style="width:100%;font-size:12px">' + risks.slice(0, 200).map(r => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.25rem 0;white-space:nowrap">' + mono(r.id) + '</td><td><strong>' + escapeHtml(r.name || '') + '</strong><div class="muted">' + escapeHtml(r.category || '') + (r.level ? ' · ' + escapeHtml(r.level) : '') + (r.evidence_kinds.length ? ' · evidence: ' + r.evidence_kinds.map(k => k.replace(/_/g, ' ')).join(', ') : '') + '</div></td>'
+      + '<td class="muted">' + (r.checks.length ? r.checks.map(mono).join(' ') : 'no check') + '</td><td style="text-align:right">' + (r.open_findings ? asChip(r.open_findings + ' open', '#b45309', '#fffbeb') : '') + '</td></tr>').join('') + '</table>'
+    + (risks.length ? '' : '<p class="muted" style="font-size:12px">None.</p>') + '</div>';
+  box.innerHTML = h;
+  box.querySelectorAll('.asRaF').forEach(b => { b.onclick = () => { st.risks = b.getAttribute('data-v'); asRiskAssessment(); }; });
+}
 function asIntegrations() {
   const box = document.getElementById('asIntegrations');
   const open = window._asIntOpen == null ? -1 : window._asIntOpen;
@@ -1629,7 +1674,8 @@ const AS_SECTIONS = [
     { label: 'Static analysis', views: [['architecture-audit', 'Architecture audit'], ['security', 'Security analysis']] },
     { label: 'Behavioural verification', views: [['seek', 'Observe'], ['candidates', 'Author proofs'], ['run', 'Run proofs'], ['journeys', 'Journeys']] },
     { label: 'Evaluations', views: [['content', 'Model and agent evals']] },
-    { label: 'Regression tests', views: [['regressions', 'Regression suite'], ['fixtures', 'Fixtures']] }] },
+    { label: 'Regression tests', views: [['regressions', 'Regression suite'], ['fixtures', 'Fixtures']] },
+    { label: 'Risk-informed', views: [['risk-assessment', 'Checks and risks']] }] },
   { key: 'evidence', label: 'Evidence', icon: '◉', lead: 'What has been observed: run records and incidents. Evidence supports or refutes a claim; it is not the conclusion.', tabs: [
     { label: 'Run records', views: [['run-records', 'Run records']] }, { label: 'Incidents', views: [['incidents', 'Incidents']] }] },
   { key: 'findings', label: 'Findings', icon: '⌕', lead: 'Investigate, adjudicate and structurally resolve weaknesses.', tabs: [
@@ -2490,6 +2536,7 @@ window.assuranceShow = function (v) {
   else if (v === 'residual-risk') asResidual();
   else if (v === 'release-readiness') asRelease();
   else if (v === 'integrations') asIntegrations();
+  else if (v === 'risk-assessment') asRiskAssessment();
   else if (v === 'projects') asProjects();
 };
 // The console routes on load, before this script has run: route again now that these pages exist.

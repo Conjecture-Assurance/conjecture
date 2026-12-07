@@ -164,6 +164,9 @@ class Project:
     scope: dict[str, Any] = field(default_factory=dict)
     # The system's own agents: each with the ways a person uses it (skills), its tools and its prompts.
     agents: dict[str, Any] = field(default_factory=lambda: {"declared": False, "registry": None, "list": []})
+    # The risk registries the project adopts (names), and the checks it declares against them.
+    risk_registries: list[str] = field(default_factory=list)
+    checks: list[dict[str, Any]] = field(default_factory=list)
     pack_categories: list[tuple[str, Any]] = field(default_factory=list)
     # A pack's entries this project leaves out, each with its reason (declared in conjecture.yaml).
     exclusions: list[dict[str, Any]] = field(default_factory=list)
@@ -187,6 +190,7 @@ class Project:
                 "context_parts": self.context_parts,
                 "constitution_rules": {s: sum(1 for r in self.rules if r["status"] == s) for s in ("documented", "enforced")},
                 "exclusions": self.exclusions, "agents": len(self.agents.get("list") or []),
+                "risk_registries": self.risk_registries, "checks": len(self.checks),
                 "sources": self.sources, "engineering_context": self.context, "problems": self.problems}
 
 
@@ -769,6 +773,15 @@ def load_project(path: Optional[Path] = None) -> Project:
     proj.scope = _system_scope(cfg.get("scope"), root, proj.problems)
     proj.agents = _system_agents(cfg.get("agents"), cfg.get("agent_registry"),
                                  [s["name"] for s in proj.scope.get("surfaces") or []], proj.problems)
+    from .assessment import parse_checks, project_risks
+    rr = cfg.get("risk_registries") or []
+    if not isinstance(rr, list) or not all(isinstance(x, str) for x in rr):
+        proj.problems.append("risk_registries: must be a list of installed risk registry names")
+        rr = []
+    proj.risk_registries = list(rr)
+    _, risks, risk_problems = project_risks(proj.risk_registries)
+    proj.problems += risk_problems
+    proj.checks = parse_checks(cfg.get("checks"), {r["id"] for r in risks}, proj.problems)
     # A surface cannot have what the system as a whole is declared not to have.
     for sf in proj.scope.get("surfaces") or []:
         for k, v in (sf.get("capabilities") or {}).items():
