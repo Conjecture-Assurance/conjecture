@@ -16,6 +16,18 @@ operation of agentic systems throughout their engineering lifecycle.
 constitutes sufficient evidence, and adjudicates whether it has been established.** It ships the
 normative knowledge; a project supplies its implementation and its evidence.
 
+Conjecture runs its own behavioural proofs through a driver your project supplies, and can grade answers with DeepEval; for everything else it reads the evidence your tools produce, and judges it.
+
+**What it does**
+
+- **Knowledge it ships:** failure modes across Cognition, Knowledge, Operations and Governance; a risk registry for agentic AI mapped to OWASP and NIST; a catalog of checks; mitigation patterns and construction anti-patterns.
+- **Your system’s context:** agents, capabilities, product surfaces, operating boundaries, and a stack inventory read from the repository's own manifests and kept current without a schedule.
+- **What applies, and why:** each failure mode, risk and check is applicable, not applicable, undetermined or disputed, from what is declared, discovered and inferred; missing context never improves a score.
+- **Behavioural proofs:** multi-turn scenarios run against the system through a driver your project supplies, with invariants checked after every turn, a budget on model calls, and each run marked stub, pinned or live; answers can be graded with DeepEval.
+- **Evidence it reads and judges:** JUnit test results, run records, SARIF scans and CycloneDX inventories, judged on provenance, freshness, scope, completeness and sufficiency; being covered is never the same as being established.
+- **Verdicts and release gates:** findings adjudicated by people, and a gate for CI that answers met, not met, insufficient evidence or undecidable.
+- **Doors for coding agents:** CLI and MCP operations; agents propose, people decide in a review inbox, and nothing is applied without that decision.
+
 ---
 
 ## What Conjecture assures

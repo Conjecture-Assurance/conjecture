@@ -108,7 +108,7 @@ SECTIONS_HTML = "\n".join([
           "asFixtures"),
     _page("residual-risk", "Residual risk",
           "<strong>What remains unproven or exposed.</strong> Failure modes named but not sealed, "
-          "applicable surface cells with no proof (per domain), open security candidates and findings "
+          "places a failure mode applies with no proof (per domain), open security candidates and findings "
           "still waiting for a verdict.",
           "asResidual"),
     _page("release-readiness", "Release readiness",
@@ -503,7 +503,7 @@ function asLensRows(snap, reg, ev, sec) {
   const sealedN = laws.filter(m => m.lifecycle === 'sealed').length, fc = asFmCoverage(snap);
   return [
     ['functional', 'Functional', 'How could intended functionality fail?', laws.length ? 'measured' : 'none',
-      laws.length ? laws.length + ' failure modes · ' + sealedN + ' lifecycle-sealed · ' + asNum(fc.any) + ' of ' + asNum(fc.cells) + ' applicable surface cells verified or partly verified'
+      laws.length ? laws.length + ' failure modes · ' + sealedN + ' lifecycle-sealed · ' + asNum(fc.any) + ' of ' + asNum(fc.cells) + ' places they apply have proof, full or partial'
         : snap ? 'No failure mode is declared.' : 'No assurance snapshot could be read.', '#/laws'],
     ['architectural', 'Architectural', 'How could architectural integrity be violated?', rules.length ? 'measured' : 'none',
       rules.length ? rules.length + ' constitution rules · ' + Object.keys(AS_RULE_CHIP).filter(k => rst[k]).map(k => rst[k] + ' ' + AS_RULE_CHIP[k][0]).join(' · ')
@@ -581,7 +581,7 @@ async function asPosture() {
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.25rem 1.5rem;border-top:1px solid #f4f4f5;margin-top:.6rem;padding-top:.3rem">'
     + fig('Discovery lenses measured', measured + ' / ' + lenses.length, [partial ? partial + ' partly measured' : '', unassessed.length ? unassessed.length + ' not assessed' : ''].filter(Boolean).join(' · ') || 'all measured',
       '<div style="display:flex;gap:3px;margin-top:.35rem">' + lenses.map(r => '<span data-tooltip="' + escapeHtml(r[1] + ': ' + AS_LENS_STATE[r[3]][0]) + '" style="flex:1;height:.4rem;border-radius:999px;background:' + AS_STATE_BAR[r[3]] + '"></span>').join('') + '</div>', 'summary-lenses')
-    + fig('Functional verification coverage', asPct(fc.any, fc.cells), asNum(fc.any) + ' of ' + asNum(fc.cells) + ' applicable cells, verified or partly verified', asBar(fc.s, fc.p, fc.e), 'summary-coverage')
+    + fig('Functional verification coverage', asPct(fc.any, fc.cells), asNum(fc.any) + ' of ' + asNum(fc.cells) + ' places they apply, with proof, full or partial', asBar(fc.s, fc.p, fc.e), 'summary-coverage')
     + fig('Failure modes lifecycle-sealed', sealed + ' / ' + laws.length, (laws.length ? Math.round(1000 * sealed / laws.length) / 10 + '%' : '—') + ' with a law and a regression check registered', '', 'summary-sealed')
     + fig('Unresolved findings', crit == null && open == null ? '—' : '<span style="color:' + (crit ? '#b91c1c' : 'inherit') + '">' + (crit ?? 0) + '</span> <span style="font-size:13px;font-weight:400">critical</span> &nbsp;' + (open ?? 0) + ' <span style="font-size:13px;font-weight:400">open for review</span>',
       '<a href="#/backlog">awaiting adjudication or closure</a>', '', 'summary-findings')
@@ -638,7 +638,7 @@ async function asPosture() {
       return '<a href="#/domain-' + k + '" data-testid="posture-domain-' + k + '" style="display:block;text-decoration:none;color:inherit;padding:.45rem 0;border-top:1px solid #fafafa">'
         + '<div class="row" style="justify-content:space-between"><strong style="font-size:13px">' + d.label + '</strong><strong style="font-size:13px">' + asPct(c.any, c.cells) + '</strong></div>'
         + '<div style="margin:.25rem 0">' + asBar(c.s, c.p, c.e) + '</div>'
-        + '<div class="row muted" style="justify-content:space-between;font-size:12px;flex-wrap:wrap;gap:.3rem"><span>' + asNum(c.any) + ' of ' + asNum(c.cells) + ' cells verified or partly verified · ' + ms.length + ' failure modes, ' + ms.filter(m => m.lifecycle === 'sealed').length + ' sealed</span>'
+        + '<div class="row muted" style="justify-content:space-between;font-size:12px;flex-wrap:wrap;gap:.3rem"><span>' + asNum(c.any) + ' of ' + asNum(c.cells) + ' places they apply with proof, full or partial · ' + ms.length + ' failure modes, ' + ms.filter(m => m.lifecycle === 'sealed').length + ' sealed</span>'
         + '<span>' + asDraftCount(postureReg, ms.map(m => m.registry_id), 'primary_domain') + ' of ' + ms.length + ' placements still draft</span></div></a>'; }).join('');
   const undim = laws.filter(m => !AS_DIMS[m.dimension]).length;
   h += (undim ? '<p class="muted" style="font-size:12px;margin:.3rem 0 0">' + undim + ' failure modes have no domain yet.</p>' : '') + '</div></div>';
@@ -662,7 +662,7 @@ async function asPosture() {
     + asNum(fc.modes) + ' failure modes = ' + asNum(fc.all) + ' cells, ' + asNum(fc.cells) + ' applicable. Verification coverage over those cells, not conformance, and not product surface coverage' + (surfacesDeclared ? '.' : ': no product surface is declared yet.') + '</p>'
     + (fc.other.n ? '<p class="muted" data-testid="fm-coverage-reconcile" style="font-size:12px;margin:.3rem 0 0">The host\'s snapshot covers ' + asNum(fc.hostEntries) + ' registry entries. '
       + fc.other.n + ' of them are typed as other knowledge, not failure modes (' + fc.other.names.map(escapeHtml).join(', ') + '), with ' + asNum(fc.other.cells)
-      + ' applicable cells, ' + asNum(fc.other.any) + ' verified or partly verified. They are not counted on this page.</p>' : '')
+      + ' places they apply, ' + asNum(fc.other.any) + ' with proof, full or partial. They are not counted on this page.</p>' : '')
     + '<a href="#/program/surface_law_coverage" class="secondary" style="display:block;text-align:center;margin-top:.6rem;padding:.4rem;border:1px solid #e4e4e7;border-radius:999px;text-decoration:none;color:inherit;font-size:13px">Explore the coverage board →</a></div></div>';
 
   // 5 · The work the functional lens leaves, counted over the same failure modes.
@@ -680,7 +680,7 @@ async function asPosture() {
     + pri.map(m => { const pct = m.surface_any_pct || 0, n = Math.round(pct * m.surface_cells / 100);
       return '<a href="#/mode/' + encodeURIComponent(m.registry_id) + '" style="display:block;text-decoration:none;color:inherit;padding:.45rem 0;border-top:1px solid #fafafa">'
         + '<div class="row" style="justify-content:space-between;gap:.5rem"><span style="font-size:13px;font-weight:600">' + asModeName(m) + '</span><span style="color:' + (pct < 10 ? '#b91c1c' : '#202124') + ';font-weight:600;font-size:13px">' + (Math.round(pct * 10) / 10) + '% ›</span></div>'
-        + '<div class="muted" style="font-size:12px">' + escapeHtml((AS_DIMS[m.dimension] || {}).label || 'No domain') + ' · ' + n + ' of ' + m.surface_cells + ' surfaces verified or partly verified · <span data-testid="priority-checks">' + (m.ratchet_count || 0) + ' regression check' + (m.ratchet_count === 1 ? '' : 's')
+        + '<div class="muted" style="font-size:12px">' + escapeHtml((AS_DIMS[m.dimension] || {}).label || 'No domain') + ' · ' + n + ' of ' + m.surface_cells + ' surfaces it applies to with proof, full or partial · <span data-testid="priority-checks">' + (m.ratchet_count || 0) + ' regression check' + (m.ratchet_count === 1 ? '' : 's')
         + ((m.ratchets_missing || []).length ? ', ' + m.ratchets_missing.length + ' missing' : '') + '</span> · ' + escapeHtml(m.lifecycle || '') + '</div>' + asHBar(n, m.surface_cells, '#ef4444') + '</a>'; }).join('')
     + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Ordered by verification gap, not by severity or residual risk.</p></div></div>';
 
@@ -700,11 +700,11 @@ async function asPosture() {
     ['modes', 'Failure modes', laws.length, 'The registry\'s failure modes; entries typed as other knowledge are not counted', 'requirements', '#/laws'],
     ['applicability', 'Applicable cells', fc.cells.toLocaleString(), 'Applicability: each failure mode\'s declared surfaces, never a missing declaration; other registry entries are not counted', 'requirements', '#/applicability'],
     ['sealed', 'Lifecycle sealed', sealed + '/' + laws.length, 'Each mode\'s law and its registered ratchets', 'coverage', '#/program-purity'],
-    ['surface', 'Surface coverage', asPct(fc.any, fc.cells), 'Sealed or partial proof per applicable surface cell', 'coverage', '#/program-surface'],
+    ['surface', 'Surface coverage', asPct(fc.any, fc.cells), 'Places a failure mode applies (failure mode × surface) with proof, full or partial', 'coverage', '#/program-surface'],
     ['work', 'Verification work', gap + ' with open seal work', 'Per failure mode: observation health, over-claim and inventory status', 'coverage', '#/program-purity'],
     ['observation', 'Last observation', su.law_seek_present ? (su.law_seek_passed ? 'passed' : 'failed') : 'none recorded', 'The latest run record of an observation', 'evidence', '#/run-records'],
     ['findings', 'Open critical · open review findings', (crit ?? '—') + ' · ' + (open ?? '—'), 'Findings and verdicts not yet closed', 'findings', '#/backlog'],
-    ['priority', 'Lowest verification coverage', pri.length + ' modes', 'Lowest share of applicable surfaces verified or partly verified, from the coverage above', 'coverage', '#/residual-risk'],
+    ['priority', 'Lowest verification coverage', pri.length + ' modes', 'Lowest share of the surfaces they apply to with proof, from the coverage above', 'coverage', '#/residual-risk'],
   ];
   h += '<details class="card" data-testid="posture-trace"><summary style="cursor:pointer" data-testid="posture-trace-open"><strong>How each figure is computed</strong> <span class="muted" style="font-size:12px">each figure from the inputs it names</span></summary>'
     + '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.4rem"><tr class="muted"><th align="left">Figure</th><th align="left">Value</th><th align="left">Computed from</th><th align="left">Input</th></tr>'
@@ -1093,7 +1093,10 @@ async function asAbout() {
     + '<strong>contextual assurance registry</strong> for each system: the risks, invariants, controls and evidence that apply to it, given its architecture, capabilities, '
     + 'operating boundaries and the evidence available. Through architectural assessment, behavioural verification, evidence-based verdicts and systematic coverage, '
     + 'engineering teams progressively harden their systems and establish justified confidence in them.</p>'
+    + '<p style="font-size:.9rem;line-height:1.55"><strong>Conjecture defines what needs to be established, determines where it applies, specifies what constitutes sufficient evidence, and adjudicates whether it has been established.</strong> Conjecture runs its own behavioural proofs through a driver your project supplies, and can grade answers with DeepEval; for everything else it reads the evidence your tools produce, and judges it.</p>'
     + '<p style="font-size:1rem;font-weight:700;margin:.5rem 0 0">Correct answers are not sufficient evidence of a correct system.</p></div>';
+  h += '<div class="card" data-testid="about-capabilities"><strong>What it does</strong><ul style="font-size:.88rem;line-height:1.55;margin:.4rem 0 0;padding-left:1.1rem">'
+    + [['Knowledge it ships', 'failure modes across Cognition, Knowledge, Operations and Governance; a risk registry for agentic AI mapped to OWASP and NIST; a catalog of checks; mitigation patterns and construction anti-patterns.'], ['Your system’s context', 'agents, capabilities, product surfaces, operating boundaries, and a stack inventory read from the repository’s own manifests and kept current without a schedule.'], ['What applies, and why', 'each failure mode, risk and check is applicable, not applicable, undetermined or disputed, from what is declared, discovered and inferred; missing context never improves a score.'], ['Behavioural proofs', 'multi-turn scenarios run against the system through a driver your project supplies, with invariants checked after every turn, a budget on model calls, and each run marked stub, pinned or live; answers can be graded with DeepEval.'], ['Evidence it reads and judges', 'JUnit test results, run records, SARIF scans and CycloneDX inventories, judged on provenance, freshness, scope, completeness and sufficiency; being covered is never the same as being established.'], ['Verdicts and release gates', 'findings adjudicated by people, and a gate for CI that answers met, not met, insufficient evidence or undecidable.'], ['Doors for coding agents', 'CLI and MCP operations; agents propose, people decide in a review inbox, and nothing is applied without that decision.']].map(([a, b]) => '<li><strong>' + a + ':</strong> ' + b + '</li>').join('') + '</ul></div>';
   h += '<div class="card"><strong>What it assures</strong> <span class="muted mono" style="font-size:.8rem">AI = f(Cognition, Knowledge, Operations, Governance)</span><div style="margin-top:.6rem">'
     + asCards(Object.values(AS_DIMS).map(d => asBox(d.label, '<div class="muted" style="margin-bottom:.3rem">' + d.q + '</div>' + d.concerns.map(escapeHtml).join(' · '), d.color))) + '</div></div>';
   h += '<div class="card"><strong>The questions it answers</strong><ol style="font-size:.85rem;margin:.4rem 0 0;line-height:1.6">'
@@ -1141,15 +1144,14 @@ async function asFamilies() {
   fams.forEach(f => {
     const ms = (members[f.key] || []).filter(m => !want || m.domain === want);
     if (want && !ms.length) return;
-    const meas = f.measures || {}, cov = asCover(ms.map(m => lawOf[m.key]).filter(Boolean));
+    const meas = f.measures || {};
     const drafts = ms.filter(m => ((m.placement || {}).family || {}).status !== 'accepted').length;
     const st = f.status === 'established' ? asChip('established', '#047857', '#ecfdf5') : asChip('proposed', '#6d28d9', '#f5f3ff');
     const bound = [...(f.includes || []).map(x => ['Includes', x]), ...(f.excludes || []).map(x => ['Excludes', x]),
       ...(f.distinct_from || []).map(d => ['Not ' + (label[d.family] || d.family), d.says])];
     h += '<div class="card" data-family="' + escapeHtml(f.key) + '"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + escapeHtml(f.label) + '</strong> ' + st
       + (f.declared === false ? ' ' + asChip('no definition yet', '#b45309', '#fffbeb') : '') + '</div><span class="muted" style="font-size:12px">'
-      + (meas.members || 0) + ' member' + (meas.members === 1 ? '' : 's') + ' · ' + (meas.incident_backed || 0) + ' incident-backed · ' + (meas.verification_ready || 0) + ' verification-ready · '
-      + asPctOf(cov.any, cov.cells, 'applicable surface cells') + ' verified or partly verified</span></div>'
+      + (meas.members || 0) + ' member' + (meas.members === 1 ? '' : 's') + ' · ' + (meas.incident_backed || 0) + ' incident-backed · ' + (meas.verification_ready || 0) + ' verification-ready</span></div>'
       + (f.definition ? '<p style="font-size:13px;margin:.35rem 0">' + escapeHtml(f.definition) + '</p>' : '<p class="muted" style="font-size:12px;margin:.35rem 0">Named by its members; no definition is declared.</p>')
       + (bound.length ? '<div data-testid="family-boundary" style="font-size:12px;margin:.3rem 0">' + bound.map(b => '<div><span class="muted">' + escapeHtml(b[0]) + ':</span> ' + escapeHtml(b[1] || '') + '</div>').join('') + '</div>'
         : (f.declared ? '<p class="muted" style="font-size:12px;margin:.3rem 0">No boundary stated yet.</p>' : ''))
@@ -2203,7 +2205,7 @@ async function asMode(key) {
     // Where it applies: each declared product surface, by that surface's own capabilities.
     + (m && m.surface_applicability ? row('Where it applies', '<span data-testid="mode-surfaces">' + Object.entries(m.surface_applicability).map(([sf, s2]) => { const x = AS_APPL_STATES.find(y => y[0] === s2) || AS_APPL_STATES[2]; return escapeHtml(sf) + ' ' + asChip(x[1], x[2], x[3]); }).join(' · ') + '</span>') : '')
     + row('Lifecycle', escapeHtml((law && law.lifecycle) || 'not in the snapshot') + ' <span class="muted">' + ({ named: 'in the registry, with no seal yet', sealed: 'its law and a ratchet are registered' }[law && law.lifecycle] || '') + '</span>')
-    + row('Surface proof', law && law.surface_cells ? asPctOf((law.surface_sealed || 0) + (law.surface_partial || 0), law.surface_cells, 'applicable surface cells') + ' verified or partly verified' : 'no applicable surface cell')
+    + row('Proof in this system', law && law.surface_cells ? asPctOf((law.surface_sealed || 0) + (law.surface_partial || 0), law.surface_cells, 'surfaces it applies to') + ' with proof, full or partial' : 'applies to no declared surface')
     + row('Checks registered', checks.length ? checks.map(c => escapeHtml(c.title || c.check_id) + ' <span class="muted">(' + escapeHtml(c.status || 'unknown') + ')</span>').join('<br>') : '<span class="muted">none</span>')
     + ((law && (law.ratchets_missing || []).length) ? row('Checks missing', law.ratchets_missing.map(escapeHtml).join('<br>')) : '')
     + row('Incidents associated', String(((law && law.incidents) || []).length) + ' <span class="muted">as recorded, not confirmed by a trace</span>')
@@ -2223,7 +2225,7 @@ async function asCoverageMeasures() {
   const M = [
     ['applicability', 'Applicability coverage', 'Has the applicable knowledge been identified?', 'knowledge entries available to this system',
       entries.length ? asPctOf(determined, entries.length, 'entries') + ' determined; ' + (entries.length - determined) + ' undetermined' : null, 'No knowledge is available yet.', '#/applicability'],
-    ['verification', 'Verification coverage', 'Have the obligations been subjected to verification?', 'applicable surface × failure-mode cells (the host\'s derived surfaces), until obligations exist',
+    ['verification', 'Verification coverage', 'Have the obligations been subjected to verification?', 'places a failure mode applies (failure mode × surface, over the derived surfaces) until obligations exist',
       app ? asPctOf(proven, app, 'applicable cells') + ' with sealed or partial proof' : null, 'No assurance snapshot yet.', '#/program-surface'],
     ['evidence', 'Evidence sufficiency', 'Are the obligations supported by adequate evidence?', 'assurance obligations', null, 'Not measured: obligations and the rule that decides when evidence is adequate are not built.', '#/ladder'],
     ['conformance', 'Conformance', 'Have the obligations been established as satisfied?', 'assurance obligations', null, 'Not measured: no obligation is recorded, and ' + verdicts.length + ' verdicts are recorded. Coverage is never shown as conformance.', '#/backlog'],
@@ -2460,7 +2462,7 @@ async function asAssuranceGaps() {
   const stColor = s => s === 'gap' ? '#b91c1c' : s === 'seed_pending' ? '#b45309' : '#52525b';
   const max = Math.max(...Object.values(bySurface), 1);
   let h = '<div class="card" data-testid="assurance-gaps-summary"><div class="row" style="justify-content:space-between;align-items:baseline"><strong style="font-size:14px">Open assurance work</strong><span class="muted" style="font-size:12px">from the last observation</span></div>'
-    + '<div style="display:flex;gap:1.5rem;flex-wrap:wrap;margin:.4rem 0">' + '<div><div style="font-size:22px;font-weight:700">' + work.length + '</div><div class="muted" style="font-size:12px">open surface cells</div></div>'
+    + '<div style="display:flex;gap:1.5rem;flex-wrap:wrap;margin:.4rem 0">' + '<div><div style="font-size:22px;font-weight:700">' + work.length + '</div><div class="muted" style="font-size:12px">open places</div></div>'
     + Object.entries(byStatus).map(([s, n]) => '<div><div style="font-size:22px;font-weight:700;color:' + stColor(s) + '">' + n + '</div><div class="muted" style="font-size:12px">' + escapeHtml(asHumanizeKey(s)) + '</div></div>').join('') + '</div>'
     + (Object.keys(bySurface).length ? '<div style="border-top:1px solid #f4f4f5;padding-top:.4rem"><div class="muted" style="font-size:12px">By affected system surface</div>'
       + Object.entries(bySurface).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<div style="padding:.2rem 0"><div class="row" style="justify-content:space-between;font-size:13px"><span>' + escapeHtml(asHumanizeKey(k)) + '</span><strong>' + n + '</strong></div>' + asHBar(n, max, '#64748b') + '</div>').join('') + '</div>' : '')
@@ -2474,7 +2476,7 @@ async function asAssuranceGaps() {
           return '<div style="padding:.35rem 0 .2rem .9rem;border-top:1px solid #fafafa;margin-top:.3rem"><div style="font-size:12px">↳ ' + escapeHtml([w.kind, w.phase, w.move].filter(Boolean).map(asHumanizeKey).join(' · ') || (w.check_id || '—')) + '</div>'
             + (note ? '<div class="muted" style="font-size:12px;margin-top:.15rem">' + escapeHtml(note) + '</div>' : '') + '</div>'; }).join('')
         + (m ? '<div style="font-size:12px;margin-top:.3rem"><a href="#/mode/' + encodeURIComponent(m.registry_id) + '">Open the failure mode</a></div>' : '') + '</details>'; }).join('')
-    + '<p class="muted" style="font-size:12px;margin:.5rem 0 0">The larger debt, every applicable surface cell with no evidence, is on the <a href="#/program-surface">coverage matrix</a>.</p></div>';
+    + '<p class="muted" style="font-size:12px;margin:.5rem 0 0">The larger debt, every place a failure mode applies with no evidence, is on the <a href="#/program-surface">coverage matrix</a>.</p></div>';
   box.innerHTML = h;
 }
 
@@ -2609,7 +2611,7 @@ async function asSystemMap() {
       + '<div class="muted" style="font-size:12px">' + escapeHtml(d.q) + '</div>'
       + '<div style="font-size:12px;margin:.45rem 0 0;color:#71717a">Components: none declared</div>';
     if (on === 'coverage') h += '<div style="font-size:12px;margin:.45rem 0 .25rem">' + ms.length + ' failure modes · ' + ms.filter(m => m.lifecycle === 'sealed').length + ' sealed · '
-      + asPctOf(c.any, c.cells, 'applicable surface cells') + ' verified or partly verified</div>' + asBar(c.s, c.p, c.e);
+      + asPctOf(c.any, c.cells, 'places they apply') + ' with proof, full or partial</div>' + asBar(c.s, c.p, c.e);
     if (on === 'findings') h += '<div style="font-size:12px;margin:.45rem 0 0">' + (gaps.length ? gaps.length + ' open assurance ' + (gaps.length === 1 ? 'gap' : 'gaps') + ': '
       + gaps.slice(0, 3).map(x => escapeHtml(x.m.failure_mode)).join(' · ') + (gaps.length > 3 ? ' …' : '') : 'No open assurance gap') + '</div>';
     h += '</div>';
