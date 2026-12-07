@@ -446,8 +446,9 @@ record of its source files, so only its date can be shown.
 
 ## What Conjecture reads
 
-An integration is a format Conjecture consumes. A tool is supported when it writes one of these;
-Conjecture runs no tool itself.
+An integration is a format Conjecture consumes. A tool is supported when it writes one of these.
+Conjecture runs its own behavioural proofs through a driver your project supplies, and can grade
+answers with DeepEval; for everything else it reads the evidence your tools produce, and judges it.
 
 | Format | Evidence of | Written natively by | Where Conjecture reads it |
 |---|---|---|---|

@@ -1009,7 +1009,7 @@ const AS_NOT_READ = 'Not read today: pip-audit JSON, npm audit JSON, SPDX SBOMs,
 function asIntegrations() {
   const box = document.getElementById('asIntegrations');
   const open = window._asIntOpen == null ? -1 : window._asIntOpen;
-  box.innerHTML = '<div class="card" data-testid="formats-read"><strong style="font-size:14px">What Conjecture reads</strong> <span class="muted" style="font-size:12px">A tool is supported when it writes one of these formats. Conjecture runs no tool itself.</span>'
+  box.innerHTML = '<div class="card" data-testid="formats-read"><strong style="font-size:14px">What Conjecture reads</strong> <span class="muted" style="font-size:12px">A tool is supported when it writes one of these formats. Conjecture runs its own behavioural proofs through a driver your project supplies, and can grade answers with DeepEval; for everything else it reads the evidence your tools produce, and judges it.</span>'
     + '<table style="width:100%;font-size:12px;margin-top:.5rem"><tr class="muted" style="text-align:left"><th>Format</th><th>Evidence of</th><th>Written natively by</th><th>Where Conjecture reads it</th></tr>'
     + AS_FORMATS.map(f => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.35rem .5rem .35rem 0;white-space:nowrap"><strong>' + escapeHtml(f[0]) + '</strong></td><td style="padding-right:.5rem">' + escapeHtml(f[1]) + '</td><td style="padding-right:.5rem">' + escapeHtml(f[2]) + '</td><td class="mono" style="font-size:11.5px">' + escapeHtml(f[3]) + '</td></tr>').join('')
     + '</table><p class="muted" style="font-size:12px;margin:.5rem 0 0">' + escapeHtml(AS_NOT_READ) + '</p></div>'
