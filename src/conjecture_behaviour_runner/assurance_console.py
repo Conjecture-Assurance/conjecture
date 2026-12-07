@@ -24,7 +24,7 @@ VIEWS = (
     "constitution-verification", "constitution-history", "registry-sources",
     "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "investigations", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
     "vocabulary", "projects", "system-map", "surface-map", "programs", "assurance-gaps", "anti-patterns",
-    "controls", "verification", "project-file", "journey-setup", "plan",
+    "controls", "verification", "project-file", "journey-setup", "plan", "risks", "failure-modes",
 )
 
 
@@ -113,6 +113,17 @@ SECTIONS_HTML = "\n".join([
           "places a failure mode applies with no proof (per domain), open security candidates and findings "
           "still waiting for a verdict.",
           "asResidual"),
+    _page("risks", "Risks",
+          "<strong>The risk library, one risk at a time.</strong> Every risk the project's registries "
+          "hold, with its threat, examples, mitigations and the frameworks it maps to. Pick a risk on the "
+          "left to read it on the right, with the checks that bear on it and what their evidence shows. "
+          "A risk is a possibility the system faces; a failure mode is how the system itself goes wrong.",
+          "asRisks"),
+    _page("failure-modes", "Failure modes",
+          "<strong>How the system itself goes wrong, one failure mode at a time.</strong> Filter by "
+          "primary domain or family and search; the chosen failure mode reads on the right with its "
+          "applicability, family, checks and evidence. The full table stays under Failure mode table.",
+          "asFailureModes"),
     _page("plan", "Assurance plan",
           "<strong>What must be established, and against what.</strong> The plan sets out the system "
           "context, the knowledge selected, the obligations that apply, the policy evidence is judged by, "
@@ -778,6 +789,133 @@ window.asLandscapePick = function (lens, k) {
       ? '<div style="font-size:22px;font-weight:700;color:#0f766e">' + asPct(c.any, c.cells) + '</div><div class="muted" style="font-size:12px">' + asNum(c.any) + ' of ' + asNum(c.cells) + ' applicable cells have full or partial verification evidence. <a href="#/domain-' + k + '">Open ' + d.label + '</a></div>'
       : '<div class="muted" style="font-size:12px">Not quantified: ' + (lens === 'functional' ? 'no applicable cell in this domain.' : 'no ' + escapeHtml(lr[1].toLowerCase()) + ' check binds a risk or failure mode in this domain' + (lr[2] === 'none' ? ', and the lens is not assessed' : '') + '.') + '</div>');
 };
+/* Risks, master-detail: filters and a grouped list on the left, the
+   whole record on the right. The records come from the registry files; the checks and their state
+   from the assessment, so the two never disagree about what is on record. */
+const AS_RISK_LEVEL = { Critical: ['#b91c1c', '#fef2f2'], High: ['#c2410c', '#fff7ed'], Medium: ['#a16207', '#fefce8'], Low: ['#52525b', '#f4f4f5'] };
+const AS_RISK_GROUPS = [['category', 'Category'], ['domain', 'Primary domain'], ['family', 'Id family'], ['none', 'No grouping']];
+async function asRisks() {
+  const box = document.getElementById('asRisks');
+  const q = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
+  const [lib, asm] = await Promise.all([fetch('/api/risk-library').then(r => r.json()).catch(() => null),
+    fetch('/api/assessment' + q).then(r => r.json()).catch(() => null)]);
+  if (!lib || !(lib.risks || []).length) return asNoData(box, 'No risk registry is installed.');
+  const st = window._asRk || (window._asRk = { q: '', dom: '', cat: '', level: '', group: 'category', sel: '' });
+  const fw = {}; (lib.registries || []).forEach(r => (r.frameworks || []).forEach(f => { fw[f.id] = f; }));
+  const onRec = {}; ((asm && asm.risks) || []).forEach(r => { onRec[r.id] = r; });
+  const checks = {}; ((asm && asm.checks) || []).forEach(c => { checks[c.id] = c; });
+  const refs = lib.risks.reduce((n, r) => n + (r.references || []).length, 0);
+  const cats = Array.from(new Set(lib.risks.map(r => r.category).filter(Boolean))).sort();
+  const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + escapeHtml(val) + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + label + '</button>';
+  const reg = lib.registries[0] || {};
+  let h = '<div class="card" data-testid="risks-head"><div class="row" style="justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap"><strong style="font-size:14px">'
+    + escapeHtml(lib.registries.map(r => r.title || r.name).join(' · ')) + '</strong><span class="muted" style="font-size:12px" data-testid="risks-counts">' + lib.risks.length + ' risks · '
+    + Object.keys(fw).length + ' frameworks · ' + refs + ' references' + (lib.adopted ? '' : ' · installed, not adopted by this project') + '</span></div>'
+    + (reg.provenance ? '<div class="muted" style="font-size:12px;margin-top:.2rem">' + escapeHtml(reg.provenance) + '</div>' : '')
+    + '<input id="asRkQ" type="search" placeholder="Search risks…" value="' + escapeHtml(st.q) + '" style="width:100%;margin-top:.6rem;padding:.5rem .7rem;font-size:13px;border:1px solid #e4e4e7;border-radius:.6rem">'
+    + '<div class="row" style="gap:.3rem;flex-wrap:wrap;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Primary domain</span>' + btn('asRkD', '', 'All', !st.dom)
+    + Object.entries(AS_DIMS).map(([k, d]) => btn('asRkD', k, d.label, st.dom === k)).join('') + '</div>'
+    + '<div class="row" style="gap:.3rem;flex-wrap:wrap;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Severity</span>' + btn('asRkL', '', 'All', !st.level)
+    + Object.keys(AS_RISK_LEVEL).map(l => btn('asRkL', l, l, st.level === l)).join('') + '</div>'
+    + '<div class="row" style="gap:.5rem;flex-wrap:wrap;margin-top:.45rem"><select id="asRkC" data-testid="risks-category" style="padding:.35rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px"><option value="">Every category</option>'
+    + cats.map(c => '<option' + (st.cat === c ? ' selected' : '') + '>' + escapeHtml(c) + '</option>').join('') + '</select>'
+    + '<select id="asRkG" data-testid="risks-group" style="padding:.35rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
+    + AS_RISK_GROUPS.map(g => '<option value="' + g[0] + '"' + (st.group === g[0] ? ' selected' : '') + '>Group: ' + g[1] + '</option>').join('') + '</select></div></div>'
+    + '<div style="display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:.8rem;align-items:start">'
+    + '<div class="card" id="asRkList" data-testid="risks-list" style="max-height:72vh;overflow:auto"></div>'
+    + '<div class="card" id="asRkDetail" data-testid="risk-detail" style="position:sticky;top:.8rem;max-height:80vh;overflow:auto"></div></div>';
+  box.innerHTML = h;
+  const groupOf = r => st.group === 'category' ? (r.category || 'Uncategorised') : st.group === 'domain' ? ((AS_DIMS[r.domain] || {}).label || 'No primary domain')
+    : st.group === 'family' ? String(r.id).split('-')[0] : '';
+  const draw = () => {
+    const needle = st.q.trim().toLowerCase();
+    const rows = lib.risks.filter(r => (!st.dom || r.domain === st.dom) && (!st.cat || r.category === st.cat) && (!st.level || r.level === st.level)
+      && (!needle || (r.id + ' ' + r.name + ' ' + (r.threat || '') + ' ' + (r.category || '')).toLowerCase().includes(needle)));
+    const groups = {}; rows.forEach(r => { (groups[groupOf(r)] = groups[groupOf(r)] || []).push(r); });
+    const rank = l => ['Critical', 'High', 'Medium', 'Low'].indexOf(l);
+    document.getElementById('asRkList').innerHTML = '<div class="muted" style="font-size:12px;margin-bottom:.3rem" data-testid="risks-count">' + rows.length + ' of ' + lib.risks.length + '</div>'
+      + (rows.length ? '' : '<p class="muted" style="font-size:13px">No risk matches these filters.</p>')
+      + Object.keys(groups).sort().map(g => (g ? '<div style="font-size:12px;font-weight:600;margin:.6rem 0 .15rem">' + escapeHtml(g) + ' <span class="muted" style="font-weight:400">· ' + groups[g].length + '</span></div>' : '')
+        + groups[g].sort((a, b) => rank(a.level) - rank(b.level) || String(a.id).localeCompare(String(b.id))).map(r => { const lv = AS_RISK_LEVEL[r.level] || AS_RISK_LEVEL.Low;
+          return '<button type="button" class="asRkRow" data-id="' + escapeHtml(r.id) + '" data-testid="risk-row-' + escapeHtml(r.id) + '" style="all:unset;box-sizing:border-box;display:flex;gap:.55rem;width:100%;cursor:pointer;padding:.45rem .35rem;border-radius:.5rem;'
+            + (st.sel === r.id ? 'background:#eff6ff' : '') + '"><span class="mono" style="flex:none;font-size:11px;background:#f4f4f5;border-radius:.35rem;padding:.05rem .35rem;height:fit-content">' + escapeHtml(r.id) + '</span>'
+            + '<span style="flex:1;min-width:0"><span style="display:block;font-size:13px;font-weight:500">' + escapeHtml(r.name) + '</span><span class="muted" style="display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escapeHtml(r.threat || '') + '</span></span>'
+            + (r.level ? '<span style="flex:none;font-size:11px;border-radius:999px;padding:.05rem .45rem;height:fit-content;color:' + lv[0] + ';background:' + lv[1] + '">' + escapeHtml(r.level) + '</span>' : '') + '</button>'; }).join('')).join('');
+    document.querySelectorAll('.asRkRow').forEach(b => { b.onclick = () => { st.sel = b.getAttribute('data-id'); draw(); }; });
+    if (!rows.some(r => r.id === st.sel)) st.sel = rows.length ? rows[0].id : '';
+    asRiskDetail(lib.risks.find(r => r.id === st.sel), fw, onRec[st.sel], checks);
+    document.querySelectorAll('.asRkRow').forEach(b => { b.style.background = b.getAttribute('data-id') === st.sel ? '#eff6ff' : ''; });
+  };
+  document.getElementById('asRkQ').oninput = e => { st.q = e.target.value; draw(); };
+  document.getElementById('asRkC').onchange = e => { st.cat = e.target.value; draw(); };
+  document.getElementById('asRkG').onchange = e => { st.group = e.target.value; draw(); };
+  box.querySelectorAll('.asRkD').forEach(b => { b.onclick = () => { st.dom = b.getAttribute('data-v'); asRisks(); }; });
+  box.querySelectorAll('.asRkL').forEach(b => { b.onclick = () => { st.level = b.getAttribute('data-v'); asRisks(); }; });
+  draw();
+}
+async function asFailureModes() {
+  const box = document.getElementById('asFailureModes');
+  const reg = await asRegistry().catch(() => null);
+  if (!reg || !reg.available) return asNoData(box, (reg && reg.hint) || 'No conjecture.yaml found.');
+  const st = window._asFmL || (window._asFmL = { q: '', dom: '', fam: '', sel: '' });
+  const modes = reg.failure_modes || [], label = {};
+  (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { label[c.key] = c.label; });
+  const fams = Array.from(new Set(modes.map(m => m.family).filter(Boolean))).sort((a, b) => String(label[a] || a).localeCompare(String(label[b] || b)));
+  const btn = (val, text, on) => '<button type="button" class="secondary asFmD" data-testid="asFmD-' + (val || 'all') + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + text + '</button>';
+  box.innerHTML = '<div class="card"><input id="asFmQ" type="search" placeholder="Search failure modes…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.5rem .7rem;font-size:13px;border:1px solid #e4e4e7;border-radius:.6rem">'
+    + '<div class="row" style="gap:.3rem;flex-wrap:wrap;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Primary domain</span>' + btn('', 'All', !st.dom)
+    + Object.entries(AS_DIMS).map(([k, d]) => btn(k, d.label, st.dom === k)).join('') + '</div>'
+    + '<select id="asFmF" data-testid="failure-modes-family" style="margin-top:.45rem;padding:.35rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px"><option value="">Every family</option>'
+    + fams.map(f => '<option value="' + escapeHtml(f) + '"' + (st.fam === f ? ' selected' : '') + '>' + escapeHtml(label[f] || f) + '</option>').join('') + '</select></div>'
+    + '<div style="display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:.8rem;align-items:start">'
+    + '<div class="card" id="asFmList" data-testid="failure-modes-list" style="max-height:74vh;overflow:auto"></div><div id="asFmDetail" data-testid="failure-mode-detail" style="position:sticky;top:.8rem;max-height:82vh;overflow:auto"></div></div>';
+  const draw = () => {
+    const needle = st.q.trim().toLowerCase();
+    const rows = modes.filter(m => (!st.dom || m.domain === st.dom) && (!st.fam || m.family === st.fam)
+      && (!needle || (m.key + ' ' + m.name + ' ' + (m.definition || '')).toLowerCase().includes(needle)));
+    if (!rows.some(m => m.key === st.sel)) st.sel = rows.length ? rows[0].key : '';
+    const groups = {}; rows.forEach(m => { const g = label[m.family] || m.family || 'No family'; (groups[g] = groups[g] || []).push(m); });
+    document.getElementById('asFmList').innerHTML = '<div class="muted" style="font-size:12px;margin-bottom:.3rem" data-testid="failure-modes-count">' + rows.length + ' of ' + modes.length + '</div>'
+      + (rows.length ? '' : '<p class="muted" style="font-size:13px">No failure mode matches these filters.</p>')
+      + Object.keys(groups).sort().map(g => '<div style="font-size:12px;font-weight:600;margin:.6rem 0 .15rem">' + escapeHtml(g) + ' <span class="muted" style="font-weight:400">· ' + groups[g].length + '</span></div>'
+        + groups[g].map(m => '<button type="button" class="asFmRow" data-k="' + escapeHtml(m.key) + '" data-testid="failure-mode-row-' + escapeHtml(m.key) + '" style="all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;padding:.4rem .35rem;border-radius:.5rem;'
+          + (st.sel === m.key ? 'background:#eff6ff' : '') + '"><span style="display:block;font-size:13px;font-weight:500">' + escapeHtml(m.name) + '</span><span class="muted" style="display:block;font-size:12px">'
+          + escapeHtml(((AS_DIMS[m.domain] || {}).label) || 'No primary domain') + (m.definition ? ' · ' + escapeHtml(m.definition.slice(0, 90)) + (m.definition.length > 90 ? '…' : '') : '') + '</span></button>').join('')).join('');
+    document.querySelectorAll('.asFmRow').forEach(b => { b.onclick = () => { st.sel = b.getAttribute('data-k'); draw(); }; });
+    const el = document.getElementById('asFmDetail');
+    if (st.sel) asMode(st.sel, el); else el.innerHTML = '';
+  };
+  document.getElementById('asFmQ').oninput = e => { st.q = e.target.value; draw(); };
+  document.getElementById('asFmF').onchange = e => { st.fam = e.target.value; draw(); };
+  box.querySelectorAll('.asFmD').forEach(b => { b.onclick = () => { st.dom = b.getAttribute('data-v'); asFailureModes(); }; });
+  draw();
+}
+function asRiskDetail(r, fw, rec, checks) {
+  const el = document.getElementById('asRkDetail'); if (!el) return;
+  if (!r) { el.innerHTML = '<p class="muted" style="font-size:13px">Pick a risk to read it.</p>'; return; }
+  const chip = (k, v) => v ? '<span style="font-size:12px;background:#f4f4f5;border-radius:999px;padding:.1rem .5rem"><span class="muted">' + k + ':</span> ' + escapeHtml(v) + '</span>' : '';
+  const lv = AS_RISK_LEVEL[r.level] || AS_RISK_LEVEL.Low;
+  const list = (title, xs, tid) => (xs || []).length ? '<div data-testid="' + tid + '" style="margin-top:.7rem"><div style="font-size:12px;font-weight:600">' + title + '</div><ul style="margin:.2rem 0 0 1rem;padding:0;font-size:12px">'
+    + xs.map(x => '<li style="margin:.15rem 0">' + escapeHtml(String(x)) + '</li>').join('') + '</ul></div>' : '';
+  const maps = (r.references || []).map(x => { const f = fw[x.framework] || {};
+    return '<li style="margin:.15rem 0">' + (f.url ? '<a href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener">' + escapeHtml(f.name || x.framework) + '</a>' : escapeHtml(f.name || x.framework))
+      + (f.publisher ? ' <span class="muted">· ' + escapeHtml(f.publisher) + '</span>' : '') + (x.locator ? ' <span class="muted">· ' + escapeHtml(x.locator) + '</span>' : '') + '</li>'; }).join('');
+  const bound = ((rec && rec.checks) || []).map(id => checks[id]).filter(Boolean);
+  el.innerHTML = '<div class="mono muted" style="font-size:11px" data-testid="risk-detail-id">' + escapeHtml(r.id) + ' · ' + escapeHtml(r.registry || '') + '</div>'
+    + '<div style="font-size:16px;font-weight:700;margin:.1rem 0 .25rem">' + escapeHtml(r.name) + '</div>'
+    + '<div style="font-size:13px">' + escapeHtml(r.threat || '') + '</div>'
+    + '<div class="row" style="gap:.3rem;flex-wrap:wrap;margin-top:.5rem">' + (r.level ? '<span style="font-size:12px;border-radius:999px;padding:.1rem .5rem;color:' + lv[0] + ';background:' + lv[1] + '">' + escapeHtml(r.level) + '</span>' : '')
+    + chip('Category', r.category) + chip('Primary domain', (AS_DIMS[r.domain] || {}).label) + chip('Impact', r.impact) + (r.likelihood && r.likelihood !== 'Not stated' ? chip('Likelihood', r.likelihood) : '') + '</div>'
+    + list('Examples', r.examples, 'risk-detail-examples') + list('Mitigations', r.mitigations, 'risk-detail-mitigations')
+    + (maps ? '<div data-testid="risk-detail-frameworks" style="margin-top:.7rem"><div style="font-size:12px;font-weight:600">Maps to</div><ul style="margin:.2rem 0 0 1rem;padding:0;font-size:12px">' + maps + '</ul></div>' : '')
+    + list('Sources', r.sources, 'risk-detail-sources')
+    + '<div data-testid="risk-detail-checks" style="margin-top:.7rem;border-top:1px solid #f4f4f5;padding-top:.5rem"><div style="font-size:12px;font-weight:600">Checks that bear on it in this project</div>'
+    + (bound.length ? '<table style="width:100%;font-size:12px;margin-top:.2rem;border-collapse:collapse">' + bound.map(c => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.15rem 0">' + escapeHtml(c.name)
+      + (bound.filter(y => y.name === c.name).length > 1 ? ' <span class="muted">· ' + escapeHtml(asHumanizeKey(c.id)) + '</span>' : '')
+      + '</td><td class="muted">' + escapeHtml(String(c.state || '').replace(/_/g, ' ')) + '</td></tr>').join('') + '</table>'
+      : '<div class="muted" style="font-size:12px">' + (rec ? 'No declared check bears on this risk.' : 'This project does not assess this risk.') + '</div>')
+    + (rec && rec.open_findings ? '<div style="font-size:12px;margin-top:.25rem">' + rec.open_findings + ' open findings</div>' : '') + '</div>';
+}
 /* The assurance plan. Every figure is computed from Context, Knowledge, the declared checks and the
    evidence on record; the plan's own parts that are not recorded yet say so. Exclusion from the plan
    never reads as not applicable: an applicable obligation left out is counted as outside the plan. */
@@ -1385,44 +1523,70 @@ async function asAbout() {
   document.getElementById('asAbout').innerHTML = h;
 }
 async function asFamilies() {
-  const box = document.getElementById('asFamilies'), reg = await asRegistry(), snap = await asSnapshot();
+  // Master-detail, like Risks: families on the left, the chosen one on the right. A family is not
+  // placed in a domain; the filter keeps the members whose own primary domain is the one chosen.
+  const box = document.getElementById('asFamilies');
+  const q = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
+  const [reg, asm, lib] = await Promise.all([asRegistry(), fetch('/api/assessment' + q).then(r => r.json()).catch(() => null),
+    fetch('/api/risk-library').then(r => r.json()).catch(() => null)]);
   if (!reg || !reg.available) return asNoData(box, (reg && reg.hint) || 'No conjecture.yaml found.');
-  const want = window._asFamDim || '', lawOf = {};
-  ((snap && snap.laws) || []).forEach(m => { lawOf[m.registry_id] = m; });
+  const st = window._asFm || (window._asFm = { dom: window._asFamDim || '', sel: '' });
   const fams = (reg.categories || []).filter(c => c.kind === 'family'), label = {}, members = {};
   fams.forEach(c => { label[c.key] = c.label; });
   (reg.failure_modes || []).forEach(m => { if (m.family) (members[m.family] = members[m.family] || []).push(m); });
-  const dom = d => d ? ((AS_DIMS[d] || {}).label || d) : 'No domain';
-  let h = '<div class="card"><div class="row" style="gap:.35rem;flex-wrap:wrap"><button type="button" class="secondary asFamD" data-d="">All members</button>'
-    + Object.entries(AS_DIMS).map(([k, d]) => '<button type="button" class="secondary asFamD" data-d="' + k + '">Members in ' + d.label + '</button>').join('') + '</div>'
-    + '<p class="muted" style="font-size:12px;margin:.45rem 0 0">A family is not placed in a domain. The filter keeps the members whose own primary domain is the one chosen. Whether a family is populated, incident-backed or verification-ready is computed; none of these decides its status.</p></div>';
-  fams.forEach(f => {
-    const ms = (members[f.key] || []).filter(m => !want || m.domain === want);
-    if (want && !ms.length) return;
-    const meas = f.measures || {};
-    const drafts = ms.filter(m => ((m.placement || {}).family || {}).status !== 'accepted').length;
-    const st = f.status === 'established' ? asChip('established', '#047857', '#ecfdf5') : asChip('proposed', '#6d28d9', '#f5f3ff');
-    const bound = [...(f.includes || []).map(x => ['Includes', x]), ...(f.excludes || []).map(x => ['Excludes', x]),
-      ...(f.distinct_from || []).map(d => ['Not ' + (label[d.family] || d.family), d.says])];
-    h += '<div class="card" data-family="' + escapeHtml(f.key) + '"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + escapeHtml(f.label) + '</strong> ' + st
-      + (f.declared === false ? ' ' + asChip('no definition yet', '#b45309', '#fffbeb') : '') + '</div><span class="muted" style="font-size:12px">'
-      + (meas.members || 0) + ' member' + (meas.members === 1 ? '' : 's') + ' · ' + (meas.incident_backed || 0) + ' incident-backed · ' + (meas.verification_ready || 0) + ' verification-ready</span></div>'
-      + (f.definition ? '<p style="font-size:13px;margin:.35rem 0">' + escapeHtml(f.definition) + '</p>' : '<p class="muted" style="font-size:12px;margin:.35rem 0">Named by its members; no definition is declared.</p>')
-      + (bound.length ? '<div data-testid="family-boundary" style="font-size:12px;margin:.3rem 0">' + bound.map(b => '<div><span class="muted">' + escapeHtml(b[0]) + ':</span> ' + escapeHtml(b[1] || '') + '</div>').join('') + '</div>'
-        : (f.declared ? '<p class="muted" style="font-size:12px;margin:.3rem 0">No boundary stated yet.</p>' : ''))
-      + ((f.manifestations || []).length ? '<div style="font-size:12px;margin:.3rem 0"><span class="muted">Potential manifestations (proposed knowledge, not members):</span><ul style="margin:.2rem 0">'
-        + f.manifestations.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul></div>' : '')
-      + (ms.length ? '<div class="muted" style="font-size:12px;margin-top:.3rem">' + (ms.length - drafts) + ' placed in this family by a person\'s decision, ' + drafts + ' as a draft</div>' : '')
-      + ms.map(m => '<div style="font-size:.8rem;padding:.25rem 0;border-top:1px solid #f4f4f5"><a href="#/mode/' + encodeURIComponent(m.key) + '" style="text-decoration:none;color:inherit"><strong>'
-        + escapeHtml(m.name) + '</strong></a> ' + asChip(dom(m.domain), '#3f3f46', '#f4f4f5') + ' ' + asPlacementChip((m.placement || {}).family) + '</div>').join('') + '</div>';
-  });
+  const risk = {}; ((lib && lib.risks) || []).forEach(r => { risk[r.id] = r; });
+  const checks = (asm && asm.checks) || [];
+  const shown = fams.filter(f => !st.dom || (members[f.key] || []).some(m => m.domain === st.dom));
+  if (!shown.some(f => f.key === st.sel)) st.sel = shown.length ? shown[0].key : '';
+  const btn = (val, text, on) => '<button type="button" class="secondary asFamD" data-testid="asFamD-' + (val || 'all') + '" data-d="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + text + '</button>';
+  let h = '<div class="card"><div class="row" style="gap:.35rem;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:11px">Members in</span>' + btn('', 'Every domain', !st.dom)
+    + Object.entries(AS_DIMS).map(([k, d]) => btn(k, d.label, st.dom === k)).join('') + '</div>'
+    + '<p class="muted" style="font-size:12px;margin:.45rem 0 0">A family is not placed in a domain: the filter keeps families with a member whose own primary domain is the one chosen. Status and counts are computed from the members.</p></div>'
+    + '<div style="display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:.8rem;align-items:start">'
+    + '<div class="card" data-testid="families-list" style="max-height:74vh;overflow:auto"><div class="muted" style="font-size:12px;margin-bottom:.3rem">' + shown.length + ' of ' + fams.length + ' families</div>'
+    + shown.map(f => { const ms = members[f.key] || [], meas = f.measures || {};
+      return '<button type="button" class="asFamRow" data-k="' + escapeHtml(f.key) + '" data-testid="family-row-' + escapeHtml(f.key) + '" style="all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;padding:.5rem .4rem;border-radius:.5rem;border-top:1px solid #f4f4f5;'
+        + (st.sel === f.key ? 'background:#eff6ff' : '') + '"><div class="row" style="justify-content:space-between;gap:.4rem"><strong style="font-size:13px">' + escapeHtml(f.label) + '</strong>'
+        + (f.status === 'established' ? asChip('established', '#047857', '#ecfdf5') : asChip('proposed', '#6d28d9', '#f5f3ff')) + '</div>'
+        + '<div class="muted" style="font-size:12px">' + ms.length + ' member' + (ms.length === 1 ? '' : 's') + ' · ' + (meas.incident_backed || 0) + ' incident-backed · ' + (meas.verification_ready || 0) + ' verification-ready</div></button>'; }).join('')
+    + '</div><div class="card" id="asFamDetail" data-testid="family-detail" style="position:sticky;top:.8rem;max-height:82vh;overflow:auto"></div></div>';
   const other = reg.knowledge || [];
-  if (other.length) h += '<div class="card" data-testid="not-failure-modes"><strong>Kept apart: not failure modes</strong> <span class="muted" style="font-size:12px">knowledge of its own, never counted as a failure</span>'
+  if (other.length) h += '<details class="card" data-testid="not-failure-modes"><summary style="cursor:pointer"><strong>Kept apart: not failure modes</strong> <span class="muted" style="font-size:12px">' + other.length + ' entries of knowledge of their own, never counted as a failure</span></summary>'
     + other.map(k => '<div style="font-size:.8rem;padding:.3rem 0;border-top:1px solid #f4f4f5"><strong>' + escapeHtml(k.name) + '</strong> '
       + asChip(AS_ENTRY_TYPE[k.type] || k.type, '#3f3f46', '#f4f4f5') + ' ' + asPlacementChip((k.placement || {}).type)
-      + (k.definition ? '<div class="muted" style="font-size:12px">' + escapeHtml(k.definition) + '</div>' : '') + '</div>').join('') + '</div>';
+      + (k.definition ? '<div class="muted" style="font-size:12px">' + escapeHtml(k.definition) + '</div>' : '') + '</div>').join('') + '</details>';
   box.innerHTML = h;
-  document.querySelectorAll('.asFamD').forEach(b => { b.onclick = () => { window._asFamDim = b.getAttribute('data-d'); asFamilies(); }; });
+  const dom = d => d ? ((AS_DIMS[d] || {}).label || d) : 'No domain';
+  const f = fams.find(x => x.key === st.sel), el = document.getElementById('asFamDetail');
+  if (!f) el.innerHTML = '<p class="muted" style="font-size:13px">No family has a member in this domain.</p>';
+  else {
+    const ms = (members[f.key] || []).filter(m => !st.dom || m.domain === st.dom);
+    const drafts = ms.filter(m => ((m.placement || {}).family || {}).status !== 'accepted').length;
+    const bound = [...(f.includes || []).map(x => ['Includes', x]), ...(f.excludes || []).map(x => ['Excludes', x]),
+      ...(f.distinct_from || []).map(d => ['Not ' + (label[d.family] || d.family), d.says])];
+    // Risks are reached through checks: a check exercises or detects a member and contributes to a risk.
+    const keys = new Set(ms.map(m => m.key)), via = {};
+    checks.forEach(c => { if ([...(c.exercises || []), ...(c.detects || [])].some(k => keys.has(k))) (c.risks || c.contributes_to || []).forEach(r => { (via[r] = via[r] || []).push(c.name); }); });
+    const rids = Object.keys(via).sort();
+    el.innerHTML = '<div style="font-size:16px;font-weight:700">' + escapeHtml(f.label) + '</div>'
+      + '<div class="row" style="gap:.3rem;margin:.25rem 0">' + (f.status === 'established' ? asChip('established', '#047857', '#ecfdf5') : asChip('proposed', '#6d28d9', '#f5f3ff'))
+      + (f.declared === false ? asChip('no definition yet', '#b45309', '#fffbeb') : '') + '</div>'
+      + (f.definition ? '<p style="font-size:13px;margin:.35rem 0">' + escapeHtml(f.definition) + '</p>' : '<p class="muted" style="font-size:12px;margin:.35rem 0">Named by its members; no definition is declared.</p>')
+      + '<details data-testid="family-boundary" style="margin:.4rem 0"><summary style="cursor:pointer;font-size:12px"><strong>Boundary</strong> <span class="muted">· ' + (bound.length ? bound.length + ' stated' : 'nothing stated yet') + '</span></summary>'
+      + (bound.length ? bound.map(x => '<div style="font-size:12px;margin:.2rem 0 0 .8rem"><span class="muted">' + escapeHtml(x[0]) + ':</span> ' + escapeHtml(x[1] || '') + '</div>').join('') : '') + '</details>'
+      + ((f.manifestations || []).length ? '<details style="margin:.4rem 0"><summary style="cursor:pointer;font-size:12px"><strong>Potential manifestations</strong> <span class="muted">· proposed knowledge, not members · ' + f.manifestations.length + '</span></summary><ul style="margin:.2rem 0 0 1rem;padding:0;font-size:12px">'
+        + f.manifestations.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul></details>' : '')
+      + '<div style="margin-top:.6rem;font-size:12px;font-weight:600">Members <span class="muted" style="font-weight:400">· ' + ms.length + (ms.length ? ' · ' + (ms.length - drafts) + ' placed by a person, ' + drafts + ' as a draft' : '') + '</span></div>'
+      + (ms.length ? ms.map(m => '<div style="font-size:12px;padding:.25rem 0;border-top:1px solid #f4f4f5"><a href="#/mode/' + encodeURIComponent(m.key) + '" style="text-decoration:none;color:inherit"><strong>'
+        + escapeHtml(m.name) + '</strong></a> ' + asChip(dom(m.domain), '#3f3f46', '#f4f4f5') + ' ' + asPlacementChip((m.placement || {}).family) + '</div>').join('') : '<div class="muted" style="font-size:12px">No member yet.</div>')
+      + '<div data-testid="family-risks" style="margin-top:.7rem;border-top:1px solid #f4f4f5;padding-top:.5rem"><div style="font-size:12px;font-weight:600">Risks reached through its members\' checks</div>'
+      + (rids.length ? rids.map(r => '<div style="font-size:12px;padding:.15rem 0"><a href="#/risks" class="asFamRisk" data-r="' + escapeHtml(r) + '" style="color:inherit;text-decoration:none"><span class="mono muted">' + escapeHtml(r) + '</span> '
+        + escapeHtml((risk[r] || {}).name || '') + '</a> <span class="muted">· via ' + escapeHtml(Array.from(new Set(via[r])).join(', ')) + '</span></div>').join('')
+        : '<div class="muted" style="font-size:12px">None: no declared check both exercises a member and contributes to a risk. Risks and failure modes are not linked directly.</div>') + '</div>';
+  }
+  document.querySelectorAll('.asFamD').forEach(b => { b.onclick = () => { st.dom = b.getAttribute('data-d'); window._asFamDim = st.dom; asFamilies(); }; });
+  document.querySelectorAll('.asFamRow').forEach(b => { b.onclick = () => { st.sel = b.getAttribute('data-k'); asFamilies(); }; });
+  document.querySelectorAll('.asFamRisk').forEach(a => { a.onclick = () => { (window._asRk = window._asRk || { q: '', dom: '', cat: '', level: '', group: 'category', sel: '' }).sel = a.getAttribute('data-r'); }; });
 }
 const AS_PACK_ICON = ['chat', 'bot', 'code', 'flow', 'net', 'screen', 'shield'];
 // How the project's own knowledge relates to the packs it adopts: every relation is
@@ -2349,7 +2513,7 @@ const AS_SECTIONS = [
     { label: 'Layers', group: 'Body of knowledge', views: [['knowledge-layers', 'Knowledge layers']] },
     { label: 'Search', views: [['library', 'Knowledge library']] },
     { label: 'Principles & laws', views: [['bok-laws', 'Principles and laws']] },
-    { label: 'Risks & failure modes', views: [['families', 'Families'], ['modes-by-type', 'By system type'], ['laws', 'Failure modes'], ['programs', 'By program']] },
+    { label: 'Risks & failure modes', views: [['risks', 'Risks'], ['families', 'Families'], ['failure-modes', 'Failure modes'], ['modes-by-type', 'By system type'], ['laws', 'Failure mode table'], ['programs', 'By program']] },
     { label: 'Anti-patterns', views: [['anti-patterns', 'Construction anti-patterns']] },
     { label: 'Controls & mitigations', views: [['controls', 'Controls'], ['mitigations', 'Checks per failure mode']] },
     { label: 'Verification & checks', views: [['verification', 'Verification and checks']] },
@@ -2684,14 +2848,15 @@ async function asApplicability() {
 }
 // One failure mode in place (C5): everything the registry and snapshot hold for it, a way back, and
 // the Quality Console's law view one link away.
-async function asMode(key) {
-  const box = document.getElementById('asMode');
+async function asMode(key, target) {
+  // `target` embeds the page as the detail panel of a list (Failure modes); no Back link there.
+  const box = target || document.getElementById('asMode');
   const [reg, snap] = await Promise.all([asRegistry().catch(() => ({})), asSnapshot().catch(() => null)]);
   const m = (reg.failure_modes || []).find(x => x.key === key) || (reg.knowledge || []).find(x => x.key === key);
   if (m && m.type && m.type !== 'failure_mode') return asEntryDetail(box, reg, m);
   await asOntologyData();
   const law = ((snap && snap.laws) || []).find(x => x.registry_id === key) || null;
-  const back = '<a href="#" data-testid="mode-back" onclick="history.back();return false" style="font-size:12px">← Back</a>';
+  const back = target ? '<span></span>' : '<a href="#" data-testid="mode-back" onclick="history.back();return false" style="font-size:12px">← Back</a>';
   if (!m && !law) { box.innerHTML = '<div class="card">' + back + '<p class="muted" style="font-size:13px">No failure mode <span class="mono">' + escapeHtml(key || '') + '</span> in this project\'s registry.</p></div>'; return; }
   const row = (k, v) => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td class="muted" style="width:11rem;padding:.3rem 0">' + k + '</td><td style="padding:.3rem 0">' + v + '</td></tr>';
   const st = (AS_APPL_STATES.find(x => x[0] === (m && m.applicability_state)) || AS_APPL_STATES[2]);
@@ -3336,6 +3501,8 @@ window.assuranceShow = function (v) {
   if (v === 'modes-by-type') return asModesByType();
   if (v === 'about') return asAbout();
   if (v === 'families') return asFamilies();
+  if (v === 'risks') return asRisks();
+  if (v === 'failure-modes') return asFailureModes();
   if (v === 'packs') return asPacks();
   if (v === 'system-context') return asContext();
   if (v === 'posture') asPosture();

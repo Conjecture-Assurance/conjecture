@@ -5521,6 +5521,20 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
 
                 _json_response(self, 200, {"roots": [str(r) for r in pi.workspace_roots()], "known": pi.known_projects()})
                 return
+            if path == "/api/risk-library":
+                # Every risk record in full (threat, examples, mitigations, references, sources) with
+                # its registry's frameworks: the project's adopted registries, or every installed one
+                # when it adopts none, said so by `adopted`.
+                from conjecture_behaviour_runner.assessment import installed_risk_registries, project_risks
+                from conjecture_behaviour_runner.registry import load_project
+
+                proj = load_project()
+                names = list(getattr(proj, "risk_registries", None) or [])
+                adopted = bool(names)
+                regs, risks, problems = project_risks(names or [r["name"] for r in installed_risk_registries()])
+                _json_response(self, 200, {"adopted": adopted, "problems": problems, "risks": risks,
+                                           "registries": [{k: r.get(k) for k in ("name", "title", "description", "provenance", "frameworks")} for r in regs]})
+                return
             if path == "/api/assessment":
                 # Declared checks against what is on record, and the adopted risks they bear on.
                 from pathlib import Path as _P
