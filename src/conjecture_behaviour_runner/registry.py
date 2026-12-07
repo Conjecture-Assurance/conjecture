@@ -170,6 +170,8 @@ class Project:
     # How the project's evidence is judged: accept_inferred lets a pass inferred from a run that lists
     # only failures count. Off unless the project says so.
     assessment: dict[str, Any] = field(default_factory=dict)
+    # the stack inventory: a CycloneDX file and the paths a scan leaves out (stack.py)
+    stack: dict[str, Any] = field(default_factory=dict)
     pack_categories: list[tuple[str, Any]] = field(default_factory=list)
     # A pack's entries this project leaves out, each with its reason (declared in conjecture.yaml).
     exclusions: list[dict[str, Any]] = field(default_factory=list)
@@ -803,6 +805,16 @@ def load_project(path: Optional[Path] = None) -> Project:
         proj.problems.append("assessment: accept_inferred must be true or false")
     else:
         proj.assessment = {"accept_inferred": bool(asm.get("accept_inferred", False))}
+    st = cfg.get("stack")
+    if st is not None:
+        st = st if isinstance(st, dict) else {"path": st}
+        exclude = st.get("exclude") or []
+        if not st.get("path") or not isinstance(exclude, list):
+            proj.problems.append("stack: needs a path (a CycloneDX JSON file) and, optionally, exclude: a list of paths")
+        else:
+            proj.stack = {"path": str(st["path"]), "exclude": [str(e) for e in exclude]}
+            if not (proj.root / proj.stack["path"]).is_file():
+                proj.problems.append(f"stack {proj.stack['path']}: file not found (conjecture stack scan --write writes it)")
     # A surface cannot have what the system as a whole is declared not to have.
     for sf in proj.scope.get("surfaces") or []:
         for k, v in (sf.get("capabilities") or {}).items():

@@ -5988,6 +5988,27 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 _json_response(self, 200, {"available": True, "project": proj.project,
                                            **assess_project(proj, home=proj.file == home.file)})
                 return
+            if path == "/api/stack":
+                # The stack inventory, read from the files now: its freshness is computed on every read.
+                from pathlib import Path as _P
+
+                from conjecture_behaviour_runner import stack as _stack
+                from conjecture_behaviour_runner.project_init import known_projects
+                from conjecture_behaviour_runner.registry import load_project
+
+                slug = unquote((qs.get("project") or [""])[0])
+                kp = known_projects()
+                proj = load_project(_P(kp[slug])) if slug in kp else load_project()
+                if proj.file is None or (slug and slug not in kp and slug != proj.project):
+                    _json_response(self, 200, {"available": False})
+                    return
+                if not proj.stack:
+                    _json_response(self, 200, {"available": True, "project": proj.project, "declared": False,
+                                               "manifests": [r for r, _ in _stack.manifests(proj.root)]})
+                    return
+                _json_response(self, 200, {"available": True, "project": proj.project,
+                                           **_stack.describe(proj.root, proj.stack["path"], proj.stack["exclude"])})
+                return
             if path == "/api/discovery":
                 # The declaration against what a person accepted from discovery: computed, never stated.
                 from pathlib import Path as _P

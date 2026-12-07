@@ -28,6 +28,13 @@ The agentic system being assured — its code, prompts, models, configuration an
 - has **engineering context**
 - is classified by **system type**
 
+### stack inventory · _built_
+
+The system's technology stack — runtimes and images, frameworks, model SDKs, data stores, cloud services and deployment units — read from the repository's own manifests and kept as a CycloneDX file that records a fingerprint of every file it was read from. It is current exactly when none of those files has changed and no manifest has appeared, so freshness is computed on reading and nothing has to run on a schedule.
+
+- is part of **system**
+- _Not capability:_ A capability is what the system can do; the stack is what it is built from. A component may suggest a capability, and a person still decides it.
+
 ### capability · _built_
 
 Something the system can do that makes a class of failure possible — keeps state across turns, executes external actions, delegates to other agents. Capabilities, not the system's type, decide which failure modes apply.

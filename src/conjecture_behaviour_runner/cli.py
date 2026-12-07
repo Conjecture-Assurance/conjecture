@@ -144,6 +144,50 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return 1 if failed or errors else 0
 
 
+def _cmd_stack(args: argparse.Namespace) -> int:
+    """The stack inventory: scan the manifests (and write the inventory), or check it is current."""
+    import json
+    from pathlib import Path
+
+    from . import stack
+    from .registry import load_project
+    proj = load_project(Path(args.project) if args.project else None)
+    root = proj.root if proj.file is not None else Path.cwd()
+    cfg = proj.stack or {}
+    exclude = args.exclude if args.exclude else cfg.get("exclude") or []
+    target = args.write or cfg.get("path")
+    if args.action == "check":
+        if not target:
+            print("No stack inventory is declared (stack: in conjecture.yaml), and --write names none.", file=sys.stderr)
+            return 2
+        d = stack.describe(root, target, exclude)
+        if d.get("problem"):
+            print(d["problem"], file=sys.stderr)
+            return 2
+        f = d["freshness"]
+        print(f"{target}: {f['state']} · {d['components']} components · generated {d['generated_at']}")
+        for k in ("changed", "added", "removed"):
+            for r in f[k]:
+                print(f"  {k}: {r}")
+        if f["state"] == "stale":
+            print("Rescan with: conjecture stack scan --write " + target, file=sys.stderr)
+            return 1
+        return 0
+    bom = stack.scan(root, proj.system if proj.file is not None else "", exclude)
+    if args.write:
+        wrote = stack.write(root / args.write, bom)
+        print(f"{'wrote' if wrote else 'unchanged'} {args.write}: {len(bom['components'])} components "
+              f"from {len(bom['metadata']['properties']) - len(exclude)} manifests")
+        return 0
+    if args.format == "json":
+        print(json.dumps(bom, indent=2))
+        return 0
+    inv = stack.load_dict(bom)
+    for layer in stack.summary(inv):
+        print(f"{layer['label']}: " + ", ".join(i["name"] + (f" {i['versions'][0]}" if i["versions"] else "") for i in layer["items"]))
+    return 0
+
+
 def _cmd_registry(args: argparse.Namespace) -> int:
     """Your own failure modes and categories: init, check, sync."""
     import json
@@ -717,6 +761,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_gt.add_argument("--summary", help="append the Markdown summary here (e.g. $GITHUB_STEP_SUMMARY)")
     p_gt.add_argument("--format", choices=["text", "json", "paths"], default="text")
     p_gt.set_defaults(func=_cmd_gate)
+
+    p_st = sub.add_parser("stack", help="The technology stack, read from the repository's manifests: "
+                          "scan [--write FILE] | check (exit 1 when the inventory is stale)")
+    p_st.add_argument("action", choices=["scan", "check"])
+    p_st.add_argument("--write", help="write the CycloneDX inventory here (only when the stack changed)")
+    p_st.add_argument("--exclude", action="append", default=[], help="a path the scan leaves out (repeatable)")
+    p_st.add_argument("--format", choices=["text", "json"], default="text")
+    p_st.add_argument("--project", help="path to conjecture.yaml (default: search upward)")
+    p_st.set_defaults(func=_cmd_stack)
 
     p_on = sub.add_parser("ontology", help="Conjecture's vocabulary: list | define <term> | check | write")
     p_on.add_argument("action", choices=["list", "define", "check", "write"])

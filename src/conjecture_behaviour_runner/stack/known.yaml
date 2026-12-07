@@ -1,0 +1,120 @@
+# What a component IS in the stack, by its exact identifier. A lookup of package names, image
+# names and resource-type prefixes — data, never a reading of prose. A component not listed here
+# is still inventoried; it simply has no role, and the console says so.
+#
+# role: the part it plays. Roles are a closed set (stack.ROLES).
+packages:
+  # web and API frameworks
+  fastapi: web_framework
+  starlette: web_framework
+  flask: web_framework
+  django: web_framework
+  express: web_framework
+  uvicorn: app_server
+  gunicorn: app_server
+  # user interface
+  next: ui_framework
+  react: ui_framework
+  vue: ui_framework
+  svelte: ui_framework
+  "@angular/core": ui_framework
+  tailwindcss: ui_framework
+  # data access
+  sqlalchemy: orm
+  prisma: orm
+  "@prisma/client": orm
+  asyncpg: database_driver
+  psycopg2: database_driver
+  psycopg2-binary: database_driver
+  psycopg: database_driver
+  pg: database_driver
+  pymongo: database_driver
+  redis: database_driver
+  alembic: migrations
+  pgvector: vector_store
+  chromadb: vector_store
+  pinecone: vector_store
+  # model providers and agent frameworks
+  openai: llm_sdk
+  anthropic: llm_sdk
+  google-generativeai: llm_sdk
+  mistralai: llm_sdk
+  cohere: llm_sdk
+  langchain-openai: llm_sdk
+  langchain-anthropic: llm_sdk
+  langchain: agent_framework
+  langchain-core: agent_framework
+  langgraph: agent_framework
+  langgraph-sdk: agent_framework
+  llama-index: agent_framework
+  crewai: agent_framework
+  autogen: agent_framework
+  mcp: agent_protocol
+  "@modelcontextprotocol/sdk": agent_protocol
+  # services between parts
+  grpcio: rpc
+  grpcio-tools: rpc
+  celery: task_queue
+  rq: task_queue
+  boto3: cloud_sdk
+  "@aws-sdk/client-s3": cloud_sdk
+  # observability and evaluation
+  langsmith: observability
+  opentelemetry-api: observability
+  opentelemetry-sdk: observability
+  mlflow: observability
+  deepeval: evaluation
+  # security-relevant libraries
+  pyjwt: auth
+  bcrypt: auth
+  pyotp: auth
+  cryptography: crypto
+  # tests
+  pytest: test_framework
+  playwright: test_framework
+  "@playwright/test": test_framework
+  jest: test_framework
+  vitest: test_framework
+images:
+  # by the image name without registry, tag or digest
+  python: runtime
+  node: runtime
+  golang: runtime
+  postgres: database
+  pgvector/pgvector: database
+  mysql: database
+  mongo: database
+  redis: cache
+  ollama/ollama: model_server
+  mlflow/mlflow: observability
+resources:
+  # Terraform resource types, by prefix, longest prefix wins: [role, the service a person knows]
+  aws_ecs_: [compute, AWS ECS]
+  aws_instance: [compute, AWS EC2]
+  aws_lambda_: [compute, AWS Lambda]
+  aws_appautoscaling_: [compute, AWS Application Auto Scaling]
+  aws_db_: [database, AWS RDS]
+  aws_rds_: [database, AWS RDS]
+  aws_dynamodb_: [database, AWS DynamoDB]
+  aws_elasticache_: [cache, AWS ElastiCache]
+  aws_s3_: [storage, AWS S3]
+  aws_ecr_: [registry, AWS ECR]
+  aws_lb: [network, AWS Elastic Load Balancing]
+  aws_cloudfront_: [network, AWS CloudFront]
+  aws_vpc: [network, AWS VPC]
+  aws_subnet: [network, AWS VPC]
+  aws_route: [network, AWS VPC]
+  aws_internet_gateway: [network, AWS VPC]
+  aws_nat_gateway: [network, AWS VPC]
+  aws_eip: [network, AWS VPC]
+  aws_security_group: [network, AWS VPC]
+  aws_service_discovery_: [network, AWS Cloud Map]
+  aws_iam_: [identity, AWS IAM]
+  aws_secretsmanager_: [secrets, AWS Secrets Manager]
+  aws_kms_: [secrets, AWS KMS]
+  aws_cloudwatch_: [observability, AWS CloudWatch]
+  aws_sns_: [messaging, AWS SNS]
+  aws_sqs_: [messaging, AWS SQS]
+  aws_ses_: [messaging, AWS SES]
+  google_: [cloud, Google Cloud]
+  azurerm_: [cloud, Azure]

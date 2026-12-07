@@ -1002,9 +1002,10 @@ const AS_FORMATS = [
   ['Conjecture run record (JSON)', 'A test run that lists what failed or errored, with its commit, time and mode', 'The regression runner and scenario driver in this repository', 'conjecture gate --run-record run.json, and the run records page'],
   ['SARIF 2.1.0', 'Scan findings, mapped to risks by their CWE and OWASP codes', 'Semgrep --sarif · CodeQL · gitleaks --report-format sarif · osv-scanner --format sarif · Bandit -f sarif (bandit[sarif]) · ZAP sarif-json report', '.conjecture/scans/*.sarif, filed by a person or by a coding agent (file_scan_results)'],
   ['Conjecture scan report (JSON)', 'Scan findings already triaged, with tool, rule, severity and weakness codes', 'A host extension that runs scanners for the project', 'the host\'s security_scan_*.json'],
+  ['CycloneDX JSON (1.4–1.6)', 'The technology stack: runtimes, frameworks, model SDKs, data stores, cloud services, deployment units', 'conjecture stack scan (from requirements, package.json, Dockerfiles, compose, Terraform) · syft · cdxgen', 'stack: in conjecture.yaml (System context → Stack)'],
   ['Conjecture project files (YAML)', 'What the system is, its knowledge, rules, checks and release criteria', 'Written by people and accepted proposals', 'conjecture.yaml and the files it names'],
 ];
-const AS_NOT_READ = 'Not read today: pip-audit JSON, npm audit JSON, CycloneDX or SPDX SBOMs, ZAP XML or HTML, OpenTelemetry traces, LangSmith runs, MLflow runs (Conjecture writes a summary to MLflow; it reads nothing back).';
+const AS_NOT_READ = 'Not read today: pip-audit JSON, npm audit JSON, SPDX SBOMs, ZAP XML or HTML, OpenTelemetry traces, LangSmith runs, MLflow runs (Conjecture writes a summary to MLflow; it reads nothing back).';
 function asIntegrations() {
   const box = document.getElementById('asIntegrations');
   const open = window._asIntOpen == null ? -1 : window._asIntOpen;
@@ -1215,7 +1216,7 @@ const AS_CAP_KEYS = {
 const AS_RECON = { agrees: ['agrees', '#047857', '#ecfdf5'], discrepancy: ['discrepancy', '#b91c1c', '#fef2f2'], undeclared: ['undeclared', '#b45309', '#fffbeb'], unobserved: ['not yet observed', '#52525b', '#f4f4f5'] };
 // System context: a header with the four counts, then five tabs. Every figure is read from the
 // declaration (conjecture.yaml) or from observations a person accepted; nothing is inferred.
-const AS_CTX_TABS = [['overview', 'Overview'], ['agents', 'Agents'], ['surfaces', 'Product surfaces'], ['capabilities', 'Capabilities'], ['boundaries', 'Operating boundaries'], ['access', 'Assessment access']];
+const AS_CTX_TABS = [['overview', 'Overview'], ['agents', 'Agents'], ['surfaces', 'Product surfaces'], ['stack', 'Stack'], ['capabilities', 'Capabilities'], ['boundaries', 'Operating boundaries'], ['access', 'Assessment access']];
 const AS_ROLE_LABEL = { entry_point: 'Entry point', specialist: 'Specialist', background: 'Background' };
 function asCtxPanel(key, body) {
   return '<div data-ctx-panel="' + key + '" style="display:' + ((window._asCtxTab || 'overview') === key ? 'block' : 'none') + '">' + body + '</div>';
@@ -1381,9 +1382,34 @@ function asCtxAccess(prof) {
        ['black_box', 'Black box', 'Inputs, outputs, observable effects', 'Observable behaviour only']].map(r => '<tr style="border-top:1px solid #f4f4f5' + (r[0] === cur ? ';background:#f4f7f5' : '') + '"><td style="padding:.55rem .4rem">' + (r[0] === cur ? '<span style="color:#047857;font-weight:600">' + r[1] + ' ✓</span>' : r[1]) + '</td><td>' + r[2] + '</td><td align="right" class="muted">' + r[3] + '</td></tr>').join('')
     + '</table><p class="muted" style="font-size:12px;margin:.5rem 0 0">The access level, and what it could not establish, is part of every assurance record. The three never count as equal evidence.</p></div>';
 }
+// The technology stack, from the project's CycloneDX inventory. Whether it is current is computed
+// on every read, from the fingerprints of the files it was read from.
+function asCtxStack(st) {
+  if (!st || st.available === false) return '<div class="card muted" style="font-size:13px">The stack could not be read.</div>';
+  if (!st.declared) return '<div class="card" data-testid="stack-inventory"><strong style="font-size:14px">No stack inventory is declared</strong>'
+    + '<p class="muted" style="font-size:13px;margin:.4rem 0">Conjecture can read the stack from this repository\'s own files: ' + (st.manifests || []).length + ' manifests found. Write the inventory with '
+    + '<span class="mono">conjecture stack scan --write assurance/stack.cdx.json</span> and declare it in conjecture.yaml as <span class="mono">stack: {path: assurance/stack.cdx.json}</span>. '
+    + 'An inventory written by syft or cdxgen in CycloneDX JSON is read the same way.</p></div>';
+  if (st.problem) return '<div class="card" data-testid="stack-inventory"><strong>Stack inventory</strong><p style="font-size:13px;color:#b45309">' + escapeHtml(st.problem) + '</p></div>';
+  const f = st.freshness || {}, when = (st.generated_at || '').slice(0, 10);
+  const fresh = f.state === 'current' ? asChip('current', '#047857', '#ecfdf5') : f.state === 'stale' ? asChip('stale', '#b45309', '#fffbeb') : asChip('not checkable', '#52525b', '#f4f4f5');
+  const moved = ['changed', 'added', 'removed'].flatMap(k => (f[k] || []).map(r => k + ' ' + r));
+  let h = '<div class="card" data-testid="stack-inventory"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem"><div><strong style="font-size:14px">Stack inventory</strong>'
+    + '<div class="muted" style="font-size:12px;margin-top:.15rem"><span class="mono">' + escapeHtml(st.path) + '</span> · CycloneDX ' + escapeHtml(st.spec_version || '') + ' · ' + st.components + ' components from ' + (st.manifests || []).length + ' manifests'
+    + ' · updated ' + escapeHtml(when) + (st.generated_by ? ' by ' + escapeHtml(st.generated_by) : '') + '</div></div><div data-testid="stack-freshness">' + fresh + '</div></div>'
+    + '<p class="muted" style="font-size:12px;margin:.5rem 0 0">' + (f.state === 'current' ? 'Every file it was read from is unchanged and no manifest has been added.'
+      : f.state === 'stale' ? 'The repository has moved on: ' + escapeHtml(moved.slice(0, 6).join(', ')) + (moved.length > 6 ? ' and ' + (moved.length - 6) + ' more' : '') + '. Rescan with <span class="mono">conjecture stack scan --write ' + escapeHtml(st.path) + '</span>.'
+      : 'It records none of the files it was read from, so only its date can be said.') + '</p></div>';
+  h += '<div class="card"><div style="display:grid;grid-template-columns:12rem 1fr;row-gap:.1rem">' + (st.layers || []).map(L => '<div style="padding:.5rem 0;border-top:1px solid #f4f4f5;font-size:13px;font-weight:600">' + escapeHtml(L.label) + '</div>'
+    + '<div style="padding:.45rem 0;border-top:1px solid #f4f4f5;display:flex;gap:.3rem;flex-wrap:wrap">' + L.items.map(i => '<span style="border:1px solid #e4e4e7;border-radius:.4rem;padding:.1rem .45rem;font-size:12px' + (i.dev ? ';color:#71717a' : '') + '">' + escapeHtml(i.name)
+      + (i.versions && i.versions.length ? ' <span class="muted">' + escapeHtml(i.versions[0]) + '</span>' : '') + (i.dockerfile ? ' <span class="muted mono">' + escapeHtml(i.dockerfile) + '</span>' : '') + (i.dev ? ' <span class="muted">dev</span>' : '') + '</span>').join('') + '</div>').join('') + '</div>'
+    + '<p class="muted" style="font-size:12px;margin:.6rem 0 0">By ecosystem: ' + Object.entries(st.by_ecosystem || {}).map(([k, n]) => escapeHtml(k) + ' ' + n).join(' · ') + '. ' + (st.unrecognised ? st.unrecognised + ' components have no known role and are listed only in the file.' : '') + '</p></div>';
+  return h;
+}
 async function asContext() {
   const dv = await fetch('/api/discovery' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => ({ available: false }));
   const snap = await asSnapshot().catch(() => null);
+  const stk = await fetch('/api/stack' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => null);
   const reg = (await asRegistry()) || {}, prof = reg.profile || {}, caps = prof.capabilities || {}, declared = Object.keys(caps).length > 0;
   const accessLabel = { white_box: 'White box', grey_box: 'Grey box', black_box: 'Black box' }[prof.access] || null;
   const rows = AS_CAPS.map(c => { const key = Object.keys(AS_CAP_KEYS).find(k => AS_CAP_KEYS[k] === c[0]); return [c[0], c[1], declared ? caps[key] : undefined, key]; });
@@ -1402,7 +1428,7 @@ async function asContext() {
       + metric(rows.length, 'Capabilities') + metric(sc.surfaces.length, 'Declared surfaces') + '</div>'
     + '<div style="display:flex;gap:1.4rem;border-bottom:1px solid #e4e4e7;margin-bottom:1rem">' + AS_CTX_TABS.map(([k, l]) => '<button data-ctx-tab="' + k + '" data-testid="ctx-tab-' + k + '" onclick="asCtxShow(\'' + k + '\')" style="background:none;border:0;border-bottom:2px solid ' + (k === tab ? '#18181b' : 'transparent') + ';padding:.45rem 0;font-size:13px;cursor:pointer;color:' + (k === tab ? '#18181b' : '#52525b') + ';font-weight:' + (k === tab ? '600' : '400') + '">' + l + '</button>').join('') + '</div>';
   document.getElementById('asContext').innerHTML = head
-    + asCtxPanel('overview', asCtxOverview(reg, sc, dv, rows, ag, accessLabel)) + asCtxPanel('agents', asCtxAgents(ag)) + asCtxPanel('surfaces', asCtxSurfaces(sc, ag, snap)) + asCtxPanel('capabilities', asCtxCapabilities(dv, rows))
+    + asCtxPanel('overview', asCtxOverview(reg, sc, dv, rows, ag, accessLabel)) + asCtxPanel('agents', asCtxAgents(ag)) + asCtxPanel('surfaces', asCtxSurfaces(sc, ag, snap)) + asCtxPanel('stack', asCtxStack(stk)) + asCtxPanel('capabilities', asCtxCapabilities(dv, rows))
     + asCtxPanel('boundaries', asCtxBoundaries(prof)) + asCtxPanel('access', asCtxAccess(prof))
     + '<div class="muted" style="font-size:12px;border-top:1px solid #e4e4e7;margin-top:1rem;padding-top:.6rem">Declared context · conjecture.yaml' + (dv && dv.accepted ? '' : ' · Independent discovery pending') + '</div>';
 }

@@ -264,6 +264,23 @@ def op_note_gap(subject_type: str, subject: str, question: str, would_settle: st
     return dv.file_observation("observation_gap", payload, problems, author, project)
 
 
+def op_stack_inventory(project: Optional[str] = None) -> dict[str, Any]:
+    """The system's technology stack, by layer, as its declared CycloneDX inventory states it, and
+    whether that inventory is current: every file it was read from unchanged, no manifest added."""
+    from conjecture_behaviour_runner import stack
+    proj = _project(project)
+    if proj.file is None:
+        return {"ok": False, "error": "no conjecture.yaml found"}
+    if not proj.stack:
+        found = stack.manifests(proj.root)
+        return {"ok": True, "project": proj.project, "declared": False, "manifests": [r for r, _ in found],
+                "how": "No stack inventory is declared. Write one with `conjecture stack scan --write "
+                       "assurance/stack.cdx.json` and declare it in conjecture.yaml as stack: {path: ...}."}
+    d = stack.describe(proj.root, proj.stack["path"], proj.stack["exclude"])
+    d.pop("rows", None)
+    return {"ok": True, "project": proj.project, **d}
+
+
 def op_risk_test_plan(lens: str = "", project: Optional[str] = None) -> dict[str, Any]:
     """The assessment plan: every risk the project adopts, with the kinds of evidence that can address
     it, the declared checks that bear on it and their state, and the risks no check covers yet. You run
@@ -460,6 +477,7 @@ OPERATIONS: dict[str, dict[str, Any]] = {
     "observe_surface": {"fn": op_observe_surface, "params": _DISCOVERY["observe_surface"],
                         "required": ["name", "paths", "reason"]},
     "note_gap": {"fn": op_note_gap, "params": _DISCOVERY["note_gap"], "required": ["subject_type", "subject", "question"]},
+    "stack_inventory": {"fn": op_stack_inventory, "params": {**_PROJ}, "required": []},
     "risk_test_plan": {"fn": op_risk_test_plan, "required": [],
                        "params": {"lens": {"type": "string", "enum": ["", "security", "safety", "reliability"]}, **_PROJ}},
     "file_scan_results": {"fn": op_file_scan_results, "required": ["sarif", "author", "scope"],

@@ -35,6 +35,7 @@ import yaml
 from .registry import PROJECT_FILE, _STARTER_REGISTRY, _system_scope, load_project
 
 REGISTRY_FILE = "assurance/failure-modes.yaml"
+STACK_FILE = "assurance/stack.cdx.json"
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 KNOWN_PROJECTS = "projects.json"
 
@@ -80,13 +81,15 @@ def _profile(capabilities: Optional[dict[str, Any]]) -> tuple[dict[str, bool], l
 
 
 def _render(project: str, system: str, scope: Optional[dict[str, Any]],
-            capabilities: Optional[dict[str, bool]] = None) -> str:
+            capabilities: Optional[dict[str, bool]] = None, stack: Optional[dict[str, Any]] = None) -> str:
     doc: dict[str, Any] = {"project": project, "system": system, "packs": [],
                            "registries": [{"path": REGISTRY_FILE}],
                            "categories": {"domains": [{"key": k, "label": k.title()} for k in
                                                       ("cognition", "knowledge", "operations", "governance")],
                                           "families": []},
                            "engineering_context": []}
+    if stack:
+        doc["stack"] = stack
     if capabilities:
         doc["profile"] = {"capabilities": capabilities}
     if scope:
@@ -136,7 +139,15 @@ def plan_init(directory: str, project: str = "", system: str = "",
         problems.append("system: a name is required")
     caps, cap_problems = _profile(capabilities)
     problems += cap_problems
-    files = {PROJECT_FILE: _render(project, system, scope, caps)}
+    # The stack, read from the repository's own manifests, so the project starts with its inventory.
+    # The digest covers the stack by its serial number (its content without the time it was written).
+    from . import stack as _stack
+    exclude = [str(e) for e in ((scope or {}).get("exclude") or [])]
+    bom = _stack.scan(target, system, exclude) if _stack.manifests(target, exclude) and not (target / STACK_FILE).exists() else None
+    stack_cfg = {"path": STACK_FILE, **({"exclude": exclude} if exclude else {})} if bom else None
+    files = {PROJECT_FILE: _render(project, system, scope, caps, stack_cfg)}
+    if bom:
+        files[STACK_FILE] = json.dumps(bom, indent=2) + "\n"
     kept = []
     if (target / REGISTRY_FILE).exists():
         kept.append(REGISTRY_FILE)
@@ -148,7 +159,8 @@ def plan_init(directory: str, project: str = "", system: str = "",
             problems.append(f"{rel}: resolves outside the repository")
     if not problems:
         problems = _validate(target, files, scope)
-    digest = hashlib.sha256(json.dumps({"repository": str(target), "files": files}, sort_keys=True).encode()).hexdigest()
+    signed = {**files, **({STACK_FILE: bom["serialNumber"]} if bom else {})}
+    digest = hashlib.sha256(json.dumps({"repository": str(target), "files": signed}, sort_keys=True).encode()).hexdigest()
     return {"ok": not problems, "repository": str(target), "project": project, "system": system,
             "files": [{"path": rel, "content": text} for rel, text in files.items()], "kept": kept,
             "problems": problems, "digest": digest}
