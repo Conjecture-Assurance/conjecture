@@ -22,7 +22,7 @@ VIEWS = (
     "release-readiness", "integrations", "about", "families", "packs", "system-context",
     "engineering-context", "constitution-principles", "constitution-constraints", "constitution-remediation",
     "constitution-verification", "constitution-history", "registry-sources",
-    "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
+    "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "investigations", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
     "vocabulary", "system-map", "surface-map", "programs", "assurance-gaps", "anti-patterns",
 )
 
@@ -191,6 +191,11 @@ SECTIONS_HTML = "\n".join([
           "resolution) are shown apart, and every finding names what generated it. Who may adjudicate is "
           "set by governance; it need not be a person, except that a model never anchors an intent verdict.",
           "asFindingsStages"),
+    _page("investigations", "Investigations",
+          "<strong>One finding at a time.</strong> A record navigator on the left; on the right the "
+          "selected finding's evidence, analysis, verdict and resolution. A run's result, a session "
+          "classification and a closed record are shown as what they are; only a recorded verdict "
+          "adjudicates.", "asInvestigations"),
     _page("knowledge-layers", "Knowledge layers",
           "<strong>How the knowledge here is built up, layer by layer.</strong> An ontology gives the "
           "concepts and relations; a pack is a distributable collection expressed in it; entries are the "
@@ -1555,8 +1560,8 @@ const AS_SECTIONS = [
   { key: 'evidence', label: 'Evidence', icon: '◉', lead: 'What has been observed: run records and incidents. Evidence supports or refutes a claim; it is not the conclusion.', tabs: [
     { label: 'Run records', views: [['run-records', 'Run records']] }, { label: 'Incidents', views: [['incidents', 'Incidents']] }] },
   { key: 'findings', label: 'Findings', icon: '⌕', lead: 'Investigate, adjudicate and structurally resolve weaknesses.', tabs: [
-    { label: 'Stages', views: [['findings-stages', 'Findings by stage']] },
-    { label: 'Findings and verdicts', views: [['backlog', 'Findings and verdicts']] }, { label: 'Assurance gaps', views: [['assurance-gaps', 'Assurance gaps']] },
+    { label: 'Overview', views: [['findings-stages', 'Overview']] },
+    { label: 'Investigations', views: [['investigations', 'Investigations']] }, { label: 'Assurance gaps', views: [['assurance-gaps', 'Assurance gaps']] },
     { label: 'Remediation', views: [['remediation', 'Remediation']] }] },
   { key: 'coverage', label: 'Coverage', icon: '▤', lead: 'Understand what is proven, unproven and exposed.', tabs: [
     { label: 'Measures', views: [['coverage-measures', 'Coverage measures']] },
@@ -1602,9 +1607,15 @@ function asRenderSection(view) {
   const subs = tab.views.length > 1 ? tab.views : [];
   const onView = AS_PROGRAM_VIEWS.includes(view) ? 'programs' : view;
   if (subs.length) h += '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem">' + subs.map(v => pill(v[0], v[1], v[0] === onView, true)).join('') + '</div>';
-  // On a one-page section the page's own title card would repeat the section's name.
+  // When a section or a tab names the one page it holds, the page's own title card would repeat
+  // that name: it is hidden, and its lead stays one click away beside the tabs.
   document.querySelectorAll('.app-view > .card:first-child').forEach(c => { c.style.display = ''; });
-  if (sec.tabs.length === 1 && tab.views.length === 1 && tab.views[0][0] === view) { const pg = document.querySelector('#view-' + view + ' > .card:first-child'); if (pg) pg.style.display = 'none'; }
+  let lead = '';
+  if (tab.views.length === 1 && tab.views[0][0] === view) {
+    const pg = document.querySelector('#view-' + view + ' > .card:first-child');
+    if (pg) { pg.style.display = 'none'; lead = [...pg.querySelectorAll('.view-lead')].map(l => l.textContent.trim()).filter(Boolean).join(' '); }
+  }
+  if (lead) h += '<div data-testid="section-page-lead" class="muted" style="font-size:12px;margin-top:.45rem">About this page' + asTip(lead) + '</div>';
   bar.innerHTML = h + '</div>';
 }
 async function asProjectPicker() {
@@ -1765,37 +1776,247 @@ async function asCoverageMeasures() {
       + (m[4] ? escapeHtml(m[4]) : '<span class="muted">' + escapeHtml(m[5]) + '</span>') + '</td></tr>').join('') + '</table>'
     + '<p class="muted" style="font-size:12px;margin:.45rem 0 0">Eight measures. Their definitions are provisional until they are reconciled; until then no figure here combines two of them.</p></div>';
 }
-// The finding stages, kept apart. Each count is read from its own store, and the runner's and the
-// scan's own words are shown as recorded: they are not mapped onto the four dispositions.
+/* ---- Findings: an investigation workspace over the canonical records. Overview (lifecycle and
+   sources), Investigations (one record at a time: evidence, analysis, verdict, resolution),
+   Assurance gaps (by failure mode) and Remediation (missing, unverified, corrected). The stores keep
+   their own words: a run's result, a session agent's classification, a closed backlog item and a
+   scan's triage are never read as a verdict; only a recorded verdict is one. ---- */
+const AS_BL_STATE = { needs_review: ['Needs review', '#b45309', '#fffbeb'], backlog_fix: ['Fix open', '#b91c1c', '#fef2f2'], closed: ['Closed', '#047857', '#ecfdf5'] };
+const asBlState = s => { const c = AS_BL_STATE[s] || [asHumanize(s || 'unknown'), '#52525b', '#f4f4f5']; return asChip(c[0], c[1], c[2]); };
+async function asFindingsData() {
+  const [bl, scans, vd] = await Promise.all([fetch('/api/backlog?limit=500').then(r => r.json()).catch(() => null), fetch('/api/security-scans').then(r => r.json()).catch(() => null), fetch('/api/verdicts').then(r => r.json()).catch(() => null)]);
+  const latest = ((scans && scans.scans) || [])[0] || null;
+  let sc = null; if (latest) sc = await fetch('/api/security-scans/' + encodeURIComponent(latest.name)).then(r => r.json()).catch(() => null);
+  const verdicts = (vd && vd.items) || [], latestVerdict = {};
+  verdicts.forEach(v => { const k = v.subject_type + ':' + v.subject_key; if (!latestVerdict[k]) latestVerdict[k] = v; });
+  return { items: (bl && bl.items) || [], blRead: !!bl, latest, scan: sc, ss: (sc && sc.summary) || {}, verdicts, latestVerdict, disp: (vd && vd.dispositions) || {} };
+}
+const asMetric = (label, value, sub, color, testid) => '<div' + (testid ? ' data-testid="' + testid + '"' : '') + ' style="padding:.45rem 0"><div class="muted" style="font-size:12px">' + label + '</div>'
+  + '<div style="font-size:22px;font-weight:700;line-height:1.3;' + (color ? 'color:' + color : '') + '">' + value + '</div><div class="muted" style="font-size:12px">' + sub + '</div></div>';
+const asSplitBar = parts => { const t = parts.reduce((a, p) => a + p[0], 0) || 1;
+  return '<div style="display:flex;height:1.15rem;border-radius:.35rem;overflow:hidden;font-size:11px;line-height:1.15rem;color:#fff;margin:.35rem 0">'
+    + parts.filter(p => p[0]).map(p => '<span style="width:' + (100 * p[0] / t) + '%;background:' + p[1] + ';text-align:center;white-space:nowrap;overflow:hidden">' + (100 * p[0] / t > 12 ? escapeHtml(p[2]) : '') + '</span>').join('') + '</div>'; };
+
+// Overview: where findings stand, stage by stage and source by source.
 async function asFindingsStages() {
   const box = document.getElementById('asFindingsStages');
-  const [bl, scans, vd] = await Promise.all([fetch('/api/backlog?limit=500').then(r => r.json()).catch(() => null), fetch('/api/security-scans').then(r => r.json()).catch(() => null), fetch('/api/verdicts').then(r => r.json()).catch(() => null)]);
-  const items = (bl && bl.items) || [], latest = ((scans && scans.scans) || [])[0] || null;
-  let sc = null; if (latest) sc = await fetch('/api/security-scans/' + encodeURIComponent(latest.name)).then(r => r.json()).catch(() => null);
-  const ss = (sc && sc.summary) || {}, verdicts = (vd && vd.items) || [], disp = (vd && vd.dispositions) || {};
-  const cnt = (a, f) => a.filter(f).length, tally = (a, f) => { const o = {}; a.forEach(x => { const k = f(x) || '—'; o[k] = (o[k] || 0) + 1; }); return o; };
-  const fmt = o => Object.entries(o).map(([k, n]) => '<span class="mono">' + escapeHtml(k) + '</span> ' + n).join(' · ') || '<span class="muted">none</span>';
-  const card = (id, n, name, q, body) => '<div class="card" data-testid="stage-' + id + '"><div><span class="muted" style="font-size:12px">Stage ' + n + '</span> <strong style="font-size:15px">' + name + '</strong> <span class="muted" style="font-size:12px">' + q + '</span></div>' + body + '</div>';
-  const tbl = rows => '<table style="width:100%;font-size:12px;margin-top:.4rem;border-collapse:collapse"><tr class="muted"><th align="left">' + rows[0].join('</th><th align="left">') + '</th></tr>'
-    + rows.slice(1).map(r => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + r.join('</td><td>') + '</td></tr>').join('') + '</table>';
-  let h = card('generation', 1, 'Generation', 'what surfaced a candidate weakness', tbl([['Generator', 'Kind', 'Candidates', 'Where'],
-    ['<span data-testid="generator-run">Behavioural run</span>', 'automated', String(items.length), '<a href="#/backlog">Findings and verdicts</a>'],
-    ['<span data-testid="generator-scan">Security scan</span>', 'automated', latest ? (ss.total ?? latest.total) + ' raised (' + escapeHtml(String(latest.created_at || '').slice(0, 10)) + ')' : 'no scan recorded', '<a href="#/security">Security analysis</a>'],
-    ['An audit or a person', 'person', 'none recorded', '—']]));
-  const notAdj = cnt(items, i => i.status === 'needs_review');
-  h += card('adjudication', 2, 'Adjudication', 'accepted, rejected, disputed or needing investigation', tbl([['Generator', 'Needs investigation', 'Adjudicated', 'Adjudicated by'],
-    ['Behavioural run', String(notAdj), String(items.length - notAdj) + ' (as recorded: ' + fmt(tally(items.filter(i => i.status !== 'needs_review'), i => i.classification)) + ')', fmt(tally(items.filter(i => i.status !== 'needs_review'), i => (i.patch && i.patch.closed_by) || i.reviewer))],
-    ['Security scan', latest ? String(ss.open ?? '—') : '—', latest ? String(ss.triaged ?? '—') + ' triaged' : '—', latest ? 'the scan\'s triage rules (automated)' : '—'],
-    ['Recorded verdicts', '—', String(verdicts.length), fmt(tally(verdicts, v => v.decided_by))]])
-    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">An automated adjudication is shown as automated. A person adjudicates where governance requires one; a model never anchors an intent verdict.</p>');
-  h += card('disposition', 3, 'Disposition', 'what is decided about it', tbl([['Disposition', 'Recorded', 'Meaning'],
-    ...Object.entries(disp).map(([k, d]) => [escapeHtml(asHumanize(k)), String(cnt(verdicts, v => v.disposition === k)), '<span class="muted">' + escapeHtml(d) + '</span>'])])
-    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">The runner\'s classifications and the scan\'s triage are kept in their own words above; they are not dispositions until a verdict records one.</p>');
-  h += card('remediation', 4, 'Remediation', 'the structural resolution', tbl([['Generator', 'Closed with a documented patch', 'Fix open'],
-    ['Behavioural run', String(cnt(items, i => i.status === 'closed' && i.patch)), String(cnt(items, i => i.status === 'backlog_fix'))]])
-    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0"><a href="#/remediation">Remediation</a> lists the failure modes whose mitigation is missing or unproven.</p>');
+  const D = await asFindingsData(), items = D.items, ss = D.ss, latest = D.latest;
+  const cnt = f => items.filter(f).length;
+  const review = cnt(i => i.status === 'needs_review'), fix = cnt(i => i.status === 'backlog_fix'), closed = cnt(i => i.status === 'closed'), patched = cnt(i => i.status === 'closed' && i.patch);
+  const secOpen = latest ? (ss.open ?? 0) : null, secTotal = latest ? (ss.total ?? latest.total ?? 0) : null, high = latest ? ((ss.by_severity || {}).high || 0) : null;
+  let h = '<div class="card" data-testid="findings-overview"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.2rem 1.2rem">'
+    + asMetric('Behavioural records awaiting review', review, 'not yet investigated', '', 'metric-behavioural-review')
+    + asMetric('Security candidates awaiting review', secOpen == null ? '—' : secOpen, latest ? 'not triaged by the scan rules' : 'no scan recorded', '', 'metric-security-review')
+    + asMetric('Recorded verdicts', D.verdicts.length, 'formal adjudications', '', 'metric-verdicts')
+    + asMetric('Open behavioural fixes', fix, patched + ' records closed with a documented patch', fix ? '#b45309' : '', 'metric-fixes')
+    + '</div></div>';
+  // The lifecycle: four stages, each counted from its own store. Not a funnel: no record links all four.
+  const stage = (id, n, name, value, sub, body) => '<div data-testid="stage-' + id + '" style="flex:1;min-width:12rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.6rem .7rem;background:#fafafa">'
+    + '<div class="row" style="justify-content:space-between;align-items:baseline"><span class="muted" style="font-size:12px">' + n + ' · ' + name + '</span><span style="font-size:22px;font-weight:700">' + value + '</span></div>'
+    + '<div class="muted" style="font-size:12px">' + sub + '</div>' + (body || '') + '</div>';
+  const arrow = '<div class="muted" style="align-self:center;font-size:16px">→</div>';
+  h += '<div class="card"><strong style="font-size:14px">Finding lifecycle</strong><div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem">'
+    + stage('generation', '01', 'Generation', items.length + (secTotal || 0), '<span data-testid="generator-run">' + items.length + ' behavioural records</span> · <span data-testid="generator-scan">' + (latest ? secTotal + ' security scan candidates' : 'no security scan recorded') + '</span> · no audit or manual records')
+    + arrow + stage('adjudication', '02', 'Adjudication', review + (secOpen || 0), review + ' behavioural awaiting review · ' + (latest ? secOpen + ' security awaiting review; ' + (ss.triaged ?? 0) + ' sorted by the scan\'s triage rules (automated)' : 'no scan'))
+    + arrow + stage('disposition', '03', 'Disposition', D.verdicts.length, D.verdicts.length ? 'formally recorded dispositions' : 'no disposition is formally recorded',
+      '<div style="font-size:12px;margin-top:.3rem">' + Object.keys(D.disp).map(k => '<span data-tooltip="' + escapeHtml(D.disp[k]) + '" style="margin-right:.6rem">' + escapeHtml(asHumanize(k)) + ' <strong>' + D.verdicts.filter(v => v.disposition === k).length + '</strong></span>').join('') + '</div>')
+    + arrow + stage('remediation', '04', 'Remediation', fix, 'open behavioural fix' + (fix === 1 ? '' : 'es') + ' · ' + patched + ' documented patches')
+    + '</div><p class="muted" style="font-size:12px;margin:.5rem 0 0">Each stage is counted from its own store; they are not a reconciled funnel. A session agent\'s classification and the scan\'s triage are kept in their own words and are not dispositions until a verdict records one. A model never anchors an intent verdict.</p></div>';
+  // Sources: each stream has its own volume, adjudication and evidence.
+  h += '<div class="card" data-testid="finding-sources"><strong style="font-size:14px">Finding sources</strong>'
+    + '<div data-testid="source-behavioural" style="padding:.6rem 0;border-top:1px solid #f4f4f5;margin-top:.4rem"><div class="row" style="justify-content:space-between"><strong style="font-size:13px">Behavioural verification</strong><strong>' + items.length + '</strong></div>'
+    + (items.length ? asSplitBar([[review, '#d97706', review + ' awaiting review'], [fix, '#b91c1c', fix + ' fix open'], [closed, '#64748b', closed + ' closed']]) : '')
+    + '<div class="muted" style="font-size:12px">' + review + ' need review · ' + fix + ' fix open · ' + closed + ' closed. Classified by session agents; a classification is not a verdict. <a href="#/investigations">Investigate</a></div></div>'
+    + '<div data-testid="source-security" style="padding:.6rem 0;border-top:1px solid #f4f4f5"><div class="row" style="justify-content:space-between"><strong style="font-size:13px">Security analysis</strong><strong>' + (secTotal ?? '—') + '</strong></div>'
+    + (latest ? asSplitBar([[ss.triaged || 0, '#64748b', (ss.triaged || 0) + ' triaged automatically'], [secOpen || 0, '#d97706', secOpen + ' pending']])
+      + '<div class="muted" style="font-size:12px">' + (ss.triaged || 0) + ' triaged by the scan rules · ' + secOpen + ' pending · <span style="color:' + (high ? '#b91c1c' : 'inherit') + '">' + high + ' high severity</span> (scan ' + escapeHtml(String(latest.created_at || '').slice(0, 10)) + '). <a href="#/security">Security analysis</a></div>'
+      : '<div class="muted" style="font-size:12px">No security scan is recorded.</div>') + '</div>'
+    + '<div data-testid="source-manual" style="padding:.6rem 0;border-top:1px solid #f4f4f5"><div class="row" style="justify-content:space-between"><strong style="font-size:13px">Architecture audits and people</strong><span class="muted">—</span></div>'
+    + '<div class="muted" style="font-size:12px">No records: an audit or a person does not yet raise a finding record. The architecture audit grades concepts on its own page.</div></div></div>';
   box.innerHTML = h;
 }
+
+// Investigations: a record navigator on the left, one record on the right.
+window._asInv = window._asInv || { filter: 'all', q: '', sel: null, tab: 'evidence' };
+async function asInvestigations() {
+  const box = document.getElementById('asInvestigations');
+  const D = await asFindingsData();
+  const sec = ((D.scan && D.scan.findings) || []).filter(f => !f.triage).map((f, i) => ({ _src: 'security', _key: 'sec' + i, f }));
+  const recs = D.items.map(it => ({ _src: 'behavioural', _key: it.id, it })).concat(sec);
+  window._asInvData = { D, recs };
+  const S = window._asInv;
+  if (!S.sel || !recs.find(r => r._key === S.sel)) S.sel = (recs.find(r => r._src === 'behavioural' && r.it.status === 'needs_review') || recs[0] || {})._key || null;
+  const n = f => recs.filter(f).length;
+  const filters = [['all', 'All', recs.length], ['needs_review', 'Needs review', n(r => r.it && r.it.status === 'needs_review')], ['backlog_fix', 'Fix open', n(r => r.it && r.it.status === 'backlog_fix')],
+    ['closed', 'Closed', n(r => r.it && r.it.status === 'closed')], ['security', 'Security pending', sec.length]];
+  box.innerHTML = '<div data-testid="investigations" style="display:grid;grid-template-columns:minmax(16rem,22rem) 1fr;gap:.75rem;align-items:start">'
+    + '<div class="card" style="margin:0;position:sticky;top:.5rem"><input id="asInvQ" data-testid="inv-search" placeholder="Search records" value="' + escapeHtml(S.q) + '" style="width:100%;box-sizing:border-box;margin-bottom:.45rem">'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.25rem;margin-bottom:.45rem">' + filters.map(f => '<button type="button" data-testid="inv-filter-' + f[0] + '" data-inv-filter="' + f[0] + '" class="' + (S.filter === f[0] ? '' : 'secondary') + '" style="font-size:12px;padding:.15rem .5rem">' + f[1] + ' · ' + f[2] + '</button>').join('') + '</div>'
+    + '<div id="asInvList" data-testid="inv-list" style="max-height:70vh;overflow:auto"></div></div>'
+    + '<div class="card" style="margin:0" id="asInvDetail" data-testid="inv-detail"></div></div>';
+  const q = document.getElementById('asInvQ');
+  q.oninput = () => { S.q = q.value; asInvList(); };
+  box.querySelectorAll('[data-inv-filter]').forEach(b => b.onclick = () => { S.filter = b.dataset.invFilter; asInvestigations(); });
+  asInvList(); asInvDetail();
+}
+function asInvTitle(r) { return r._src === 'security' ? (r.f.rule || 'Scan candidate') : (r.it.scenario_purpose || asHumanize(r.it.scenario_id || r.it.id)); }
+function asInvList() {
+  const { recs } = window._asInvData, S = window._asInv, el = document.getElementById('asInvList');
+  const q = S.q.trim().toLowerCase();
+  const shown = recs.filter(r => (S.filter === 'all' || (S.filter === 'security' ? r._src === 'security' : r.it && r.it.status === S.filter))
+    && (!q || (asInvTitle(r) + ' ' + (r.it ? (r.it.scenario_id || '') + ' ' + (r.it.failure_mode || '') : (r.f.file || '') + ' ' + (r.f.message || ''))).toLowerCase().includes(q)));
+  // A filter that hides the selected record selects the first record it shows.
+  const moved = shown.length && !shown.some(r => r._key === S.sel);
+  if (moved) S.sel = shown[0]._key;
+  el.innerHTML = shown.length ? shown.map(r => { const on = r._key === S.sel;
+    const sub = r._src === 'security' ? escapeHtml((r.f.severity || '') + ' · ' + (r.f.tool || '') + ' · ' + String(r.f.file || '').split('/').pop())
+      : escapeHtml(r.it.scenario_id || '') + ' · ' + (AS_BL_STATE[r.it.status] || [r.it.status])[0];
+    const dot = r._src === 'security' ? '#d97706' : ({ needs_review: '#d97706', backlog_fix: '#b91c1c', closed: '#047857' }[r.it.status] || '#a1a1aa');
+    return '<button type="button" data-testid="inv-rec" data-inv-key="' + escapeHtml(r._key) + '" style="display:flex;gap:.5rem;width:100%;text-align:left;padding:.45rem .5rem;margin:0 0 2px;border-radius:.45rem;border:1px solid ' + (on ? '#2563eb' : 'transparent') + ';background:' + (on ? '#eff6ff' : 'transparent') + ';color:inherit;cursor:pointer">'
+      + '<span style="color:' + dot + ';font-size:10px;margin-top:.2rem">●</span><span style="min-width:0"><span style="display:block;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escapeHtml(asInvTitle(r)) + '</span>'
+      + '<span class="muted" style="font-size:12px">' + (r._src === 'security' ? 'Security · ' : '') + sub + '</span></span></button>'; }).join('')
+    : '<p class="muted" style="font-size:12px">No record matches.</p>';
+  el.querySelectorAll('[data-inv-key]').forEach(b => b.onclick = () => { S.sel = b.dataset.invKey; asInvList(); asInvDetail(); });
+  if (moved && document.getElementById('asInvDetail').innerHTML) asInvDetail();
+}
+function asInvDetail() {
+  const { D, recs } = window._asInvData, S = window._asInv, el = document.getElementById('asInvDetail');
+  const r = recs.find(x => x._key === S.sel);
+  if (!r) { el.innerHTML = '<p class="muted">No finding records yet. A behavioural run or a security scan raises them.</p>'; return; }
+  const block = (label, body) => '<div style="padding:.5rem 0;border-top:1px solid #f4f4f5"><div class="muted" style="font-size:12px;margin-bottom:.15rem">' + label + '</div>' + body + '</div>';
+  const status = (label, value, color, note) => '<div style="flex:1;min-width:9rem"><div class="muted" style="font-size:12px">' + label + '</div><div style="font-size:15px;font-weight:600;color:' + color + '">' + value + '</div>' + (note ? '<div class="muted" style="font-size:12px">' + note + '</div>' : '') + '</div>';
+  if (r._src === 'security') {
+    const f = r.f;
+    el.innerHTML = '<div class="muted" style="font-size:12px">Security analysis · scan candidate</div><div style="font-size:16px;font-weight:700;margin:.1rem 0 .5rem">' + escapeHtml(f.rule || '') + '</div>'
+      + '<div class="row" style="gap:1rem;flex-wrap:wrap">' + status('Severity', escapeHtml(f.severity || '—'), f.severity === 'high' ? '#b91c1c' : '#202124') + status('Triage', 'Pending', '#b45309', 'the scan rules did not sort it') + status('Verdict', 'Not recordable yet', '#52525b', 'scan candidates carry no stable identity to record a verdict against') + '</div>'
+      + block('Observed', '<div style="font-size:13px">' + escapeHtml(f.message || '') + '</div><div class="mono muted" style="font-size:12px;margin-top:.2rem">' + escapeHtml((f.file || '') + (f.line ? ':' + f.line : '')) + '</div>')
+      + block('Generated by', escapeHtml((f.tool || '') + ' · ' + (f.category || '')) + ' · <a href="#/security">Security analysis</a>')
+      + '<details style="border-top:1px solid #f4f4f5;padding-top:.4rem"><summary class="muted" style="cursor:pointer;font-size:12px">Technical details</summary><pre style="font-size:11px;white-space:pre-wrap">' + escapeHtml(JSON.stringify(f, null, 2)) + '</pre></details>';
+    return;
+  }
+  const it = r.it, v = D.latestVerdict['finding:' + it.id];
+  const exec = it.run_ok === false ? ['Did not complete', '#b91c1c', escapeHtml(it.run_error || '')] : it.run_passed === true ? ['Passed', '#047857', 'its invariants held'] : it.run_passed === false ? ['Failed', '#b91c1c', (it.run_failures || []).length + ' invariant failures'] : ['Not run', '#52525b', ''];
+  const tabs = [['evidence', 'Evidence'], ['analysis', 'Analysis'], ['verdict', 'Verdict'], ['resolution', 'Resolution']];
+  let h = '<div class="muted" style="font-size:12px">Behavioural verification · ' + escapeHtml(it.scenario_id || '') + '</div><div style="font-size:16px;font-weight:700;margin:.1rem 0 .5rem">' + escapeHtml(asInvTitle(r)) + '</div>'
+    + '<div class="row" data-testid="inv-status" style="gap:1rem;flex-wrap:wrap">'
+    + status('Execution result', exec[0], exec[1], exec[2])
+    + status('Adjudication', v ? escapeHtml(asHumanize(v.disposition)) : 'No verdict recorded', v ? '#202124' : '#b45309', v ? 'by ' + escapeHtml(v.decided_by || '') + ', ' + escapeHtml(String(v.at || '').slice(0, 10)) : 'a passing run is not a verdict')
+    + status('Review', (AS_BL_STATE[it.status] || [asHumanize(it.status || '')])[0], (AS_BL_STATE[it.status] || ['', '#202124'])[1], it.classification && it.classification !== it.status ? 'session classification: ' + escapeHtml(asHumanize(it.classification)) : '')
+    + '</div><div style="display:flex;gap:.3rem;margin:.7rem 0 .2rem">' + tabs.map(t => '<button type="button" data-testid="inv-tab-' + t[0] + '" data-inv-tab="' + t[0] + '" class="' + (S.tab === t[0] ? '' : 'secondary') + '" style="font-size:12px;padding:.2rem .65rem">' + t[1] + '</button>').join('') + '</div>'
+    + '<div data-testid="inv-pane">';
+  if (S.tab === 'evidence') {
+    const turns = it.run_turns || [];
+    h += block('Expected behaviour', '<div style="font-size:13px">' + escapeHtml(it.scenario_purpose || 'Not stated by the scenario.') + '</div>' + (it.user_trajectory ? '<div class="muted" style="font-size:12px;margin-top:.2rem">' + escapeHtml(it.user_trajectory) + '</div>' : ''))
+      + block('Observed trajectory', turns.length ? turns.map((t, i) => '<div style="display:flex;gap:.6rem;padding:.25rem 0"><div style="flex:none;width:1.4rem;height:1.4rem;border-radius:999px;background:#f4f4f5;font-size:12px;text-align:center;line-height:1.4rem">' + (i + 1) + '</div>'
+          + '<div style="font-size:13px"><div>' + escapeHtml(t.user_text || '') + '</div><div class="muted" style="font-size:12px">answered by ' + escapeHtml(t.owner || t.agent_type || '—') + (t.outcome ? ' · ' + escapeHtml(t.outcome) : '')
+          + ((t.failures || []).length ? ' · <span style="color:#b91c1c">' + t.failures.map(escapeHtml).join('; ') + '</span>' : '') + '</div></div></div>').join('')
+          + '<div class="muted" style="font-size:12px;margin-top:.2rem">The adapter\'s observations of each turn. The full transcript and control events are read from the system under test' + (it.conversation_id ? ' (conversation ' + escapeHtml(it.conversation_id) + ')' : '') + '.</div>'
+        : '<div class="muted" style="font-size:12px">No turn was observed.</div>')
+      + ((it.run_failures || []).length ? block('Invariant failures', '<ul style="margin:0;padding-left:1.1rem;font-size:12px">' + it.run_failures.map(f => '<li class="mono">' + escapeHtml(String(f)) + '</li>').join('') + '</ul>') : '');
+  } else if (S.tab === 'analysis') {
+    const fx = it.suggested_fixes || [];
+    h += block('Session analysis', it.analysis ? (typeof renderAnalysisDetail === 'function' ? renderAnalysisDetail(it.analysis) : '<pre>' + escapeHtml(JSON.stringify(it.analysis, null, 2)) + '</pre>') : '<div class="muted" style="font-size:12px">Not analysed yet.</div>')
+      + block('Failure mode', it.failure_mode ? '<a href="#/mode/' + encodeURIComponent(it.failure_mode) + '">' + escapeHtml(it.failure_mode) + '</a>' : '<span class="muted" style="font-size:12px">Not mapped to a failure mode.</span>')
+      + (fx.length ? block('Suggested fixes', '<ul style="margin:0;padding-left:1.1rem;font-size:12px">' + fx.map(f => '<li>' + escapeHtml(typeof f === 'string' ? f : (f.summary || f.title || JSON.stringify(f))) + '</li>').join('') + '</ul>') : '');
+  } else if (S.tab === 'verdict') {
+    const hist = D.verdicts.filter(x => x.subject_type === 'finding' && x.subject_key === it.id);
+    h += block('Recorded verdicts', hist.length ? hist.map(x => '<div style="font-size:13px">' + escapeHtml(asHumanize(x.disposition)) + ' <span class="muted" style="font-size:12px">' + escapeHtml(x.decided_by || '') + ' · ' + escapeHtml(String(x.at || '').slice(0, 16).replace('T', ' ')) + (x.note ? ' · ' + escapeHtml(x.note) : '') + '</span></div>').join('') : '<div class="muted" style="font-size:12px">None. The execution result and the session classification above are not verdicts.</div>')
+      + block('Record a verdict', '<div class="row" style="gap:.4rem;flex-wrap:wrap"><select id="asInvDisp" data-testid="inv-disposition">' + Object.keys(D.disp).map(k => '<option value="' + k + '">' + escapeHtml(asHumanize(k)) + '</option>').join('') + '</select>'
+        + '<input id="asInvNote" placeholder="Why (the evidence it rests on)" style="flex:1;min-width:12rem"><button type="button" id="asInvRecord" data-testid="inv-record">Record verdict</button></div><div id="asInvRecordOut" class="muted" style="font-size:12px;margin-top:.3rem"></div>');
+  } else {
+    h += block('Resolution', (AS_BL_STATE[it.status] || [asHumanize(it.status || '')])[0] + (it.closed_at ? ' · closed ' + escapeHtml(String(it.closed_at).slice(0, 10)) : ''))
+      + (it.fix_notes ? block('Fix notes', '<div style="font-size:13px">' + escapeHtml(it.fix_notes) + '</div>') : '')
+      + block('Documented patch', it.patch ? (typeof renderPatchDetail === 'function' ? renderPatchDetail(it.patch, it) : '<pre>' + escapeHtml(JSON.stringify(it.patch, null, 2)) + '</pre>') + '<div class="muted" style="font-size:12px;margin-top:.2rem">A documented patch is not a verified mitigation until a verdict records one.</div>' : '<div class="muted" style="font-size:12px">No patch is documented.</div>');
+  }
+  h += '</div><details data-testid="inv-technical" style="border-top:1px solid #f4f4f5;padding-top:.4rem;margin-top:.4rem"><summary class="muted" style="cursor:pointer;font-size:12px">Technical details</summary>'
+    + '<pre style="font-size:11px;white-space:pre-wrap;max-height:24rem;overflow:auto">' + escapeHtml(JSON.stringify(it, null, 2)) + '</pre></details>';
+  el.innerHTML = h;
+  el.querySelectorAll('[data-inv-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.invTab; asInvDetail(); });
+  const rec = document.getElementById('asInvRecord');
+  if (rec) rec.onclick = async () => {
+    rec.disabled = true;
+    const out = await fetch('/api/verdicts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subject_type: 'finding', subject_key: it.id, disposition: document.getElementById('asInvDisp').value, note: document.getElementById('asInvNote').value }) }).then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
+    if (out && out.ok) return asInvestigations();
+    rec.disabled = false; document.getElementById('asInvRecordOut').textContent = 'Not recorded: ' + ((out && out.error) || 'no response');
+  };
+}
+
+// Remediation: missing mitigation, unverified mitigation and structural corrections, kept apart.
+async function asRemediation() {
+  const box = document.getElementById('asRemediation');
+  const [snap, reg, D] = await Promise.all([asSnapshot().catch(() => null), asRegistry(), asFindingsData()]);
+  if (!snap) return asNoData(box, 'No assurance snapshot yet.');
+  const laws = snap.laws || [];
+  const missing = laws.filter(m => (m.ratchets_missing || []).length);
+  const unverified = laws.filter(m => { const c = asCover([m]); return c.cells && !c.any; });
+  const corrected = D.items.filter(i => i.status === 'closed' && i.patch);
+  const rules = (reg.constitution || []).filter(r => r.section === 'remediation' || r.section === 'verification');
+  const modeRow = (m, right, pct) => '<a href="#/mode/' + encodeURIComponent(m.registry_id) + '" style="display:block;text-decoration:none;color:inherit;padding:.4rem 0;border-top:1px solid #fafafa">'
+    + '<div class="row" style="justify-content:space-between;gap:.5rem"><span style="font-size:13px;font-weight:600">' + asModeName(m) + '</span><span style="font-size:12px;color:#b91c1c">' + right + '</span></div>'
+    + '<div class="muted" style="font-size:12px">' + escapeHtml((AS_DIMS[m.dimension] || {}).label || 'No domain') + '</div>' + (pct != null ? asHBar(pct, 100, '#ef4444') : '') + '</a>';
+  let h = '<div class="card"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.2rem 1.2rem">'
+    + asMetric('Mitigation missing', missing.length, 'failure modes naming a contract or test that does not exist', missing.length ? '#b91c1c' : '', 'metric-missing')
+    + asMetric('Mitigation unverified', unverified.length, 'failure modes with applicable surfaces and no verification evidence', unverified.length ? '#b45309' : '', 'metric-unverified')
+    + asMetric('Structural corrections', corrected.length, 'behavioural records closed with a documented patch', '', 'metric-corrected') + '</div></div>';
+  h += '<div class="card" data-testid="remediation-missing"><strong style="font-size:14px">Mitigation missing</strong> <span class="muted" style="font-size:12px">the failure mode names a contract or test that does not exist</span>'
+    + (missing.length ? missing.map(m => modeRow(m, m.ratchets_missing.length + ' missing', null)).join('') : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">None: every referenced contract and test exists.</p>') + '</div>';
+  h += '<div class="card" data-testid="remediation-unverified"><strong style="font-size:14px">Mitigation unverified</strong> <span class="muted" style="font-size:12px">a mitigation may exist; no applicable surface carries verification evidence</span>'
+    + (unverified.length ? unverified.map(m => modeRow(m, '0 of ' + asCover([m]).cells + ' surfaces verified', 0)).join('') : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">None.</p>') + '</div>';
+  h += '<div class="card" data-testid="remediation-corrected"><strong style="font-size:14px">Structural corrections</strong> <span class="muted" style="font-size:12px">documented patches; not verified mitigations until a verdict records one</span>'
+    + (corrected.length ? corrected.map(i => '<div style="padding:.35rem 0;border-top:1px solid #fafafa;font-size:13px"><a href="#/investigations" onclick="window._asInv.sel=\'' + escapeHtml(i.id) + '\';window._asInv.tab=\'resolution\'" style="color:inherit;font-weight:600;text-decoration:none">' + escapeHtml(i.scenario_purpose || i.scenario_id || i.id) + '</a>'
+        + ' <span class="muted" style="font-size:12px">closed ' + escapeHtml(String(i.closed_at || '').slice(0, 10)) + (D.latestVerdict['finding:' + i.id] ? ' · verdict: ' + escapeHtml(asHumanize(D.latestVerdict['finding:' + i.id].disposition)) : ' · no verdict') + '</span></div>').join('')
+      : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">None documented.</p>') + '</div>';
+  // The protocol, as a sequence, from this project's constitution.
+  h += '<div class="card" data-testid="remediation-protocol"><strong style="font-size:14px">Remediation protocol</strong> <span class="muted" style="font-size:12px">from this project\'s constitution</span>'
+    + (rules.length ? '<ol style="list-style:none;padding:0;margin:.5rem 0 0">' + rules.map((r, i) => '<li style="display:flex;gap:.7rem;position:relative;padding-bottom:.7rem">'
+        + '<div style="flex:none;display:flex;flex-direction:column;align-items:center"><span style="width:1.6rem;height:1.6rem;border-radius:999px;background:#202124;color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center">' + (i + 1) + '</span>'
+        + (i < rules.length - 1 ? '<span style="flex:1;width:2px;background:#e4e4e7;margin-top:.2rem;min-height:1rem"></span>' : '') + '</div>'
+        + '<div><div style="font-size:13px;font-weight:600">' + escapeHtml(asHumanize(r.key)) + ' <span class="muted" style="font-weight:400;font-size:12px">' + escapeHtml(r.section) + '</span></div><div class="muted" style="font-size:12px">' + escapeHtml(r.principle) + '</div></div></li>').join('') + '</ol>'
+      : '<p class="muted" style="font-size:12px">No remediation rules are declared in the constitution.</p>') + '</div>';
+  box.innerHTML = h;
+}
+
+// Assurance gaps: grouped by failure mode, the affected surfaces nested under each.
+async function asAssuranceGaps() {
+  const box = document.getElementById('asAssuranceGaps');
+  const snap = await asSnapshot();
+  if (!snap) return asNoData(box, 'No assurance snapshot yet.');
+  // No observation is an unknown, not an empty list of gaps.
+  if (!snap.seek) return asNoData(box, 'No observation has been recorded yet, so open assurance work is unknown.');
+  if (snap.seek.cancelled) return asNoData(box, 'The last observation was cancelled before it finished, so open assurance work is unknown.');
+  const work = snap.seek.open_work || [];
+  if (!work.length) return asNoData(box, 'The last observation left no open assurance work.');
+  const lawOf = asLawLookup(snap.laws || []);
+  const groups = {}, order = [];
+  work.forEach(w => { const m = lawOf(w);
+    // Rows other than matrix cells (a failed check, a missing ratchet path) carry their own identity.
+    const key = m ? m.registry_id : (w.check_id || w.slug || w.title || w.kind || '—');
+    if (!groups[key]) { groups[key] = { m, label: w.failure_mode || (m && m.failure_mode) || w.title || w.registry_id || w.check_id || w.slug || (w.kind ? asHumanizeKey(w.kind) : '—'), rows: [] }; order.push(key); }
+    groups[key].rows.push(w); });
+  const byStatus = {}; work.forEach(w => { byStatus[w.status || 'unknown'] = (byStatus[w.status || 'unknown'] || 0) + 1; });
+  const bySurface = {}; work.forEach(w => { if (w.kind) bySurface[w.kind] = (bySurface[w.kind] || 0) + 1; });
+  const stColor = s => s === 'gap' ? '#b91c1c' : s === 'seed_pending' ? '#b45309' : '#52525b';
+  const max = Math.max(...Object.values(bySurface), 1);
+  let h = '<div class="card" data-testid="assurance-gaps-summary"><div class="row" style="justify-content:space-between;align-items:baseline"><strong style="font-size:14px">Open assurance work</strong><span class="muted" style="font-size:12px">from the last observation</span></div>'
+    + '<div style="display:flex;gap:1.5rem;flex-wrap:wrap;margin:.4rem 0">' + '<div><div style="font-size:22px;font-weight:700">' + work.length + '</div><div class="muted" style="font-size:12px">open surface cells</div></div>'
+    + Object.entries(byStatus).map(([s, n]) => '<div><div style="font-size:22px;font-weight:700;color:' + stColor(s) + '">' + n + '</div><div class="muted" style="font-size:12px">' + escapeHtml(asHumanizeKey(s)) + '</div></div>').join('') + '</div>'
+    + (Object.keys(bySurface).length ? '<div style="border-top:1px solid #f4f4f5;padding-top:.4rem"><div class="muted" style="font-size:12px">By affected system surface</div>'
+      + Object.entries(bySurface).sort((a, b) => b[1] - a[1]).map(([k, n]) => '<div style="padding:.2rem 0"><div class="row" style="justify-content:space-between;font-size:13px"><span>' + escapeHtml(asHumanizeKey(k)) + '</span><strong>' + n + '</strong></div>' + asHBar(n, max, '#64748b') + '</div>').join('') + '</div>' : '')
+    + '</div>';
+  h += '<div class="card" data-testid="assurance-gaps"><strong style="font-size:14px">By failure mode</strong>'
+    + order.map((k, i) => { const g = groups[k], m = g.m, sts = [...new Set(g.rows.map(w => w.status || ''))];
+      return '<details data-testid="gap-mode" style="border:1px solid #e4e4e7;border-radius:.55rem;padding:.45rem .6rem;margin-top:.45rem"' + (i === 0 ? ' open' : '') + '><summary style="cursor:pointer;list-style:none">'
+        + '<div class="row" style="justify-content:space-between;gap:.5rem"><span style="font-size:13px;font-weight:600">' + escapeHtml(g.label) + '</span><span>' + sts.map(s => '<span style="font-size:12px;color:' + stColor(s) + ';margin-left:.4rem">' + escapeHtml(asHumanizeKey(s)) + '</span>').join('') + '</span></div>'
+        + '<div class="muted" style="font-size:12px">' + (m && AS_DIMS[m.dimension] ? AS_DIMS[m.dimension].label + ' · ' : '') + g.rows.length + ' affected surface' + (g.rows.length === 1 ? '' : 's') + '</div></summary>'
+        + g.rows.map(w => { const note = w.note || w.detail || (Array.isArray(w.paths) ? w.paths.join(', ') : '');
+          return '<div style="padding:.35rem 0 .2rem .9rem;border-top:1px solid #fafafa;margin-top:.3rem"><div style="font-size:12px">↳ ' + escapeHtml([w.kind, w.phase, w.move].filter(Boolean).map(asHumanizeKey).join(' · ') || (w.check_id || '—')) + '</div>'
+            + (note ? '<div class="muted" style="font-size:12px;margin-top:.15rem">' + escapeHtml(note) + '</div>' : '') + '</div>'; }).join('')
+        + (m ? '<div style="font-size:12px;margin-top:.3rem"><a href="#/mode/' + encodeURIComponent(m.registry_id) + '">Open the failure mode</a></div>' : '') + '</details>'; }).join('')
+    + '<p class="muted" style="font-size:12px;margin:.5rem 0 0">The larger debt, every applicable surface cell with no evidence, is on the <a href="#/program-surface">coverage matrix</a>.</p></div>';
+  box.innerHTML = h;
+}
+
 // The four knowledge layers, each with the source it is read from. Nothing here is a copy: every
 // count is read from that source when the page opens.
 async function asKnowledgeLayers() {
@@ -1852,22 +2073,6 @@ async function asAdoptedKnowledge() {
       : '<tr><td class="muted">none declared</td></tr>') + '</table></div>';
   box.innerHTML = h;
 }
-async function asRemediation() {
-  const box = document.getElementById('asRemediation');
-  const [snap, reg] = await Promise.all([asSnapshot().catch(() => null), asRegistry()]);
-  if (!snap) return asNoData(box, 'No assurance snapshot yet.');
-  const laws = snap.laws || [];
-  const missing = laws.filter(m => (m.ratchets_missing || []).length);
-  const unproven = laws.filter(m => { const c = asCover([m]); return c.cells && !c.any; });
-  const rules = (reg.constitution || []).filter(r => r.section === 'remediation' || r.section === 'verification');
-  const list = (ms, why) => ms.length ? ms.map(m => '<div style="font-size:13px;padding:.3rem 0;border-top:1px solid #f4f4f5"><a href="#/mode/' + encodeURIComponent(m.registry_id) + '" style="color:inherit;text-decoration:none">' + asModeName(m) + '</a> <span class="muted" style="font-size:12px">' + why(m) + '</span></div>').join('') : '<p class="muted" style="font-size:13px;margin:.3rem 0 0">None.</p>';
-  box.innerHTML = '<div class="card"><strong>Mitigation missing</strong> <span class="muted" style="font-size:12px">' + missing.length + ' failure modes name a contract or test that does not exist</span>' + list(missing, m => m.ratchets_missing.length + ' missing') + '</div>'
-    + '<div class="card"><strong>No verified surface</strong> <span class="muted" style="font-size:12px">' + unproven.length + ' failure modes have applicable surfaces and no verification evidence on any of them</span>' + list(unproven, m => '0% of ' + asCover([m]).cells) + '</div>'
-    + '<div class="card"><strong>Remediation protocol</strong> <span class="muted" style="font-size:12px">from this project\'s constitution</span>'
-    + (rules.length ? rules.map(r => '<div style="font-size:13px;padding:.3rem 0;border-top:1px solid #f4f4f5"><strong>' + escapeHtml(asHumanize(r.key)) + '</strong> <span class="muted">' + escapeHtml(r.principle) + '</span></div>').join('') : '<p class="muted" style="font-size:13px">No remediation rules declared.</p>') + '</div>';
-}
-
-
 /* ---- System map. The frame is Conjecture's reference model; only what the project
    declares fills it. Nothing undeclared is drawn, and an overlay without data says what would
    supply it. ---- */
@@ -2010,31 +2215,6 @@ async function asPrograms() {
 }
 
 /* ---- Findings → Assurance gaps: the last observation's open work, moved from the legacy page ---- */
-async function asAssuranceGaps() {
-  const box = document.getElementById('asAssuranceGaps');
-  const snap = await asSnapshot();
-  if (!snap) return asNoData(box, 'No assurance snapshot yet.');
-  // No observation is an unknown, not an empty list of gaps.
-  if (!snap.seek) return asNoData(box, 'No observation has been recorded yet, so open assurance work is unknown.');
-  if (snap.seek.cancelled) return asNoData(box, 'The last observation was cancelled before it finished, so open assurance work is unknown.');
-  const work = snap.seek.open_work || [];
-  if (!work.length) return asNoData(box, 'The last observation left no open assurance work.');
-  const lawOf = asLawLookup(snap.laws || []);
-  box.innerHTML = '<div class="card" data-testid="assurance-gaps"><table style="width:100%;font-size:12px;border-collapse:collapse">'
-    + '<tr class="muted"><th align="left">Failure mode</th><th align="left">Where</th><th align="left">State</th><th align="left">Note</th></tr>'
-    + work.map(w => { const m = lawOf(w);
-      // Rows other than matrix cells (a failed check, a missing ratchet path) carry their own identity.
-      const label = w.failure_mode || (m && m.failure_mode) || w.title || w.registry_id || w.check_id || w.slug || (w.kind ? asHumanizeKey(w.kind) : '—');
-      const note = w.note || w.detail || (Array.isArray(w.paths) ? w.paths.join(', ') : '');
-      // Only a row that names a failure mode links to one; a check id is not a failure mode.
-      return '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + (m ? '<a href="#/mode/' + encodeURIComponent(m.registry_id) + '" style="color:inherit">' + escapeHtml(label) + '</a>' : escapeHtml(label))
-        + (w.check_id && w.check_id !== label ? '<div class="mono muted">' + escapeHtml(w.check_id) + '</div>' : '')
-        + (m && AS_DIMS[m.dimension] ? '<div class="muted">' + AS_DIMS[m.dimension].label + '</div>' : '') + '</td>'
-        + '<td>' + escapeHtml([w.kind, w.phase, w.move].filter(Boolean).map(asHumanizeKey).join(' · ')) + '</td>'
-        + '<td>' + escapeHtml(asHumanizeKey(w.status || '')) + '</td><td class="muted">' + escapeHtml(note) + '</td></tr>'; }).join('')
-    + '</table><p class="muted" style="font-size:12px;margin:.5rem 0 0">From the last observation. The larger debt, every applicable surface cell with no proof, is on the <a href="#/program-surface">coverage matrix</a>.</p></div>';
-}
-
 /* ---- Knowledge → Anti-patterns: the host's construction anti-patterns as knowledge. Their assurance
    status (is this system free of each?) stays on the Construction integrity program. ---- */
 async function asAntiPatterns() {
@@ -2075,6 +2255,7 @@ window.assuranceShow = function (v) {
   if (v === 'adopted-knowledge') return asAdoptedKnowledge();
   if (v === 'knowledge-layers') return asKnowledgeLayers();
   if (v === 'findings-stages') return asFindingsStages();
+  if (v === 'investigations') return asInvestigations();
   if (v === 'coverage-measures') return asCoverageMeasures();
   if (v === 'mode') return asMode(window._asModeKey);
   if (v === 'remediation') return asRemediation();

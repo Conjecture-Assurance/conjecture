@@ -4380,7 +4380,8 @@ function parseHash() {
   if (parts[0] && views.includes(parts[0])) {
     let v = parts[0];
     if (v === 'cleanup') v = 'admin';
-    if (v === 'verdict') v = 'backlog';  // Verdict tab = backlog store
+    // The finding records and their verdicts are investigated in one workspace.
+    if (v === 'verdict' || v === 'backlog') v = 'investigations';
     if (v === 'runner') v = 'run';      // Runner tab id remains "run"
     // The legacy System map is retired: its names open the pages that replaced it.
     if (v === 'home' || v === 'map') v = 'system-map';
