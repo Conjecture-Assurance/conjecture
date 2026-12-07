@@ -86,12 +86,13 @@ PROJECT_FILE = "conjecture.yaml"
 _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 _KNOWN_KEYS = {"id", "failure_mode", "name", "law", "definition", "dimension", "domain",
                "failure_family", "context", "verified_by", "requires", "specialises", "overrides",
-               "type", "primary_domain", "related_domains", "scope", "placement", "relations", "properties"}
+               "type", "primary_domain", "related_domains", "scope", "placement", "relations", "properties",
+               "subject_scope"}
 # The fields that state what an entry IS. An entry that reuses a pack's id with any of them is
 # a competing definition unless it declares the override; with none, it attaches requirements.
 DEFINITION_KEYS = ("failure_mode", "name", "law", "definition", "dimension", "domain",
                    "failure_family", "context", "requires", "type", "primary_domain",
-                   "related_domains", "scope", "placement", "relations", "properties")
+                   "related_domains", "scope", "placement", "relations", "properties", "subject_scope")
 # The kinds of knowledge entry a registry holds. Each is a concept of the vocabulary. A failure mode
 # is one kind among them, not the parent of the others.
 # A verification requirement states what must be established, never how (that is a procedure). A
@@ -106,6 +107,11 @@ ENTRY_TYPES = ("failure_mode", "invariant", "law", "principle", "anti_pattern", 
 # reasons and exercises discretion and autonomy within granted authority to fulfil an assigned
 # responsibility. A failure that needs nothing beyond that baseline is foundational.
 SCOPES = ("foundational", "capability_specific", "architecture_specific", "implementation_specific")
+# What a principle governs (vocabulary: subject_scope): the construction and operation of the
+# system under assurance, or how assurance of it is conducted and established. A principle may
+# govern both. Not a knowledge scope, which says how far a definition travels.
+SUBJECT_SCOPES = ("system", "assurance")
+SUBJECT_SCOPED_TYPES = ("principle",)
 # The qualities at stake (vocabulary: assurance_property). An entry bears on each at a strength.
 PROPERTIES = ("safety", "security", "reliability", "integrity", "controllability", "resilience",
               "observability", "efficiency", "maintainability", "usability")
@@ -116,7 +122,7 @@ PROPERTY_STRENGTHS = ("direct", "related", "conditional")
 # Who decided a classification: a person (accepted), or nobody yet (draft).
 PLACEMENTS = ("draft", "accepted")
 # The classifications a placement can record a decision on.
-PLACEABLE = ("type", "primary_domain", "related_domains", "family", "scope", "properties")
+PLACEABLE = ("type", "primary_domain", "related_domains", "family", "scope", "properties", "subject_scope")
 # The classifications of a family a placement can record. A family's status is decided apart.
 FAMILY_PLACEABLE = ("primary_domain", "scope", "properties")
 # A family's status is decided by a person; its population, incident backing and verification
@@ -383,8 +389,26 @@ def _mode(proj: Project, ref: str, key: str, e: dict[str, Any], provenance: str,
         proj.problems.append(f"{ref}: {key} requires an unknown capability: {', '.join(unknown)}")
     mode["scope"], mode["scope_basis"] = _scope(proj, ref, key, e.get("scope"), mode["requires"],
                                                 stated="requires" in e and isinstance(e.get("requires") or [], list))
+    mode["subject_scope"] = _subject_scope(proj, ref, key, e.get("subject_scope"), mode.get("type"))
     mode["placement"] = _placement(proj, ref, key, e.get("placement"), _stated(e, mode))
     return mode
+
+
+def _subject_scope(proj: Project, ref: str, key: str, raw: Any, etype: Any) -> list[str]:
+    """What a principle governs: one value or a list of them, each from SUBJECT_SCOPES."""
+    if raw in (None, "", []):
+        return []
+    values = [raw] if isinstance(raw, str) else raw
+    if not isinstance(values, list):
+        proj.problems.append(f"{ref}: {key} subject_scope must be one of {', '.join(SUBJECT_SCOPES)} or a list of them")
+        return []
+    if etype not in SUBJECT_SCOPED_TYPES:
+        proj.problems.append(f"{ref}: {key} states a subject_scope, which only a principle carries")
+        return []
+    bad = [v for v in values if v not in SUBJECT_SCOPES]
+    if bad:
+        proj.problems.append(f"{ref}: {key} subject_scope {', '.join(map(str, bad))} is not one of {', '.join(SUBJECT_SCOPES)}")
+    return [str(v) for v in values if v in SUBJECT_SCOPES]
 
 
 def _scope(proj: Project, ref: str, key: str, declared: Any, requires: list[str],
@@ -442,7 +466,7 @@ def _stated(e: dict[str, Any], mode: dict[str, Any]) -> dict[str, bool]:
     """The classifications an entry states, which a placement may decide."""
     return {"type": "type" in e, "primary_domain": bool(mode["domain"]), "related_domains": bool(mode["related_domains"]),
             "family": bool(mode["family"]), "scope": mode["scope_basis"] == "declared",
-            "properties": bool(mode.get("properties"))}
+            "properties": bool(mode.get("properties")), "subject_scope": bool(mode.get("subject_scope"))}
 
 
 def _placement(proj: Project, ref: str, key: str, raw: Any, stated: dict[str, bool],
@@ -523,10 +547,12 @@ def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior:
 # What a reader sees of an entry and a category, the same whether it came from the files or the store.
 ENTRY_FIELDS = ("key", "type", "name", "definition", "domain", "related_domains", "family", "context", "provenance",
                 "overrides", "override_reason", "specialises", "attached", "source", "verified_by", "requires",
-                "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs")
+                "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs",
+                "subject_scope")
 # Fields kept on the entry beyond its own columns, in the store's metadata.
 ENTRY_META_FIELDS = ("related_domains", "override_reason", "specialises", "attached", "verified_by", "requires",
-                     "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs")
+                     "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs",
+                     "subject_scope")
 CATEGORY_FIELDS = ("kind", "key", "label", "parent", "provenance", "description")
 # A family's own knowledge, kept on its category (empty for a domain).
 FAMILY_FIELDS = ("declared", "definition", "status", "scope", "properties", "placement", "includes", "excludes",

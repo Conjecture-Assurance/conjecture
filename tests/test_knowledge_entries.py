@@ -256,3 +256,45 @@ def test_a_rule_carries_its_scope_and_properties(tmp_path):
     assert rule["scope"] == "foundational" and rule["properties"] == {"direct": ["integrity"]}
     assert rule["related_domains"] == ["cognition"] and rule["placement"]["related_domains"] == {"status": "draft"}
     assert rule["placement"]["scope"]["status"] == "accepted" and rule["placement"]["properties"] == {"status": "draft"}
+
+
+def test_only_a_principle_states_what_it_governs(tmp_path):
+    p = _load(tmp_path, """
+  - {id: doctrine, type: principle, name: Doctrine, subject_scope: [system, assurance]}
+  - {id: method, type: principle, name: Method, subject_scope: assurance}
+  - {id: odd, type: principle, name: Odd, subject_scope: runtime}
+  - {id: rule, type: law, name: Rule, subject_scope: system}
+""")
+    entries = {m["key"]: m for m in p.knowledge}
+    assert entries["doctrine"]["subject_scope"] == ["system", "assurance"]
+    assert entries["method"]["subject_scope"] == ["assurance"]
+    assert any("odd subject_scope runtime is not one of system, assurance" in x for x in p.problems)
+    assert any("rule states a subject_scope, which only a principle carries" in x for x in p.problems)
+
+
+def test_an_anti_pattern_relates_to_the_doctrine_it_works_against(tmp_path):
+    p = _load(tmp_path, """
+  - {id: doctrine, type: principle, name: Doctrine}
+  - {id: rule, type: law, name: Rule}
+  - {id: holds, type: invariant, name: Holds}
+  - {id: local_rule, type: contextual_constraint, name: Local rule, relations: [{type: rests_on, to: holds}]}
+  - {id: shortcut, type: anti_pattern, name: Shortcut,
+     relations: [{type: undermines, to: doctrine}, {type: undermines, to: rule}, {type: undermines, to: holds}]}
+  - {id: wrong_way, type: anti_pattern, name: Wrong way, relations: [{type: rests_on, to: doctrine}]}
+""")
+    entries = {m["key"]: m for m in p.knowledge}
+    assert {"type": "undermines", "from": "shortcut"} in entries["doctrine"]["related_from"]
+    assert {"type": "rests_on", "from": "local_rule"} in entries["holds"]["related_from"]
+    assert not [x for x in p.problems if "shortcut" in x or "local_rule" in x]
+    assert [x for x in p.problems if "wrong_way" in x]
+
+
+def test_the_foundation_is_accepted_scoped_and_related():
+    from conjecture_behaviour_runner.registry import _yaml
+    doc = _yaml().safe_load((Path(__file__).resolve().parents[1] / "src/conjecture_behaviour_runner/knowledge/foundation.yaml").read_text())
+    for e in doc["entries"]:
+        assert ((e.get("placement") or {}).get("type") or {}).get("by"), f"{e['id']} is not accepted"
+        if e["type"] == "principle":
+            assert e.get("subject_scope"), f"{e['id']} states no subject scope"
+        if e["type"] == "anti_pattern":
+            assert any(r["type"] == "undermines" for r in e.get("relations") or []), f"{e['id']} works against nothing"

@@ -864,40 +864,55 @@ async function asEntryDetail(box, reg, m) {
 }
 
 /* ---- Knowledge → Principles & laws: normative knowledge only. Failure modes live under Risks. ---- */
-const AS_NORMATIVE = [['principle', 'Principles', 'Foundational design or assurance doctrine'],
-  ['law', 'Laws', 'Binding rule governing permissible system behaviour'],
-  ['invariant', 'Invariants', 'Condition that must remain true within its declared scope'],
-  ['contextual_constraint', 'Contextual constraints', 'Binding rule under a specific context or applicability condition']];
+const AS_NORMATIVE = [['principle', 'Principles', 'Foundational engineering doctrine that guides construction, operation or assurance'],
+  ['law', 'Laws', 'A normative rule governing permissible construction or behaviour within a declared scope'],
+  ['invariant', 'Invariants', 'A property or condition that must remain true within a declared scope, including state, relationships, transitions, trajectories and truth claims'],
+  ['contextual_constraint', 'Contextual constraints', 'A restriction on permissible construction or behaviour under specified contextual conditions']];
+const AS_SUBJECT = { system: 'System', assurance: 'Assurance' };
 let asLawsDomain = '';
+let asLawsSubject = '';
 async function asLaws() {
   const box = document.getElementById('asLaws');
   const [reg, o] = await Promise.all([asRegistry(), asOntologyData()]);
   const all = (reg.knowledge || []).filter(k => AS_NORMATIVE.some(t => t[0] === k.type));
   const inDom = k => !asLawsDomain || (asLawsDomain === 'cross' ? !k.domain : k.domain === asLawsDomain);
-  const shown = all.filter(inDom);
+  const inSubject = k => !asLawsSubject || k.type !== 'principle' || (k.subject_scope || []).includes(asLawsSubject);
+  const shown = all.filter(k => inDom(k) && inSubject(k));
   const n = t => all.filter(k => k.type === t).length;
   const doms = [['', 'All'], ...Object.entries(AS_DIMS).map(([k, d]) => [k, d.label]), ['cross', 'Cross-cutting']];
-  const principleOf = k => (k.relations || []).filter(r => r.type === 'rests_on').map(r => asEntryLink(reg, r.to));
+  const typeOf = key => (asEntryOf(reg, key) || {}).type;
+  const principleOf = k => (k.relations || []).filter(r => r.type === 'rests_on' && typeOf(r.to) === 'principle').map(r => asEntryLink(reg, r.to));
+  const links = (label, keys) => keys.length ? '<div class="muted" style="font-size:12px">' + label + ' ' + keys.map(x => asEntryLink(reg, x)).join(', ') + '</div>' : '';
+  const upholds = k => (k.relations || []).filter(r => r.type === 'rests_on' && typeOf(r.to) === 'invariant').map(r => r.to);
+  const upheldBy = k => (k.related_from || []).filter(r => r.type === 'rests_on' && typeOf(r.from) === 'contextual_constraint').map(r => r.from);
+  const operationalizedBy = k => (k.related_from || []).filter(r => r.type === 'rests_on').map(r => r.from);
+  const underminedBy = k => (k.related_from || []).filter(r => r.type === 'undermines').map(r => r.from);
   let h = '<div class="card" data-testid="normative-counts"><div style="display:flex;gap:2rem;flex-wrap:wrap">'
     + AS_NORMATIVE.map(t => '<div><div style="font-size:24px;font-weight:700" data-testid="normative-count-' + t[0] + '">' + (n(t[0]) || '—') + '</div><div class="muted" style="font-size:12px">' + t[1] + '</div></div>').join('') + '</div>'
-    + '<div class="row" style="gap:.35rem;flex-wrap:wrap;margin-top:.6rem">' + doms.map(d => '<button type="button" class="' + (asLawsDomain === d[0] ? '' : 'secondary') + '" data-laws-domain="' + d[0] + '">' + escapeHtml(d[1]) + '</button>').join('') + '</div></div>';
+    + '<div class="row" style="gap:.35rem;flex-wrap:wrap;margin-top:.6rem">' + doms.map(d => '<button type="button" class="' + (asLawsDomain === d[0] ? '' : 'secondary') + '" data-laws-domain="' + d[0] + '">' + escapeHtml(d[1]) + '</button>').join('') + '</div>'
+    + '<div class="row" style="gap:.35rem;flex-wrap:wrap;margin-top:.4rem;align-items:center" data-testid="principle-subject-filter"><span class="muted" style="font-size:12px">Principles that govern</span>'
+    + [['', 'Either'], ['system', 'The system'], ['assurance', 'Its assurance']].map(d => '<button type="button" class="' + (asLawsSubject === d[0] ? '' : 'secondary') + '" data-laws-subject="' + d[0] + '">' + escapeHtml(d[1]) + '</button>').join('') + '</div></div>';
   AS_NORMATIVE.forEach(([t, label, what]) => {
     const rows = shown.filter(k => k.type === t);
     h += '<div class="card" data-testid="normative-' + t + '"><strong>' + label + '</strong> <span class="muted" style="font-size:12px">' + escapeHtml(what) + '</span>'
       + (rows.length ? rows.map(k => '<div style="border-top:1px solid #f4f4f5;padding:.5rem 0;font-size:13px"><div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">'
           + (k.domain ? '<span class="muted" style="font-size:12px">' + escapeHtml((AS_DIMS[k.domain] || {}).label || k.domain) + '</span>' : '')
-          + asEntryLink(reg, k.key) + ' ' + asEntryStatus(k) + '</div>'
+          + asEntryLink(reg, k.key) + ' ' + asEntryStatus(k)
+          + (k.type === 'principle' ? (k.subject_scope || []).map(v => ' <span data-testid="subject-scope" data-tooltip="' + escapeHtml(v === 'system' ? 'Governs the construction and operation of the system under assurance' : 'Governs how assurance of the system is conducted and established') + '">' + asChip(AS_SUBJECT[v] || v, '#1d4ed8', '#eff6ff') + '</span>').join('') : '') + '</div>'
           + (k.definition && k.definition !== k.name ? '<div style="margin:.15rem 0">' + escapeHtml(k.definition) + '</div>' : '')
           + (t !== 'principle' ? '<div class="muted" style="font-size:12px">' + (principleOf(k).length ? 'Operationalizes ' + principleOf(k).join(', ') : 'Operationalizes no principle yet') + '</div>'
-            : ((k.related_from || []).filter(r => r.type === 'rests_on').length ? '<div class="muted" style="font-size:12px">Operationalized by ' + k.related_from.filter(r => r.type === 'rests_on').map(r => asEntryLink(reg, r.from)).join(', ') + '</div>' : ''))
+            : links('Operationalized by', operationalizedBy(k)))
+          + links('Upholds', upholds(k)) + links('Upheld by', upheldBy(k))
+          + (underminedBy(k).length ? '<div data-testid="undermined-by">' + links(t === 'principle' ? 'Undermined by' : t === 'law' ? 'May be violated by' : 'Threatened by', underminedBy(k)) + '</div>' : '')
           + '</div>').join('')
         : '<p class="muted" style="font-size:12px;margin:.3rem 0">' + (all.some(k => k.type === t) ? 'None in this domain.' : 'None stated yet.') + '</p>') + '</div>';
   });
   h += '<div class="card"><strong>Four kinds of normative knowledge</strong><table style="width:100%;font-size:12px;margin-top:.3rem;border-collapse:collapse">'
     + AS_NORMATIVE.map(t => '<tr style="border-top:1px solid #f4f4f5"><td style="width:12rem">' + t[1].replace(/s$/, '') + '</td><td>' + t[2] + '</td></tr>').join('') + '</table>'
-    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">A new law or invariant is a draft until a person accepts it. A failure mode is not a law: it is related to the law it violates.</p></div>';
+    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">A law prescribes; an invariant asserts a required property; a constraint restricts; a check evaluates. An entry is a draft until a person accepts it. A failure mode is not a law: it is related to the law it violates.</p></div>';
   box.innerHTML = h;
   box.querySelectorAll('[data-laws-domain]').forEach(b => b.onclick = () => { asLawsDomain = b.dataset.lawsDomain; asLaws(); });
+  box.querySelectorAll('[data-laws-subject]').forEach(b => b.onclick = () => { asLawsSubject = b.dataset.lawsSubject; asLaws(); });
 }
 
 /* ---- Knowledge → Controls & mitigations: control entries and what they address. ---- */
@@ -2956,14 +2971,26 @@ function asSourceOf(p, reg) {
 }
 async function asAntiPatterns() {
   const box = document.getElementById('asAntiPatterns');
-  const [reg, snap] = await Promise.all([asRegistry(), asSnapshot().catch(() => null)]);
+  const [reg, snap, onto] = await Promise.all([asRegistry(), asSnapshot().catch(() => null), asOntologyData()]);
   const entries = ((reg && reg.knowledge) || []).filter(m => m.type === 'anti_pattern');
   const by = { foundation: [], pack: [], system: [] };
   entries.forEach(m => by[asSourceOf(m.provenance, reg).kind].push(m));
   const sysLabel = asSourceOf('local', reg).label;
-  const entryRows = list => '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.3rem"><tr class="muted"><th align="left">Anti-pattern</th><th align="left">Produces</th><th align="left">Status</th></tr>'
-    + list.map(m => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td><a href="#/mode/' + encodeURIComponent(m.key) + '" style="color:inherit">' + escapeHtml(m.name || m.key) + '</a></td><td>'
-      + ((m.relations || []).filter(r => r.type === 'makes_likely').map(r => asEntryLink(reg, r.to)).join(' · ') || '<span class="muted">none stated</span>') + '</td><td>' + asEntryStatus(m) + '</td></tr>').join('') + '</table>';
+  // What an anti-pattern works against, read through the ontology's relation rows: it undermines a
+  // principle, may violate a law, threatens an invariant, predisposes to a failure mode.
+  const typeOf = key => (asEntryOf(reg, key) || {}).type;
+  const against = m => {
+    const groups = {};
+    (m.relations || []).filter(r => r.type === 'undermines' || r.type === 'makes_likely').forEach(r => {
+      const reads = asReadsAs(onto, 'anti_pattern', r.type, typeOf(r.to) || 'failure_mode');
+      (groups[reads] = groups[reads] || []).push(asEntryLink(reg, r.to));
+    });
+    const keys = Object.keys(groups);
+    return keys.length ? keys.map(k => '<div><span class="muted">' + escapeHtml(k) + '</span> ' + groups[k].join(', ') + '</div>').join('') : '<span class="muted">none stated</span>';
+  };
+  const entryRows = list => '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.3rem"><tr class="muted"><th align="left">Anti-pattern</th><th align="left">Works against</th><th align="left">Status</th></tr>'
+    + list.map(m => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td><a href="#/mode/' + encodeURIComponent(m.key) + '" style="color:inherit">' + escapeHtml(m.name || m.key) + '</a></td><td data-testid="anti-pattern-against">'
+      + against(m) + '</td><td>' + asEntryStatus(m) + '</td></tr>').join('') + '</table>';
   const section = (title, sub, body, testid) => '<div class="card" data-testid="' + testid + '"><strong>' + title + '</strong> <span class="muted" style="font-size:12px">' + sub + '</span>' + body + '</div>';
   let h = '<div class="card"><p class="muted" style="font-size:12px;margin:0">Each anti-pattern is listed under where it comes from: <strong>Foundation</strong> is Conjecture’s own and applies to every project; a <strong>Pack</strong> is knowledge a project adopted; the <strong>Target system</strong> is what the assessed system states about itself, in its registries and through its plug-ins.</p></div>';
   h += section('Foundation · Conjecture', by.foundation.length + ' anti-patterns',

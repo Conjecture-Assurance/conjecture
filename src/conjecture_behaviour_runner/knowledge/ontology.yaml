@@ -219,8 +219,8 @@ concepts:
     where: registry.py
     symbol: _load_rules
     also_called: [rule, constitution rule, engineering rule]
-    definition: A statement of what must remain true, held in the constitution with an id, a version, a section, an enforcement level and the checks that enforce it.
-    relations: [{type: part_of, to: constitution}, {type: classified_by, to: enforcement_level}, {type: classified_by, to: knowledge_scope}, {type: classified_by, to: ownership_level}, {type: adopts, to: principle}, {type: addresses, to: risk}, {type: guards, to: failure_mode}, {type: verified_by, to: check}]
+    definition: Foundational engineering doctrine that guides construction, operation or assurance. A project's constitution holds its principles with an id, a version, a section, an enforcement level and the checks that enforce them.
+    relations: [{type: part_of, to: constitution}, {type: classified_by, to: enforcement_level}, {type: classified_by, to: subject_scope}, {type: classified_by, to: knowledge_scope}, {type: classified_by, to: ownership_level}, {type: adopts, to: principle}, {type: addresses, to: risk}, {type: guards, to: failure_mode}, {type: verified_by, to: check}]
     boundaries:
       - {term: boundary, says: "A boundary is the system's own design line; a principle is the engineering rule the team holds itself to, which may state a boundary."}
   - key: constitution
@@ -315,8 +315,10 @@ concepts:
     status: built
     where: assurance_console.py
     symbol: program-antipattern
-    definition: A construction practice that makes a failure mode likely — authorisation enforced only by a prompt, a phrase list deciding what a person meant.
-    relations: [{type: makes_likely, to: failure_mode}]
+    definition: A construction practice that works against sound engineering — authorisation enforced only by a prompt, a phrase list deciding what a person meant. It undermines principles, may violate laws, threatens invariants and predisposes a system to failure modes; none of these follows every time it occurs.
+    relations: [{type: undermines, to: principle}, {type: undermines, to: law}, {type: undermines, to: invariant}, {type: makes_likely, to: failure_mode}]
+    boundaries:
+      - {term: failure_mode, says: "An anti-pattern is how something is built; a failure mode is how the system fails. An anti-pattern is related to the doctrine it works against directly, and is never given an invented failure mode to connect it."}
   - key: mitigation
     band: knowledge
     status: built
@@ -431,16 +433,16 @@ concepts:
     band: knowledge
     status: proposed
     also_called: [architectural invariant]
-    definition: A property or condition that must always hold within its declared scope — every persisted workflow graph conforms to the declared ontology; one tenant never reads another tenant's records. Stated as what must always be true or what must never be. Knowledge, not a check, so several verification mechanisms can evaluate the same invariant.
+    definition: A property or condition that must remain true within a declared scope, including state, relationships, transitions, trajectories and truth claims — every persisted workflow graph conforms to the declared ontology; one tenant never reads another tenant's records. Stated as what must always be true or what must never be. Knowledge, not a check, so several verification mechanisms can evaluate the same invariant.
     relations: [{type: guards, to: failure_mode}, {type: classified_by, to: knowledge_scope}, {type: classified_by, to: ownership_level}, {type: specialises, to: law}, {type: verified_by, to: check}]
     boundaries:
       - {term: invariant_check, says: "The invariant is the knowledge; an invariant check is one mechanism that asserts it. The runner operationalises an invariant and never defines what it means."}
-      - {term: law, says: "A law prescribes how a system is built or behaves; an invariant is a property that must hold. A law can be made checkable through an invariant that specialises it: delegated authority must not exceed granting authority, specialised as an agent's configured limits staying within its governing team's."}
+      - {term: law, says: "A law prescribes; an invariant asserts a required property. The line is not behaviour against state: an invariant can govern a whole trajectory, and a law can govern who owns a piece of state. A law can be made checkable through an invariant that specialises it: delegated authority must not exceed granting authority, specialised as an agent's configured limits staying within its governing team's."}
       - {term: principle, says: "A principle says what must remain true in general; an invariant is the property, within a declared scope, that makes it checkable."}
   - key: law
     band: knowledge
     status: proposed
-    definition: A normative rule governing how a system is constructed or how it behaves — only authorised components may commit state; delegated authority must not exceed granting authority. Its breach is a failure mode.
+    definition: A normative rule governing permissible construction or behaviour within a declared scope — only authorised components may commit state; delegated authority must not exceed granting authority. Its breach is a failure mode.
     relations: [{type: guards, to: failure_mode}, {type: classified_by, to: knowledge_scope}, {type: classified_by, to: ownership_level}, {type: verified_by, to: check}]
     boundaries:
       - {term: principle, says: "A principle is foundational engineering doctrine; a law is a rule specific enough that its breach can be named as a failure mode."}
@@ -451,10 +453,11 @@ concepts:
     status: built
     where: registry.py
     symbol: contextual_constraint
-    definition: What restricts permissible behaviour in a particular context — mutation success responses are generated from the code-owned execution record. Conditional and scope-dependent; it may instantiate or specialise a law.
-    relations: [{type: specialises, to: law}, {type: guards, to: failure_mode}]
+    definition: A restriction on permissible construction or behaviour under specified contextual conditions — mutation success responses are generated from the code-owned execution record. Conditional and scope-dependent; it may specialise a law, and it may uphold an invariant as one system's way of keeping it.
+    relations: [{type: specialises, to: law}, {type: rests_on, to: invariant}, {type: guards, to: failure_mode}]
     boundaries:
       - {term: law, says: "A law is what must hold throughout its declared scope; a contextual constraint holds only in the context it names."}
+      - {term: invariant, says: "An invariant states what must hold; a constraint that upholds it is one system's construction decision for keeping it. Another system may keep the same invariant another way, so the constraint is never folded into the invariant, nor turned into a check of it. A check that the constraint is followed and a check that the invariant holds establish different things."}
   - key: assurance_property
     band: knowledge
     status: built
@@ -475,6 +478,16 @@ concepts:
     relations: [{type: reads, to: minimal_agentic_baseline}]
     boundaries:
       - {term: ownership_level, says: "Scope says where a definition applies; the ownership level says which library holds it. They are independent: knowledge an organization owns can apply across many systems."}
+  - key: subject_scope
+    band: knowledge
+    status: built
+    where: registry.py
+    symbol: SUBJECT_SCOPES
+    domain: subject_scope
+    definition: What a principle governs — the construction and operation of the system under assurance (system), or how assurance of it is conducted and established (assurance). A principle may govern both. System is not runtime only; it covers architectural construction as well as behaviour.
+    relations: [{type: about, to: principle}]
+    boundaries:
+      - {term: knowledge_scope, says: "Knowledge scope says how far a definition travels and which library holds it; subject scope says whether a principle governs the system or the assurance of it."}
   - key: ownership_level
     band: knowledge
     status: proposed
@@ -519,7 +532,7 @@ concepts:
     status: built
     where: gate.py
     symbol: requirements
-    definition: What must be established to say a failure mode is held or a principle is enforced — which checks, and (proposed) in which environment, above which threshold and how fresh. Today its string form is a mode's verified_by or a rule's enforced_by; as a knowledge entry it states what must be established about one failure.
+    definition: A statement of what must be established to substantiate an assurance claim — that a failure mode is held or a principle is enforced — which checks, and (proposed) in which environment, above which threshold and how fresh. Today its string form is a mode's verified_by or a rule's enforced_by; as a knowledge entry it states what must be established about one failure.
     relations: [{type: about, to: failure_mode}, {type: about, to: principle}, {type: names, to: check}]
     boundaries:
       - {term: procedure, says: "A verification requirement says what must be established; a procedure says how it is established. Evidence is what was observed, and a verdict whether the obligation was satisfied."}
@@ -528,7 +541,7 @@ concepts:
     status: built
     where: evidence.py
     symbol: check_module
-    definition: The unit a verification requirement names — a test file, one test, a script or scenario, an eval or a scanner rule — bound exactly to the evidence that is about it.
+    definition: A mechanism for evaluating a verification requirement against the system or its evidence. The unit a requirement names — a test file, one test, a script or scenario, an eval or a scanner rule — bound exactly to the evidence that is about it.
     boundaries:
       - {term: test_case, says: "A check may hold many test cases; the requirement names the check, the evidence reports the cases."}
   - key: declared_check
@@ -1181,6 +1194,7 @@ relation_types:
   addresses: {says: "addresses", inverse: "is addressed by", definition: "Exists to prevent the target or reduce it."}
   realised_as: {says: "is realised as", inverse: "realises", definition: "Comes about through the target."}
   makes_likely: {says: "makes likely", inverse: "is made likely by", definition: "Raises the chance of the target."}
+  undermines: {says: "undermines", inverse: "is undermined by", definition: "Works against the target: where this is present the target is harder to keep. A tendency, not a cause; the target is not broken every time this occurs."}
   instance_of: {says: "is an instance of", inverse: "has the instance", definition: "Is one particular case of the target, which is the general class."}
   verified_by: {says: "is verified by", inverse: "verifies", definition: "Is shown to hold by the target. A rule lists these as enforced_by, a failure mode as verified_by."}
   names: {says: "names", inverse: "is named by", definition: "Refers to the target by its identifier, so the two can be bound exactly."}
@@ -1222,7 +1236,11 @@ argument:
 knowledge_relations:
   - {from: [law, invariant, contextual_constraint], type: rests_on, to: [principle], reads_as: operationalizes}
   - {from: [law, invariant, contextual_constraint], type: guards, to: [failure_mode, failure_family], reads_as: is violated by}
-  - {from: [anti_pattern], type: makes_likely, to: [failure_mode, failure_family], reads_as: produces}
+  - {from: [contextual_constraint], type: rests_on, to: [invariant], reads_as: upholds}
+  - {from: [anti_pattern], type: undermines, to: [principle], reads_as: undermines}
+  - {from: [anti_pattern], type: undermines, to: [law], reads_as: may violate}
+  - {from: [anti_pattern], type: undermines, to: [invariant], reads_as: threatens}
+  - {from: [anti_pattern], type: makes_likely, to: [failure_mode, failure_family], reads_as: predisposes to}
   - {from: [control], type: prevents, to: [failure_mode, failure_family], reads_as: prevents}
   - {from: [control], type: detects, to: [failure_mode, failure_family], reads_as: detects}
   - {from: [control], type: addresses, to: [threat, hazard, vulnerability], reads_as: mitigates}
@@ -1258,6 +1276,7 @@ domains:
   entry_type: {source: "registry.ENTRY_TYPES", values: [failure_mode, invariant, law, principle, anti_pattern, control, threat, vulnerability, exploit, hazard, accepted_behaviour, negative_verification_scenario, verification_requirement, contextual_constraint]}
   assurance_property: {source: "registry.PROPERTIES", values: [safety, security, reliability, integrity, controllability, resilience, observability, efficiency, maintainability, usability]}
   property_strength: {source: "registry.PROPERTY_STRENGTHS", values: [direct, related, conditional]}
+  subject_scope: {source: "registry.SUBJECT_SCOPES", values: [system, assurance]}
   knowledge_scope: {source: "registry.SCOPES", values: [foundational, capability_specific, architecture_specific, implementation_specific]}
   placement: {source: "registry.PLACEMENTS", values: [draft, accepted]}
   family_status: {source: "registry.FAMILY_STATUSES", values: [proposed, established]}

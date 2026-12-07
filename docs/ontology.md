@@ -298,12 +298,13 @@ The formal obligation to answer for an agent's behaviour and outcomes, anchored 
 
 ### principle · _built_
 
-A statement of what must remain true, held in the constitution with an id, a version, a section, an enforcement level and the checks that enforce it.
+Foundational engineering doctrine that guides construction, operation or assurance. A project's constitution holds its principles with an id, a version, a section, an enforcement level and the checks that enforce them.
 
 Also called: rule, constitution rule, engineering rule.
 
 - is part of **constitution**
 - is classified by **enforcement level**
+- is classified by **subject scope**
 - is classified by **knowledge scope**
 - is classified by **ownership level**
 - adopts **principle**
@@ -385,9 +386,13 @@ What is assured — a concern of the architecture (memory and context, interacti
 
 ### anti pattern · _built_
 
-A construction practice that makes a failure mode likely — authorisation enforced only by a prompt, a phrase list deciding what a person meant.
+A construction practice that works against sound engineering — authorisation enforced only by a prompt, a phrase list deciding what a person meant. It undermines principles, may violate laws, threatens invariants and predisposes a system to failure modes; none of these follows every time it occurs.
 
+- undermines **principle**
+- undermines **law**
+- undermines **invariant**
 - makes likely **failure mode**
+- _Not failure mode:_ An anti-pattern is how something is built; a failure mode is how the system fails. An anti-pattern is related to the doctrine it works against directly, and is never given an invented failure mode to connect it.
 
 ### mitigation · _built_
 
@@ -514,7 +519,7 @@ Also called: business impact.
 
 ### invariant · _proposed_
 
-A property or condition that must always hold within its declared scope — every persisted workflow graph conforms to the declared ontology; one tenant never reads another tenant's records. Stated as what must always be true or what must never be. Knowledge, not a check, so several verification mechanisms can evaluate the same invariant.
+A property or condition that must remain true within a declared scope, including state, relationships, transitions, trajectories and truth claims — every persisted workflow graph conforms to the declared ontology; one tenant never reads another tenant's records. Stated as what must always be true or what must never be. Knowledge, not a check, so several verification mechanisms can evaluate the same invariant.
 
 Also called: architectural invariant.
 
@@ -524,12 +529,12 @@ Also called: architectural invariant.
 - specialises **law**
 - is verified by **check**
 - _Not invariant check:_ The invariant is the knowledge; an invariant check is one mechanism that asserts it. The runner operationalises an invariant and never defines what it means.
-- _Not law:_ A law prescribes how a system is built or behaves; an invariant is a property that must hold. A law can be made checkable through an invariant that specialises it: delegated authority must not exceed granting authority, specialised as an agent's configured limits staying within its governing team's.
+- _Not law:_ A law prescribes; an invariant asserts a required property. The line is not behaviour against state: an invariant can govern a whole trajectory, and a law can govern who owns a piece of state. A law can be made checkable through an invariant that specialises it: delegated authority must not exceed granting authority, specialised as an agent's configured limits staying within its governing team's.
 - _Not principle:_ A principle says what must remain true in general; an invariant is the property, within a declared scope, that makes it checkable.
 
 ### law · _proposed_
 
-A normative rule governing how a system is constructed or how it behaves — only authorised components may commit state; delegated authority must not exceed granting authority. Its breach is a failure mode.
+A normative rule governing permissible construction or behaviour within a declared scope — only authorised components may commit state; delegated authority must not exceed granting authority. Its breach is a failure mode.
 
 - guards against **failure mode**
 - is classified by **knowledge scope**
@@ -541,11 +546,13 @@ A normative rule governing how a system is constructed or how it behaves — onl
 
 ### contextual constraint · _built_
 
-What restricts permissible behaviour in a particular context — mutation success responses are generated from the code-owned execution record. Conditional and scope-dependent; it may instantiate or specialise a law.
+A restriction on permissible construction or behaviour under specified contextual conditions — mutation success responses are generated from the code-owned execution record. Conditional and scope-dependent; it may specialise a law, and it may uphold an invariant as one system's way of keeping it.
 
 - specialises **law**
+- rests on **invariant**
 - guards against **failure mode**
 - _Not law:_ A law is what must hold throughout its declared scope; a contextual constraint holds only in the context it names.
+- _Not invariant:_ An invariant states what must hold; a constraint that upholds it is one system's construction decision for keeping it. Another system may keep the same invariant another way, so the constraint is never folded into the invariant, nor turned into a check of it. A check that the constraint is followed and a check that the invariant holds establish different things.
 
 ### assurance property · _built_
 
@@ -562,6 +569,14 @@ How far a definition travels — foundational (any agentic system, measured agai
 - reads **minimal agentic baseline**
 - _Not ownership level:_ Scope says where a definition applies; the ownership level says which library holds it. They are independent: knowledge an organization owns can apply across many systems.
 - Values: `foundational`, `capability_specific`, `architecture_specific`, `implementation_specific`
+
+### subject scope · _built_
+
+What a principle governs — the construction and operation of the system under assurance (system), or how assurance of it is conducted and established (assurance). A principle may govern both. System is not runtime only; it covers architectural construction as well as behaviour.
+
+- is about **principle**
+- _Not knowledge scope:_ Knowledge scope says how far a definition travels and which library holds it; subject scope says whether a principle governs the system or the assurance of it.
+- Values: `system`, `assurance`
 
 ### ownership level · _proposed_
 
@@ -714,7 +729,7 @@ Also called: program.
 
 ### verification requirement · _built_
 
-What must be established to say a failure mode is held or a principle is enforced — which checks, and (proposed) in which environment, above which threshold and how fresh. Today its string form is a mode's verified_by or a rule's enforced_by; as a knowledge entry it states what must be established about one failure.
+A statement of what must be established to substantiate an assurance claim — that a failure mode is held or a principle is enforced — which checks, and (proposed) in which environment, above which threshold and how fresh. Today its string form is a mode's verified_by or a rule's enforced_by; as a knowledge entry it states what must be established about one failure.
 
 - is about **failure mode**
 - is about **principle**
@@ -723,7 +738,7 @@ What must be established to say a failure mode is held or a principle is enforce
 
 ### check · _built_
 
-The unit a verification requirement names — a test file, one test, a script or scenario, an eval or a scanner rule — bound exactly to the evidence that is about it.
+A mechanism for evaluating a verification requirement against the system or its evidence. The unit a requirement names — a test file, one test, a script or scenario, an eval or a scanner rule — bound exactly to the evidence that is about it.
 
 - _Not test case:_ A check may hold many test cases; the requirement names the check, the evidence reports the cases.
 
@@ -1206,6 +1221,7 @@ The way a request reached Conjecture — the command line, the MCP server, the c
 - **addresses** (`addresses`) — Exists to prevent the target or reduce it.
 - **is realised as** (`realised_as`) — Comes about through the target.
 - **makes likely** (`makes_likely`) — Raises the chance of the target.
+- **undermines** (`undermines`) — Works against the target: where this is present the target is harder to keep. A tendency, not a cause; the target is not broken every time this occurs.
 - **is an instance of** (`instance_of`) — Is one particular case of the target, which is the general class.
 - **is verified by** (`verified_by`) — Is shown to hold by the target. A rule lists these as enforced_by, a failure mode as verified_by.
 - **names** (`names`) — Refers to the target by its identifier, so the two can be bound exactly.
@@ -1235,7 +1251,11 @@ Which relation may join which kinds of entry. A relation an entry declares must 
 |---|---|---|---|---|
 | law, invariant, contextual constraint | operationalizes | principle | `rests_on` | relations |
 | law, invariant, contextual constraint | is violated by | failure mode, failure family | `guards` | relations |
-| anti pattern | produces | failure mode, failure family | `makes_likely` | relations |
+| contextual constraint | upholds | invariant | `rests_on` | relations |
+| anti pattern | undermines | principle | `undermines` | relations |
+| anti pattern | may violate | law | `undermines` | relations |
+| anti pattern | threatens | invariant | `undermines` | relations |
+| anti pattern | predisposes to | failure mode, failure family | `makes_likely` | relations |
 | control | prevents | failure mode, failure family | `prevents` | relations |
 | control | detects | failure mode, failure family | `detects` | relations |
 | control | mitigates | threat, hazard, vulnerability | `addresses` | relations |

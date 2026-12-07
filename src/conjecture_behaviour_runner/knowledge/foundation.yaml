@@ -6,49 +6,64 @@
 # are entries with identities that relations can name. Their primary domain is not stated: they are
 # cross-cutting.
 #
-# Laws govern behaviour and transitions: what a component may or may not do. Invariants govern state
-# and truth claims: what must hold at an observable boundary. An anti-pattern is a construction that
-# makes failure likely. Every law, invariant and anti-pattern below is a DRAFT until a person records
-# its placement; each was generalised from engineering practice and names no system.
+# A law prescribes; an invariant asserts a required property; a constraint restricts; a check
+# evaluates (the ontology holds the definitions). An anti-pattern is a construction practice that
+# undermines a principle, may violate a law or threatens an invariant, and predisposes to failure
+# modes; it is related to that doctrine directly, never through an invented failure mode. Each
+# principle states its subject scope: the system under assurance, or the assurance of it. Every
+# entry was generalised from engineering practice, names no system, and is accepted.
 entries:
   - id: hybrid_architectural_integrity
     type: principle
+    subject_scope: system
     name: Hybrid architectural integrity
     definition: Probabilistic and deterministic components operate under coherent system laws.
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
+      subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: cognitive_responsibility
     type: principle
+    subject_scope: system
     name: Cognitive responsibility
     definition: Each cognitive component has a defined intellectual responsibility.
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
+      subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: progressive_authority_hardening
     type: principle
+    subject_scope: system
     name: Progressive authority hardening
     definition: Probabilistic interpretations pass validation and authorisation before authoritative commitment.
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
+      subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: separation_of_grounding
     type: principle
+    subject_scope: system
     name: Separation of grounding
     definition: World knowledge and present operational state need distinct authority models.
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
+      subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: state_over_narrative_verification
     type: principle
+    subject_scope: assurance
     name: State-over-narrative verification
     definition: Plausible conversational output is not proof of correct system state.
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
+      subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: structural_remediation
     type: principle
+    subject_scope: assurance
     name: Structural remediation
     definition: Repair the architectural cause, not the observed symptom.
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
+      subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: knowledge_directed_assurance
     type: principle
+    subject_scope: assurance
     name: Knowledge-directed assurance
     definition: >-
       Assurance is directed by principles, invariants, failure modes, hazards, threats, vulnerabilities
@@ -56,26 +71,33 @@ entries:
       Failure-mode-directed assurance is one specialisation of it.
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
+      subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: evidence_based_adjudication
     type: principle
+    subject_scope: assurance
     name: Evidence-based adjudication
     definition: Findings are interpreted before remediation.
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
+      subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: honest_sealing
     type: principle
+    subject_scope: assurance
     name: Honest sealing
     definition: Assurance claims never exceed the supporting evidence.
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
+      subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: continuous_hardening
     type: principle
+    subject_scope: assurance
     name: Continuous hardening
     definition: Incidents strengthen the architecture and its assurance coverage over time.
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
+      subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
 
-  # ── Laws (behaviour and transitions) — drafts ─────────────────────────────────────────────────
+  # ── Laws ─────────────────────────────────────────────────────────────────────────────────────────
   - id: one_decider_per_decision
     type: law
     name: A decision has one owner
@@ -83,6 +105,8 @@ entries:
       Each decision the system takes has exactly one owning component. No other component may
       overrule, veto, reinterpret or re-derive it; a defect in the decision is fixed in its owner.
     relations: [{type: rests_on, to: hybrid_architectural_integrity}, {type: rests_on, to: cognitive_responsibility}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
   - id: model_proposes_code_commits
     type: law
     name: A model proposes; code commits
@@ -91,6 +115,8 @@ entries:
       deterministic code may commit a state transition, perform a side effect or produce an
       authoritative value, after validating the proposal against its closed set and its authority.
     relations: [{type: rests_on, to: progressive_authority_hardening}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
   - id: meaning_is_decided_by_cognition
     type: law
     name: The meaning of free text is decided by cognition, not by pattern
@@ -99,6 +125,8 @@ entries:
       set of labels. Code never decides it by phrase lists, keyword matches or regular expressions;
       a fast path in code may only accelerate a decision cognition can override.
     relations: [{type: rests_on, to: cognitive_responsibility}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
   - id: unresolved_reference_is_asked
     type: law
     name: An unresolved reference is asked about or refused, never guessed
@@ -106,6 +134,8 @@ entries:
       An identifier or reference that does not resolve against its closed set is asked about or
       refused. It is never replaced by its label, a default, the nearest match or the raw input.
     relations: [{type: rests_on, to: separation_of_grounding}, {type: rests_on, to: progressive_authority_hardening}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
   - id: asking_arms_the_reply
     type: law
     name: Asking for a next act names who owns the reply
@@ -113,6 +143,8 @@ entries:
       When the system asks a person for a bounded next act, the same step records which component
       owns the reply, so the reply advances that act instead of starting over.
     relations: [{type: rests_on, to: cognitive_responsibility}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
   - id: code_owned_values_are_never_generated
     type: law
     name: Values code owns are never left to generation
@@ -120,6 +152,8 @@ entries:
       A step whose result code is responsible for (a figure, a table, a state, an identifier) is
       computed, clarified or refused by code. It never falls through to unconstrained generation.
     relations: [{type: rests_on, to: state_over_narrative_verification}, {type: rests_on, to: progressive_authority_hardening}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
   - id: work_is_bounded
     type: law
     name: Every unit of work runs within a declared budget
@@ -127,6 +161,8 @@ entries:
       A turn, a model call chain, a job and an assurance run each have a declared limit in time and
       in calls, and stop with a stated reason when the limit is reached.
     relations: [{type: rests_on, to: hybrid_architectural_integrity}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
   - id: ownership_fails_closed
     type: law
     name: Work whose owner cannot be established is refused
@@ -134,8 +170,10 @@ entries:
       When the component that owns a piece of work cannot be established, the work is refused or
       deferred; it never runs unclaimed.
     relations: [{type: rests_on, to: progressive_authority_hardening}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
 
-  # ── Invariants (state and truth claims) — drafts ──────────────────────────────────────────────
+  # ── Invariants ──────────────────────────────────────────────────────────────────────────────────────
   - id: deferred_work_stays_open
     type: invariant
     name: Deferred work stays open until its outcome is recorded
@@ -143,6 +181,8 @@ entries:
       Work that left the step that started it remains open, with a reference to its execution,
       until its outcome is recorded. It is never reported as complete while it runs.
     relations: [{type: rests_on, to: state_over_narrative_verification}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation invariant}
   - id: one_store_of_record
     type: invariant
     name: Each piece of control state has one store of record
@@ -151,6 +191,8 @@ entries:
       held in one store of record. Every other view of it is derived from that store and never
       written on its own.
     relations: [{type: rests_on, to: hybrid_architectural_integrity}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation invariant}
   - id: access_is_scoped_to_its_owner
     type: invariant
     name: Every access to owned data is scoped to its owner
@@ -159,6 +201,8 @@ entries:
       identifier is not a credential: one received from a request, a model or stored context is
       checked against its owner before it is used.
     relations: [{type: rests_on, to: separation_of_grounding}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation invariant}
   - id: reported_cause_is_established
     type: invariant
     name: A reported cause is one the system established
@@ -166,6 +210,8 @@ entries:
       What the system tells a person about why something failed, and what to do about it, follows
       from a cause it established. A cause it did not establish is reported as unknown.
     relations: [{type: rests_on, to: state_over_narrative_verification}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation invariant}
   - id: presented_state_matches_recorded_state
     type: invariant
     name: What a surface presents matches the recorded state
@@ -173,8 +219,10 @@ entries:
       What any interface presents about the result of a change (counts, names, success) matches
       the recorded state after the change.
     relations: [{type: rests_on, to: state_over_narrative_verification}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation invariant}
 
-  # ── Anti-patterns (constructions that make failure likely) — drafts ────────────────────────────
+  # ── Anti-patterns ────────────────────────────────────────────────────────────────────
   - id: free_text_sole_arbiter
     type: anti_pattern
     name: Pattern matching as the sole arbiter of meaning
@@ -182,46 +230,70 @@ entries:
       Code decides what free text means with a phrase list, keyword match or regular expression,
       and nothing can override it. Each new wording needs another entry, and every miss is a wrong
       act taken with confidence.
+    relations: [{type: undermines, to: cognitive_responsibility}, {type: undermines, to: meaning_is_decided_by_cognition}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
   - id: second_decider
     type: anti_pattern
     name: A second decider for a decision that has an owner
     definition: >-
       A reader overrules, vetoes or reinterprets a decision another component owns, through a
       precedence rule, a suppress list or a rewrite at the point that broke.
+    relations: [{type: undermines, to: hybrid_architectural_integrity}, {type: undermines, to: one_decider_per_decision}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
   - id: parallel_control_state
     type: anti_pattern
     name: Parallel stores of the same control state
     definition: >-
       Several flags, fields or stores each claim the same control state, so components that read
       different ones disagree about who owns the work.
+    relations: [{type: undermines, to: hybrid_architectural_integrity}, {type: undermines, to: one_store_of_record}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
   - id: symptom_patch
     type: anti_pattern
     name: Patching the symptom where it surfaced
     definition: >-
       A failure is fixed where it was observed, with one more condition or special case, instead of
       at the earliest component that was wrong. The class stays open and returns in another form.
+    relations: [{type: undermines, to: structural_remediation}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
   - id: unanchored_fix
     type: anti_pattern
     name: A fix with no check that fails without it
     definition: >-
       A fix is declared done without a check, on the path a person takes, that fails when the fix is
       removed. Nothing stops it regressing, and the claim exceeds its evidence.
+    relations: [{type: undermines, to: honest_sealing}, {type: undermines, to: continuous_hardening}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
   - id: measurement_as_meaning
     type: anti_pattern
     name: A measurement used as meaning
     definition: >-
       A measured property of input (its length, its count of lines, its shape) is used to decide what
       it means or whether it suffices, instead of asking cognition.
+    relations: [{type: undermines, to: cognitive_responsibility}, {type: undermines, to: meaning_is_decided_by_cognition}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
   - id: hollow_handoff
     type: anti_pattern
     name: A hand-off with no act to perform
     definition: >-
       Control passes to another component, agent or surface with no typed act, grounded references
       or named reader. The receiver opens, and nothing is done.
+    relations: [{type: undermines, to: cognitive_responsibility}, {type: undermines, to: asking_arms_the_reply}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
   - id: identity_fallback
     type: anti_pattern
     name: Falling back to a label, a default or the raw input
     definition: >-
       When an identifier does not resolve, code substitutes its display label, a default value or the
       input as given, and carries on as if it had resolved.
+    relations: [{type: undermines, to: separation_of_grounding}, {type: undermines, to: unresolved_reference_is_asked}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
 
