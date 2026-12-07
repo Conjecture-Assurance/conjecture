@@ -2361,7 +2361,7 @@ async function asLibrary() {
   (reg.constitution || []).forEach(r => items.push({ type: 'Rule · ' + (AS_SECTION_LABEL[r.section] || r.section), name: asHumanize(r.key), domain: r.domain, text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version, prov: 'local', scope: null }));
   // Whose knowledge a row is: the project's own registry, or a library pack it adopts. Without this
   // a project's own, implementation-level modes read as the library's general knowledge.
-  const srcLabel = p => !p || p === 'local' ? 'Own · ' + (reg.project || 'this project') : p === 'foundation' ? 'Foundation · Conjecture' : String(p).startsWith('pack:') ? 'Library · ' + asHumanize(String(p).slice(5)) : String(p);
+  const srcLabel = p => asSourceOf(p, reg).label;
   const srcKind = p => !p || p === 'local' ? 'own' : p === 'foundation' ? 'foundation' : 'library';
   const defining = k => ((((reg.taxonomy || {}).system_types || {})[k] || {}).defining_capabilities) || [];
   const scopeLabel = sc => ({ foundational: 'Foundational', capability_specific: 'Capability-specific', architecture_specific: 'Architecture-specific', implementation_specific: 'Implementation-specific' })[sc] || 'Undetermined';
@@ -2374,7 +2374,7 @@ async function asLibrary() {
   box.innerHTML = asSystemTypeCards(reg, st) + '<div class="card"><input id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.55rem .7rem;font-size:14px;border:1px solid #e4e4e7;border-radius:.6rem">'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Knowledge type</span>' + btn('asLibT', '', 'All types', !st.type) + types.map(t => btn('asLibT', t, t, st.type === t)).join('') + '</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Primary domain</span>' + btn('asLibD', '', 'All', !st.dom) + Object.entries(AS_DIMS).filter(([k]) => items.some(i => i.domain === k) || st.dom === k).map(([k, d]) => btn('asLibD', k, d.label, st.dom === k)).join('') + '</div>'
-    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All · ' + items.length, !st.src) + btn('asLibS', 'own', 'Own · ' + (reg.project || 'this project') + ' · ' + nOwn, st.src === 'own') + (nFound ? btn('asLibS', 'foundation', 'Foundation · ' + nFound, st.src === 'foundation') : '') + (hasLib || st.src === 'library' ? btn('asLibS', 'library', 'Library packs · ' + (items.length - nOwn - nFound), st.src === 'library') : '<span class="muted" data-testid="asLibS-none" style="font-size:12px">no library pack adopted, so every entry is the project\'s own</span>') + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All · ' + items.length, !st.src) + (nFound ? btn('asLibS', 'foundation', 'Foundation · Conjecture · ' + nFound, st.src === 'foundation') : '') + (hasLib || st.src === 'library' ? btn('asLibS', 'library', 'Packs · ' + (items.length - nOwn - nFound), st.src === 'library') : '') + btn('asLibS', 'own', 'Target system · ' + (reg.project || 'this project') + ' · ' + nOwn, st.src === 'own') + (hasLib ? '' : '<span class="muted" data-testid="asLibS-none" style="font-size:12px">no pack adopted: everything outside the foundation is the target system’s own</span>') + '</div>'
     + (st.ctx ? '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">' + escapeHtml((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx) + '</span>' + btn('asLibF', '', 'Everything that fits', !st.spec) + btn('asLibF', 'spec', 'Specific to this type', st.spec) + '</div>' : '')
     // An axis the entries do not record is not offered as an empty filter; it is named here instead.
     + '<p class="muted" data-testid="lib-axes" style="font-size:12px;margin:.45rem 0 0">Filters here: knowledge type, primary domain, provenance and system type (the cards above). Discovery lens, boundary kind, observation scope and risk are not recorded on entries, so they are not offered.</p></div>'
@@ -2946,22 +2946,42 @@ async function asPrograms() {
 /* ---- Findings → Assurance gaps: the last observation's open work, moved from the legacy page ---- */
 /* ---- Knowledge → Anti-patterns: the host's construction anti-patterns as knowledge. Their assurance
    status (is this system free of each?) stays on the Construction integrity program. ---- */
+// Where a piece of knowledge comes from, in the same words on every list: Conjecture's foundation,
+// a pack the project adopted, or the target system itself (its registries and its plug-ins).
+function asSourceOf(p, reg) {
+  if (p === 'foundation') return { kind: 'foundation', label: 'Foundation · Conjecture' };
+  if (String(p || '').startsWith('pack:')) return { kind: 'pack', label: 'Pack · ' + asHumanize(String(p).slice(5)) };
+  return { kind: 'system', label: 'Target system · ' + ((reg && reg.project) || 'this project') };
+}
 async function asAntiPatterns() {
   const box = document.getElementById('asAntiPatterns');
-  const snap = await asSnapshot();
-  if (!snap) return asNoData(box, 'No assurance snapshot could be read, so the host\'s anti-patterns cannot be shown.');
-  const prog = (((snap.program_inventories || {}).programs) || {}).construction_antipattern;
-  if (!prog) return asNoData(box, 'The host declares no construction anti-patterns.');
-  const rows = prog.native_rows || [];
-  if (!rows.length) return asNoData(box, 'The host\'s anti-pattern inventory is empty.');
-  const lawOf = asLawLookup(snap.laws || []);
-  box.innerHTML = '<div class="card" data-testid="anti-patterns"><div class="muted" style="font-size:12px;margin-bottom:.4rem">' + rows.length + ' anti-patterns, from the host\'s inventory'
-    + ' · assurance status on the <a href="#/program-antipattern">Construction integrity</a> program</div>'
-    + '<table style="width:100%;font-size:12px;border-collapse:collapse"><tr class="muted"><th align="left">Anti-pattern</th><th align="left">Root</th><th align="left">Failure modes it produces</th></tr>'
-    + rows.map(r => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td><span class="mono muted">' + escapeHtml(r.id || '') + '</span> ' + escapeHtml(r.title || r.id || '') + '</td>'
-      + '<td class="mono">' + escapeHtml(r.root || '') + '</td><td>' + ((r.related_fms || []).map(id => { const m = lawOf({ registry_id: id });
-        return m ? '<a href="#/mode/' + encodeURIComponent(m.registry_id) + '" style="color:inherit">' + escapeHtml(m.failure_mode || id) + '</a>' : '<span class="muted">' + escapeHtml(id) + '</span>'; }).join(' · ') || '<span class="muted">none named</span>') + '</td></tr>').join('')
-    + '</table></div>';
+  const [reg, snap] = await Promise.all([asRegistry(), asSnapshot().catch(() => null)]);
+  const entries = ((reg && reg.knowledge) || []).filter(m => m.type === 'anti_pattern');
+  const by = { foundation: [], pack: [], system: [] };
+  entries.forEach(m => by[asSourceOf(m.provenance, reg).kind].push(m));
+  const sysLabel = asSourceOf('local', reg).label;
+  const entryRows = list => '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.3rem"><tr class="muted"><th align="left">Anti-pattern</th><th align="left">Produces</th><th align="left">Status</th></tr>'
+    + list.map(m => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td><a href="#/mode/' + encodeURIComponent(m.key) + '" style="color:inherit">' + escapeHtml(m.name || m.key) + '</a></td><td>'
+      + ((m.relations || []).filter(r => r.type === 'makes_likely').map(r => asEntryLink(reg, r.to)).join(' · ') || '<span class="muted">none stated</span>') + '</td><td>' + asEntryStatus(m) + '</td></tr>').join('') + '</table>';
+  const section = (title, sub, body, testid) => '<div class="card" data-testid="' + testid + '"><strong>' + title + '</strong> <span class="muted" style="font-size:12px">' + sub + '</span>' + body + '</div>';
+  let h = '<div class="card"><p class="muted" style="font-size:12px;margin:0">Each anti-pattern is listed under where it comes from: <strong>Foundation</strong> is Conjecture’s own and applies to every project; a <strong>Pack</strong> is knowledge a project adopted; the <strong>Target system</strong> is what the assessed system states about itself, in its registries and through its plug-ins.</p></div>';
+  h += section('Foundation · Conjecture', by.foundation.length + ' anti-patterns',
+    by.foundation.length ? entryRows(by.foundation) : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">None yet. Conjecture’s foundation states principles but no anti-patterns.</p>', 'anti-patterns-foundation');
+  if (by.pack.length) h += section('Packs', by.pack.length + ' anti-patterns', entryRows(by.pack), 'anti-patterns-pack');
+  h += section(escapeHtml(sysLabel), by.system.length + ' in its registries',
+    by.system.length ? entryRows(by.system) : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">None in its registries.</p>', 'anti-patterns-system');
+  const prog = snap && (((snap.program_inventories || {}).programs) || {}).construction_antipattern;
+  const rows = (prog && prog.native_rows) || [];
+  if (rows.length) {
+    const lawOf = asLawLookup(snap.laws || []);
+    h += '<div class="card" data-testid="anti-patterns"><strong>' + escapeHtml(sysLabel) + ' · construction catalog</strong> <span class="muted" style="font-size:12px">' + rows.length + ' rows, read through its plug-in · not yet entries in the registry · assurance status on the <a href="#/program-antipattern">Construction integrity</a> program</span>'
+      + '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.3rem"><tr class="muted"><th align="left">Anti-pattern</th><th align="left">Root</th><th align="left">Failure modes it produces</th></tr>'
+      + rows.map(r => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td><span class="mono muted">' + escapeHtml(r.id || '') + '</span> ' + escapeHtml(r.title || r.id || '') + '</td>'
+        + '<td class="mono">' + escapeHtml(r.root || '') + '</td><td>' + ((r.related_fms || []).map(id => { const m = lawOf({ registry_id: id });
+          return m ? '<a href="#/mode/' + encodeURIComponent(m.registry_id) + '" style="color:inherit">' + escapeHtml(m.failure_mode || id) + '</a>' : '<span class="muted">' + escapeHtml(id) + '</span>'; }).join(' · ') || '<span class="muted">none</span>') + '</td></tr>').join('')
+      + '</table></div>';
+  }
+  box.innerHTML = h;
 }
 
 /* ---- Knowledge → Method: the failure-mode-directed loop and the host's jobs, moved from the legacy page ---- */
