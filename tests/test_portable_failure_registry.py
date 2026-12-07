@@ -127,6 +127,23 @@ class PortableFailureRegistryTests(unittest.TestCase):
             self.assertIn(mid, ids)
         self.assertGreaterEqual(len(ids), 18)
 
+    def test_verification_gaps_are_disclosed_not_dropped(self) -> None:
+        """A mode no run has exercised stays visible: never runnable, named in the CATALOG, and
+        printed as a warning on every run, so a green run cannot read as complete assurance."""
+        import warnings
+
+        entries = yaml.safe_load(_REGISTRY.read_text(encoding="utf-8"))["entries"]
+        gaps = {e["id"]: e for e in entries if e.get("verification_gap")}
+        self.assertIn("repair_claims_unearned_progress", gaps,
+                      "the unseeded repair mode must stay a disclosed gap until its seed lands")
+        catalog = _CATALOG.read_text(encoding="utf-8")
+        for gid, e in gaps.items():
+            self.assertNotEqual(e.get("seed_status"), "runnable", f"{gid}: a gap is not runnable")
+            self.assertIn(f"`{gid}`", catalog.split("**Verification gaps.**", 1)[-1].split("**Count:**", 1)[0],
+                          f"{gid}: not listed under the CATALOG's verification gaps")
+        warnings.warn("verification gaps (no run exercises these): " + ", ".join(sorted(gaps)),
+                      UserWarning, stacklevel=1)
+
     def test_host_portable_modes_align_when_present(self) -> None:
         """When nested in a monorepo with a host CAQ-FM registry, ids align."""
         host_path = _optional_host_registry()

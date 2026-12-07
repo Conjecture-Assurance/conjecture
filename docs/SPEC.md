@@ -36,7 +36,7 @@
 | **Candidate discovery** | [templates/candidate_author/README.md](../templates/candidate_author/README.md) — expand · invent · propose (§2.2) |
 | **Implementation package** | `src/conjecture_behaviour_runner/` · version **0.1.7** (see `_version.py`) |
 | **Claim hierarchy (locked)** | **Face (plain):** catch agent bugs that still look fine in chat · **Principle:** LLM proposes · code enforces (ledger/handoff rule-set) · **Precise:** freeze-safe state-law gates · **Technical:** envelopes / pin-freeze · **Gloss:** CCP-shaped conformance; ledger store agnostic — see §0 |
-| **Package** | `conjecture-behaviour-runner` · import `conjecture_behaviour_runner` · **MIT** |
+| **Package** | `conjecture-assurance` (0.1.x: `conjecture-behaviour-runner`) · import `conjecture_behaviour_runner` · **Apache-2.0** (0.1.x: MIT) |
 | **Inspiration / primary pattern** | [Conversation Control Plane](https://github.com/walidnegm/conversation-control-plane) — hosts isomorphic to that format are the apt application |
 
 **What “Specification” means here:** this document is the **normative source of truth** for the
@@ -1387,7 +1387,7 @@ Requires the `[control-plane]` extra.
 
 ## 7. License & status
 
-MIT. Alpha.
+Apache-2.0 (0.1.x releases: MIT). Alpha.
 
 | Horizon | Intent |
 |---|---|
@@ -1409,7 +1409,7 @@ Short face: [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ### Where open-source contributions can go
 
-MIT: **use, fork, ship** Scenario language + Script + verifier + thin runner(s). PRs stay **portable**.
+Apache-2.0: **use, fork, ship** Scenario language + Script + verifier + thin runner(s). PRs stay **portable**.
 
 | Area | Examples | Why |
 |---|---|---|
@@ -1430,7 +1430,8 @@ goldens in this repo; do not reimplement Playwright, sim worlds, or eval platfor
 
 ### Licence commitment
 
-Conjecture is MIT and stays MIT. A hosted or commercial offering, if one exists, sits around or
+Conjecture is licensed under Apache-2.0, chosen for its explicit patent grant. The 0.1.x releases
+were MIT and stay MIT; the change was made before any outside contribution. A hosted or commercial offering, if one exists, sits around or
 beside the open core and may use or reimplement it; it never relicenses contributions. Open source
 and any commercial work do not block each other. (0.1.x named such an offering *Verdict*. That
 name is retired: in the platform a **verdict** is a person's decision on a finding.)

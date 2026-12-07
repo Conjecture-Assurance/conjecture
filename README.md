@@ -143,9 +143,9 @@ cd conjecture
 pip install -e ".[platform]"
 ```
 
-The command is `conjecture`. The Python distribution and import names (`conjecture-behaviour-runner`
-and `conjecture_behaviour_runner`) are still those of the project's first release. Renaming them is
-planned for the relaunch, with the old import name kept working.
+The command is `conjecture`. The Python distribution is `conjecture-assurance`. The import name is
+still `conjecture_behaviour_runner`, that of the project's first release; renaming it is planned,
+with the old import name kept working.
 
 Python 3.11 or later. The base install (`pydantic` and `PyYAML`) runs everything except the
 database: the registries, the gate, the vocabulary, skills, proposals, the agent doors, the console
@@ -573,4 +573,5 @@ alongside its first adopting project and is not yet published here.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Releases up to 0.1.7, published as
+`conjecture-behaviour-runner`, were MIT and remain available under MIT.

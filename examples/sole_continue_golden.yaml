@@ -1,6 +1,6 @@
 # Full sole-continue golden (same shape as sole_continue_golden.json).
 # Load: load_script_yaml("examples/sole_continue_golden.yaml")
-# requires: pip install conjecture-behaviour-runner[scenarios]
+# requires: pip install conjecture-assurance[scenarios]
 #
 # Play back against ControlPlaneStreamAdapter (control-plane extra) or any host
 # adapter that understands begin_task + exclusive_owner / pins / blocks_resolve.

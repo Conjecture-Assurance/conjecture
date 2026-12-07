@@ -19,7 +19,7 @@ def _require_yaml():
     except ImportError as exc:  # pragma: no cover
         raise ImportError(
             "YAML template load requires PyYAML — "
-            "pip install conjecture-behaviour-runner[scenarios]"
+            "pip install conjecture-assurance[scenarios]"
         ) from exc
     return yaml
 

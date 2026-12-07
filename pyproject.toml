@@ -3,13 +3,13 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "conjecture-behaviour-runner"
+name = "conjecture-assurance"
 version = "0.1.7"
 description = "Conjecture — Agentic Engineering Assurance: an open-source engineering assurance platform for AI agents and agentic systems"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
-authors = [{ name = "Bot0.ai" }]
+license = { text = "Apache-2.0" }
+authors = [{ name = "Bot0 LLC" }]
 keywords = [
   "agents",
   "evaluation",
@@ -22,7 +22,7 @@ keywords = [
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
+  "License :: OSI Approved :: Apache Software License",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
@@ -46,9 +46,9 @@ deepeval = ["deepeval>=4.0"]
 platform = ["SQLAlchemy>=2.0", "alembic>=1.13", "psycopg2-binary>=2.9", "PyYAML>=6.0"]
 
 [project.urls]
-Homepage = "https://github.com/walidnegm/conjecture-behaviour-runner"
-Documentation = "https://github.com/walidnegm/conjecture-behaviour-runner#readme"
-Repository = "https://github.com/walidnegm/conjecture-behaviour-runner"
+Homepage = "https://github.com/Conjecture-Assurance/conjecture"
+Documentation = "https://github.com/Conjecture-Assurance/conjecture#readme"
+Repository = "https://github.com/Conjecture-Assurance/conjecture"
 "Control plane (companion)" = "https://github.com/walidnegm/conversation-control-plane"
 
 [project.scripts]

@@ -11,14 +11,17 @@ is called mature is set out in
 [Conversational systems: what "mature" means](conversational-systems.md#what-mature-means-the-bar-for-the-next-system-type).
 The other five types have their capabilities and typical concerns named, but no pack.
 
-## The runnable battery (measured 2026-12-05)
+## The runnable battery (measured 2026-12-06)
 
 The conversational pack's incident registry, [`incidents/registry.yaml`](../incidents/registry.yaml),
-has 32 entries: 8 marked runnable, 1 partial, 13 with a seed pending, 9 host-only, and 1 not
-applicable. Seven runnable entries have a pattern folder under [`incidents/patterns/`](../incidents/patterns/)
-with a script and an incident write-up. One entry, `repair_claims_unearned_progress`, is marked
-runnable with no seed. `tests/test_portable_failure_registry.py` fails on it until its seed is
-written or its status is corrected.
+has 32 entries: 7 runnable, 1 partial, 14 with a seed pending, 9 host-only, and 1 not applicable.
+Every runnable entry has a pattern folder under [`incidents/patterns/`](../incidents/patterns/) with
+a script and an incident write-up.
+
+**Verification gap.** `repair_claims_unearned_progress` was marked runnable from 2026-08-12 with no
+seed, so no run ever exercised its law. It is now marked seed pending and carries a
+`verification_gap` note in the registry. A green CI run says nothing about it: the package's test
+run prints it as a warning every time, until a seed is written.
 
 ## Known gaps
 
@@ -29,8 +32,8 @@ written or its status is corrected.
 - Release gates read JUnit and run-record evidence. SARIF and evaluation results are proposed.
 - Playwright's JUnit reporter writes no `file` attribute, so a check bound to a spec file reads
   *missing* until the report carries one.
-- The console is for local use. Its HTTP API, including deciding proposals and recording verdicts,
-  is not authenticated.
+- The console is local-only and has no sign-in. It binds loopback by default and refuses a foreign
+  Host or Origin; a hosted console with authentication is on the roadmap.
 
 ## Earlier
 

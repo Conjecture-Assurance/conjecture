@@ -140,7 +140,7 @@ def _yaml():
     try:
         import yaml  # type: ignore
     except ImportError as e:  # pragma: no cover
-        raise RuntimeError("PyYAML is required: pip install 'conjecture-behaviour-runner[platform]'") from e
+        raise RuntimeError("PyYAML is required: pip install 'conjecture-assurance[platform]'") from e
     return yaml
 
 

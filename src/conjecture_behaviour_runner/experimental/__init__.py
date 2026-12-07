@@ -19,7 +19,7 @@ Import explicitly::
 
 YAML loading requires::
 
-    pip install conjecture-behaviour-runner[scenarios]
+    pip install conjecture-assurance[scenarios]
 
 These modules may move or harden without a major version bump until promoted.
 """

@@ -48,7 +48,7 @@ def test_blocks_foreign_leaf_portable() -> None:
 
 def test_example_template_authors_and_writes(tmp_path: Path) -> None:
     if yaml is None:
-        pytest.skip("PyYAML not installed — pip install conjecture-behaviour-runner[scenarios]")
+        pytest.skip("PyYAML not installed — pip install conjecture-assurance[scenarios]")
     bundle = load_example_template_bundle()
     assert bundle["vocabulary"] is not None
     paths = author_candidates(
@@ -82,7 +82,7 @@ def test_example_template_authors_and_writes(tmp_path: Path) -> None:
 
 def test_cli_candidates_author_example(tmp_path: Path) -> None:
     if yaml is None:
-        pytest.skip("PyYAML not installed — pip install conjecture-behaviour-runner[scenarios]")
+        pytest.skip("PyYAML not installed — pip install conjecture-assurance[scenarios]")
     from conjecture_behaviour_runner.cli import main
 
     out = tmp_path / "scen"

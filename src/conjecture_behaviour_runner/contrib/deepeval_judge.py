@@ -1,6 +1,6 @@
 """A ``ContentJudge`` backed by DeepEval metrics (optional extra: ``deepeval``).
 
-    pip install "conjecture-behaviour-runner[deepeval]"
+    pip install "conjecture-assurance[deepeval]"
 
 Metric names map to DeepEval's RAG metrics:
 
@@ -42,7 +42,7 @@ def _import_deepeval() -> Any:
         from deepeval.test_case import LLMTestCase
     except ImportError as exc:  # pragma: no cover - exercised only without the extra
         raise ImportError(
-            'DeepEvalJudge needs the optional extra: pip install "conjecture-behaviour-runner[deepeval]"'
+            'DeepEvalJudge needs the optional extra: pip install "conjecture-assurance[deepeval]"'
         ) from exc
     return metrics, LLMTestCase
 

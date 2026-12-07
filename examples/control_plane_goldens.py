@@ -6,7 +6,7 @@ supersede, and pin-over-ambient identity across turns.
 
 Requires the companion package importable::
 
-    pip install conjecture-behaviour-runner[control-plane]
+    pip install conjecture-assurance[control-plane]
 
 Run::
 

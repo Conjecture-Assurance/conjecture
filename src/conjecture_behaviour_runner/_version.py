@@ -14,9 +14,13 @@ def get_version() -> str:
     try:
         from importlib.metadata import PackageNotFoundError, version
 
-        try:
-            return version("conjecture-behaviour-runner")
-        except PackageNotFoundError:
-            return __version__
+        # The distribution is conjecture-assurance; an install made before the rename carries the
+        # historical name. The import name is unchanged either way.
+        for dist in ("conjecture-assurance", "conjecture-behaviour-runner"):
+            try:
+                return version(dist)
+            except PackageNotFoundError:
+                continue
+        return __version__
     except Exception:  # noqa: BLE001 — never break CLI on metadata quirks
         return __version__

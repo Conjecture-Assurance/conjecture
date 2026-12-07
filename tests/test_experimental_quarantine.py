@@ -43,7 +43,7 @@ class ExperimentalQuarantineTests(unittest.TestCase):
         from conjecture_behaviour_runner.experimental import scenario_models as sm
 
         src = Path(sm.__file__).read_text(encoding="utf-8")
-        self.assertIn("conjecture-behaviour-runner[scenarios]", src)
+        self.assertIn("conjecture-assurance[scenarios]", src)
         self.assertIn("PyYAML", src)
 
 

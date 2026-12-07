@@ -18,7 +18,7 @@ public_spec: docs/SPEC.md
 public_spec_id: CBR-SPEC
 public_repo: https://github.com/walidnegm/conjecture-behaviour-runner
 companion_runtime: https://github.com/walidnegm/conversation-control-plane
-license: MIT
+license: Apache-2.0
 
 # Experimental-only modules (synced into src/.../experimental/, NOT package root).
 # Stable 0.1 surface is hand-maintained: modes/pins/script/protocol/harness/

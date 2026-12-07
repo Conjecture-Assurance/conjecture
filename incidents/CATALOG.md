@@ -131,7 +131,15 @@ Observation-shaped portable proof.
 | `hollow_advance` | `hollow_async_advance` | |
 | `cold_start_collapse` | `cold_system_suggest_miss` | |
 
-**Count:** 6 runnable · 25 registry modes (incl. 2026-08 continuum / open-leaf / soft-existence promotions) · rest seed_pending / host_only / n_a.
+**Verification gaps.** A mode the registry once marked runnable but no run has exercised. It is
+listed here, and carries a `verification_gap` note in [registry.yaml](registry.yaml), until a seed
+lands:
+
+| id | Gap |
+|----|-----|
+| `repair_claims_unearned_progress` | Marked runnable from 2026-08-12 with no seed; now seed_pending. No run has exercised its law |
+
+**Count:** 7 runnable · 25 registry modes (incl. 2026-08 continuum / open-leaf / soft-existence promotions) · rest seed_pending / host_only / n_a.
 
 ---
 

@@ -266,7 +266,7 @@ def load_script_yaml(path: str) -> ConjectureScript:
     except ImportError as exc:  # pragma: no cover
         raise ImportError(
             "YAML script loading requires PyYAML — "
-            "pip install conjecture-behaviour-runner[scenarios]"
+            "pip install conjecture-assurance[scenarios]"
         ) from exc
     text = Path(path).read_text(encoding="utf-8")
     data = yaml.safe_load(text)

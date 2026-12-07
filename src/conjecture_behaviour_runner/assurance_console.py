@@ -893,8 +893,8 @@ async function asAbout() {
        ['Evaluation platforms', 'Measure AI performance'], ['Conjecture', 'Assure the engineering integrity of agentic systems']]
       .map(r => '<tr style="border-top:1px solid #f4f4f5"><td style="width:16rem">' + (r[0] === 'Conjecture' ? '<strong>' + r[0] + '</strong>' : r[0]) + '</td><td>' + r[1] + '</td></tr>').join('')
     + '</table><p class="muted" style="font-size:.78rem;margin:.4rem 0 0">Conjecture assesses the engineering stack; it does not replace it. Evaluation, observability, simulation, security and testing tools contribute evidence (see Integrations).</p></div>';
-  h += '<div class="card"><strong>Open source</strong><p style="font-size:.85rem;margin:.3rem 0">Conjecture is open source under the MIT licence: '
-    + '<a href="https://github.com/walidnegm/conjecture-behaviour-runner" target="_blank" rel="noopener">github.com/walidnegm/conjecture-behaviour-runner</a>. '
+  h += '<div class="card"><strong>Open source</strong><p style="font-size:.85rem;margin:.3rem 0">Conjecture is open source under the Apache License 2.0: '
+    + '<a href="https://github.com/Conjecture-Assurance/conjecture" target="_blank" rel="noopener">github.com/Conjecture-Assurance/conjecture</a>. '
     + 'The methodology, the console and the report formats are public. The first assurance pack, <em>conversational and stateful agentic systems</em>'
     + (n ? ' (' + n + ' named failure modes)' : '') + ', comes from building a stateful conversational multi-agent platform; its failure modes are contextual, '
     + 'not universal laws. Other builders can contribute failure modes, packs and probes from coding, autonomous, computer-use and distributed systems.</p>'

@@ -8,7 +8,7 @@ identity), **not** a fake ledger.
 
 Requires the companion package::
 
-    pip install conjecture-behaviour-runner[control-plane]
+    pip install conjecture-assurance[control-plane]
     # or have `conversation_control_plane` importable on the path
 
 Ownership model (what ``observe_turn`` projects):
@@ -65,7 +65,7 @@ class ControlPlaneStreamAdapter(BaseControlPlaneAdapter):
         if _mtsc is None:
             raise ImportError(
                 "conversation_control_plane is not importable — install the "
-                "companion package: pip install conjecture-behaviour-runner[control-plane]"
+                "companion package: pip install conjecture-assurance[control-plane]"
             ) from _IMPORT_ERROR
 
     def apply_effect(

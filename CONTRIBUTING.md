@@ -167,4 +167,4 @@ or `conjecture ui`).
 - Agents propose; a person decides. No code path records a verdict or accepts a proposal on its own  
 - A removed or moved published path gets its row in [docs/history/lineage.yaml](docs/history/lineage.yaml)  
 
-MIT. Welcome.
+Contributions are made under the Apache License 2.0 (see LICENSE). Welcome.

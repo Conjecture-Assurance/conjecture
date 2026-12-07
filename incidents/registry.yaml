@@ -412,7 +412,12 @@ entries:
   family: repair
   parent_id: null
   portability: portable
-  seed_status: runnable
+  seed_status: seed_pending
+  verification_gap: >-
+    Marked runnable from 2026-08-12 with no portable seed, so no run has ever
+    exercised this law. It is not runnable until a seed under patterns/ shows
+    a planted defect FAIL and a healthy repair PASS. A green run of this
+    package says nothing about it.
   law_shape:
   - accept_vector
   - target_blocker
