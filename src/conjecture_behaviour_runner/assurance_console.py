@@ -468,7 +468,19 @@ const AS_ENTRY_TYPE = { architectural_pattern: 'Architectural pattern', engineer
   control: 'Control', threat: 'Threat', vulnerability: 'Vulnerability', exploit: 'Exploit', hazard: 'Hazard',
   accepted_behaviour: 'Accepted behaviour', negative_verification_scenario: 'Negative verification scenario',
   verification_requirement: 'Verification requirement',
-  contextual_constraint: 'Contextual constraint', mitigation: 'Mitigation' };
+  contextual_constraint: 'Contextual constraint', mitigation: 'Mitigation',
+  failure_family: 'Failure family', risk: 'Risk', check: 'Check', constitution: 'Constitution rule' };
+// One vocabulary of knowledge types: the keys are the ontology's concepts, the groups are the
+// Knowledge tabs, in the tabs' order. Every surface that filters or counts by type reads this, so a
+// type is named once and sits under the same heading everywhere.
+const AS_KNOWLEDGE_GROUPS = [
+  ['Principles & laws', ['principle', 'law', 'invariant', 'contextual_constraint', 'constitution']],
+  ['Risks & failure modes', ['risk', 'failure_mode', 'failure_family', 'hazard', 'threat', 'vulnerability', 'exploit', 'accepted_behaviour']],
+  ['Anti-patterns', ['anti_pattern']],
+  ['Controls & mitigations', ['control', 'mitigation']],
+  ['Verification & checks', ['verification_requirement', 'negative_verification_scenario', 'check']],
+  ['Patterns & practices', ['architectural_pattern', 'engineering_practice']]];
+const asTypeLabel = k => AS_ENTRY_TYPE[k] || asHumanize(k || '');
 // The classification block of one entry, for the failure-mode detail card.
 window.asClassification = async function (key) {
   const reg = await asRegistry(), m = asEntryOf(reg, key);
@@ -3106,10 +3118,10 @@ async function asLibrary() {
   if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
   const fam = {}; (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { fam[c.key] = c.label; });
   const items = [];
-  (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', types: m.system_types || [], name: m.name, domain: m.domain, text: m.definition || '', href: '#/mode/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance), prov: m.provenance, scope: m.scope, spec: m.specific_to || [] }));
-  (reg.categories || []).filter(c => c.kind === 'family').forEach(c => items.push({ type: 'Failure family', name: c.label, domain: c.parent, text: c.definition || '', href: '#/families', meta: c.status || '', prov: c.provenance === 'derived' ? 'local' : c.provenance, scope: c.scope }));
-  (reg.knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || k.type, types: k.system_types || [], spec: k.specific_to || [], name: k.name, domain: k.domain, text: k.definition || '', href: '#/mode/' + encodeURIComponent(k.key), meta: '', prov: k.provenance, scope: k.scope }));
-  (reg.constitution || []).forEach(r => items.push({ type: 'Rule · ' + (AS_SECTION_LABEL[r.section] || r.section), name: asHumanize(r.key), domain: r.domain, text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version, prov: 'local', scope: null }));
+  (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', tk: 'failure_mode', types: m.system_types || [], name: m.name, domain: m.domain, text: m.definition || '', href: '#/mode/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance), prov: m.provenance, scope: m.scope, spec: m.specific_to || [] }));
+  (reg.categories || []).filter(c => c.kind === 'family').forEach(c => items.push({ type: 'Failure family', tk: 'failure_family', name: c.label, domain: c.parent, text: c.definition || '', href: '#/families', meta: c.status || '', prov: c.provenance === 'derived' ? 'local' : c.provenance, scope: c.scope }));
+  (reg.knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || k.type, tk: k.type, types: k.system_types || [], spec: k.specific_to || [], name: k.name, domain: k.domain, text: k.definition || '', href: '#/mode/' + encodeURIComponent(k.key), meta: '', prov: k.provenance, scope: k.scope }));
+  (reg.constitution || []).forEach(r => items.push({ type: 'Constitution rule · ' + (AS_SECTION_LABEL[r.section] || r.section), tk: 'constitution', name: asHumanize(r.key), domain: r.domain, text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version, prov: 'local', scope: null }));
   // Whose knowledge a row is: the project's own registry, or a library pack it adopts. Without this
   // a project's own, implementation-level modes read as the library's general knowledge.
   const srcLabel = p => asSourceOf(p, reg).label;
@@ -3117,7 +3129,8 @@ async function asLibrary() {
   const defining = k => ((((reg.taxonomy || {}).system_types || {})[k] || {}).defining_capabilities) || [];
   const scopeLabel = sc => ({ foundational: 'Foundational', capability_specific: 'Capability-specific', architecture_specific: 'Architecture-specific', implementation_specific: 'Implementation-specific' })[sc] || 'Undetermined';
   const st = window._asLib || (window._asLib = { q: '', type: '', dom: '', ctx: '', src: '', spec: false });
-  const types = Array.from(new Set(items.map(i => i.type.split(' · ')[0])));
+  const types = Array.from(new Set(items.map(i => i.tk)));
+  const ontoDef = {}; (((await asOntologyData()) || {}).concepts || []).forEach(c => { ontoDef[c.key] = c.definition || ''; });
   // A filter the list no longer offers (a type renamed, a domain with no entries left) would hide
   // every row with no visible button to undo it; it is dropped instead.
   if (st.type && !types.includes(st.type)) st.type = '';
@@ -3127,7 +3140,12 @@ async function asLibrary() {
   const nOwn = items.filter(i => srcKind(i.prov) === 'own').length, nFound = items.filter(i => srcKind(i.prov) === 'foundation').length;
   const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + escapeHtml(label) + '</button>';
   box.innerHTML = asSystemTypeCards(reg, st, items) + '<div class="card"><input id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.55rem .7rem;font-size:14px;border:1px solid #e4e4e7;border-radius:.6rem">'
-    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Knowledge type</span>' + btn('asLibT', '', 'All types', !st.type) + types.map(t => btn('asLibT', t, t, st.type === t)).join('') + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Knowledge type</span>' + btn('asLibT', '', 'All types', !st.type) + '</div>'
+    + '<div data-testid="lib-type-groups" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.35rem .9rem;margin-top:.35rem">'
+    + AS_KNOWLEDGE_GROUPS.concat([['Not in the ontology', types.filter(t => !(t in ontoDef))]])
+      .map(g => { const other = g[0] === 'Not in the ontology', ts = g[1].filter((t, i, a) => types.includes(t) && a.indexOf(t) === i && (other || t in ontoDef));
+        return ts.length ? '<div data-testid="lib-type-group"><div class="muted" style="font-size:11px;margin-bottom:.15rem">' + escapeHtml(g[0]) + '</div><div style="display:flex;flex-wrap:wrap;gap:.25rem">'
+        + ts.map(t => btn('asLibT', t, asTypeLabel(t) + ' · ' + items.filter(i => i.tk === t).length, st.type === t).replace('<button ', '<button data-tooltip="' + escapeHtml(ontoDef[t] || 'Not defined in the ontology.') + '" ')).join('') + '</div></div>' : ''; }).join('') + '</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Primary domain</span>' + btn('asLibD', '', 'All', !st.dom) + Object.entries(AS_DIMS).filter(([k]) => items.some(i => i.domain === k) || st.dom === k).map(([k, d]) => btn('asLibD', k, d.label, st.dom === k)).join('') + '</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All · ' + items.length, !st.src) + (nFound ? btn('asLibS', 'foundation', 'Foundation · Conjecture · ' + nFound, st.src === 'foundation') : '') + (hasLib || st.src === 'library' ? btn('asLibS', 'library', 'Packs · ' + (items.length - nOwn - nFound), st.src === 'library') : '') + btn('asLibS', 'own', 'Target system · ' + (reg.project || 'this project') + ' · ' + nOwn, st.src === 'own') + (hasLib ? '' : '<span class="muted" data-testid="asLibS-none" style="font-size:12px">no pack adopted: everything outside the foundation is the target system’s own</span>') + '</div>'
     + (st.ctx ? '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">' + escapeHtml((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx) + '</span>' + btn('asLibF', '', 'Everything that fits', !st.spec) + btn('asLibF', 'spec', 'Specific to this type', st.spec) + '</div>' : '')
@@ -3136,7 +3154,7 @@ async function asLibrary() {
     + '<div class="card" id="asLibRes" data-testid="lib-results"></div>';
   const render = () => {
     const q = st.q.trim().toLowerCase();
-    const rows = items.filter(i => (!st.ctx || (i.types || []).includes(st.ctx)) && (!st.type || i.type.startsWith(st.type)) && (!st.dom || i.domain === st.dom) && (!st.src || srcKind(i.prov) === st.src) && (!st.spec || !st.ctx || (i.spec || []).includes(st.ctx)) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q)));
+    const rows = items.filter(i => (!st.ctx || (i.types || []).includes(st.ctx)) && (!st.type || i.tk === st.type) && (!st.dom || i.domain === st.dom) && (!st.src || srcKind(i.prov) === st.src) && (!st.spec || !st.ctx || (i.spec || []).includes(st.ctx)) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q)));
     if (!rows.length && st.src === 'library' && !items.some(i => srcKind(i.prov) === 'library')) {
       document.getElementById('asLibRes').innerHTML = '<div style="font-size:13px">This project adopts no library pack, so every entry here is its own. <a href="#/packs">See the packs</a> it could adopt.</div>';
       return;
@@ -3147,7 +3165,7 @@ async function asLibrary() {
       return;
     }
     if (!rows.length) {
-      const on = [st.q.trim() && 'search "' + st.q.trim() + '"', st.type && 'type ' + st.type, st.dom && 'domain ' + ((AS_DIMS[st.dom] || {}).label || st.dom),
+      const on = [st.q.trim() && 'search "' + st.q.trim() + '"', st.type && 'type ' + asTypeLabel(st.type), st.dom && 'domain ' + ((AS_DIMS[st.dom] || {}).label || st.dom),
         st.src && 'source ' + st.src, st.ctx && 'system type ' + ((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx)].filter(Boolean);
       document.getElementById('asLibRes').innerHTML = '<div style="font-size:13px" data-testid="lib-empty">No entry matches ' + escapeHtml(on.join(' and ')) + '. <button type="button" class="secondary" id="asLibClearAll">Clear filters</button></div>';
       document.getElementById('asLibClearAll').onclick = () => { Object.assign(st, { q: '', type: '', dom: '', ctx: '', src: '', spec: false }); asLibrary(); };
