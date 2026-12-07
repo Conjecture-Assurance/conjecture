@@ -491,7 +491,7 @@ function asLensRows(snap, reg, ev, sec) {
         + 'Conjecture does not record cumulative resource or accounting monitors, or workflow-level assertions, yet.', '', 'Observation scope'],
   ];
 }
-/* Posture, laid out for reading (Walid 12-06): the standing first, then each lens, the landscape of
+/* Posture, laid out for reading: the standing first, then each lens, the landscape of
    lenses × domains, the depth of the functional lens, the work it leaves, and the other axes. Every
    figure counts the same failure modes (asFmCoverage) and says what is not assessed. */
 const AS_LENS_ICON = { functional: '▦', architectural: '⌬', security: '◆', safety: '⚠', reliability: '∿', risk: '⚖', intent: '◎', trajectory: '⋯' };
