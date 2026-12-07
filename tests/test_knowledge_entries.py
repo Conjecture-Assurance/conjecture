@@ -378,3 +378,12 @@ def test_a_capability_conditional_foundation_entry_names_its_capability() -> Non
                 "handed_off_act_performed_once", "open_work_keeps_its_owner_through_detours",
                 "interactive_turn_signals_within_a_bound", "writes_apply_once_to_the_state_they_were_decided_on"):
         assert by[key]["requires"], key
+
+
+def test_every_entry_type_has_a_console_label():
+    import re
+    from conjecture_behaviour_runner import assurance_console
+    from conjecture_behaviour_runner.registry import ENTRY_TYPES
+    m = re.search(r"const AS_ENTRY_TYPE = \{(.*?)\};", assurance_console.SCRIPT, re.S)
+    labelled = set(re.findall(r"(\w+): '", m.group(1)))
+    assert set(ENTRY_TYPES) - labelled == set()
