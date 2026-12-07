@@ -359,6 +359,7 @@ def test_the_engineering_practices_pack_is_opt_in_and_loads_clean(tmp_path: Path
     assert proj.problems == []
     mine = [m for m in proj.knowledge if m["provenance"] == "pack:engineering_practices"]
     assert {m["type"] for m in mine} == {"architectural_pattern", "engineering_practice", "mitigation", "anti_pattern"}
+    assert len(mine) >= 50
     # Not foundation: a project that does not adopt it holds none of it.
     _w(tmp_path / "conjecture.yaml", "project: acme\nsystem: coder\n")
     assert not [m for m in load_project(tmp_path / "conjecture.yaml").knowledge if m["provenance"].startswith("pack:")]
@@ -375,5 +376,5 @@ def test_a_capability_conditional_foundation_entry_names_its_capability() -> Non
     by = {e["id"]: e for e in doc["entries"]}
     for key in ("current_state_is_read_not_reconstructed", "completion_and_abandonment_are_distinct",
                 "handed_off_act_performed_once", "open_work_keeps_its_owner_through_detours",
-                "interactive_turn_signals_within_a_bound"):
+                "interactive_turn_signals_within_a_bound", "writes_apply_once_to_the_state_they_were_decided_on"):
         assert by[key]["requires"], key

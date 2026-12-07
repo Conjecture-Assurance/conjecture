@@ -559,3 +559,15 @@ entries:
     relations: [{type: rests_on, to: hybrid_architectural_integrity}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the capability-conditional admission test"}
+
+  - id: writes_apply_once_to_the_state_they_were_decided_on
+    type: invariant
+    name: A write applies once, to the state it was decided against
+    definition: >-
+      An action that changes state outside the reasoning step takes effect once, even when it is
+      retried, delivered twice or raced by another writer, and it does not land on a state newer
+      than the one it was decided against without that conflict being detected and handled.
+    requires: [executes_external_actions]
+    relations: [{type: rests_on, to: hybrid_architectural_integrity}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the capability-conditional admission test"}

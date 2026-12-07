@@ -187,12 +187,141 @@ entries:
     name: Code decides what history is summarised, dropped or kept as a pointer
     definition: >-
       Before a model call in long-running work, a deterministic rule condenses prior turns:
-      summarise, drop, or keep as a pointer to a record. The rule is code's, and it feeds the brief;
-      it never replaces the store of record.
+      summarise, drop, or keep as a pointer to a record. How much recent history a call sees is set
+      by the class of call it is, never chosen ad hoc at the call site. The rule is code's, and it
+      feeds the brief; it never replaces the store of record.
     requires: [persistent_task_state]
     relations:
       - {type: rests_on, to: current_state_is_read_not_reconstructed}
       - {type: addresses, to: history_as_current_state}
+
+  - id: one_contract_per_model_call
+    type: architectural_pattern
+    name: Each model call has one stated contract
+    definition: >-
+      Every model call states, before it is built, what it is responsible for in one sentence, its
+      reasoning pattern, the minimum it must be shown, how its output is validated, what happens
+      when its input cannot be fully built, and who commits its result. A call that is "just chat"
+      has no contract.
+    relations:
+      - {type: rests_on, to: cognition_acts_within_its_declared_responsibility}
+      - {type: rests_on, to: cognitive_contract_is_consistent}
+
+  - id: risk_tiered_authority
+    type: architectural_pattern
+    name: How much the model may decide is set by the risk of the effect
+    definition: >-
+      Authority is scaled by what an action can do. Read-only or reversible effects may be chosen
+      by the model and run in a bounded runtime; recoverable effects need policy checks and a
+      compensating action; consequential or irreversible ones need deterministic validation or a
+      person's approval; regulated or safety-critical ones need explicit authorization, audit and
+      fail-closed handling.
+    relations:
+      - {type: rests_on, to: uncertainty_is_handled_by_risk_and_authority}
+
+  - id: human_edits_take_the_validated_path
+    type: architectural_pattern
+    name: A person's edit goes through the same validated path as any other write
+    definition: >-
+      When a person changes the state of work mid-flow, the change skips the model but not
+      authorization, validation, concurrency control or audit. It lands in the same store of
+      record, so the next model call sees it without reading it from the conversation.
+    requires: [persistent_task_state]
+    relations:
+      - {type: rests_on, to: one_store_of_record}
+      - {type: rests_on, to: binding_constraints_are_enforced_independently}
+
+  - id: only_declared_owners_take_the_turn
+    type: architectural_pattern
+    name: Only declared agents own a turn; skills and observers never do
+    definition: >-
+      Components are of three kinds: agents, which may own a turn; single-call skills, which add to
+      a turn an owner produces; and observers, which may suggest but never act. Only a component
+      declared as an agent can own what the person receives.
+    requires: [conversational_interaction]
+    relations:
+      - {type: rests_on, to: one_decider_per_decision}
+
+  - id: control_plane_over_execution_leaves
+    type: architectural_pattern
+    name: One deterministic control plane; execution frameworks as leaves beneath it
+    definition: >-
+      Who may act, in which phase and with which pins is decided by deterministic code. Tool loops,
+      state machines and agent graph frameworks run beneath it as leaves for the work they suit;
+      none of them becomes the control plane for the whole conversation.
+    requires: [persistent_task_state]
+    relations:
+      - {type: rests_on, to: model_proposes_code_commits}
+      - {type: addresses, to: model_as_runtime}
+
+  - id: memory_by_kind
+    type: architectural_pattern
+    name: Memory is named by kind and kept in its own store
+    definition: >-
+      The durable transcript, the window a call is shown, the record of who owns open and paused
+      work, a specialist's working state, a rolling summary and the artefacts that outlive the
+      conversation are different kinds of memory with different stores and lifetimes; the
+      transcript is kept long and never fed to a model whole. A design names the
+      kind it means; "memory" without a kind is not a design.
+    requires: [persistent_task_state]
+    relations:
+      - {type: rests_on, to: one_store_of_record}
+      - {type: rests_on, to: current_state_is_read_not_reconstructed}
+
+  - id: contract_first_setup
+    type: architectural_pattern
+    name: A multi-turn setup collects what the commit operation requires
+    definition: >-
+      The fields a multi-turn setup gathers are derived from the schema of the operation that will
+      commit them, not discovered by trial; the setup's structured state is validated against that
+      schema at each step.
+    requires: [persistent_task_state]
+    relations:
+      - {type: rests_on, to: binding_constraints_are_enforced_independently}
+
+  - id: validator_driven_elicitation
+    type: architectural_pattern
+    name: What to ask next is decided by what the validator says is missing
+    definition: >-
+      In a structured multi-turn setup, the next question comes from the validator's list of
+      unresolved or invalid fields, not from the model's choice of what to ask. Enumerable answers
+      are offered as a pick-list; free answers are asked for.
+    requires: [persistent_task_state, conversational_interaction]
+    relations:
+      - {type: rests_on, to: unresolved_reference_is_asked}
+
+  - id: source_signals_override_structural_guesses
+    type: architectural_pattern
+    name: An explicit signal in the source overrides the model's structural guess
+    definition: >-
+      Where the source states structure explicitly — a numbered sequence, a table, a catalogue
+      entry — a reconciliation step lets that statement override what the model inferred, and
+      records that it did.
+    relations:
+      - {type: rests_on, to: grounded_claims_are_attributed}
+
+  - id: declared_meanings_per_step
+    type: architectural_pattern
+    name: Each open step declares the meanings of a reply it can act on
+    definition: >-
+      An open step in multi-turn work declares which meanings of a reply it reads — advance, a
+      question, an amendment — each with its reader. A reply whose meaning the step does not
+      declare is asked about, rather than treated as "advance" and answered with the same step.
+    requires: [persistent_task_state, conversational_interaction]
+    relations:
+      - {type: rests_on, to: committed_act_answered_or_declined}
+
+  - id: paused_work_has_a_lifetime
+    type: architectural_pattern
+    name: Paused work keeps a stable handle and a stated lifetime
+    definition: >-
+      Work set aside in a conversation is kept as a checkpoint with a stable handle and a stated
+      lifetime, and everything that tells the person where they left off reads those checkpoints.
+      An idle conversation may prompt the person to reorient; it does not delete what was paused.
+    requires: [persistent_task_state]
+    relations:
+      - {type: rests_on, to: open_work_keeps_its_owner_through_detours}
+      - {type: rests_on, to: completion_and_abandonment_are_distinct}
 
   # ── Mitigations: properties built into the system ────────────────────────────────────────────
   - id: first_signal_budget
@@ -245,6 +374,41 @@ entries:
       source label alone.
     relations:
       - {type: rests_on, to: binding_constraints_are_enforced_independently}
+
+  - id: staged_validation_after_model_output
+    type: mitigation
+    name: Model output passes structural, semantic, policy and currency checks before it commits
+    definition: >-
+      A model's output is checked in stages before anything commits: its shape, cross-field rules,
+      permission and ownership, whether the state it was based on is still current, the
+      preconditions of the transaction, any required approval, and its stated uncertainty. A
+      structurally valid answer is not thereby permitted. A non-conforming answer is retried with
+      the same schema or refused.
+    relations:
+      - {type: rests_on, to: model_proposes_code_commits}
+      - {type: rests_on, to: binding_constraints_are_enforced_independently}
+
+  - id: trust_labelled_input
+    type: mitigation
+    name: Everything a model call is shown carries its provenance and trust
+    definition: >-
+      The input built for a model call labels each part by where it came from and how far it is
+      trusted: system instructions, authoritative state, policy, the person's claims, retrieved
+      documents, untrusted tool output. Untrusted text is never presented as instruction.
+    relations:
+      - {type: rests_on, to: instructions_in_force_are_authorized}
+      - {type: rests_on, to: grounded_claims_are_attributed}
+
+  - id: versioned_writes_and_idempotency_keys
+    type: mitigation
+    name: Versioned state and idempotency keys on every mutating action
+    definition: >-
+      A mutating action carries an idempotency key and the version of the state it was decided on;
+      a duplicate is recognised and a stale version is refused or reconciled. Compensation paths
+      exist for effects that cannot be undone.
+    requires: [executes_external_actions]
+    relations:
+      - {type: rests_on, to: writes_apply_once_to_the_state_they_were_decided_on}
 
   # ── Engineering practices: how the team works on the system ──────────────────────────────────
   - id: proof_on_the_users_path
@@ -382,6 +546,38 @@ entries:
     relations:
       - {type: rests_on, to: honest_sealing}
       - {type: addresses, to: unanchored_fix}
+
+  - id: record_each_model_call
+    type: engineering_practice
+    name: Record each model call by its inputs, contract and outcome, not its reasoning
+    definition: >-
+      Each model call records the fingerprint of what it was shown, the prompt version, its
+      proposal, the result of each validator, what was committed, and its latency and tokens. The
+      model's verbalised reasoning is diagnostic at most; it is not the audit record.
+    relations:
+      - {type: rests_on, to: evidence_based_adjudication}
+      - {type: rests_on, to: reasoning_is_not_recorded_as_fact}
+
+  - id: trace_every_pipeline_attempt
+    type: engineering_practice
+    name: Trace every pipeline attempt, the rejected ones too
+    definition: >-
+      Each run of a multi-stage pipeline records which stage failed and under which rule, whether
+      it succeeded or not, in a form that can be queried. A pipeline that only logs success cannot
+      be debugged.
+    relations:
+      - {type: rests_on, to: evidence_based_adjudication}
+
+  - id: register_in_every_owning_table
+    type: engineering_practice
+    name: A new label, act or call is registered everywhere its vocabulary is owned
+    definition: >-
+      Adding a label to a closed set, a new act, a new model call or a new tool means registering it
+      in every table that owns that vocabulary in the same change — the definition, its reader, its
+      delivery, its inventory. A label that exists in one table and not the others is emitted with
+      nothing to handle it.
+    relations:
+      - {type: rests_on, to: cognitive_contract_is_consistent}
 
   # ── Anti-patterns these replace ──────────────────────────────────────────────────────────────
   - id: cold_model_call
