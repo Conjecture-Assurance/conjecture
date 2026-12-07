@@ -25,6 +25,7 @@ VIEWS = (
     "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "investigations", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
     "vocabulary", "projects", "system-map", "surface-map", "programs", "assurance-gaps", "anti-patterns",
     "controls", "verification", "project-file", "journey-setup", "plan", "risks", "failure-modes",
+    "mechanisms", "test-assets", "providers", "evidence-records", "evidence-artifacts", "evidence-quality",
 )
 
 
@@ -119,6 +120,30 @@ SECTIONS_HTML = "\n".join([
           "left to read it on the right, with the checks that bear on it and what their evidence shows. "
           "A risk is a possibility the system faces; a failure mode is how the system itself goes wrong.",
           "asRisks"),
+    _page("mechanisms", "Mechanisms",
+          "<strong>Configure and apply the mechanisms that execute your assurance plan.</strong> Each "
+          "mechanism states its provider, what it can assess, whether it is ready, and where its "
+          "executions are recorded; its full workspace is one click away.",
+          "asMechanisms"),
+    _page("test-assets", "Test assets",
+          "<strong>The executable and supporting assets available to the plan.</strong> A test, a "
+          "journey or a fixture is a definition; an execution of it produces evidence.",
+          "asTestAssets"),
+    _page("providers", "Providers",
+          "<strong>What implements each mechanism:</strong> Conjecture itself, the project, or an "
+          "external tool.",
+          "asProviders"),
+    _page("evidence-records", "Execution records",
+          "<strong>Inspect observations and artifacts supporting or refuting assurance claims.</strong> "
+          "One record per execution, whichever provider made it, with its provenance and what it can "
+          "and cannot establish.",
+          "asEvidence"),
+    _page("evidence-artifacts", "Artifacts",
+          "<strong>The stored record behind each execution.</strong>",
+          "asEvidenceArtifacts"),
+    _page("evidence-quality", "Evidence quality",
+          "<strong>What each source can and cannot establish,</strong> read from its latest record.",
+          "asEvidenceQuality"),
     _page("failure-modes", "Failure modes",
           "<strong>How the system itself goes wrong, one failure mode at a time.</strong> Filter by "
           "primary domain or family and search; the chosen failure mode reads on the right with its "
@@ -889,6 +914,292 @@ async function asFailureModes() {
   document.getElementById('asFmF').onchange = e => { st.fam = e.target.value; draw(); };
   box.querySelectorAll('.asFmD').forEach(b => { b.onclick = () => { st.dom = b.getAttribute('data-v'); asFailureModes(); }; });
   draw();
+}
+/* Assurance Mechanisms and Evidence. A mechanism is how assurance is established (its provider,
+   readiness, configuration and the views around it); an execution record is what one run of it
+   observed. Both read the records the workspaces already read; nothing here is a second store. */
+const AS_ICON = {
+  audit: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7',
+  turns: 'M4 5h7v5H4zM13 14h7v5h-7zM7.5 10v4.5H13',
+  route: 'M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 15V9a4 4 0 0 1 4-4h6M18 9v6a4 4 0 0 1-4 4H8',
+  brain: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 4v16M4 12h16',
+  flask: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9',
+  shield: 'M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6zM9 12l2 2 4-4',
+  scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M10 12a2 2 0 1 0 4 0 2 2 0 0 0-4 0',
+  db: 'M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3zM5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3',
+  check: 'M9 4h6v3H9zM7 5H5v16h14V5h-2M9 14l2 2 4-4',
+};
+const asIco = (k, size) => '<svg width="' + (size || 15) + '" height="' + (size || 15) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="flex:none;color:#52525b"><path d="' + (AS_ICON[k] || AS_ICON.check) + '"/></svg>';
+const AS_TONE = { partial: '#ea580c', ready: '#16a34a', idle: '#a1a1aa', results: '#64748b', blocked: '#dc2626' };
+const asFmtN = n => (typeof n === 'number' ? n.toLocaleString('en-US') : (n == null ? '—' : String(n)));
+const asWhen = iso => { if (!iso) return 'Not supplied'; const d = new Date(iso); return isNaN(d) ? String(iso) : d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }); };
+const asAgeDays = iso => { const d = new Date(iso); return isNaN(d) ? null : Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000)); };
+const asJ = u => fetch(u).then(r => r.json()).catch(() => null);
+function asProjectLabel(reg) { const n = String((reg && reg.project) || 'Project'); return n.charAt(0).toUpperCase() + n.slice(1); }
+// One read of every source both pages use, shared by concurrent renders.
+function asAssuranceSources(force) {
+  if (window._asSrc && !force) return window._asSrc;
+  window._asSrc = (async () => {
+    const [reg, audit, host, journeys, evals, regInv, runs, scans, seek] = await Promise.all([
+      asRegistry().catch(() => null), asJ('/api/architecture-audit'), asJ('/api/host-runner'), asJ('/api/journeys'),
+      asJ('/api/content-reports'), asJ('/api/catalog/regressions'), asJ('/api/catalog/regression-runs'), asJ('/api/security-scans'), asJ('/api/law-seek')]);
+    const latestScan = scans && (scans.scans || [])[0];
+    const scanDetail = latestScan ? await asJ('/api/security-scans/' + encodeURIComponent(latestScan.name)) : null;
+    return { reg, audit, host, journeys, evals, regInv, runs, scans, scanDetail, seek };
+  })();
+  return window._asSrc;
+}
+const asSeekBlocked = rep => !!rep && (((rep.reclassified || {}).dependency_missing || 0) > 0
+  || (rep.checks || []).some(c => c.layer === 'preflight' && c.status === 'error'));
+function asMechanismList(s) {
+  const proj = asProjectLabel(s.reg), out = [];
+  const a = s.audit || {}, ar = a.report || {}, sm = a.summary || {};
+  const grade = String(ar.overall_grade || '');
+  out.push({ key: 'architecture-audit', icon: 'audit', kind: 'Structural assessment', name: 'Architecture audit', provider: proj + ' plug-in',
+    state: a.available ? (grade ? [grade === 'pass' ? 'ready' : 'partial', grade.charAt(0).toUpperCase() + grade.slice(1)] : ['idle', 'Not run']) : ['idle', 'Not declared'],
+    capability: asFmtN(sm.concept_count) + ' assessment concepts · ' + asFmtN(sm.parameter_count) + ' parameters',
+    stats: [[sm.concept_count, 'Assessment concepts'], [sm.parameter_count, 'Assessment parameters']],
+    blocks: [['Assessment definition', '<div style="font-size:13px">Versioned criteria, static assessors and review prompts.</div>'
+      + (grade ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Latest reported overall grade: ' + escapeHtml(grade) + '</div>' : '')]],
+    workspace: 'architecture-audit', evidence: 'audit' });
+  const h = s.host || {};
+  out.push({ key: 'multi-turn', icon: 'turns', kind: 'Behavioural verification', name: 'Multi-turn verification', provider: 'Conjecture native',
+    state: h.available ? ['ready', 'Host ready'] : ['idle', 'No host driver'], capability: 'Scenario authoring · Stub, pinned and live execution',
+    workspace: 'run', evidence: '' });
+  const j = s.journeys || {}, jr = Number(j.runs || 0);
+  out.push({ key: 'journeys', icon: 'route', kind: 'Behavioural verification', name: 'Use-case journeys', provider: 'Project driver',
+    state: jr ? ['results', 'Results available'] : ['idle', 'Not exercised'], capability: asFmtN(j.count) + ' journeys · ' + asFmtN(jr) + ' recorded runs',
+    stats: [[j.count, 'Journey definitions'], [jr, 'Recorded executions']],
+    blocks: [['Execution', '<div style="font-size:13px">Project CLI driver with a declared model-call budget.</div><div class="muted" style="font-size:12px;margin-top:.3rem">Console currently reads results only.</div>']],
+    workspace: 'journeys', evidence: '' });
+  const ev = (s.evals || {}).items || [], stageName = { retrieve: 'Retrieval', select: 'Selection', answer: 'Answer quality', judge: 'Answer quality' };
+  const stages = Array.from(new Set(ev.flatMap(x => (x.stages || []).map(st => stageName[st] || st))));
+  if (!stages.includes('Answer quality')) stages.push('Answer quality');
+  out.push({ key: 'evaluations', icon: 'brain', kind: 'Cognitive evaluation', name: 'Model evaluations', provider: 'Project evaluation suite',
+    state: ev.length ? ['results', 'Results available'] : ['idle', 'No reports'], capability: stages.join(' · '), workspace: 'content', evidence: 'evaluation' });
+  const ri = s.regInv || {};
+  out.push({ key: 'regression', icon: 'flask', kind: 'Automated testing', name: 'Regression suite', provider: 'Project test runner',
+    state: ri.available ? ['results', 'Inventory available'] : ['idle', 'No inventory'], capability: asFmtN(ri.tests) + ' tests · ' + asFmtN(ri.files) + ' files',
+    workspace: 'regressions', evidence: 'regression' });
+  const sc = (s.scans || {}).scans || [], tools = Object.keys((s.scanDetail || {}).tools || {});
+  out.push({ key: 'security', icon: 'shield', kind: 'Static & security analysis', name: 'Security scanners', provider: 'External providers',
+    state: sc.length ? ['results', 'Results available'] : ['idle', 'No scans'], capability: asFmtN(tools.length) + ' scanners · ' + asFmtN(sc.length) + ' reports',
+    workspace: 'security', evidence: 'security' });
+  const sk = s.seek || {}, rep = sk.report || null, sum = (rep && rep.summary) || {}, blocked = asSeekBlocked(rep);
+  const prereq = [];
+  if (rep) {
+    prereq.push(blocked ? '<div style="font-size:13px;display:flex;gap:.4rem;align-items:center"><span style="color:#dc2626">⊘</span> pytest unavailable in the latest execution</div>'
+      : '<div style="font-size:13px;display:flex;gap:.4rem;align-items:center"><span style="color:#16a34a">✓</span> pytest importable</div>');
+    const joins = (rep.checks || []).filter(c => c.layer === 'join' && c.check_id !== 'operator_cancel');
+    if (joins.length) prereq.push('<div style="font-size:13px;display:flex;gap:.4rem;align-items:center"><span style="color:' + (joins.every(c => c.status === 'pass') ? '#16a34a">✓' : '#dc2626">⊘') + '</span> Registry joins evaluated</div>');
+  }
+  out.push({ key: 'law-seek', icon: 'scan', kind: 'Composite verification', name: 'Law Seek', provider: 'Project assurance battery',
+    state: !sk.available ? ['idle', 'Not declared'] : !rep ? ['idle', 'Not run'] : blocked ? ['blocked', 'Execution blocked'] : (rep.passed ? ['ready', 'Passed'] : ['results', 'Results available']),
+    capability: 'Registry joins · Ratchets · Scenarios',
+    latest: rep ? { blocked, text: blocked ? 'The test runner could not import pytest. Affected checks cannot establish product conformance.' : (rep.cancelled ? 'Cancelled before every phase ran.' : 'Completed.'),
+      stats: [[sum.pass, 'Reported passes'], blocked ? [sum.error, 'Execution errors (recorded as failures)'] : [sum.fail, 'Reported failures']] } : null,
+    blocks: [['Execution configuration', '<div class="muted" style="font-size:12px">Available profiles</div><div style="font-size:13px;margin:.15rem 0 .5rem">Quick · Full · Quick + live</div>'
+      + (prereq.length ? '<div class="muted" style="font-size:12px;margin-bottom:.2rem">Prerequisites</div>' + prereq.join('') : '')]],
+    workspace: 'seek', evidence: 'seek' });
+  return out;
+}
+function asMechDetail(m) {
+  const sec = (title, body) => '<div style="border-top:1px solid #e4e4e7;padding:.8rem 0 .2rem"><div style="font-size:14px;font-weight:600;margin-bottom:.35rem">' + escapeHtml(title) + '</div>' + body + '</div>';
+  const stat = (n, l, color) => '<div><div style="font-size:20px;font-weight:600' + (color ? ';color:' + color : '') + '">' + escapeHtml(asFmtN(n)) + '</div><div class="muted" style="font-size:12px">' + escapeHtml(l) + '</div></div>';
+  const go = (label, href, tid, pre) => '<a href="#/' + href + '" data-testid="' + tid + '"' + (pre ? ' onclick="' + pre + '"' : '') + ' style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;color:#202124;font-size:13px;padding:.32rem 0">' + escapeHtml(label) + '<span class="muted">›</span></a>';
+  let h = '<div class="muted" style="font-size:11px;letter-spacing:.05em;text-transform:uppercase">' + escapeHtml(m.kind) + '</div>'
+    + '<div style="font-size:17px;font-weight:700;margin-top:.35rem" data-testid="mechanism-name">' + escapeHtml(m.name) + '</div>'
+    + '<div class="muted" style="font-size:13px;margin-top:.15rem">' + escapeHtml(m.provider) + '</div>'
+    + '<div style="font-size:13px;margin:.6rem 0 .7rem">' + escapeHtml(m.capability) + '</div>';
+  if (m.latest) {
+    h += '<div data-testid="mechanism-latest" style="border-top:1px solid #e4e4e7;padding:.8rem 0 .4rem"><div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:11px;font-weight:600;padding:.1rem .5rem;border-radius:999px;'
+      + (m.latest.blocked ? 'background:#fee2e2;color:#b91c1c">Execution blocked' : 'background:#f4f4f5;color:#3f3f46">Latest') + '</span><span class="muted" style="font-size:12px">Latest execution</span></div>'
+      + '<div style="font-size:13px;margin:.5rem 0">' + escapeHtml(m.latest.text) + '</div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem">' + m.latest.stats.map(x => stat(x[0], x[1])).join('') + '</div></div>';
+  } else if (m.stats) {
+    h += '<div style="border-top:1px solid #e4e4e7;padding:.8rem 0;display:grid;grid-template-columns:1fr 1fr;gap:.6rem">' + m.stats.map(x => stat(x[0], x[1])).join('') + '</div>';
+  }
+  (m.blocks || []).forEach(b => { h += sec(b[0], b[1]); });
+  if (!m.blocks || !m.blocks.length) h += sec('Mechanism configuration', '<div class="muted" style="font-size:13px">Inspect executable assets, provider configuration, prerequisites and supported verification obligations.</div>');
+  h += sec('Related views', go('Assurance plan bindings', 'plan', 'mech-link-plan')
+    + go('Executable assets', 'test-assets', 'mech-link-assets')
+    + go('Execution history in Evidence', 'evidence-records', 'mech-link-evidence', m.evidence ? "window._asEv=Object.assign(window._asEv||{},{src:'" + m.evidence + "',sel:''})" : '')
+    + go('Related findings', 'assurance-gaps', 'mech-link-findings')
+    + go('Open the ' + m.name + ' workspace', m.workspace, 'mech-link-workspace'));
+  return h;
+}
+function asMasterDetailShell(id, listW) {
+  return '<div style="display:grid;grid-template-columns:minmax(0,' + (listW || 5) + 'fr) minmax(0,7fr);gap:.9rem;align-items:start">'
+    + '<div id="' + id + 'List" data-testid="' + id + '-list"></div>'
+    + '<div id="' + id + 'Detail" data-testid="' + id + '-detail" style="border:1px solid #e4e4e7;border-radius:.8rem;padding:.9rem 1rem;position:sticky;top:.8rem;max-height:84vh;overflow:auto"></div></div>';
+}
+const asRow = (on, icon, title, sub, dot, tid, data) => '<button type="button" data-testid="' + tid + '" data-k="' + escapeHtml(data) + '" class="asMdRow" style="all:unset;box-sizing:border-box;display:flex;gap:.55rem;width:100%;cursor:pointer;padding:.6rem .55rem;border-bottom:1px solid #f4f4f5;border-radius:.5rem;' + (on ? 'background:#f4f4f5' : '') + '">'
+  + asIco(icon) + '<span style="min-width:0"><span style="display:block;font-size:13px;font-weight:600">' + escapeHtml(title) + '</span>' + sub
+  + (dot ? '<span style="display:flex;align-items:center;gap:.3rem;font-size:12px;color:#52525b"><span style="width:6px;height:6px;border-radius:50%;background:' + AS_TONE[dot[0]] + '"></span>' + escapeHtml(dot[1]) + '</span>' : '') + '</span></button>';
+async function asMechanisms() {
+  const box = document.getElementById('asMechanisms');
+  const st = window._asMech || (window._asMech = { q: '', sel: 'architecture-audit' });
+  if (!box.querySelector('#asMechQ')) box.innerHTML = '<div class="card"><input id="asMechQ" data-testid="mechanisms-search" type="search" placeholder="Search mechanisms and providers" style="width:100%;padding:.5rem .8rem;font-size:13px;border:1px solid #e4e4e7;border-radius:999px">'
+    + '<div style="border-top:1px solid #e4e4e7;margin-top:.8rem;padding-top:.8rem">' + asMasterDetailShell('mechanisms', 4) + '</div></div>';
+  const s = await asAssuranceSources();
+  const all = asMechanismList(s);
+  const draw = () => {
+    const q = st.q.trim().toLowerCase(), rows = all.filter(m => !q || (m.name + ' ' + m.provider + ' ' + m.kind + ' ' + m.capability).toLowerCase().includes(q));
+    if (!rows.some(m => m.key === st.sel)) st.sel = rows.length ? rows[0].key : '';
+    document.getElementById('mechanismsList').innerHTML = rows.map(m => asRow(m.key === st.sel, m.icon, m.name, '<span class="muted" style="display:block;font-size:12px">' + escapeHtml(m.provider) + '</span>', m.state, 'mechanism-row-' + m.key, m.key)).join('')
+      || '<p class="muted" style="font-size:13px">No mechanism matches.</p>';
+    document.querySelectorAll('#mechanismsList .asMdRow').forEach(b => { b.onclick = () => { st.sel = b.getAttribute('data-k'); draw(); }; });
+    const m = rows.find(x => x.key === st.sel);
+    document.getElementById('mechanismsDetail').innerHTML = m ? asMechDetail(m) : '';
+  };
+  const q = document.getElementById('asMechQ'); q.value = st.q; q.oninput = e => { st.q = e.target.value; draw(); };
+  draw();
+}
+async function asProviders() {
+  const box = document.getElementById('asProviders');
+  const s = await asAssuranceSources(), all = asMechanismList(s);
+  const groups = [['Conjecture native', m => m.provider === 'Conjecture native', 'Run by Conjecture itself: the runner, its invariants and its run budget.'],
+    ['Project-supplied', m => m.provider !== 'Conjecture native' && m.provider !== 'External providers', 'Declared by the project in conjecture.yaml: plug-ins, drivers, suites and batteries Conjecture calls or reads.'],
+    ['External', m => m.provider === 'External providers', 'Third-party tools whose reports Conjecture reads.']];
+  box.innerHTML = '<div class="card" data-testid="providers">' + groups.map(g => { const ms = all.filter(g[1]); return '<div style="padding:.6rem 0;border-bottom:1px solid #f4f4f5"><div style="font-size:14px;font-weight:600">' + g[0] + ' <span class="muted" style="font-weight:400;font-size:12px">· ' + ms.length + '</span></div><div class="muted" style="font-size:12px;margin:.15rem 0 .4rem">' + g[2] + '</div>'
+    + ms.map(m => '<a href="#/mechanisms" onclick="window._asMech=Object.assign(window._asMech||{},{sel:\'' + m.key + '\',q:\'\'})" style="display:flex;gap:.5rem;align-items:center;text-decoration:none;color:#202124;font-size:13px;padding:.25rem 0">' + asIco(m.icon) + escapeHtml(m.name) + '<span class="muted" style="font-size:12px">· ' + escapeHtml(m.provider) + '</span></a>').join('') + '</div>'; }).join('')
+    + '<div class="muted" style="font-size:12px;margin-top:.6rem">Where each provider is configured: <a href="#/integrations">Integrations</a> · <a href="#/project-file">Project file</a></div></div>';
+}
+async function asTestAssets() {
+  const box = document.getElementById('asTestAssets');
+  const [s, fx] = await Promise.all([asAssuranceSources(), asJ('/api/catalog/fixtures')]);
+  const ri = s.regInv || {}, j = s.journeys || {}, items = (fx && fx.items) || [];
+  const undescribed = items.filter(x => !String(x.description || '').trim()).length;
+  const stat = (n, l) => '<div><div style="font-size:20px;font-weight:600">' + asFmtN(n) + '</div><div class="muted" style="font-size:12px">' + l + '</div></div>';
+  const row = (icon, title, sub, href, tid) => '<a href="#/' + href + '" data-testid="' + tid + '" style="display:flex;gap:.6rem;align-items:center;text-decoration:none;color:#202124;padding:.7rem .2rem;border-bottom:1px solid #f4f4f5">' + asIco(icon)
+    + '<span style="flex:1"><span style="display:block;font-size:13px;font-weight:600">' + title + '</span><span class="muted" style="font-size:12px">' + sub + '</span></span><span class="muted">›</span></a>';
+  box.innerHTML = '<div class="card" data-testid="test-assets"><div class="muted" style="font-size:12px">Discover the executable and supporting assets available to your assurance plan. An asset is a definition; running it produces evidence.</div>'
+    + '<div data-testid="test-assets-counts" style="display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin:.7rem 0;padding-bottom:.7rem;border-bottom:1px solid #e4e4e7">' + stat(ri.tests, 'Regression tests') + stat(fx ? fx.count : null, 'Fixtures') + stat(j.count, 'Journeys') + '</div>'
+    + row('flask', 'Test suites', asFmtN(ri.files) + ' files', 'regressions', 'asset-suites')
+    + row('turns', 'Behavioural scenarios', 'Authored scenarios and portable scripts', 'candidates', 'asset-scenarios')
+    + row('route', 'Use-case journeys', asFmtN(j.count) + ' definitions', 'journeys', 'asset-journeys')
+    + row('brain', 'Evaluation datasets', 'Golden cases and evaluation corpora', 'content', 'asset-datasets')
+    + row('db', 'Fixtures', asFmtN(items.length) + ' assets' + (undescribed ? ' · ' + undescribed + ' missing descriptions' : ''), 'fixtures', 'asset-fixtures')
+    + row('check', 'Assessment criteria', 'Architecture audit and other project-defined criteria', 'architecture-audit', 'asset-criteria') + '</div>';
+}
+/* Evidence: one record per execution, whichever provider made it. */
+function asEvidenceRecords(s) {
+  const out = [];
+  ((s.runs || {}).items || []).forEach(r => {
+    const failed = Number(r.failures || 0) + Number(r.errors || 0), explicit = typeof r.passed === 'number' ? r.passed : null;
+    out.push({ id: 'regression:' + r.file, src: 'regression', icon: 'flask', kind: 'Test execution', at: r.ran_at,
+      name: (r.source === 'nightly' ? 'Nightly' : (r.source || 'Recorded')) + ' regression ' + (r.mode === 'full' ? 'suite' : 'run' + (r.mode ? ' (' + r.mode + ')' : '')),
+      sub: asFmtN(failed) + ' reported failures', commit: r.commit, source: r.url ? 'CI run' : (r.source || 'Regression suite'),
+      stats: [[r.tests_run, 'Reported tests'], [failed, 'Reported failures', failed ? '#dc2626' : ''], [r.baseline, 'Reported baseline count'], [explicit, 'Explicit passing outcomes']],
+      limitation: explicit == null ? 'Failure-only reporting cannot establish explicit passing outcomes.' : '',
+      scope: asFmtN(r.tests_run) + ' tests', complete: r.complete == null ? null : !!r.complete, view: 'run-records' });
+  });
+  ((s.scans || {}).scans || []).forEach(r => {
+    const sm = r.summary || {}, open = ['high', 'medium', 'low', 'info'].reduce((a, k) => a + Number(sm[k] || 0), 0);
+    out.push({ id: 'security:' + r.name, src: 'security', icon: 'shield', kind: 'Security analysis', name: 'Security scan', at: r.created_at,
+      sub: asFmtN(r.total) + ' candidates · ' + open + ' open', source: 'Security scan',
+      stats: [[r.total, 'Scan candidates'], [open, 'Open candidates'], [sm.high, 'High severity', sm.high ? '#dc2626' : ''], [sm.medium, 'Medium severity', sm.medium ? '#c2410c' : '']],
+      note: 'Candidate weaknesses are not automatically confirmed findings.', scope: asFmtN(r.total) + ' candidates', complete: null, view: 'security' });
+  });
+  ((s.evals || {}).items || []).forEach(r => {
+    const rt = r.rates || {}, pct = v => (typeof v === 'number' ? Math.round(v * 100) + '%' : '—');
+    const suite = String(r.suite || 'model').replace(/_/g, ' ');
+    out.push({ id: 'evaluation:' + r.file, src: 'evaluation', icon: 'brain', kind: 'Model evaluation', name: suite.charAt(0).toUpperCase() + suite.slice(1) + ' evaluation', at: r.ran_at,
+      sub: asFmtN(r.passed) + ' / ' + asFmtN(r.cases) + ' cases passed', source: r.candidate ? 'Candidate ' + r.candidate : 'Evaluation suite',
+      ratio: [r.passed, r.cases], rates: [['Top-1 expected source', pct(rt.top1)], ['Acceptable hit', pct(rt.acceptable_hit)], ['Forbidden selection', pct(rt.forbidden_selection)], ['Abstained when instructed', pct(rt.abstention_correct)], ['Model calls', asFmtN(r.model_calls)]],
+      scope: asFmtN(r.cases) + ' cases', complete: null, view: 'content' });
+  });
+  const rep = (s.seek || {}).report;
+  if (rep) {
+    const sm = rep.summary || {}, rs = rep.reported_summary, blocked = asSeekBlocked(rep), n = (rep.checks || []).length;
+    const line = x => asFmtN(x.pass) + ' pass · ' + asFmtN(x.fail) + ' fail · ' + asFmtN(x.error) + ' error · ' + asFmtN(x.skip) + ' skipped';
+    out.push({ id: 'seek:latest', src: 'seek', icon: 'scan', kind: 'Composite verification', name: 'Law Seek', at: rep.finished_at || rep.started_at,
+      sub: blocked ? 'Execution environment issue' : line(sm), source: 'Law Seek',
+      headline: blocked ? ['Execution environment issue', 'Missing pytest dependency reported across affected ratchet checks.'] : null,
+      raw: (rs ? 'Recorded: ' + line(rs) + '. Read by what each check did: ' + line(sm) + '.' : 'Recorded: ' + line(sm) + '.') + (rep.cancelled ? ' Cancelled before every phase ran.' : ''),
+      scope: asFmtN(n) + ' checks', complete: !rep.cancelled, view: 'seek' });
+  }
+  const ar = (s.audit || {}).report;
+  if (ar) {
+    const g = String(ar.overall_grade || '');
+    out.push({ id: 'audit:latest', src: 'audit', icon: 'audit', kind: 'Architecture assessment', name: 'Architecture audit v' + (ar.audit_version || '?'), at: ar.ran_at,
+      sub: g ? g.charAt(0).toUpperCase() + g.slice(1) : 'No grade', source: 'Architecture audit v' + (ar.audit_version || '?'),
+      grade: g, gradeNote: asFmtN((ar.results || []).length) + ' assessment concepts across ' + asFmtN((ar.parameters || []).length) + ' architecture parameters.',
+      scope: asFmtN((ar.results || []).length) + ' concepts', complete: null, view: 'architecture-audit' });
+  }
+  return out.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+}
+const AS_EV_SOURCES = [['regression', 'Regression suite'], ['security', 'Security scans'], ['evaluation', 'Model evaluations'], ['seek', 'Law Seek'], ['audit', 'Architecture audit']];
+function asEvidenceDetail(r) {
+  const sec = (title, body) => '<div style="border-top:1px solid #e4e4e7;padding:.75rem 0 .2rem"><div style="font-size:14px;font-weight:600;margin-bottom:.3rem">' + escapeHtml(title) + '</div>' + body + '</div>';
+  const kv = (k, v, muted) => '<div style="display:flex;justify-content:space-between;gap:1rem;font-size:13px;padding:.12rem 0"><span class="muted">' + escapeHtml(k) + '</span><span' + (muted ? ' class="muted"' : '') + ' style="text-align:right">' + escapeHtml(v) + '</span></div>';
+  const stat = x => '<div><div style="font-size:20px;font-weight:600' + (x[2] ? ';color:' + x[2] : '') + '">' + escapeHtml(asFmtN(x[0])) + '</div><div class="muted" style="font-size:12px">' + escapeHtml(x[1]) + '</div></div>';
+  let h = '<div class="muted" style="font-size:11px;letter-spacing:.05em;text-transform:uppercase">' + escapeHtml(r.kind) + '</div>'
+    + '<div style="font-size:17px;font-weight:700;margin-top:.35rem" data-testid="evidence-name">' + escapeHtml(r.name) + '</div>'
+    + '<div class="muted" style="font-size:13px;margin:.15rem 0 .7rem">' + escapeHtml(asWhen(r.at)) + '</div><div data-testid="evidence-body" style="border-top:1px solid #e4e4e7;padding:.8rem 0">';
+  if (r.headline) h += '<div style="font-size:16px;font-weight:600;color:#dc2626">' + escapeHtml(r.headline[0]) + '</div><div style="font-size:13px;margin:.3rem 0">' + escapeHtml(r.headline[1]) + '</div>';
+  if (r.raw) h += '<div class="muted" style="font-size:12px">' + escapeHtml(r.raw) + '</div>';
+  if (r.stats) h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem">' + r.stats.map(stat).join('') + '</div>';
+  if (r.ratio) { const p = r.ratio[1] ? Math.round(100 * r.ratio[0] / r.ratio[1]) : 0;
+    h += '<div style="font-size:20px;font-weight:600">' + asFmtN(r.ratio[0]) + ' / ' + asFmtN(r.ratio[1]) + '</div><div class="muted" style="font-size:12px">Cases passed</div>'
+      + '<div style="display:flex;height:7px;border-radius:999px;overflow:hidden;margin:.45rem 0 .4rem"><span style="width:' + p + '%;background:#16a34a"></span><span style="flex:1;background:#dc2626"></span></div>'
+      + r.rates.map(x => kv(x[0], x[1])).join(''); }
+  if (r.grade) h += '<div style="font-size:18px;font-weight:600">' + escapeHtml(r.grade.charAt(0).toUpperCase() + r.grade.slice(1)) + '</div><div class="muted" style="font-size:12px">Reported assessment grade</div><div style="font-size:13px;margin-top:.3rem">' + escapeHtml(r.gradeNote) + '</div>';
+  if (r.note) h += '<div class="muted" style="font-size:12px;margin-top:.4rem">' + escapeHtml(r.note) + '</div>';
+  if (r.limitation) h += '<div data-testid="evidence-limitation" style="margin-top:.6rem;background:#f4f4f5;border-radius:.6rem;padding:.55rem .7rem;font-size:13px"><div style="font-weight:600">Evidence limitation</div><div class="muted" style="font-size:12px">' + escapeHtml(r.limitation) + '</div></div>';
+  h += '</div>';
+  h += sec('Provenance', kv('Commit', r.commit || 'Not supplied', !r.commit) + kv('Source', r.source || 'Not supplied', !r.source));
+  const age = asAgeDays(r.at);
+  h += '<div data-testid="evidence-assessment">' + sec('Evidence assessment',
+    kv('Provenance', r.commit ? 'Commit recorded' : 'No commit recorded', !r.commit)
+    + kv('Freshness', age == null ? 'No time recorded' : (age === 0 ? 'Today' : age + (age === 1 ? ' day old' : ' days old')), age == null)
+    + kv('Scope', r.scope || 'Not recorded', !r.scope)
+    + kv('Completeness', r.complete == null ? 'Not recorded' : (r.complete ? 'Complete' : 'Incomplete'), r.complete == null)
+    + kv('Sufficiency', 'Judged per check, against the plan', true)) + '</div>';
+  const go = (label, href, tid) => '<a href="#/' + href + '" data-testid="' + tid + '" style="display:flex;justify-content:space-between;text-decoration:none;color:#202124;font-size:13px;padding:.32rem 0">' + escapeHtml(label) + '<span class="muted">›</span></a>';
+  h += '<div style="border-top:1px solid #e4e4e7;padding-top:.4rem">' + go('Individual observations', r.view, 'evidence-link-observations') + go('Supported assurance obligations', 'plan', 'evidence-link-plan') + go('Related findings', 'assurance-gaps', 'evidence-link-findings') + '</div>';
+  return h;
+}
+async function asEvidence() {
+  const box = document.getElementById('asEvidence');
+  const st = window._asEv || (window._asEv = { src: '', sel: '' });
+  if (!box.querySelector('#asEvSrc')) box.innerHTML = '<div class="card"><select id="asEvSrc" data-testid="evidence-source" style="width:100%;padding:.45rem .8rem;font-size:13px;border:1px solid #e4e4e7;border-radius:999px;background:#fff">'
+    + '<option value="">All sources</option>' + AS_EV_SOURCES.map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '</select>'
+    + '<div style="border-top:1px solid #e4e4e7;margin-top:.8rem;padding-top:.8rem">' + asMasterDetailShell('evidence', 4) + '</div></div>';
+  const all = asEvidenceRecords(await asAssuranceSources());
+  const draw = () => {
+    // All sources: the latest record of each source. One source: every record it holds.
+    let rows = st.src ? all.filter(r => r.src === st.src) : AS_EV_SOURCES.map(x => all.find(r => r.src === x[0])).filter(Boolean);
+    if (!rows.some(r => r.id === st.sel)) st.sel = rows.length ? rows[0].id : '';
+    document.getElementById('evidenceList').innerHTML = rows.map(r => asRow(r.id === st.sel, r.icon, r.name, '<span class="muted" style="display:block;font-size:12px">' + escapeHtml(asWhen(r.at)) + '</span><span style="display:block;font-size:12px">' + escapeHtml(r.sub) + '</span>', null, 'evidence-row-' + r.src, r.id)).join('')
+      || '<p class="muted" style="font-size:13px">No execution record from this source.</p>';
+    document.querySelectorAll('#evidenceList .asMdRow').forEach(b => { b.onclick = () => { st.sel = b.getAttribute('data-k'); draw(); }; });
+    const r = rows.find(x => x.id === st.sel);
+    document.getElementById('evidenceDetail').innerHTML = r ? asEvidenceDetail(r) : '';
+  };
+  const sel = document.getElementById('asEvSrc'); sel.value = st.src; sel.onchange = e => { st.src = e.target.value; st.sel = ''; draw(); };
+  draw();
+}
+async function asEvidenceArtifacts() {
+  const box = document.getElementById('asEvidenceArtifacts');
+  const all = asEvidenceRecords(await asAssuranceSources());
+  const name = id => id.slice(id.indexOf(':') + 1);
+  box.innerHTML = '<div class="card" data-testid="evidence-artifacts"><div class="muted" style="font-size:12px;margin-bottom:.4rem">The stored record behind each execution. Opening one shows it as an execution record.</div>'
+    + '<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr class="muted" style="font-size:12px;text-align:left"><th style="padding:.3rem">Artifact</th><th>Source</th><th>Recorded</th></tr></thead><tbody>'
+    + all.map(r => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.35rem .3rem"><a href="#/evidence-records" class="mono" style="font-size:12px" onclick="window._asEv={src:\'' + r.src + '\',sel:\'' + escapeHtml(r.id).replace(/'/g, '') + '\'}">' + escapeHtml(name(r.id) === 'latest' ? 'latest' : name(r.id)) + '</a></td><td>' + escapeHtml(r.name) + '</td><td class="muted">' + escapeHtml(asWhen(r.at)) + '</td></tr>').join('')
+    + '</tbody></table></div>';
+}
+async function asEvidenceQuality() {
+  const box = document.getElementById('asEvidenceQuality');
+  const all = asEvidenceRecords(await asAssuranceSources());
+  const cell = (ok, yes, no) => '<td style="padding:.35rem .3rem;color:' + (ok === null ? '#a1a1aa' : ok ? '#16a34a' : '#b45309') + '">' + (ok === null ? 'Not recorded' : ok ? yes : no) + '</td>';
+  box.innerHTML = '<div class="card" data-testid="evidence-quality"><div class="muted" style="font-size:12px;margin-bottom:.4rem">What each source can and cannot establish, read from its latest record.</div>'
+    + '<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr class="muted" style="font-size:12px;text-align:left"><th style="padding:.3rem">Source</th><th>Records</th><th>Latest</th><th>Commit</th><th>Complete</th><th>Limitation</th></tr></thead><tbody>'
+    + AS_EV_SOURCES.map(x => { const rs = all.filter(r => r.src === x[0]), r = rs[0]; if (!r) return '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.35rem .3rem">' + x[1] + '</td><td>0</td><td class="muted" colspan="4">No record</td></tr>';
+      const lim = r.limitation || (r.headline ? r.headline[1] : '') || r.note || '';
+      return '<tr data-testid="evidence-quality-' + x[0] + '" style="border-top:1px solid #f4f4f5"><td style="padding:.35rem .3rem">' + x[1] + '</td><td>' + rs.length + '</td><td class="muted">' + escapeHtml(asWhen(r.at)) + '</td>'
+        + cell(r.commit ? true : false, 'Recorded', 'Not supplied') + cell(r.complete, 'Yes', 'No') + '<td class="muted" style="font-size:12px">' + escapeHtml(lim) + '</td></tr>'; }).join('')
+    + '</tbody></table></div>';
 }
 function asRiskDetail(r, fw, rec, checks) {
   const el = document.getElementById('asRkDetail'); if (!el) return;
@@ -2525,17 +2836,21 @@ const AS_SECTIONS = [
   { key: 'plan', label: 'Assurance Plan', icon: '▧', lead: 'What must be established: the knowledge selected, the obligations that apply, the policy evidence is judged by, and the confirmed baseline the dashboard reads against.', tabs: [
     { label: 'Overview', views: [['plan', 'Assurance plan']] },
     { label: 'Knowledge selection', views: [['adopted-knowledge', 'Adopted knowledge']] },
-    { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] }] },
+    { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] },
+    // Risk-informed assurance directs the plan; it is not an execution mechanism.
+    { label: 'Risk-informed checks', views: [['risk-assessment', 'Checks and risks']] }] },
   // How assurance is checked, one tab per technique. Lenses and domains are not tabs here: Posture
   // answers how assured the system is by lens and domain; elsewhere they are filters.
-  { key: 'assurance', label: 'Assurance Mechanisms', icon: '◈', lead: 'The means by which assurance is established: techniques, procedures and tools, one per tab.', tabs: [
-    { label: 'Static analysis', views: [['architecture-audit', 'Architecture audit'], ['security', 'Security analysis']] },
-    { label: 'Behavioural verification', views: [['seek', 'Observe'], ['candidates', 'Author proofs'], ['run', 'Run proofs'], ['journeys', 'Journeys']] },
-    { label: 'Evaluations', views: [['content', 'Model and agent evals']] },
-    { label: 'Regression tests', views: [['regressions', 'Regression suite'], ['fixtures', 'Fixtures']] },
-    { label: 'Risk-informed', views: [['risk-assessment', 'Checks and risks']] }] },
-  { key: 'evidence', label: 'Evidence', icon: '◉', lead: 'What has been observed: run records and incidents. Evidence supports or refutes a claim; it is not the conclusion.', tabs: [
-    { label: 'Run records', views: [['run-records', 'Run records']] }, { label: 'Incidents', views: [['incidents', 'Incidents']] }] },
+  { key: 'assurance', label: 'Assurance Mechanisms', icon: '◈', lead: 'Configure and apply the mechanisms that execute your assurance plan.', tabs: [
+    { label: 'Mechanisms', views: [['mechanisms', 'Mechanisms']] },
+    { label: 'Programs', views: [['programs', 'Assurance programs']] },
+    { label: 'Test assets', views: [['test-assets', 'Test assets']] },
+    { label: 'Providers', views: [['providers', 'Providers']] }] },
+  { key: 'evidence', label: 'Evidence', icon: '◉', lead: 'Inspect observations and artifacts supporting or refuting assurance claims.', tabs: [
+    { label: 'Execution records', views: [['evidence-records', 'Execution records']] },
+    { label: 'Artifacts', views: [['evidence-artifacts', 'Artifacts'], ['run-records', 'Regression run records']] },
+    { label: 'Incidents', views: [['incidents', 'Incidents']] },
+    { label: 'Evidence quality', views: [['evidence-quality', 'Evidence quality']] }] },
   { key: 'findings', label: 'Findings', icon: '⌕', lead: 'Investigate, adjudicate and structurally resolve weaknesses.', tabs: [
     { label: 'Overview', views: [['findings-stages', 'Overview']] },
     { label: 'Review inbox', views: [['proposals', 'Review inbox']] },
@@ -2560,7 +2875,10 @@ const AS_DOMAIN_VIEWS = { 'domain-cognition': 'cognition', 'domain-knowledge': '
 // A program is a named group of failure modes, so a program's page sits with the failure modes.
 const AS_PROGRAM_VIEWS = ['program-authority', 'program-memory', 'program-voice', 'program-laundry', 'program-antipattern'];
 const asSec = key => AS_SECTIONS.find(s => s.key === key);
+// A mechanism's workspace (and an asset's page) opens inside the tab that lists it.
+const AS_WORKSPACE_VIEWS = { 'architecture-audit': 'Mechanisms', security: 'Mechanisms', seek: 'Mechanisms', run: 'Mechanisms', candidates: 'Test assets', journeys: 'Test assets', content: 'Mechanisms', regressions: 'Test assets', fixtures: 'Test assets' };
 function asLocate(view) {
+  if (AS_WORKSPACE_VIEWS[view]) { const a = asSec('assurance'); return { sec: a, tab: a.tabs.find(t => t.label === AS_WORKSPACE_VIEWS[view]) }; }
   // A domain page is a view of posture: it is reached from Posture's domain cards.
   if (AS_DOMAIN_VIEWS[view]) return { sec: asSec('posture'), tab: asSec('posture').tabs[0] };
   if (AS_PROGRAM_VIEWS.includes(view)) { const k = asSec('knowledge'); return { sec: k, tab: k.tabs.find(t => t.views.some(v => v[0] === 'programs')) }; }
@@ -3503,6 +3821,12 @@ window.assuranceShow = function (v) {
   if (v === 'families') return asFamilies();
   if (v === 'risks') return asRisks();
   if (v === 'failure-modes') return asFailureModes();
+  if (v === 'mechanisms') return asMechanisms();
+  if (v === 'test-assets') return asTestAssets();
+  if (v === 'providers') return asProviders();
+  if (v === 'evidence-records') return asEvidence();
+  if (v === 'evidence-artifacts') return asEvidenceArtifacts();
+  if (v === 'evidence-quality') return asEvidenceQuality();
   if (v === 'packs') return asPacks();
   if (v === 'system-context') return asContext();
   if (v === 'posture') asPosture();
@@ -3552,8 +3876,8 @@ _NAV = (
     ("Define", (("context", "system-context", "Context", "What are we assuring?"),
                 ("knowledge", "library", "Knowledge", "What engineering knowledge is available?"),
                 ("plan", "plan", "Assurance Plan", "What must we establish?"))),
-    ("Execute", (("assurance", "architecture-audit", "Assurance Mechanisms", "How do we establish it?"),)),
-    ("Assess", (("evidence", "run-records", "Evidence", "What did we observe?"),
+    ("Execute", (("assurance", "mechanisms", "Assurance Mechanisms", "How do we establish it?"),)),
+    ("Assess", (("evidence", "evidence-records", "Evidence", "What did we observe?"),
                 ("findings", "backlog", "Findings", "What did we discover and conclude?"),
                 ("coverage", "program-surface", "Coverage", "How comprehensively have we assured the system?"))),
 )

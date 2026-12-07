@@ -148,6 +148,11 @@ def get_law_seek(
     latest = ARTIFACT_DIR / "latest.json"
     if latest.is_file():
         data = json.loads(latest.read_text(encoding="utf-8"))
+        # The host reads its own stored records by what each check did (an execution
+        # error is not a failed assertion), when it offers that reading.
+        _reread = getattr(_ls, "reclassify_recorded", None)
+        if callable(_reread):
+            data = _reread(data)
         md_path = ARTIFACT_DIR / "latest.md"
         md = md_path.read_text(encoding="utf-8") if md_path.is_file() else ""
         return {
