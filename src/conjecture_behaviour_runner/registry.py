@@ -1122,6 +1122,8 @@ def available_packs() -> list[dict[str, Any]]:
                     defined[t] = defined.get(t, 0) + 1
             out.append({"name": name, "title": doc.get("title") or name.replace("_", " "),
                         "description": doc.get("description"), "defined": defined,
+                        "families": len({str(e.get("failure_family")) for e in _entries(doc)
+                                         if isinstance(e, dict) and e.get("failure_family")}),
                         "composition": pack_composition(doc), "requires_packs": [str(x) for x in doc.get("requires_packs") or []],
                         "version": doc.get("version"), "context": doc.get("context"),
                         "failure_modes": defined.get("failure_mode", 0), "digest": digest,

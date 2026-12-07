@@ -24,6 +24,7 @@ VIEWS = (
     "constitution-verification", "constitution-history", "registry-sources",
     "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "investigations", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
     "vocabulary", "projects", "system-map", "surface-map", "programs", "assurance-gaps", "anti-patterns",
+    "controls", "verification",
 )
 
 
@@ -70,10 +71,11 @@ SECTIONS_HTML = "\n".join([
           "turn, and — for agents — responsibility, autonomy, supervision, access and behaviour. "
           "Governance conformance compares four forms: required, configured, enforced, observed.",
           "asDomain-governance"),
-    _page("bok-laws", "Laws and invariants",
-          "<strong>The principles and laws the system is assured against.</strong> The principles are "
-          "the methodology; each failure mode states the law it breaks, grouped here by architectural "
-          "domain.",
+    _page("bok-laws", "Principles and laws",
+          "<strong>The foundational principles and the normative conditions of a correct system.</strong> "
+          "Principles are doctrine; laws, invariants and contextual constraints are the binding conditions "
+          "that operationalize them. Failure modes are not shown here: each has its own home under Risks and "
+          "failure modes, related to the law it violates.",
           "asLaws"),
     _page("incidents", "Incidents",
           "<strong>Adverse events observed in operation.</strong> An incident is an observed adverse "
@@ -87,7 +89,7 @@ SECTIONS_HTML = "\n".join([
           "complete or not, and what failed. A run that passed is not by itself proof of assurance: "
           "it is evidence only for the checks it actually exercised.",
           "asRunRecords"),
-    _page("mitigations", "Mitigation patterns",
+    _page("mitigations", "Checks per failure mode",
           "<strong>The checks registered against each failure mode.</strong> The contracts and "
           "regression tests (ratchets) that verify a mode's mitigation holds, and whether each still "
           "passes in the latest seek battery. A check is not the mitigation it verifies. A mode with no "
@@ -273,19 +275,29 @@ SECTIONS_HTML = "\n".join([
           "mode on a surface where the proof is missing or pending. Review findings and their verdicts "
           "are on Findings and verdicts.",
           "asAssuranceGaps"),
+    _page("controls", "Controls",
+          "<strong>The mechanisms that prevent, detect or contain a failure.</strong> Each control is a "
+          "knowledge entry related to the failure modes or risks it addresses. Whether a control holds in "
+          "this system is shown by the checks that evaluate it, not by the control being listed.",
+          "asControls"),
+    _page("verification", "Verification and checks",
+          "<strong>What must be established, and the reusable checks that can establish it.</strong> A "
+          "verification requirement states what must be shown, never how. A check definition is reusable "
+          "catalog knowledge. The checks a project declares, their runs, evidence and verdicts are not "
+          "knowledge: they live under Assurance and Evidence.",
+          "asVerification"),
     _page("anti-patterns", "Construction anti-patterns",
           "<strong>Recurring construction practices that produce failures.</strong> Each anti-pattern is "
           "knowledge: what the practice is and which failure modes it produces. Whether this system is "
           "free of each one is assurance, on the Construction integrity program.",
           "asAntiPatterns"),
-    _page("vocabulary", "Vocabulary",
-          "<strong>The words Conjecture uses, what each means, and how they connect.</strong> People, coding "
-          "agents and models all speak through this vocabulary. Each concept has a definition, its relations "
-          "to the others, and a boundary that separates it from the word it is most often confused with. "
-          "When an agent is asked to \u201cadd a regression for this risk\u201d, it reads these definitions "
-          "to work out which concepts are meant. The status says whether Conjecture has built the concept, "
-          "a project declares it, or it is only proposed. Tests check the vocabulary against the code, so "
-          "it cannot drift from what the system does.",
+    _page("vocabulary", "Ontology",
+          "<strong>The Conjecture Ontology of Agentic System Assurance: the semantic foundation.</strong> "
+          "Its concepts, the typed relations between them, the closed value domains the code uses, and the "
+          "rules for which relations may join which kinds of knowledge. The body of knowledge is expressed "
+          "through it, packs distribute that knowledge, and the assurance engine applies it. People, coding "
+          "agents and models all read it; tests check it against the code, so it cannot drift from what the "
+          "system does.",
           "asVocabulary"),
     _page("agent-access", "Agent access (MCP)",
           "<strong>How a coding agent reaches Conjecture, and what it sees.</strong> MCP (Model Context "
@@ -321,18 +333,6 @@ const AS_DIMS = {
     concerns: ['Identity and accountability', 'Responsibility and delegated authority', 'Autonomy and discretion',
                'Supervision and escalation', 'Access and exposure', 'Behaviour and operating boundaries']},
 };
-const AS_PRINCIPLES = [
-  ['Hybrid architectural integrity', 'Probabilistic and deterministic components operate under coherent system laws.'],
-  ['Cognitive responsibility', 'Each cognitive component has a defined intellectual responsibility.'],
-  ['Progressive authority hardening', 'Probabilistic interpretations pass validation and authorisation before authoritative commitment.'],
-  ['Separation of grounding', 'World knowledge and present operational state need distinct authority models.'],
-  ['State-over-narrative verification', 'Plausible conversational output is not proof of correct system state.'],
-  ['Structural remediation', 'Repair the architectural cause, not the observed symptom.'],
-  ['Knowledge-directed assurance', 'Assurance is directed by principles, invariants, failure modes, hazards, threats, vulnerabilities and observed incidents, applied to the system\'s own architecture and operation. Failure-mode-directed assurance is one specialisation of it.'],
-  ['Evidence-based adjudication', 'Findings are interpreted before remediation.'],
-  ['Honest sealing', 'Assurance claims never exceed the supporting evidence.'],
-  ['Continuous hardening', 'Incidents strengthen the architecture and its assurance coverage over time.'],
-];
 const AS_GOV_QUESTIONS = [
   ['Responsibility', 'Does the agent have explicitly bounded responsibilities?'],
   ['Authority', 'Can it act outside its delegated authority?'],
@@ -787,17 +787,125 @@ function asGovernanceBlock() {
       .map(x => '<div><strong>' + x[0] + '</strong><div class="muted">' + x[1] + '</div></div>').join('') + '</div></div>';
 }
 
+/* ---- Knowledge entries and their typed relations, navigable from both ends. The reading of a relation
+   between two kinds comes from the ontology's knowledge_relations; an entry always links to its own page. ---- */
+let _asOnto = null;
+async function asOntologyData() {
+  if (!_asOnto) _asOnto = await fetch('/api/ontology').then(x => x.json()).catch(() => ({}));
+  return _asOnto;
+}
+function asReadsAs(o, fromType, relType, toType) {
+  const row = ((o && o.knowledge_relations) || []).find(r => !r.via && r.type === relType && (r.from || []).includes(fromType) && (r.to || []).includes(toType));
+  return row ? row.reads_as : ((((o && o.relation_types) || {})[relType] || {}).says || asHumanize(relType));
+}
+function asEntryStatus(m) {
+  const pl = ((m && m.placement) || {}).type;
+  if (m && m.provenance === 'foundation') return asChip('foundation', '#3f3f46', '#f4f4f5');
+  return asPlacementChip(pl || { status: 'draft' });
+}
+function asEntryLink(reg, key) {
+  const t = asEntryOf(reg, key);
+  const fam = !t && ((reg && reg.categories) || []).find(c => c.kind === 'family' && c.key === key);
+  if (fam) return '<a href="#/families">' + escapeHtml(fam.label || key) + '</a> <span class="muted" style="font-size:11px">failure family</span>';
+  return '<a href="#/mode/' + encodeURIComponent(key) + '" data-entry-link="' + escapeHtml(key) + '">' + escapeHtml((t && t.name) || key) + '</a>'
+    + (t ? ' <span class="muted" style="font-size:11px">' + escapeHtml((AS_ENTRY_TYPE[t.type] || t.type).toLowerCase()) + '</span>' : '');
+}
+function asTypeOf(reg, key) { const t = asEntryOf(reg, key); return t ? t.type : 'failure_family'; }
+// Outbound (what this entry says of others) and inbound (what others say of it), each read in its own direction.
+function asEntryRelations(o, reg, m) {
+  const out = (m.relations || []).map(r => '<li data-relation-out="' + escapeHtml(r.type) + '"><span class="muted">' + escapeHtml(asReadsAs(o, m.type, r.type, asTypeOf(reg, r.to))) + '</span> ' + asEntryLink(reg, r.to) + '</li>');
+  if (m.specialises) out.push('<li><span class="muted">specialises</span> ' + asEntryLink(reg, m.specialises) + '</li>');
+  const inn = (m.related_from || []).map(r => { const src = asEntryOf(reg, r.from);
+    return '<li data-relation-in="' + escapeHtml(r.type) + '">' + asEntryLink(reg, r.from) + ' <span class="muted">' + escapeHtml(asReadsAs(o, src ? src.type : '', r.type, m.type)) + ' this</span></li>'; });
+  return { out, inn };
+}
+function asRelationBlock(o, reg, m) {
+  const { out, inn } = asEntryRelations(o, reg, m);
+  if (!out.length && !inn.length) return '<p class="muted" style="font-size:12px;margin:.3rem 0">No relations stated yet.</p>';
+  return (out.length ? '<div style="font-size:12px;margin-top:.3rem"><span class="muted">This entry</span><ul style="margin:.15rem 0;padding-left:1.1rem">' + out.join('') + '</ul></div>' : '')
+    + (inn.length ? '<div style="font-size:12px;margin-top:.3rem"><span class="muted">Related to it</span><ul style="margin:.15rem 0;padding-left:1.1rem">' + inn.join('') + '</ul></div>' : '');
+}
+// One knowledge entry that is not a failure mode, at #/mode/<key>.
+async function asEntryDetail(box, reg, m) {
+  const o = await asOntologyData();
+  const back = '<a href="#" data-testid="mode-back" onclick="history.back();return false" style="font-size:12px">← Back</a>';
+  const row = (k, v) => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td class="muted" style="width:11rem;padding:.3rem 0">' + k + '</td><td style="padding:.3rem 0">' + v + '</td></tr>';
+  box.innerHTML = '<div class="card" data-testid="entry-detail">' + back
+    + '<div style="display:flex;gap:.5rem;align-items:center;margin:.4rem 0 .2rem"><span style="font-size:17px;font-weight:700">' + escapeHtml(m.name || m.key) + '</span>' + asChip(AS_ENTRY_TYPE[m.type] || m.type, '#3f3f46', '#f4f4f5') + asEntryStatus(m) + '</div>'
+    + '<div class="muted mono" style="font-size:11px">' + escapeHtml(m.key) + '</div>'
+    + (m.definition ? '<p style="font-size:13px;margin:.5rem 0">' + escapeHtml(m.definition) + '</p>' : '')
+    + '<table style="width:100%;font-size:12px;border-collapse:collapse">'
+    + row('Primary domain', escapeHtml(((AS_DIMS[m.domain] || {}).label) || (m.type === 'principle' ? 'cross-cutting' : 'not placed')))
+    + row('Provenance', escapeHtml(m.provenance === 'foundation' ? 'Conjecture foundation' : m.provenance === 'local' ? 'this project (' + (m.source || '') + ')' : m.provenance))
+    + row('In packs', (m.packs || []).length ? m.packs.map(p => '<span class="mono">' + escapeHtml(p.replace(/^pack:/, '')) + '</span>').join(', ') : '<span class="muted">no adopted pack names it</span>')
+    + ((m.verified_by || []).length ? row('Evaluated by', m.verified_by.map(c => '<span class="mono">' + escapeHtml(c) + '</span>').join('<br>')) : '')
+    + '</table><div data-testid="entry-relations" style="margin-top:.4rem"><strong style="font-size:13px">Relations</strong>' + asRelationBlock(o, reg, m) + '</div></div>';
+}
+
+/* ---- Knowledge → Principles & laws: normative knowledge only. Failure modes live under Risks. ---- */
+const AS_NORMATIVE = [['principle', 'Principles', 'Foundational design or assurance doctrine'],
+  ['law', 'Laws', 'Binding rule governing permissible system behaviour'],
+  ['invariant', 'Invariants', 'Condition that must remain true within its declared scope'],
+  ['contextual_constraint', 'Contextual constraints', 'Binding rule under a specific context or applicability condition']];
+let asLawsDomain = '';
 async function asLaws() {
   const box = document.getElementById('asLaws');
-  const snap = await asSnapshot();
-  let h = '<div class="card"><strong>Principles</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem">'
-    + AS_PRINCIPLES.map(p => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="width:16rem"><strong>' + escapeHtml(p[0]) + '</strong></td><td>' + escapeHtml(p[1]) + '</td></tr>').join('') + '</table></div>';
-  if (snap) Object.entries(AS_DIMS).forEach(([k, d]) => {
-    const ms = (snap.laws || []).filter(m => m.dimension === k);
-    if (!ms.length) return;
-    h += '<div class="card"><strong>' + d.label + '</strong> <span class="muted" style="font-size:.78rem">' + d.q + '</span>'
-      + ms.map(m => '<div style="border-top:1px solid #f4f4f5;padding:.35rem 0;font-size:.8rem">' + asModeName(m) + '<div>' + escapeHtml(m.law || '') + '</div></div>').join('') + '</div>';
+  const [reg, o] = await Promise.all([asRegistry(), asOntologyData()]);
+  const all = (reg.knowledge || []).filter(k => AS_NORMATIVE.some(t => t[0] === k.type));
+  const inDom = k => !asLawsDomain || (asLawsDomain === 'cross' ? !k.domain : k.domain === asLawsDomain);
+  const shown = all.filter(inDom);
+  const n = t => all.filter(k => k.type === t).length;
+  const doms = [['', 'All'], ...Object.entries(AS_DIMS).map(([k, d]) => [k, d.label]), ['cross', 'Cross-cutting']];
+  const principleOf = k => (k.relations || []).filter(r => r.type === 'rests_on').map(r => asEntryLink(reg, r.to));
+  let h = '<div class="card" data-testid="normative-counts"><div style="display:flex;gap:2rem;flex-wrap:wrap">'
+    + AS_NORMATIVE.map(t => '<div><div style="font-size:24px;font-weight:700" data-testid="normative-count-' + t[0] + '">' + (n(t[0]) || '—') + '</div><div class="muted" style="font-size:12px">' + t[1] + '</div></div>').join('') + '</div>'
+    + '<div class="row" style="gap:.35rem;flex-wrap:wrap;margin-top:.6rem">' + doms.map(d => '<button type="button" class="' + (asLawsDomain === d[0] ? '' : 'secondary') + '" data-laws-domain="' + d[0] + '">' + escapeHtml(d[1]) + '</button>').join('') + '</div></div>';
+  AS_NORMATIVE.forEach(([t, label, what]) => {
+    const rows = shown.filter(k => k.type === t);
+    h += '<div class="card" data-testid="normative-' + t + '"><strong>' + label + '</strong> <span class="muted" style="font-size:12px">' + escapeHtml(what) + '</span>'
+      + (rows.length ? rows.map(k => '<div style="border-top:1px solid #f4f4f5;padding:.5rem 0;font-size:13px"><div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">'
+          + (k.domain ? '<span class="muted" style="font-size:12px">' + escapeHtml((AS_DIMS[k.domain] || {}).label || k.domain) + '</span>' : '')
+          + asEntryLink(reg, k.key) + ' ' + asEntryStatus(k) + '</div>'
+          + (k.definition && k.definition !== k.name ? '<div style="margin:.15rem 0">' + escapeHtml(k.definition) + '</div>' : '')
+          + (t !== 'principle' ? '<div class="muted" style="font-size:12px">' + (principleOf(k).length ? 'Operationalizes ' + principleOf(k).join(', ') : 'Operationalizes no principle yet') + '</div>'
+            : ((k.related_from || []).filter(r => r.type === 'rests_on').length ? '<div class="muted" style="font-size:12px">Operationalized by ' + k.related_from.filter(r => r.type === 'rests_on').map(r => asEntryLink(reg, r.from)).join(', ') + '</div>' : ''))
+          + '</div>').join('')
+        : '<p class="muted" style="font-size:12px;margin:.3rem 0">' + (all.some(k => k.type === t) ? 'None in this domain.' : 'None stated yet.') + '</p>') + '</div>';
   });
+  h += '<div class="card"><strong>Four kinds of normative knowledge</strong><table style="width:100%;font-size:12px;margin-top:.3rem;border-collapse:collapse">'
+    + AS_NORMATIVE.map(t => '<tr style="border-top:1px solid #f4f4f5"><td style="width:12rem">' + t[1].replace(/s$/, '') + '</td><td>' + t[2] + '</td></tr>').join('') + '</table>'
+    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">A new law or invariant is a draft until a person accepts it. A failure mode is not a law: it is related to the law it violates.</p></div>';
+  box.innerHTML = h;
+  box.querySelectorAll('[data-laws-domain]').forEach(b => b.onclick = () => { asLawsDomain = b.dataset.lawsDomain; asLaws(); });
+}
+
+/* ---- Knowledge → Controls & mitigations: control entries and what they address. ---- */
+async function asControls() {
+  const box = document.getElementById('asControls');
+  const [reg, o] = await Promise.all([asRegistry(), asOntologyData()]);
+  const cs = (reg.knowledge || []).filter(k => k.type === 'control');
+  if (!cs.length) return asNoData(box, 'No control is stated yet.');
+  box.innerHTML = '<div class="card" data-testid="controls"><div class="muted" style="font-size:12px">' + cs.length + ' control' + (cs.length === 1 ? '' : 's') + '</div>'
+    + cs.map(k => '<div style="border-top:1px solid #f4f4f5;padding:.5rem 0;font-size:13px"><div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">' + asEntryLink(reg, k.key) + ' ' + asEntryStatus(k)
+      + ' <span class="muted" style="font-size:12px">' + escapeHtml(k.provenance === 'local' ? 'this project' : k.provenance) + '</span></div>'
+      + (k.definition ? '<div style="margin:.15rem 0">' + escapeHtml(k.definition) + '</div>' : '') + asRelationBlock(o, reg, k) + '</div>').join('') + '</div>';
+}
+
+/* ---- Knowledge → Verification & checks: reusable knowledge only. Project checks, runs and verdicts live elsewhere. ---- */
+async function asVerification() {
+  const box = document.getElementById('asVerification');
+  const [reg, o, asm] = await Promise.all([asRegistry(), asOntologyData(), fetch('/api/assessment').then(r => r.json()).catch(() => ({}))]);
+  const vr = (reg.knowledge || []).filter(k => k.type === 'verification_requirement' || k.type === 'negative_verification_scenario');
+  const cat = asm.catalog || [], declared = new Set((asm.checks || []).map(c => c.uses || c.id));
+  let h = '<div class="card" data-testid="verification-requirements"><strong>Verification requirements</strong> <span class="muted" style="font-size:12px">what must be established, never how</span>'
+    + (vr.length ? vr.map(k => '<div style="border-top:1px solid #f4f4f5;padding:.5rem 0;font-size:13px"><div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">' + asEntryLink(reg, k.key) + ' ' + asEntryStatus(k) + '</div>'
+      + (k.definition ? '<div style="margin:.15rem 0">' + escapeHtml(k.definition) + '</div>' : '') + asRelationBlock(o, reg, k)
+      + ((k.verified_by || []).length ? '<div class="muted" style="font-size:12px">Evaluated by ' + k.verified_by.map(c => '<span class="mono">' + escapeHtml(c) + '</span>').join(', ') + '</div>' : '') + '</div>').join('')
+      : '<p class="muted" style="font-size:12px;margin:.3rem 0">None stated yet.</p>') + '</div>';
+  h += '<div class="card" data-testid="check-definitions"><strong>Check definitions</strong> <span class="muted" style="font-size:12px">' + cat.length + ' reusable checks in the catalog · ' + cat.filter(c => declared.has(c.id)).length + ' declared by this project</span>'
+    + '<table style="width:100%;font-size:12px;margin-top:.3rem;border-collapse:collapse"><tr class="muted"><th align="left">Check</th><th align="left">Kind</th><th align="left">What it verifies</th><th align="left">Declared here</th></tr>'
+    + cat.map(c => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + escapeHtml(c.name || c.id) + '</td><td>' + escapeHtml(c.kind || '') + '</td><td>' + escapeHtml(c.verifies || '') + '</td><td>' + (declared.has(c.id) ? 'yes' : '<span class="muted">no</span>') + '</td></tr>').join('')
+    + '</table><p class="muted" style="font-size:12px;margin:.4rem 0 0">How each declared check stands in this system, its evidence and verdict: <a href="#/risk-assessment">Assurance → Risk-informed</a> and <a href="#/run-records">Run records</a>.</p></div>';
   box.innerHTML = h;
 }
 async function asIncidents() {
@@ -1183,23 +1291,41 @@ function asDeclaredRelations(reg) {
     + row('Exclusions', ex.map(x => '<span class="mono">' + escapeHtml(x.key) + '</span> from ' + escapeHtml(x.pack) + ': ' + escapeHtml(x.reason)))
     + '</table></div>';
 }
+// One installed pack as a composition: what it defines and what it references, by kind of knowledge,
+// with its applicability (from its system type), dependencies and how a project adopts it.
+function asPackCard(i, idx, adopted, reg) {
+  const d = i.defined || {}, comp = i.composition || {}, by = {};
+  (comp.includes || []).forEach(k => { const e = asEntryOf(reg, k); const t = e ? e.type : 'unresolved'; by[t] = (by[t] || 0) + 1; });
+  const cnt = (...ts) => ts.reduce((n, t) => n + (d[t] || 0) + (by[t] || 0), 0);
+  const inv = [['Principles', cnt('principle')], ['Laws & invariants', cnt('law', 'invariant', 'contextual_constraint')], ['Failure families', i.families || 0],
+    ['Failure modes', cnt('failure_mode')], ['Construction anti-patterns', cnt('anti_pattern')], ['Controls & mitigations', cnt('control')],
+    ['Verification requirements', cnt('verification_requirement', 'negative_verification_scenario')], ['Checks', (comp.checks || []).length], ['Methods & skills', (comp.skills || []).length]];
+  const st = (((reg.taxonomy || {}).system_types) || {})[i.context] || null, caps = ((reg.taxonomy || {}).capabilities) || {};
+  const row = (k, v) => '<div style="display:flex;justify-content:space-between;padding:.4rem .2rem;border-top:1px solid #f4f4f5;font-size:13px"><span>' + k + '</span><span' + (v ? ' style="font-weight:600"' : ' class="muted"') + '>' + (v || 'Not declared') + '</span></div>';
+  const box = (t, x) => '<div style="border:1px solid #e4e4e7;border-radius:.5rem;padding:.5rem .7rem"><div style="font-size:13px;font-weight:600">' + t + '</div><div class="muted" style="font-size:12px">' + x + '</div></div>';
+  return '<div data-testid="pack-' + escapeHtml(i.name) + '" style="border:1px solid #e4e4e7;border-radius:.7rem;padding:.9rem 1rem;margin:.4rem 0 .6rem">'
+    + '<div style="display:flex;gap:.5rem;align-items:center;font-size:15px;font-weight:700">' + asIcon(AS_PACK_ICON[idx], '#2563eb') + escapeHtml(i.title) + '</div>'
+    + '<div style="margin:.3rem 0"><span class="muted mono" style="font-size:11px">' + escapeHtml(i.name) + ' · v' + escapeHtml(String(i.version || '—')) + '</span> ' + (adopted ? asChip('adopted', '#1d4ed8', '#eff6ff') : asChip('not adopted', '#52525b', '#f4f4f5')) + '</div>'
+    + (i.description ? '<div style="font-size:13px;margin:.2rem 0 .5rem">' + escapeHtml(i.description) + '</div>' : '')
+    + '<div style="font-size:13px;font-weight:600;margin-top:.4rem">Knowledge inventory</div><div data-testid="pack-inventory">' + inv.map(x => row(x[0], x[1])).join('') + '</div>'
+    + '<p class="muted" style="font-size:12px;margin:.3rem 0">Defined by the pack, or referenced by its one canonical id. Adopting two packs that name the same entry gives one entry, never two.</p>'
+    + '<div style="font-size:13px;font-weight:600;margin-top:.6rem">Applicability</div><div class="muted" style="font-size:12px">' + (st ? 'For ' + escapeHtml(st.label.toLowerCase()) + ': systems with' : 'Applicability characteristics are not declared') + '</div>'
+    + (st ? '<div class="row" style="gap:.3rem;flex-wrap:wrap;margin:.3rem 0" data-testid="pack-applicability">' + st.capabilities.map(c => asChip(((caps[c] || {}).label) || asHumanize(c), '#3f3f46', '#f4f4f5')).join('') + '</div>' : '')
+    + '<div class="muted" style="font-size:12px">Membership in a pack is not applicability; what applies to a system is derived from its declared characteristics.</div>'
+    + '<div style="font-size:13px;font-weight:600;margin-top:.6rem">Dependencies & composition</div><div class="muted" style="font-size:12px">' + ((i.requires_packs || []).length ? 'Requires ' + i.requires_packs.map(escapeHtml).join(', ') : 'Requires no other pack') + ' · shares the foundation knowledge every project holds</div>'
+    + '<div style="font-size:13px;font-weight:600;margin-top:.6rem">Adoption policy</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.3rem">'
+    + box('Adopt', 'Use the canonical knowledge') + box('Specialize', 'Extend it under a new identity') + box('Override', 'Declare a justified deviation') + box('Exclude', 'Declare non-applicability, with a reason') + '</div></div>';
+}
 async function asPacks() {
   const [pk, reg, snap] = await Promise.all([fetch('/api/packs').then(r => r.json()).catch(() => ({ installed: [], adopted: [] })), asRegistry(), asSnapshot().catch(() => null)]);
   const inst = {}; (pk.installed || []).forEach(p => { inst[p.name] = p; });
   const own = (reg.failure_modes || []).filter(m => m.provenance === 'local').length;
-  const anti = snap && snap.program_inventories && ((snap.program_inventories.programs || {}).construction_antipattern || {}).native_count;
   const key = t => t.toLowerCase().replace(/[^a-z]+/g, '_').replace(/^_|_$/g, '').replace('conversational_and_stateful_agentic_systems', 'conversational_stateful');
   let h = '<div class="card"><div style="font-size:13px">This project adopts ' + ((pk.adopted || []).length ? pk.adopted.map(a => '<span class="mono">' + escapeHtml(a) + '</span>').join(', ') : 'no pack')
     + ' and keeps <strong>' + own + '</strong> failure mode' + (own === 1 ? '' : 's') + ' in its own registry. Adopt a pack with <span class="mono">packs: [name]</span> in conjecture.yaml. Your project never changes a pack\'s definition silently: it specialises an entry under a new id, overrides one with a reason, excludes one, or attaches its checks, and says which (see Registry sources).</div></div>';
   h += '<div class="card" style="padding:.6rem 1rem">' + AS_PACKS.map((p, idx) => {
     const i = inst[key(p[0])];
-    if (i) {
-      return '<div style="border:1px solid #e4e4e7;border-radius:.7rem;padding:.9rem 1rem;margin:.4rem 0 .6rem"><div style="display:flex;gap:.5rem;align-items:center;font-size:15px;font-weight:700">' + asIcon(AS_PACK_ICON[idx], '#2563eb') + escapeHtml(p[0]) + '</div>'
-        + '<div style="margin:.4rem 0">' + asChip('Existing foundation', '#047857', '#ecfdf5') + ((pk.adopted || []).includes(i.name) ? ' ' + asChip('adopted', '#1d4ed8', '#eff6ff') : '') + ' <span class="muted mono" style="font-size:11px">' + escapeHtml(i.name) + ' · v' + escapeHtml(String(i.version || '—')) + '</span></div>'
-        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin:.3rem 0"><div><div style="font-size:30px;font-weight:700">' + i.failure_modes + '</div><div class="muted" style="font-size:12px">Named failure modes</div></div>'
-        + '<div><div style="font-size:30px;font-weight:700">' + (anti != null ? anti : '—') + '</div><div class="muted" style="font-size:12px">Construction anti-patterns</div></div></div>'
-        + '<div style="font-size:13px">' + escapeHtml(p[2]) + '</div></div>';
-    }
+    if (i) return asPackCard(i, idx, (pk.adopted || []).includes(i.name), reg);
     return '<div style="display:flex;gap:.7rem;align-items:flex-start;border-top:1px solid #f4f4f5;padding:.75rem 0">' + asIcon(AS_PACK_ICON[idx]) + '<div><div style="font-size:14px;font-weight:600">' + escapeHtml(p[0]) + '</div>'
       + '<div class="muted" style="font-size:12px">Potential assurance pack · ' + escapeHtml(p[2]) + '</div></div></div>';
   }).join('');
@@ -1229,8 +1355,9 @@ function asCtxShow(key) {
   document.querySelectorAll('[data-ctx-tab]').forEach(el => { const on = el.dataset.ctxTab === key; el.style.color = on ? '#18181b' : '#52525b'; el.style.fontWeight = on ? '600' : '400'; el.style.borderBottomColor = on ? '#18181b' : 'transparent'; });
   history.replaceState(null, '', '#/system-context' + (key === 'overview' ? '' : '?tab=' + key));
 }
-function asCtxRow(label, value, testid) {
-  return '<div style="display:flex;justify-content:space-between;gap:1rem;padding:.55rem .4rem;border-top:1px solid #f4f4f5;font-size:13px"><span>' + label + '</span><span' + (testid ? ' data-testid="' + testid + '"' : '') + ' style="text-align:right">' + value + '</span></div>';
+// A row with one value sits label-left, value-right; a row whose value is a list stacks it under the label.
+function asCtxRow(label, value, testid, stacked) {
+  return '<div style="display:flex;' + (stacked ? 'flex-direction:column;gap:.3rem' : 'justify-content:space-between;gap:1rem') + ';padding:.55rem .4rem;border-top:1px solid #f4f4f5;font-size:13px"><span>' + label + '</span><span' + (testid ? ' data-testid="' + testid + '"' : '') + ' style="text-align:' + (stacked ? 'left' : 'right') + '">' + value + '</span></div>';
 }
 function asCtxBar(part, whole, color) {
   const pc = whole ? Math.round(100 * part / whole) : 0;
@@ -1242,7 +1369,7 @@ function asCtxOverview(reg, sc, dv, rows, ag, accessLabel) {
   const surf = sc.surfaces.length ? sc.surfaces.map(x => '<div><strong>' + escapeHtml(x.name) + '</strong>' + (Object.keys(x.characteristics || {}).length ? '<div data-testid="surface-capabilities" class="muted" style="font-size:12px">' + Object.entries(x.characteristics).map(([k, v]) => (v ? '' : 'not ') + escapeHtml(asHumanizeKey(k).toLowerCase())).join(' · ') + '</div>' : '') + '</div>').join('') : amber('None declared');
   let h = '<div class="card" data-testid="system-under-test">' + asCardHead('System under test', '<span class="muted" style="font-size:12px">conjecture.yaml</span>', 'The repository is the asset under test; a scope narrows it to the product surface sought. Declared under scope (include, exclude, surfaces).')
     + asCtxRow('Repository', reg.repository ? '<strong>' + escapeHtml(reg.repository) + '</strong>' : '<span class="muted">not known</span>')
-    + asCtxRow('Scope', scope, 'sut-scope') + asCtxRow('<a href="#/system-context?tab=surfaces" onclick="asCtxShow(\'surfaces\');return false" style="color:inherit">Product surfaces</a>', surf, 'sut-surfaces') + asCtxRow('Assessment access', accessLabel || amber('Not declared'));
+    + asCtxRow('Scope', scope, 'sut-scope') + asCtxRow('<a href="#/system-context?tab=surfaces" onclick="asCtxShow(\'surfaces\');return false" style="color:inherit">Product surfaces</a>', surf, 'sut-surfaces', sc.surfaces.length > 0) + asCtxRow('Assessment access', accessLabel || amber('Not declared'));
   if (!sc.surfaces.length) h += '<div style="margin-top:.6rem;padding:.6rem .8rem;border-left:3px solid #d4a24c;background:#fafaf7;font-size:12px">Coverage uses the product surfaces derived from the implementation. No surface is declared.</div>';
   h += '</div>';
   // discovery and reconciliation
@@ -1701,11 +1828,35 @@ let asVocabBand = '';
 async function asVocabulary() {
   const box = document.getElementById('asVocabulary');
   const o = await fetch('/api/ontology').then(x => x.json()).catch(() => null);
-  if (!o || !o.concepts) { box.innerHTML = '<div class="card muted">The vocabulary could not be read.</div>'; return; }
+  if (!o || !o.concepts) { box.innerHTML = '<div class="card muted">The ontology could not be read.</div>'; return; }
   const label = k => String(k).replace(/_/g, ' ');
   const types = o.relation_types || {};
   const count = st => o.concepts.filter(c => c.status === st).length;
-  let h = '<div class="card" data-testid="vocabulary"><strong>' + o.concepts.length + ' concepts</strong> <span class="muted" style="font-size:12px">· '
+  const otab = (new URLSearchParams((location.hash.split('?')[1]) || '')).get('tab') || 'concepts';
+  const tabs = [['concepts', 'Concepts'], ['relations', 'Relations'], ['domains', 'Value domains'], ['rules', 'Rules']];
+  let head = '<div class="card" data-testid="ontology-header"><div style="display:flex;gap:2rem;flex-wrap:wrap">'
+    + [[o.concepts.length, 'Concepts'], [(o.bands || []).length, 'Modules'], [count('built'), 'Built concepts'], [Object.keys(types).length, 'Relation types'], [Object.keys(o.domains || {}).length, 'Value domains']]
+      .map(x => '<div><div style="font-size:24px;font-weight:700">' + x[0] + '</div><div class="muted" style="font-size:12px">' + x[1] + '</div></div>').join('') + '</div>'
+    + '<div class="row" style="gap:.3rem;margin-top:.6rem">' + tabs.map(t => '<button type="button" data-onto-tab="' + t[0] + '" data-testid="onto-tab-' + t[0] + '" class="' + (otab === t[0] ? '' : 'secondary') + '">' + t[1] + '</button>').join('') + '</div></div>';
+  const wire = () => box.querySelectorAll('[data-onto-tab]').forEach(b => b.onclick = () => { history.replaceState(null, '', '#/vocabulary' + (b.dataset.ontoTab === 'concepts' ? '' : '?tab=' + b.dataset.ontoTab)); asVocabulary(); });
+  if (otab === 'relations') {
+    box.innerHTML = head + '<div class="card" data-testid="onto-relations"><strong>Relation types</strong> <span class="muted" style="font-size:12px">each read in both directions</span><table style="width:100%;font-size:12px;margin-top:.3rem;border-collapse:collapse"><tr class="muted"><th align="left">Relation</th><th align="left">Reads</th><th align="left">Inverse</th><th align="left">Meaning</th></tr>'
+      + Object.entries(types).map(([k, t]) => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td class="mono">' + escapeHtml(k) + '</td><td>' + escapeHtml(t.says || '') + '</td><td>' + escapeHtml(t.inverse || '') + '</td><td>' + escapeHtml(t.definition || '') + '</td></tr>').join('') + '</table></div>';
+    return wire();
+  }
+  if (otab === 'domains') {
+    box.innerHTML = head + '<div class="card" data-testid="onto-domains"><strong>Value domains</strong> <span class="muted" style="font-size:12px">closed sets the code defines; a test fails if the two disagree</span><table style="width:100%;font-size:12px;margin-top:.3rem;border-collapse:collapse"><tr class="muted"><th align="left">Domain</th><th align="left">Values</th><th align="left">Defined in</th></tr>'
+      + Object.entries(o.domains || {}).map(([k, d]) => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + escapeHtml(label(k)) + '</td><td>' + (d.values || []).map(v => '<span class="mono">' + escapeHtml(String(v)) + '</span>').join(' · ') + '</td><td class="mono muted">' + escapeHtml(d.source || '') + '</td></tr>').join('') + '</table></div>';
+    return wire();
+  }
+  if (otab === 'rules') {
+    box.innerHTML = head + '<div class="card" data-testid="onto-rules"><strong>Relationships between kinds of knowledge</strong> <span class="muted" style="font-size:12px">which relation may join which kinds of entry; a relation no row allows is refused when the registry loads</span>'
+      + '<table style="width:100%;font-size:12px;margin-top:.3rem;border-collapse:collapse"><tr class="muted"><th align="left">From</th><th align="left">Reads as</th><th align="left">To</th><th align="left">Relation type</th><th align="left">Carried by</th></tr>'
+      + (o.knowledge_relations || []).map(r => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + escapeHtml((r.from || []).map(label).join(', ')) + '</td><td><strong>' + escapeHtml(r.reads_as || '') + '</strong></td><td>' + escapeHtml((r.to || []).map(label).join(', ')) + '</td><td class="mono">' + escapeHtml(r.type) + '</td><td class="muted">' + escapeHtml(r.via ? 'the ' + label(r.via) + ' field' : 'relations') + '</td></tr>').join('') + '</table></div>'
+      + '<div class="card"><strong>The assurance argument</strong><ol style="margin:.3rem 0 0;padding-left:1.2rem;font-size:13px">' + (o.argument || []).map(a => '<li>' + escapeHtml(label(a.concept)) + ' <span class="muted">' + escapeHtml(a.asks || '') + '</span></li>').join('') + '</ol></div>';
+    return wire();
+  }
+  let h = head + '<div class="card" data-testid="vocabulary"><strong>' + o.concepts.length + ' concepts</strong> <span class="muted" style="font-size:12px">· '
     + count('built') + ' built · ' + count('declared') + ' declared by a project · ' + count('proposed') + ' proposed</span>'
     + ((o.problems || []).length ? '<p style="font-size:12px;color:#92400e;margin:.35rem 0 0">' + o.problems.length + ' disagreement' + (o.problems.length === 1 ? '' : 's') + ' with the code: ' + escapeHtml(o.problems.slice(0, 3).join('; ')) + '</p>' : '')
     + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Agents read it with the <span class="mono">list_concepts</span> and <span class="mono">define</span> tools; on the command line, <span class="mono">conjecture ontology define &lt;term&gt;</span>.</p></div>';
@@ -1732,6 +1883,7 @@ async function asVocabulary() {
       + (c.where ? '<div class="muted">Where: <span class="mono">' + escapeHtml(c.where) + (c.symbol ? ' · ' + escapeHtml(c.symbol) : '') + '</span></div>' : '') + '</div></div>';
   }).join('') + '</div>').join('');
   box.innerHTML = h;
+  wire();
   const open = key => { const body = box.querySelector('[data-concept-body="' + key + '"]'); if (body) body.style.display = body.style.display === 'block' ? 'none' : 'block'; return body; };
   box.querySelectorAll('[data-concept-open]').forEach(b => b.onclick = () => open(b.dataset.conceptOpen));
   box.querySelectorAll('[data-vocab-band]').forEach(b => b.onclick = () => { asVocabBand = b.dataset.vocabBand; asVocabulary(); });
@@ -1883,15 +2035,16 @@ const AS_SECTIONS = [
     { label: 'Adopted knowledge', views: [['adopted-knowledge', 'Adopted knowledge']] },
     { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] }] },
   { key: 'knowledge', label: 'Knowledge', icon: '▥', lead: 'Explore reusable and system-specific engineering knowledge.', tabs: [
-    { label: 'Layers', views: [['knowledge-layers', 'Knowledge layers']] },
+    { label: 'Ontology', group: 'Semantic foundation', views: [['vocabulary', 'Ontology']] },
+    { label: 'Layers', group: 'Body of knowledge', views: [['knowledge-layers', 'Knowledge layers']] },
     { label: 'Search', views: [['library', 'Knowledge library']] },
     { label: 'Principles & laws', views: [['bok-laws', 'Principles and laws']] },
     { label: 'Risks & failure modes', views: [['families', 'Families'], ['modes-by-type', 'By system type'], ['laws', 'Failure modes'], ['programs', 'By program']] },
     { label: 'Anti-patterns', views: [['anti-patterns', 'Construction anti-patterns']] },
-    { label: 'Method & skills', views: [['skills', 'Method and skills'], ['techniques', 'Techniques']] },
-    { label: 'Vocabulary', views: [['vocabulary', 'Vocabulary']] },
-    { label: 'Mitigations', views: [['mitigations', 'Mitigation patterns']] },
-    { label: 'Packs', views: [['packs', 'Assurance packs']] },
+    { label: 'Controls & mitigations', views: [['controls', 'Controls'], ['mitigations', 'Checks per failure mode']] },
+    { label: 'Verification & checks', views: [['verification', 'Verification and checks']] },
+    { label: 'Methods & skills', views: [['skills', 'Method and skills'], ['techniques', 'Techniques']] },
+    { label: 'Packs', group: 'Knowledge composition', views: [['packs', 'Assurance packs']] },
     { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] }] },
   // How assurance is checked, one tab per technique. Lenses and domains are not tabs here: Posture
   // answers how assured the system is by lens and domain; elsewhere they are filters.
@@ -1949,7 +2102,7 @@ function asRenderSection(view) {
   let h = '<div class="card" style="padding:.8rem 1rem"><div style="display:flex;align-items:baseline;gap:.5rem"><span style="font-size:18px">' + sec.icon + '</span><span style="font-size:16px;font-weight:700">' + escapeHtml(sec.label) + '</span>'
     + '<span class="muted" style="font-size:12px">' + escapeHtml(sec.lead) + '</span></div>'
     // A section with one page has no tab row: the section's name is the page's name.
-    + (sec.tabs.length > 1 ? '<div style="display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.55rem">' + sec.tabs.map(t => pill(t.views[0][0], t.label, t === tab, false)).join('') + '</div>' : '');
+    + (sec.tabs.length > 1 ? '<div style="display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.55rem;align-items:center">' + sec.tabs.map(t => (t.group ? '<span class="muted" data-testid="tab-group" style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;margin:0 .2rem 0 ' + (t === sec.tabs[0] ? '0' : '.6rem') + '">' + escapeHtml(t.group) + '</span>' : '') + pill(t.views[0][0], t.label, t === tab, false)).join('') + '</div>' : '');
   const subs = tab.views.length > 1 ? tab.views : [];
   const onView = AS_PROGRAM_VIEWS.includes(view) ? 'programs' : view;
   if (subs.length) h += '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem">' + subs.map(v => pill(v[0], v[1], v[0] === onView, true)).join('') + '</div>';
@@ -2100,24 +2253,24 @@ async function asLibrary() {
   const items = [];
   (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', types: m.system_types || [], name: m.name, domain: m.domain, text: m.definition || '', href: '#/mode/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance), prov: m.provenance, scope: m.scope, spec: m.specific_to || [] }));
   (reg.categories || []).filter(c => c.kind === 'family').forEach(c => items.push({ type: 'Failure family', name: c.label, domain: c.parent, text: c.definition || '', href: '#/families', meta: c.status || '', prov: c.provenance === 'derived' ? 'local' : c.provenance, scope: c.scope }));
-  (reg.knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || k.type, name: k.name, domain: k.domain, text: k.definition || '', href: '#/families', meta: '', prov: k.provenance, scope: k.scope }));
+  (reg.knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || k.type, name: k.name, domain: k.domain, text: k.definition || '', href: '#/mode/' + encodeURIComponent(k.key), meta: '', prov: k.provenance, scope: k.scope }));
   (reg.constitution || []).forEach(r => items.push({ type: 'Rule · ' + (AS_SECTION_LABEL[r.section] || r.section), name: asHumanize(r.key), domain: r.domain, text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version, prov: 'local', scope: null }));
   // Whose knowledge a row is: the project's own registry, or a library pack it adopts. Without this
   // a project's own, implementation-level modes read as the library's general knowledge.
-  const srcLabel = p => !p || p === 'local' ? 'Own · ' + (reg.project || 'this project') : String(p).startsWith('pack:') ? 'Library · ' + asHumanize(String(p).slice(5)) : String(p);
-  const srcKind = p => !p || p === 'local' ? 'own' : 'library';
+  const srcLabel = p => !p || p === 'local' ? 'Own · ' + (reg.project || 'this project') : p === 'foundation' ? 'Foundation · Conjecture' : String(p).startsWith('pack:') ? 'Library · ' + asHumanize(String(p).slice(5)) : String(p);
+  const srcKind = p => !p || p === 'local' ? 'own' : p === 'foundation' ? 'foundation' : 'library';
   const defining = k => ((((reg.taxonomy || {}).system_types || {})[k] || {}).defining_capabilities) || [];
   const scopeLabel = sc => ({ foundational: 'Foundational', capability_specific: 'Capability-specific', architecture_specific: 'Architecture-specific', implementation_specific: 'Implementation-specific' })[sc] || 'Undetermined';
   const st = window._asLib || (window._asLib = { q: '', type: '', dom: '', ctx: '', src: '', spec: false });
   const types = Array.from(new Set(items.map(i => i.type.split(' · ')[0])));
   const hasLib = items.some(i => srcKind(i.prov) === 'library');
   // How much is the project's own and how much comes from the library, on the filter itself.
-  const nOwn = items.filter(i => srcKind(i.prov) === 'own').length;
+  const nOwn = items.filter(i => srcKind(i.prov) === 'own').length, nFound = items.filter(i => srcKind(i.prov) === 'foundation').length;
   const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + escapeHtml(label) + '</button>';
   box.innerHTML = asSystemTypeCards(reg, st) + '<div class="card"><input id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.55rem .7rem;font-size:14px;border:1px solid #e4e4e7;border-radius:.6rem">'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Knowledge type</span>' + btn('asLibT', '', 'All types', !st.type) + types.map(t => btn('asLibT', t, t, st.type === t)).join('') + '</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Primary domain</span>' + btn('asLibD', '', 'All', !st.dom) + Object.entries(AS_DIMS).filter(([k]) => items.some(i => i.domain === k) || st.dom === k).map(([k, d]) => btn('asLibD', k, d.label, st.dom === k)).join('') + '</div>'
-    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All · ' + items.length, !st.src) + btn('asLibS', 'own', 'Own · ' + (reg.project || 'this project') + ' · ' + nOwn, st.src === 'own') + (hasLib || st.src === 'library' ? btn('asLibS', 'library', 'Library packs · ' + (items.length - nOwn), st.src === 'library') : '<span class="muted" data-testid="asLibS-none" style="font-size:12px">no library pack adopted, so every entry is the project\'s own</span>') + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All · ' + items.length, !st.src) + btn('asLibS', 'own', 'Own · ' + (reg.project || 'this project') + ' · ' + nOwn, st.src === 'own') + (nFound ? btn('asLibS', 'foundation', 'Foundation · ' + nFound, st.src === 'foundation') : '') + (hasLib || st.src === 'library' ? btn('asLibS', 'library', 'Library packs · ' + (items.length - nOwn - nFound), st.src === 'library') : '<span class="muted" data-testid="asLibS-none" style="font-size:12px">no library pack adopted, so every entry is the project\'s own</span>') + '</div>'
     + (st.ctx ? '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">' + escapeHtml((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx) + '</span>' + btn('asLibF', '', 'Everything that fits', !st.spec) + btn('asLibF', 'spec', 'Specific to this type', st.spec) + '</div>' : '')
     // An axis the entries do not record is not offered as an empty filter; it is named here instead.
     + '<p class="muted" data-testid="lib-axes" style="font-size:12px;margin:.45rem 0 0">Filters here: knowledge type, primary domain, provenance and system type (the cards above). Discovery lens, boundary kind, observation scope and risk are not recorded on entries, so they are not offered.</p></div>'
@@ -2195,6 +2348,8 @@ async function asMode(key) {
   const box = document.getElementById('asMode');
   const [reg, snap] = await Promise.all([asRegistry().catch(() => ({})), asSnapshot().catch(() => null)]);
   const m = (reg.failure_modes || []).find(x => x.key === key) || (reg.knowledge || []).find(x => x.key === key);
+  if (m && m.type && m.type !== 'failure_mode') return asEntryDetail(box, reg, m);
+  await asOntologyData();
   const law = ((snap && snap.laws) || []).find(x => x.registry_id === key) || null;
   const back = '<a href="#" data-testid="mode-back" onclick="history.back();return false" style="font-size:12px">← Back</a>';
   if (!m && !law) { box.innerHTML = '<div class="card">' + back + '<p class="muted" style="font-size:13px">No failure mode <span class="mono">' + escapeHtml(key || '') + '</span> in this project\'s registry.</p></div>'; return; }
@@ -2216,7 +2371,7 @@ async function asMode(key) {
     + row('Checks registered', checks.length ? checks.map(c => escapeHtml(c.title || c.check_id) + ' <span class="muted">(' + escapeHtml(c.status || 'unknown') + ')</span>').join('<br>') : '<span class="muted">none</span>')
     + ((law && (law.ratchets_missing || []).length) ? row('Checks missing', law.ratchets_missing.map(escapeHtml).join('<br>')) : '')
     + row('Incidents associated', String(((law && law.incidents) || []).length) + ' <span class="muted">as recorded, not confirmed by a trace</span>')
-    + (m && (m.relations || []).length ? row('Relations', m.relations.map(r => escapeHtml(asHumanize(r.type)) + ' <span class="mono">' + escapeHtml(r.to) + '</span>').join('<br>')) : '')
+    + (m && ((m.relations || []).length || (m.related_from || []).length) ? row('Relations', '<div data-testid="entry-relations">' + asRelationBlock(_asOnto || {}, reg, m) + '</div>') : '')
     + '</table></div>';
   box.innerHTML = h;
 }
@@ -2745,6 +2900,8 @@ window.assuranceShow = function (v) {
   if (v === 'programs') return asPrograms();
   if (v === 'assurance-gaps') return asAssuranceGaps();
   if (v === 'anti-patterns') return asAntiPatterns();
+  if (v === 'controls') return asControls();
+  if (v === 'verification') return asVerification();
   if (v === 'ladder') return asLadder();
   if (v === 'modes-by-type') return asModesByType();
   if (v === 'about') return asAbout();

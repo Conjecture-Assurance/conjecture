@@ -76,7 +76,7 @@ runnable battery and the known gaps: [docs/MATURITY.md](docs/MATURITY.md).
 | Packs of reusable failure modes (one ships: `conversational_stateful`, 53 modes and 2 related entries) | built |
 | System types and capabilities: a capability decides whether a mode applies | built |
 | Engineering context and a versioned constitution of rules | built |
-| The vocabulary (ontology registry, 108 concepts), checked against the code | built |
+| The ontology (146 concepts, typed relations, value domains, relation rules), checked against the code | built |
 | The assurance ladder (named → governed → verified → evidenced) | built |
 | Verdicts: a person's adjudications, append-only | built |
 | Agent doors: one operation catalog over a JSON CLI and an MCP server | built |
@@ -273,19 +273,37 @@ and `host` (extensions for checks that need your code; see [Host extensions](#ho
 
 ---
 
-## The vocabulary
+## The ontology
 
-People, coding agents and models all speak through one vocabulary. Conjecture holds it as data:
-108 concepts, each with a definition, typed relations and a **boundary** that separates it from the
-word it is most often confused with. Some examples: a ratchet is not a regression test, a risk is
-not a failure mode, and a verdict is a person's while a gate decision is computed by code. Each
-concept is marked *built*, *declared by a project* or *proposed*, and tests check the vocabulary
-against the code, so it cannot drift from what the system does.
+The Conjecture Ontology of Agentic System Assurance is the semantic foundation. People, coding
+agents and models all speak through it. Conjecture holds it as data: 146 concepts, each with a
+definition, typed relations and a **boundary** that separates it from the word it is most often
+confused with. Some examples: a ratchet is not a regression test, a risk is not a failure mode, and a
+verdict is a person's while a gate decision is computed by code. Each concept is marked *built*,
+*declared by a project* or *proposed*, and tests check the ontology against the code, so it cannot
+drift from what the system does.
+
+It also states which relation may join which kinds of knowledge. A law, an invariant or a contextual
+constraint *operationalizes* a principle (`rests_on`). It is *violated by* a failure mode
+(`guards`). An anti-pattern *produces* a failure mode (`makes_likely`), and a control *prevents* or
+*detects* one. A relation in a registry that no rule allows is a problem when the project loads.
+
+The body of knowledge is expressed through the ontology, packs distribute it, and the assurance
+engine applies it:
+
+- **Foundation**: entries every project holds, such as the ten principles, each with one canonical
+  id.
+- **Packs**: compositions for one kind of system. A pack defines some entries and references others
+  by id (`includes:`), along with catalog checks (`checks:`) and skills (`skills:`). Two adopted
+  packs that name the same entry give one entry with two memberships, never two copies.
+- **A project's registry**: its own entries, which may specialise, override or exclude a pack's.
+
+Membership in a pack is not applicability, and applicability is not verification.
 
 ```bash
 conjecture ontology define "failure mode"   # definition, relations both ways, boundaries
 conjecture ontology list
-conjecture ontology check                   # exit 1 if the vocabulary and the code disagree
+conjecture ontology check                   # exit 1 if the ontology and the code disagree
 ```
 
 The full reference is [docs/ontology.md](docs/ontology.md), generated from
