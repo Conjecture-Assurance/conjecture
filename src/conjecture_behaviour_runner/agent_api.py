@@ -34,6 +34,11 @@ PROPOSAL_KINDS = {
     "host": "The host block: driver, extensions, reports (payload: the mapping)",
     "skill": "A procedure for one stage of the assurance method, learned from practice (payload: name, "
              "description, stages[], body — the steps in markdown; draws_on[] — the engineering-context kinds it reads)",
+    "observed_capability": "A capability observed in the implementation: present, absent or uncertain, with the files "
+                           "that show it (filed by observe_capability, never by propose)",
+    "observed_surface": "A way into the implemented system, under a declared product surface or undeclared "
+                        "(filed by observe_surface)",
+    "observation_gap": "What discovery could not settle, and what would settle it (filed by note_gap)",
     "verdict": "Adjudicate a subject (payload: subject_type finding|failure_mode|rule, subject_key, "
                "disposition confirmed_weakness|false_positive|inconclusive|verified_mitigation)",
 }
@@ -196,9 +201,13 @@ def _proposal_dir(project: Optional[str] = None) -> Path:
 
 
 def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[list] = None,
-               author: str = "agent", project: Optional[str] = None) -> dict[str, Any]:
+               author: str = "agent", project: Optional[str] = None, _checked: bool = False) -> dict[str, Any]:
     """File a proposal for a person to accept or reject. Changes nothing else. ``rationale`` says
-    why; ``evidence`` names the files or tests it rests on (paths, not their content)."""
+    why; ``evidence`` names the files or tests it rests on (paths, not their content). Observations
+    are filed through observe_capability, observe_surface and note_gap, which check them first."""
+    from conjecture_behaviour_runner.discovery import OBSERVATION_KINDS
+    if kind in OBSERVATION_KINDS and not _checked:  # only the checked path files an observation
+        return {"ok": False, "error": f"file a {kind} with observe_capability, observe_surface or note_gap"}
     if kind not in PROPOSAL_KINDS:
         return {"ok": False, "error": f"kind must be one of {', '.join(PROPOSAL_KINDS)}"}
     if isinstance(payload, str):
@@ -217,6 +226,42 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
     (d / f"{pid}.json").write_text(json.dumps(rec, indent=2), encoding="utf-8")
     return {"ok": True, "id": pid, "file": str(d / f"{pid}.json"),
             "next": "A person reviews it in the console (Context → Proposals) or: conjecture proposals"}
+
+
+def op_discovery_contract(project: Optional[str] = None) -> dict[str, Any]:
+    """Start discovery here: the system as its project declares it (a claim, not proof) and the
+    vocabulary you may observe in, each term with its meaning. Then read the code and report with
+    observe_capability, observe_surface and note_gap."""
+    from conjecture_behaviour_runner.discovery import contract
+    return contract(project)
+
+
+def op_observe_capability(capability: str, state: str, reason: str = "", evidence: Optional[list] = None,
+                          at_surface: str = "", author: str = "", project: Optional[str] = None) -> dict[str, Any]:
+    """Report whether the implemented system has a capability — present, absent or uncertain — with the
+    files that show it. Filed as a proposal for a person; refused, with every reason, if it does not
+    hold to the vocabulary or cites files outside the system's scope."""
+    from conjecture_behaviour_runner import discovery as dv
+    payload, problems = dv.validate_capability(_project(project), capability, state, reason, evidence, at_surface)
+    return dv.file_observation("observed_capability", payload, problems, author, project)
+
+
+def op_observe_surface(name: str, paths: Optional[list] = None, reason: str = "", evidence: Optional[list] = None,
+                       declared_surface: str = "", author: str = "", project: Optional[str] = None) -> dict[str, Any]:
+    """Report a way into the implemented system found in the code (a route, a tool, a job, an agent
+    entry point), under the declared product surface it belongs to or, with none, as undeclared."""
+    from conjecture_behaviour_runner import discovery as dv
+    payload, problems = dv.validate_surface(_project(project), name, paths, reason, evidence, declared_surface)
+    return dv.file_observation("observed_surface", payload, problems, author, project)
+
+
+def op_note_gap(subject_type: str, subject: str, question: str, would_settle: str = "", author: str = "",
+                project: Optional[str] = None) -> dict[str, Any]:
+    """Record what discovery could not settle from the code, and what would settle it. Uncertain
+    with a reason is a correct answer; a guess is not."""
+    from conjecture_behaviour_runner import discovery as dv
+    payload, problems = dv.validate_gap(_project(project), subject_type, subject, question, would_settle)
+    return dv.file_observation("observation_gap", payload, problems, author, project)
 
 
 def op_list_proposals(status: str = "", project: Optional[str] = None) -> dict[str, Any]:
@@ -300,6 +345,9 @@ def op_define(term: str) -> dict[str, Any]:
 # ── catalog ──────────────────────────────────────────────────────────────────────────
 
 _S, _I = {"type": "string"}, {"type": "integer"}
+# The observation tools' schemas are generated from the ontology and the taxonomy.
+from conjecture_behaviour_runner.discovery import tool_params as _discovery_params  # noqa: E402
+_DISCOVERY = _discovery_params()
 _PROJ = {"project": {"type": "string", "description": "Path to conjecture.yaml (default: search upward)"}}
 
 OPERATIONS: dict[str, dict[str, Any]] = {
@@ -319,15 +367,25 @@ OPERATIONS: dict[str, dict[str, Any]] = {
     "list_concepts": {"fn": op_list_concepts, "params": {"band": _S}, "required": []},
     "define": {"fn": op_define, "params": {"term": _S}, "required": ["term"]},
     "propose": {"fn": op_propose, "required": ["kind", "payload"],
-                "params": {"kind": {"type": "string", "enum": list(PROPOSAL_KINDS)},
+                "params": {"kind": {"type": "string", "enum": [k for k in PROPOSAL_KINDS if not k.startswith("observ")]},
                            "payload": {"type": "object"}, "rationale": _S,
                            "evidence": {"type": "array", "items": _S},
                            "author": {"type": "string", "description": "Who proposes (agent and model name)"}, **_PROJ}},
+    "discovery_contract": {"fn": op_discovery_contract, "params": {**_PROJ}, "required": []},
+    "observe_capability": {"fn": op_observe_capability, "params": _DISCOVERY["observe_capability"],
+                           "required": ["capability", "state", "reason"]},
+    "observe_surface": {"fn": op_observe_surface, "params": _DISCOVERY["observe_surface"],
+                        "required": ["name", "paths", "reason"]},
+    "note_gap": {"fn": op_note_gap, "params": _DISCOVERY["note_gap"], "required": ["subject_type", "subject", "question"]},
     "list_proposals": {"fn": op_list_proposals, "params": {"status": _S, **_PROJ}, "required": []},
     "coverage": {"fn": op_coverage, "params": {"rung": _S, **_PROJ}, "required": []},
     "list_verdicts": {"fn": op_list_verdicts, "params": {"subject_type": _S, "subject_key": _S, **_PROJ},
                       "required": []},
 }
+
+
+# The operations that file something for a person to review; every other operation only reads.
+WRITE_OPERATIONS = ("propose", "observe_capability", "observe_surface", "note_gap")
 
 
 def description(name: str) -> str:

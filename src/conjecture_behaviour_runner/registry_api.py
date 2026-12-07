@@ -40,6 +40,12 @@ def _registry(project: Optional[str] = None) -> dict[str, Any]:
         d["projects"] = sorted(set(d.get("projects") or []) | set(known))
         home = load_project()
         d["home"] = home.project if home.file is not None else None
+        # The database holds the declaration; what discovery established is read from the project.
+        own = Path(known[d["project"]]) if d.get("project") in known else (home.file if home.project == d.get("project") else None)
+        if own is not None and Path(own).is_file() and isinstance(d.get("profile"), dict):
+            seen = load_project(Path(own)).profile.get("observed_present")
+            if seen:
+                d["profile"] = {**d["profile"], "observed_present": seen}
         # The scope is Git's: read from the project's own conjecture.yaml.
         if "scope" not in d:
             f = Path(known[d["project"]]) if d.get("project") in known else (home.file if home.project == d.get("project") else None)

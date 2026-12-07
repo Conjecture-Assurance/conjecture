@@ -126,6 +126,50 @@ A part of the system a person or another system reaches — a conversation, a pa
 - is part of **system scope**
 - _Not system map:_ The surfaces a host derives from its own code are an inventory of the implementation; a product surface is declared, as the people who use it see it.
 
+### observed capability · _built_
+
+A capability established by examining the implementation — present, absent or uncertain — with the files that show it and who observed it. Filed as a proposal; once a person accepts it, it stands beside the declaration and can widen what applies, never narrow it.
+
+- is about **capability**
+- rests on **evidence**
+- is an instance of **proposal**
+- _Not system context:_ The system context is what the project declares, a claim; an observed capability is established from the code.
+- Values: `present`, `absent`, `uncertain`
+
+### observed surface · _built_
+
+A way into the implemented system found in its code — a route, a tool, a job, an agent entry point — placed under the declared product surface it belongs to, or reported as undeclared.
+
+- names **product surface**
+- is about **system**
+- is an instance of **proposal**
+- _Not product surface:_ A product surface is declared, as the people who use it see it; an observed surface is found in the implementation and may belong to none.
+
+### observation gap · _built_
+
+What discovery could not settle from the code it could read, and what would settle it. Undetermined is a correct answer; a guess is not.
+
+- is about **capability**
+- is an instance of **proposal**
+
+### observer · _built_
+
+Who made an observation — the project's own coding agent, Conjecture's discovery agent or a person. Only Conjecture's own agent is independent of the project, and an assurance claim says which it rests on.
+
+- produces **observed capability**
+- produces **observed surface**
+- Values: `project_agent`, `conjecture_agent`, `person`
+
+### capability discrepancy · _built_
+
+Where the declaration and an accepted observation disagree about a capability, computed by code — agrees, discrepancy, undeclared or not yet observed. A capability declared absent but observed present is contested, and a failure mode needing it is undetermined, never not applicable.
+
+- reads **system context**
+- reads **observed capability**
+- is about **capability**
+- _Not verdict:_ A verdict is an adjudication by whoever governance authorises; a discrepancy is computed, and adjudicates nothing.
+- Values: `agrees`, `discrepancy`, `undeclared`, `unobserved`
+
 ### engineering context · _declared_
 
 The documents that state how the team builds — agent instructions, the constitution, practices, guidance, governance, remediation and verification rules. The project's engineering discipline, read locally and cited, never copied. The library informs; the engineering context establishes what is adopted, prohibited, applicable and required.
@@ -1019,7 +1063,7 @@ A suggested change to the project's assurance knowledge, filed by an agent or a 
 - changes **failure mode**
 - changes **release criteria**
 - changes **skill**
-- Values: `project_file`, `failure_mode`, `rule`, `guards`, `verified_by`, `release_criteria`, `host`, `skill`, `verdict`
+- Values: `project_file`, `failure_mode`, `rule`, `guards`, `verified_by`, `release_criteria`, `host`, `skill`, `observed_capability`, `observed_surface`, `observation_gap`, `verdict`
 
 ### skill · _built_
 

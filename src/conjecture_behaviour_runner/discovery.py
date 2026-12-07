@@ -1,0 +1,298 @@
+"""Discovery: what the implemented system is, observed from its code and reconciled with what the
+project declares.
+
+The declaration (conjecture.yaml ``profile``, ``scope``) is a claim. Discovery establishes facts from
+the implementation and files each one as a proposal for a person to accept or reject:
+
+- **observed_capability** — a capability present, absent or uncertain, with the files that show it;
+- **observed_surface** — a way into the implemented system, placed under a declared product surface
+  or reported as undeclared;
+- **observation_gap** — what could not be settled, and what would settle it.
+
+Who observes is recorded. Today the observer is the project's own coding agent, reaching Conjecture
+over MCP: useful evidence, but not independent of the project. Conjecture's own discovery agent, when
+it runs, is the independent observer.
+
+The observer never decides. Discrepancies are computed here, by code, from the declaration and the
+observations a person accepted; applicability (registry.applicability) reads them so that an
+observation can widen what applies and never narrows it.
+
+Everything an observer may say is generated from the ontology and the taxonomy (``contract()``,
+``tool_params()``) and checked again by ``validate_*``: one source for the vocabulary the observer
+reads, the schema it is held to and the check that follows.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Optional
+
+# What an observation of a capability says, in the order of how much it settles.
+OBSERVATION_STATES: dict[str, str] = {
+    "present": "the code shows the system does this",
+    "absent": "the places it would be implemented were examined and it is not there",
+    "uncertain": "the code that could be read does not settle it",
+}
+# What reconciling one capability's declaration with its accepted observation finds.
+RECONCILIATION_STATES: dict[str, str] = {
+    "agrees": "the observation confirms the declaration",
+    "discrepancy": "the observation contradicts the declaration",
+    "undeclared": "observed, but the project has not declared it either way",
+    "unobserved": "no accepted observation settles it yet",
+}
+# Who made an observation. Only Conjecture's own agent is independent of the project.
+OBSERVERS: dict[str, str] = {
+    "project_agent": "the project's own coding agent, reaching Conjecture over MCP; not independent of the project",
+    "conjecture_agent": "Conjecture's discovery agent; independent of the project",
+    "person": "a person, recorded by name",
+}
+OBSERVATION_KINDS = ("observed_capability", "observed_surface", "observation_gap")
+GAP_SUBJECTS = ("capability", "surface")
+
+
+def _concept(key: str) -> dict[str, Any]:
+    from .ontology import concepts
+    return next((c for c in concepts() if c["key"] == key), {"key": key, "definition": ""})
+
+
+def _capabilities() -> dict[str, dict[str, Any]]:
+    from .registry import taxonomy
+    return taxonomy()["capabilities"]
+
+
+def _describe(key: str) -> str:
+    c = _concept(key)
+    text = c.get("definition") or ""
+    for b in c.get("boundaries") or []:
+        text += f" Not to be confused with {str(b.get('term')).replace('_', ' ')}: {b.get('says')}"
+    return text
+
+
+def tool_params() -> dict[str, dict[str, Any]]:
+    """The observation tools' parameters, with their closed values and descriptions taken from the
+    ontology and the taxonomy. The MCP server serves these as the tools' input schemas."""
+    caps = _capabilities()
+    ev = {"type": "array", "description": "The files that show it: each {path, lines, why}. Paths are relative "
+          "to the repository root and inside the system's scope. Cite only what you read.",
+          "items": {"type": "object", "properties": {"path": {"type": "string"}, "lines": {"type": "string"},
+                                                     "why": {"type": "string"}}, "required": ["path"]}}
+    proj = {"project": {"type": "string", "description": "Path to conjecture.yaml (default: search upward)"}}
+    by = {"author": {"type": "string", "description": "Who observes: the agent and its model"}}
+    return {
+        "observe_capability": {
+            "capability": {"type": "string", "enum": list(caps), "description": _describe("capability") + " Keys: "
+                           + "; ".join(f"{k} — {v.get('label')}" for k, v in caps.items())},
+            "state": {"type": "string", "enum": list(OBSERVATION_STATES),
+                      "description": "; ".join(f"{k}: {v}" for k, v in OBSERVATION_STATES.items())},
+            "reason": {"type": "string", "description": "One sentence: why the evidence shows this state"},
+            "at_surface": {"type": "string", "description": "The declared product surface where it is exercised, if one"},
+            "evidence": ev, **by, **proj},
+        "observe_surface": {
+            "name": {"type": "string", "description": _describe("observed_surface")},
+            "paths": {"type": "array", "items": {"type": "string"}, "description": "The paths that implement it"},
+            "declared_surface": {"type": "string", "description": "The declared product surface it belongs to; "
+                                 "leave it out when none fits, and it is reported as undeclared"},
+            "reason": {"type": "string", "description": "One sentence: what it is"},
+            "evidence": ev, **by, **proj},
+        "note_gap": {
+            "subject_type": {"type": "string", "enum": list(GAP_SUBJECTS)},
+            "subject": {"type": "string", "description": "The capability key or surface name it is about"},
+            "question": {"type": "string", "description": "What could not be settled"},
+            "would_settle": {"type": "string", "description": "What would settle it (a file, a person, a run)"},
+            **by, **proj},
+    }
+
+
+def _scope_problem(rel: str, root: Path, scope: dict[str, Any]) -> Optional[str]:
+    p = Path(rel)
+    if not rel or p.is_absolute() or ".." in p.parts:
+        return f"{rel!r}: a path relative to the repository root"
+    full = (root / p).resolve()
+    if root.resolve() not in full.parents and full != root.resolve():
+        return f"{rel}: outside the repository"
+    if not full.exists():
+        return f"{rel}: not found in the repository"
+    inc, exc = scope.get("include") or [], scope.get("exclude") or []
+    under = lambda d: p == Path(d) or Path(d) in p.parents  # noqa: E731
+    if inc and not any(under(d) for d in inc):
+        return f"{rel}: outside the system's scope ({', '.join(inc)})"
+    if any(under(d) for d in exc):
+        return f"{rel}: in a path the scope excludes"
+    return None
+
+
+def _evidence(items: Any, root: Path, scope: dict[str, Any], problems: list[str]) -> list[dict[str, str]]:
+    out = []
+    for i, e in enumerate(items or []):
+        e = {"path": e} if isinstance(e, str) else e
+        if not isinstance(e, dict) or not e.get("path"):
+            problems.append(f"evidence[{i}]: needs a path")
+            continue
+        bad = _scope_problem(str(e["path"]), root, scope)
+        if bad:
+            problems.append(f"evidence[{i}]: {bad}")
+            continue
+        out.append({k: str(e[k]) for k in ("path", "lines", "why") if e.get(k)})
+    return out
+
+
+def _surfaces(proj) -> list[str]:
+    return [s["name"] for s in (proj.scope or {}).get("surfaces") or []]
+
+
+def validate_capability(proj, capability: str, state: str, reason: str, evidence: Any,
+                        at_surface: str = "") -> tuple[dict[str, Any], list[str]]:
+    problems: list[str] = []
+    if capability not in _capabilities():
+        problems.append(f"capability {capability!r} is not in the taxonomy")
+    if state not in OBSERVATION_STATES:
+        problems.append(f"state must be one of {', '.join(OBSERVATION_STATES)}")
+    if not str(reason or "").strip():
+        problems.append("reason: say why the evidence shows this")
+    ev = _evidence(evidence, proj.root, proj.scope or {}, problems)
+    if state in ("present", "absent") and not ev and not any(p.startswith("evidence") for p in problems):
+        problems.append(f"{state} needs evidence: the files that show it" + (" (for absent: where you looked)" if state == "absent" else ""))
+    if at_surface and at_surface not in _surfaces(proj):
+        problems.append(f"at_surface {at_surface!r} is not a declared product surface ({', '.join(_surfaces(proj)) or 'none declared'})")
+    payload = {"concept": "observed_capability", "capability": capability, "state": state, "reason": reason,
+               "at_surface": at_surface or None, "evidence": ev}
+    return payload, problems
+
+
+def validate_surface(proj, name: str, paths: Any, reason: str, evidence: Any,
+                     declared_surface: str = "") -> tuple[dict[str, Any], list[str]]:
+    problems: list[str] = []
+    if not str(name or "").strip():
+        problems.append("name: required")
+    ps = []
+    for p in paths or []:
+        bad = _scope_problem(str(p), proj.root, proj.scope or {})
+        (problems.append(f"paths: {bad}") if bad else ps.append(str(p)))
+    if not ps and not any(p.startswith("paths") for p in problems):
+        problems.append("paths: at least one path that implements it")
+    if declared_surface and declared_surface not in _surfaces(proj):
+        problems.append(f"declared_surface {declared_surface!r} is not a declared product surface ({', '.join(_surfaces(proj)) or 'none declared'})")
+    if not str(reason or "").strip():
+        problems.append("reason: say what it is")
+    ev = _evidence(evidence, proj.root, proj.scope or {}, problems)
+    payload = {"concept": "observed_surface", "name": name, "paths": ps, "declared_surface": declared_surface or None,
+               "reason": reason, "evidence": ev}
+    return payload, problems
+
+
+def validate_gap(proj, subject_type: str, subject: str, question: str, would_settle: str) -> tuple[dict[str, Any], list[str]]:
+    problems: list[str] = []
+    if subject_type not in GAP_SUBJECTS:
+        problems.append(f"subject_type must be one of {', '.join(GAP_SUBJECTS)}")
+    elif subject_type == "capability" and subject not in _capabilities():
+        problems.append(f"capability {subject!r} is not in the taxonomy")
+    if not str(question or "").strip():
+        problems.append("question: required")
+    payload = {"concept": "observation_gap", "subject_type": subject_type, "subject": subject,
+               "question": question, "would_settle": would_settle or None}
+    return payload, problems
+
+
+def file_observation(kind: str, payload: dict[str, Any], problems: list[str], author: str,
+                     project: Optional[str], observer: str = "project_agent") -> dict[str, Any]:
+    """Refuse an invalid observation with every reason, or file it as a proposal with its observer."""
+    if problems:
+        return {"ok": False, "refused": kind, "problems": problems,
+                "next": "Correct these and call again; nothing was filed."}
+    from .agent_api import op_propose
+    payload = {**payload, "observed_by": {"kind": observer, "name": author or "unnamed agent"}}
+    paths = [e["path"] for e in payload.get("evidence") or []] or list(payload.get("paths") or [])
+    return op_propose(kind, payload, rationale=str(payload.get("reason") or payload.get("question") or ""),
+                      evidence=paths, author=author or "agent", project=project, _checked=True)
+
+
+def contract(project: Optional[str] = None) -> dict[str, Any]:
+    """What an observer reads before it starts: the system as declared, and the vocabulary it may use,
+    with each term's meaning from the ontology and the taxonomy."""
+    from .agent_api import _project
+    p = _project(project)
+    caps = p.profile.get("capabilities") or {}
+    return {
+        "system": p.system, "project": p.project, "repository_root": str(p.root),
+        "scope": p.scope, "declared_capabilities": {k: caps.get(k, "undetermined") for k in _capabilities()},
+        "declaration_is_a_claim": "Establish each fact from the code; do not confirm the declaration by reading it back.",
+        "you_may_report": {k: _describe(k) for k in OBSERVATION_KINDS},
+        "capabilities": {k: {"label": v.get("label"), "makes_possible": v.get("risks")} for k, v in _capabilities().items()},
+        "states": OBSERVATION_STATES,
+        "you_may_not": "declare a capability, decide whether a failure mode applies, exclude anything, record a "
+                       "verdict, or state a discrepancy: discrepancies are computed from what a person accepts.",
+        "tools": list(tool_params()),
+    }
+
+
+# ── reconciliation (code; the observer has no part in it) ─────────────────────────────
+
+def _accepted(root: Path) -> list[dict[str, Any]]:
+    d = root / ".conjecture" / "proposals"
+    out = []
+    for f in sorted(d.glob("*.json")) if d.is_dir() else []:
+        try:
+            r = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if r.get("kind") in OBSERVATION_KINDS:
+            out.append(r)
+    return out
+
+
+def observed_present(root: Path) -> list[str]:
+    """Capabilities whose latest accepted observation is present."""
+    latest = _latest_capabilities(_accepted(root))
+    return sorted(k for k, r in latest.items() if r["payload"].get("state") == "present")
+
+
+def _latest_capabilities(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    latest: dict[str, dict[str, Any]] = {}
+    for r in records:
+        if r.get("kind") != "observed_capability" or r.get("status") != "accepted":
+            continue
+        k = (r.get("payload") or {}).get("capability")
+        if k and (k not in latest or str(r.get("decided_at") or "") >= str(latest[k].get("decided_at") or "")):
+            latest[k] = r
+    return latest
+
+
+def _state(declared: Any, observed: Optional[str]) -> str:
+    if observed not in ("present", "absent"):
+        return "unobserved"
+    if declared is not True and declared is not False:
+        return "undeclared"
+    return "agrees" if declared == (observed == "present") else "discrepancy"
+
+
+def reconcile(proj) -> dict[str, Any]:
+    """The declaration against the observations a person accepted: agreements, discrepancies, what is
+    undeclared and what is not yet observed, for capabilities and surfaces; and what is pending."""
+    records = _accepted(proj.root)
+    latest = _latest_capabilities(records)
+    caps = proj.profile.get("capabilities") or {}
+    rows = []
+    for k, v in _capabilities().items():
+        r = latest.get(k)
+        obs = (r or {}).get("payload") or {}
+        rows.append({"capability": k, "label": v.get("label"), "declared": caps.get(k),
+                     "observed": obs.get("state"), "state": _state(caps.get(k), obs.get("state")),
+                     "at_surface": obs.get("at_surface"), "evidence": obs.get("evidence") or [],
+                     "observed_by": obs.get("observed_by"), "proposal": (r or {}).get("id")})
+    surf = [r for r in records if r.get("kind") == "observed_surface" and r.get("status") == "accepted"]
+    declared = _surfaces(proj)
+    surfaces = [{"name": s, "observed": [x["payload"]["name"] for x in surf if x["payload"].get("declared_surface") == s]}
+                for s in declared]
+    undeclared = [{"name": x["payload"]["name"], "paths": x["payload"].get("paths") or [], "proposal": x["id"]}
+                  for x in surf if not x["payload"].get("declared_surface")]
+    observers = sorted({((x.get("payload") or {}).get("observed_by") or {}).get("kind") or "project_agent"
+                        for x in records if x.get("status") == "accepted"})
+    return {"capabilities": rows, "surfaces": surfaces, "undeclared_surfaces": undeclared,
+            "gaps": [{"subject_type": x["payload"].get("subject_type"), "subject": x["payload"].get("subject"),
+                      "question": x["payload"].get("question"), "would_settle": x["payload"].get("would_settle"),
+                      "status": x.get("status"), "proposal": x["id"]}
+                     for x in records if x.get("kind") == "observation_gap" and x.get("status") != "rejected"],
+            "pending": sum(1 for x in records if x.get("status") == "proposed"),
+            "accepted": sum(1 for x in records if x.get("status") == "accepted"),
+            "observers": observers, "independent": "conjecture_agent" in observers,
+            "states": RECONCILIATION_STATES, "observer_kinds": OBSERVERS}

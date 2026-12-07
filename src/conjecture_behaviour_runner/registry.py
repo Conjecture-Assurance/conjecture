@@ -665,6 +665,10 @@ def load_project(path: Optional[Path] = None) -> Project:
     if prof.get("access") and prof["access"] not in ACCESS:
         proj.problems.append(f"profile.access {prof['access']!r} is not one of {', '.join(ACCESS)}")
     proj.profile = prof
+    from .discovery import observed_present
+    seen = observed_present(root)
+    if seen:  # what discovery established, beside the declaration and never written into it
+        proj.profile = {**prof, "observed_present": seen}
     proj.scope = _system_scope(cfg.get("scope"), root, proj.problems)
     for item in cfg.get("packs") or []:
         ref = str(item.get("path") or item.get("name") or "") if isinstance(item, dict) else str(item)
@@ -839,18 +843,23 @@ def applicability(requires: list[str], profile: Optional[dict[str, Any]] = None)
     # defining capabilities makes the mode specific to it.
     specific = [k for k in types if req & set(tx["system_types"][k].get("defining_capabilities") or [])]
     caps = (profile or {}).get("capabilities") or {}
-    absent = sorted(c for c in req if caps.get(c) is False)
+    # A capability a person accepted as observed present (discovery) widens what applies and never
+    # narrows it: declared absent but observed present is contested, which leaves the answer open.
+    seen = set((profile or {}).get("observed_present") or [])
+    absent = sorted(c for c in req if caps.get(c) is False and c not in seen)
+    contested = sorted(c for c in req if caps.get(c) is False and c in seen)
     undeclared = sorted(c for c in req if caps.get(c) is not True and caps.get(c) is not False)
     if absent:
         here: Optional[bool] = False
         state, basis = "not_applicable", {"declared_absent": absent}
-    elif not undeclared:
+    elif not undeclared and not contested:
         here = True
         state, basis = "applicable", {"declared_present": sorted(req)}
     else:
         # Missing context is never exclusion: an undeclared capability leaves the answer open.
         here = None
-        state, basis = "undetermined", {"undeclared": undeclared}
+        state, basis = "undetermined", {k: v for k, v in (("undeclared", undeclared), ("contested", contested),
+                                                           ("observed_present", sorted(c for c in undeclared if c in seen))) if v}
     # conditionally_applicable (every required capability present, an architectural condition
     # undeclared) needs architectural conditions on entries and profiles, which are not built; no
     # entry can reach it yet, and readers say so rather than show it empty.

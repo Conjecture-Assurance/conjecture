@@ -36,7 +36,7 @@ def _tools() -> list[dict[str, Any]]:
     for name, op in agent_api.OPERATIONS.items():
         out.append({"name": name, "description": agent_api.description(name),
                     "inputSchema": {"type": "object", "properties": op["params"], "required": op["required"]},
-                    "annotations": {"readOnlyHint": name != "propose"}})
+                    "annotations": {"readOnlyHint": name not in agent_api.WRITE_OPERATIONS}})
     return out
 
 

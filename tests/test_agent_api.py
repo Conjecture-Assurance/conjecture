@@ -50,7 +50,8 @@ def test_mcp_serves_every_operation(tmp_path):
     assert {t["name"] for t in resp[1]["result"]["tools"]} == set(agent_api.OPERATIONS)
     assert resp[2]["result"]["structuredContent"]["count"] == 1
     ro = {t["name"]: t["annotations"]["readOnlyHint"] for t in resp[1]["result"]["tools"]}
-    assert [n for n, r in ro.items() if not r] == ["propose"]
+    # Only the operations that file something for a person write; the observation tools are among them.
+    assert sorted(n for n, r in ro.items() if not r) == ["note_gap", "observe_capability", "observe_surface", "propose"]
 
 
 def _governed_project(tmp_path):

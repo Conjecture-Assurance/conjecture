@@ -367,10 +367,20 @@ conjecture agent                             # the same operations as a JSON CLI
 conjecture agent define --term ratchet
 ```
 
-There are 17 operations: `project`, `survey`, `search_failure_modes`, `list_system_types`,
+There are 21 operations: `project`, `survey`, `search_failure_modes`, `list_system_types`,
 `get_failure_mode`, `list_categories`, `list_rules`, `get_rule`, `get_method`, `get_skill`,
-`list_packs`, `list_concepts`, `define`, `propose`, `list_proposals`, `coverage` and
-`list_verdicts`. Only `propose` writes, and only a proposal file under `.conjecture/proposals/`.
+`list_packs`, `list_concepts`, `define`, `propose`, `discovery_contract`, `observe_capability`,
+`observe_surface`, `note_gap`, `list_proposals`, `coverage` and `list_verdicts`. Only `propose` and
+the three observation tools write, and only a proposal file under `.conjecture/proposals/`.
+
+**Discovery.** The declaration in `conjecture.yaml` is a claim. Ask the coding agent to run
+discovery (`conjecture-discover`): it reads `discovery_contract`, reads the code, and reports each
+capability as present, absent or uncertain, each way into the system under a declared product
+surface or as undeclared, and what it could not settle, citing files inside the scope. The tools'
+values come from the ontology and the taxonomy, and every observation is checked before it is
+filed. Once a person accepts them, Conjecture reconciles them with the declaration (agrees,
+discrepancy, undeclared, not yet observed). An accepted observation can widen which failure modes
+apply, never narrow them.
 There is deliberately no accept operation. A person decides in the console, or with:
 
 ```bash
@@ -388,7 +398,7 @@ works, an agent proposes it as a skill and a person decides.
 
 | Stage | Purpose | Skill |
 |---|---|---|
-| frame | know the system, its capabilities, boundaries and engineering discipline | `conjecture-adopt`, `conjecture-engineering-context` |
+| frame | know the system, its capabilities, boundaries and engineering discipline | `conjecture-adopt`, `conjecture-discover`, `conjecture-engineering-context` |
 | baseline | which failure modes apply, and how far each is carried | `conjecture-adopt`, `conjecture-check-before-change` |
 | diagnose | find what actually failed, at the earliest wrong layer, and name its class | none yet |
 | seal | make the class unable to return: rule, check, links | `conjecture-check-before-change` |

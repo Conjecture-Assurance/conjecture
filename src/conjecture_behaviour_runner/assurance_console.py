@@ -1116,12 +1116,38 @@ const AS_CAP_KEYS = {
   executes_external_actions: 'Executes external actions', delegates_to_other_agents: 'Delegates to other agents', retrieves_external_knowledge: 'Retrieves external knowledge',
   runs_asynchronously: 'Runs asynchronously', operates_autonomously: 'Operates autonomously', uses_computer_interfaces: 'Uses computer interfaces', operates_across_tenants: 'Operates across tenants',
 };
+// Declared against observed: what discovery established, reconciled by code from what a person accepted.
+const AS_RECON = { agrees: ['agrees', '#047857', '#ecfdf5'], discrepancy: ['discrepancy', '#b91c1c', '#fef2f2'], undeclared: ['undeclared', '#b45309', '#fffbeb'], unobserved: ['not yet observed', '#52525b', '#f4f4f5'] };
+function asDiscoveryCards(dv, rows, yes) {
+  const on = dv && dv.available, by = {}; ((on && dv.capabilities) || []).forEach(c => { by[c.capability] = c; });
+  const obs = v => v === 'present' ? asChip('present', '#047857', '#ecfdf5') : v === 'absent' ? asChip('absent', '#52525b', '#f4f4f5') : v === 'uncertain' ? asChip('uncertain', '#b45309', '#fffbeb') : '<span class="muted" style="font-size:12px">—</span>';
+  const n = st => ((on && dv.capabilities) || []).filter(c => c.state === st).length;
+  let h = '<div class="card" data-testid="discovery"><strong>Discovery</strong> <span class="muted" style="font-size:12px">what the implementation shows, against what is declared</span>'
+    + asTip('The declaration is a claim. Discovery reads the code and files each observation for a person to accept; the comparison below is computed from what was accepted. An observation can widen which failure modes apply, never narrow them: a capability declared absent but observed present is contested, and what needs it is undetermined.');
+  if (!on) h += '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Discovery reads this project\'s own files, which this console cannot reach.</p>';
+  else {
+    h += '<div data-testid="discovery-summary" style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.45rem">' + ['discrepancy', 'undeclared', 'agrees', 'unobserved'].map(st => asChip(n(st) + ' ' + AS_RECON[st][0], AS_RECON[st][1], AS_RECON[st][2])).join('')
+      + (dv.pending ? asChip(dv.pending + ' waiting for review', '#1d4ed8', '#eff6ff') : '') + '</div>';
+    h += '<p data-testid="discovery-independence" class="muted" style="font-size:12px;margin:.4rem 0 0">' + (!dv.accepted ? 'Nothing observed yet. Ask a coding agent connected to Conjecture to run discovery (the <span class="mono">conjecture-discover</span> skill); review what it files under Context → Proposals.'
+      : dv.independent ? 'Includes observations by Conjecture\'s own discovery agent, independent of the project.' : 'Observed by the project\'s own agent: evidence, not independent verification.') + '</p>';
+    if ((dv.undeclared_surfaces || []).length) h += '<div data-testid="discovery-undeclared-surfaces" style="font-size:12px;margin-top:.45rem"><strong>Found in the code, under no declared surface:</strong> ' + dv.undeclared_surfaces.map(x => escapeHtml(x.name) + (x.paths.length ? ' <span class="mono muted">' + escapeHtml(x.paths.join(', ')) + '</span>' : '')).join(' · ') + '</div>';
+    if ((dv.gaps || []).length) h += '<div data-testid="discovery-gaps" style="font-size:12px;margin-top:.45rem"><strong>Not settled:</strong><ul style="margin:.2rem 0 0">' + dv.gaps.map(g => '<li>' + escapeHtml(g.subject) + ': ' + escapeHtml(g.question) + (g.would_settle ? ' <span class="muted">(' + escapeHtml(g.would_settle) + ')</span>' : '') + '</li>').join('') + '</ul></div>';
+  }
+  h += '</div>';
+  h += '<div class="card" data-testid="capability-inventory"><strong>Capability inventory</strong> <span class="muted" style="font-size:.78rem">applicability follows capability</span><table style="width:100%;font-size:.82rem;margin-top:.4rem;border-collapse:collapse">'
+    + '<tr class="muted"><th align="left">Capability</th><th align="left">Declared</th><th align="left">Observed</th><th align="left">Reconciliation</th><th align="left">Assurance concerns</th></tr>'
+    + rows.map(c => { const d = by[c[3]] || {}, rc = AS_RECON[d.state];
+      return '<tr style="border-top:1px solid #f4f4f5"' + (c[3] ? ' data-testid="cap-' + c[3] + '"' : '') + '><td>' + escapeHtml(c[0]) + '</td><td>' + yes(c[2]) + '</td><td>' + obs(d.observed)
+        + ((d.evidence || []).length ? asTip('Evidence: ' + d.evidence.map(e => e.path + (e.lines ? ':' + e.lines : '')).join(', ')) : '') + '</td><td>' + (rc ? asChip(rc[0], rc[1], rc[2]) : '') + '</td><td class="muted">' + escapeHtml(c[1]) + '</td></tr>'; }).join('') + '</table></div>';
+  return h;
+}
 async function asContext() {
+  const dv = await fetch('/api/discovery' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => ({ available: false }));
   const reg = await asRegistry(), prof = (reg && reg.profile) || {}, caps = prof.capabilities || {}, declared = Object.keys(caps).length > 0;
   const yes = v => v === true ? asChip('yes', '#047857', '#ecfdf5') : v === false ? asChip('no', '#52525b', '#f4f4f5') : asChip('not declared', '#b45309', '#fffbeb');
   const access = { white_box: 'white box', grey_box: 'grey box', black_box: 'black box' }[prof.access] || null;
-  const rows = AS_CAPS.map(c => { const key = Object.keys(AS_CAP_KEYS).find(k => AS_CAP_KEYS[k] === c[0]); return [c[0], c[1], declared ? caps[key] : undefined]; });
-  Object.keys(caps).filter(k => !AS_CAP_KEYS[k]).forEach(k => rows.push([k.replace(/_/g, ' '), 'Declared by the project', caps[k]]));
+  const rows = AS_CAPS.map(c => { const key = Object.keys(AS_CAP_KEYS).find(k => AS_CAP_KEYS[k] === c[0]); return [c[0], c[1], declared ? caps[key] : undefined, key]; });
+  Object.keys(caps).filter(k => !AS_CAP_KEYS[k]).forEach(k => rows.push([k.replace(/_/g, ' '), 'Declared by the project', caps[k], k]));
   // The system under test: a repository, or the part of one the scope names, and its product surfaces.
   const sc = (reg && reg.scope) || { declared: false, include: [], exclude: [], surfaces: [] }, mono = x => '<span class="mono">' + escapeHtml(x) + '</span>';
   const sut = '<div class="card" data-testid="system-under-test"><strong>System under test</strong> <span class="muted" style="font-size:12px">the repository is the asset under test; a scope narrows it to the product surface sought</span>'
@@ -1135,9 +1161,7 @@ async function asContext() {
   document.getElementById('asContext').innerHTML = sut + '<div class="card"><strong>Assessed system</strong> <span class="muted">' + escapeHtml((reg.systems || []).join(', ') || '—') + '</span><p style="font-size:.82rem;margin:.3rem 0">'
     + (declared ? 'Architecture: <strong>' + escapeHtml((prof.architecture || 'not declared').replace(/_/g, ' ')) + '</strong>. Types: <strong>' + ((prof.types || []).map(t => escapeHtml(((AS_SYSTEM_TYPES.find(x => x.key === t) || {}).label) || t)).join(', ') || 'not declared') + '</strong> (they overlap; capabilities decide applicability). Access: <strong>' + (access || 'not declared') + '</strong>. Declared in conjecture.yaml (<span class="mono">profile</span>).'
       : 'No profile is declared. Add <span class="mono">profile</span> (architecture, access, capabilities, boundaries) to conjecture.yaml.') + '</p></div>'
-    + '<div class="card"><strong>Capability inventory</strong> <span class="muted" style="font-size:.78rem">applicability follows capability</span><table style="width:100%;font-size:.82rem;margin-top:.4rem;border-collapse:collapse">'
-    + '<tr class="muted"><th align="left">Capability</th><th align="left">Applies</th><th align="left">Assurance concerns</th></tr>'
-    + rows.map(c => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(c[0]) + '</td><td>' + yes(c[2]) + '</td><td class="muted">' + escapeHtml(c[1]) + '</td></tr>').join('') + '</table></div>'
+    + asDiscoveryCards(dv, rows, yes)
     + '<div class="card"><strong>Operating boundaries</strong>' + ((prof.boundaries || []).length ? '<ul style="font-size:.82rem;margin:.4rem 0">' + prof.boundaries.map(b => '<li>' + escapeHtml(b) + '</li>').join('') + '</ul>'
       : '<p class="muted" style="font-size:.8rem;margin:.3rem 0 0">None declared.</p>') + '</div>'
     + '<div class="card"><strong>Assessment access</strong><table style="width:100%;font-size:.82rem;margin-top:.4rem">'
@@ -1344,7 +1368,7 @@ async function asLadder() {
   });
 }
 
-const AS_PROPOSAL_KIND = { project_file: 'Project file', failure_mode: 'Failure mode', rule: 'Constitution rule',
+const AS_PROPOSAL_KIND = { observed_capability: 'Observed capability', observed_surface: 'Observed surface', observation_gap: 'Discovery gap', project_file: 'Project file', failure_mode: 'Failure mode', rule: 'Constitution rule',
   guards: 'Rule guards failure modes', verified_by: 'Verified by checks', host: 'Host bindings', verdict: 'Verdict', skill: 'Skill',
   release_criteria: 'Release criteria' };
 async function asProposals() {
@@ -1647,8 +1671,13 @@ function asRenderSection(view) {
 async function asProjects() {
   const box = document.getElementById('asProjects');
   if (!box) return;
+  // Only the newest render lands: a slower earlier one (opening the page) must not replace the form
+  // after a person has started typing in it. What they typed is kept across renders.
+  const seq = window._asPjSeq = (window._asPjSeq || 0) + 1;
   const [info, reg] = await Promise.all([fetch('/api/projects').then(r => r.json()).catch(() => ({ roots: [], known: {} })), asRegistry().catch(() => ({}))]);
+  if (seq !== window._asPjSeq) return;
   const st = window._asPj || (window._asPj = { mode: 'init', plan: null, result: null });
+  if (box.querySelector('#pj-dir')) asProjectsRead();
   const caps = ((reg && reg.taxonomy) || {}).capabilities || {}, init = st.mode === 'init';
   const inp = (id, label, ph, help) => '<label style="display:block;font-size:12px;margin-top:.55rem"><span style="font-weight:600">' + label + '</span>' + (help ? asTip(help) : '')
     + '<input id="' + id + '" data-testid="' + id + '" placeholder="' + escapeHtml(ph) + '" value="' + escapeHtml(st[id] || '') + '" style="display:block;width:100%;max-width:36rem;margin-top:.2rem;padding:.4rem .55rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px"></label>';

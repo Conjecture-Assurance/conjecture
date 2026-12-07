@@ -125,6 +125,50 @@ concepts:
     relations: [{type: part_of, to: system_scope}]
     boundaries:
       - {term: system_map, says: "The surfaces a host derives from its own code are an inventory of the implementation; a product surface is declared, as the people who use it see it."}
+  - key: observed_capability
+    band: system
+    status: built
+    where: discovery.py
+    symbol: validate_capability
+    definition: A capability established by examining the implementation — present, absent or uncertain — with the files that show it and who observed it. Filed as a proposal; once a person accepts it, it stands beside the declaration and can widen what applies, never narrow it.
+    relations: [{type: about, to: capability}, {type: rests_on, to: evidence}, {type: instance_of, to: proposal}]
+    domain: observation_state
+    boundaries:
+      - {term: system_context, says: "The system context is what the project declares, a claim; an observed capability is established from the code."}
+  - key: observed_surface
+    band: system
+    status: built
+    where: discovery.py
+    symbol: validate_surface
+    definition: A way into the implemented system found in its code — a route, a tool, a job, an agent entry point — placed under the declared product surface it belongs to, or reported as undeclared.
+    relations: [{type: names, to: product_surface}, {type: about, to: system}, {type: instance_of, to: proposal}]
+    boundaries:
+      - {term: product_surface, says: "A product surface is declared, as the people who use it see it; an observed surface is found in the implementation and may belong to none."}
+  - key: observation_gap
+    band: system
+    status: built
+    where: discovery.py
+    symbol: validate_gap
+    definition: What discovery could not settle from the code it could read, and what would settle it. Undetermined is a correct answer; a guess is not.
+    relations: [{type: about, to: capability}, {type: instance_of, to: proposal}]
+  - key: observer
+    band: system
+    status: built
+    where: discovery.py
+    symbol: OBSERVERS
+    definition: Who made an observation — the project's own coding agent, Conjecture's discovery agent or a person. Only Conjecture's own agent is independent of the project, and an assurance claim says which it rests on.
+    relations: [{type: produces, to: observed_capability}, {type: produces, to: observed_surface}]
+    domain: observer
+  - key: capability_discrepancy
+    band: system
+    status: built
+    where: discovery.py
+    symbol: reconcile
+    definition: Where the declaration and an accepted observation disagree about a capability, computed by code — agrees, discrepancy, undeclared or not yet observed. A capability declared absent but observed present is contested, and a failure mode needing it is undetermined, never not applicable.
+    relations: [{type: reads, to: system_context}, {type: reads, to: observed_capability}, {type: about, to: capability}]
+    domain: reconciliation_state
+    boundaries:
+      - {term: verdict, says: "A verdict is an adjudication by whoever governance authorises; a discrepancy is computed, and adjudicates nothing."}
   - key: engineering_context
     band: system
     status: declared
@@ -1090,7 +1134,10 @@ domains:
   rule_section: {source: "registry.SECTIONS", values: [principle, constraint, remediation, verification, practice, governance]}
   ladder_rung: {source: "coverage.RUNGS", values: [named, governed, verified, evidenced]}
   method_stage: {source: "skills.stages()", values: [frame, baseline, diagnose, seal, evidence, adjudicate, recommend]}
-  proposal_kind: {source: "agent_api.PROPOSAL_KINDS", values: [project_file, failure_mode, rule, guards, verified_by, release_criteria, host, skill, verdict]}
+  proposal_kind: {source: "agent_api.PROPOSAL_KINDS", values: [project_file, failure_mode, rule, guards, verified_by, release_criteria, host, skill, observed_capability, observed_surface, observation_gap, verdict]}
+  observation_state: {source: "discovery.OBSERVATION_STATES", values: [present, absent, uncertain]}
+  reconciliation_state: {source: "discovery.RECONCILIATION_STATES", values: [agrees, discrepancy, undeclared, unobserved]}
+  observer: {source: "discovery.OBSERVERS", values: [project_agent, conjecture_agent, person]}
   access: {source: "registry.ACCESS", values: [white_box, grey_box, black_box]}
   evidence_environment: {source: "modes.EVIDENCE_ENVIRONMENTS", values: [stub, pinned_cognition, live_cognition, operational]}
   entry_type: {source: "registry.ENTRY_TYPES", values: [failure_mode, invariant, law, principle, anti_pattern, control, threat, vulnerability, exploit, hazard, accepted_behaviour, negative_verification_scenario, verification_requirement, contextual_constraint]}
