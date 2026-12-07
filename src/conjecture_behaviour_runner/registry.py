@@ -97,13 +97,13 @@ PROJECT_FILE = "conjecture.yaml"
 PROJECT_DIR = ".conjecture"
 _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 _KNOWN_KEYS = {"id", "failure_mode", "name", "law", "definition", "dimension", "domain",
-               "failure_family", "context", "verified_by", "requires", "specialises", "overrides",
+               "failure_family", "context", "verified_by", "requires", "requires_any", "specialises", "overrides",
                "type", "primary_domain", "related_domains", "scope", "placement", "relations", "properties",
                "subject_scope"}
 # The fields that state what an entry IS. An entry that reuses a pack's id with any of them is
 # a competing definition unless it declares the override; with none, it attaches requirements.
 DEFINITION_KEYS = ("failure_mode", "name", "law", "definition", "dimension", "domain",
-                   "failure_family", "context", "requires", "type", "primary_domain",
+                   "failure_family", "context", "requires", "requires_any", "type", "primary_domain",
                    "related_domains", "scope", "placement", "relations", "properties", "subject_scope")
 # The kinds of knowledge entry a registry holds. Each is a concept of the vocabulary. A failure mode
 # is one kind among them, not the parent of the others.
@@ -154,6 +154,24 @@ DEFAULT_CONTEXT_PARTS = [
     {"key": "verification", "label": "Verification requirements", "description": "Acceptance criteria, regression protection, evidence and release requirements", "rule_section": "verification"},
 ]
 FOUNDATION_FILE = Path(__file__).parent / "knowledge" / "foundation.yaml"
+RETIRED_FILE = Path(__file__).parent / "knowledge" / "retired.yaml"
+
+
+def retired_ids() -> dict[str, dict[str, Any]]:
+    """Identifiers retired from Conjecture's knowledge, each with what superseded it."""
+    try:
+        doc = _read(RETIRED_FILE)[0] or {}
+    except (OSError, ValueError):
+        return {}
+    return {str(r["id"]): r for r in doc.get("retired") or [] if isinstance(r, dict) and r.get("id")}
+
+
+def _retired_note(key: str) -> str:
+    """For a reference to a retired id, what to use instead; empty otherwise."""
+    r = retired_ids().get(key)
+    if not r:
+        return ""
+    return f" (retired {r.get('retired')}; superseded by {', '.join(map(str, r.get('superseded_by') or []))})"
 CONTEXT_KINDS = tuple(p["key"] for p in DEFAULT_CONTEXT_PARTS) + ("other",)
 
 
@@ -399,7 +417,7 @@ def _exclude(proj: Project, ref: str, provenance: str, items: list[Any]) -> None
         key, reason = str(x.get("id") or ""), " ".join(str(x.get("reason") or "").split())
         hit = next((m for m in proj.modes if m["key"] == key and m["provenance"] == provenance), None)
         if hit is None:
-            proj.problems.append(f"{where}: exclude names {key!r}, which it does not define")
+            proj.problems.append(f"{where}: exclude names {key!r}, which it does not define" + _retired_note(key))
         elif not reason:
             proj.problems.append(f"{where}: exclude {key} has no reason")
         else:
@@ -435,15 +453,18 @@ def _mode(proj: Project, ref: str, key: str, e: dict[str, Any], provenance: str,
             "overrides": overrides, "override_reason": _reason(e.get("overrides")) if overrides else None,
             "specialises": str(e["specialises"]) if e.get("specialises") else None, "attached": [],
             "verified_by": checks, "requires": [str(c) for c in (e.get("requires") or [])],
+            "requires_any": [str(c) for c in (e.get("requires_any") or [])],
             "properties": _properties(proj, ref, key, e.get("properties")),
             "relations": _relations(proj, ref, key, e.get("relations")), "related_from": [],
             "metadata": {**{k: v for k, v in e.items() if k not in _KNOWN_KEYS},
                          # Kept for traceability when a definition now states the entry (rule 8).
                          **({"law": e["law"]} if e.get("definition") and e.get("law") else {})}}
-    unknown = [c for c in mode["requires"] if c not in taxonomy()["capabilities"]]
+    unknown = [c for c in mode["requires"] + mode["requires_any"] if c not in taxonomy()["capabilities"]]
     if unknown:
         proj.problems.append(f"{ref}: {key} requires an unknown capability: {', '.join(unknown)}")
-    mode["scope"], mode["scope_basis"] = _scope(proj, ref, key, e.get("scope"), mode["requires"],
+    if len(mode["requires_any"]) == 1:
+        proj.problems.append(f"{ref}: {key} requires_any names one capability; write it under requires")
+    mode["scope"], mode["scope_basis"] = _scope(proj, ref, key, e.get("scope"), mode["requires"] + mode["requires_any"],
                                                 stated="requires" in e and isinstance(e.get("requires") or [], list))
     mode["subject_scope"] = _subject_scope(proj, ref, key, e.get("subject_scope"), mode.get("type"))
     mode["placement"] = _placement(proj, ref, key, e.get("placement"), _stated(e, mode))
@@ -604,11 +625,11 @@ def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior:
 
 # What a reader sees of an entry and a category, the same whether it came from the files or the store.
 ENTRY_FIELDS = ("key", "type", "name", "definition", "domain", "related_domains", "family", "context", "provenance",
-                "overrides", "override_reason", "specialises", "attached", "source", "verified_by", "requires",
+                "overrides", "override_reason", "specialises", "attached", "source", "verified_by", "requires", "requires_any",
                 "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs",
                 "subject_scope")
 # Fields kept on the entry beyond its own columns, in the store's metadata.
-ENTRY_META_FIELDS = ("related_domains", "override_reason", "specialises", "attached", "verified_by", "requires",
+ENTRY_META_FIELDS = ("related_domains", "override_reason", "specialises", "attached", "verified_by", "requires", "requires_any",
                      "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs",
                      "subject_scope")
 CATEGORY_FIELDS = ("kind", "key", "label", "parent", "provenance", "description")
@@ -730,7 +751,7 @@ def _resolve_relations(proj: Project) -> None:
             if r["to"] in excluded:
                 continue
             if r["to"] not in entries and r["to"] not in families:
-                proj.problems.append(f"{m['source']}: {m['key']} relation {r['type']} names {r['to']!r}, which is not an entry or a family here")
+                proj.problems.append(f"{m['source']}: {m['key']} relation {r['type']} names {r['to']!r}, which is not an entry or a family here" + _retired_note(r["to"]))
                 continue
             to_type = entries[r["to"]]["type"] if r["to"] in entries else "failure_family"
             if allowed and not any(m["type"] in row["from"] and r["type"] == row["type"] and to_type in row["to"]
@@ -837,7 +858,8 @@ def _slug(name: Any) -> str:
     return s if s and s[0].isalpha() else ("s_" + s if s else "")
 
 
-def surface_applicability(requires: list[str], surface: dict[str, Any], profile: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+def surface_applicability(requires: list[str], surface: dict[str, Any], profile: Optional[dict[str, Any]] = None,
+                          requires_any: Optional[list[str]] = None) -> dict[str, Any]:
     """Whether a mode applies at one surface: the surface's own capabilities decide. A capability the
     system declares absent is absent at every surface; one the surface leaves unstated is undetermined
     there, even when the system has it somewhere else."""
@@ -845,7 +867,7 @@ def surface_applicability(requires: list[str], surface: dict[str, Any], profile:
     caps = {k: False for k, v in sys_caps.items() if v is False}
     caps.update(surface.get("characteristics") or {})
     seen = [k for k in ((profile or {}).get("observed_present_at") or {}).get(surface.get("name"), [])]
-    return applicability(requires, {"capabilities": caps, "observed_present": seen})
+    return applicability(requires, {"capabilities": caps, "observed_present": seen}, requires_any)
 
 
 def _system_scope(raw: Any, root: Path, problems: list[str]) -> dict[str, Any]:
@@ -1088,7 +1110,7 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
     keys = {m["key"] for m in proj.modes}
     for m in proj.modes:
         if m.get("specialises") and m["specialises"] not in keys:
-            proj.problems.append(f"{m['source']}: {m['key']} specialises {m['specialises']!r}, which is not an entry here")
+            proj.problems.append(f"{m['source']}: {m['key']} specialises {m['specialises']!r}, which is not an entry here" + _retired_note(m["specialises"]))
         elif m.get("specialises") == m["key"]:
             proj.problems.append(f"{m['source']}: {m['key']} specialises itself; a specialisation takes its own id")
     _compose_packs(proj, composed)
@@ -1127,13 +1149,18 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
         for f in r["from"]:
             if f not in declared:
                 proj.problems.append(f"{r['source']}: {r['key']} is codified from {f}, which engineering_context does not declare")
+    # A retired id is never reused: it would carry the old meaning in every record that cites it.
+    gone = retired_ids()
+    for m in [*proj.modes, *proj.knowledge]:
+        if m["key"] in gone:
+            proj.problems.append(f"{m['source']}: {m['key']} reuses a retired id" + _retired_note(m["key"]))
     # An operating boundary names an entry that already states it ({entry: id}); free text is kept,
     # and the console shows it as not linked, so the same rule is never written twice in two words.
     named = {m["key"] for m in proj.knowledge} | {r["key"] for r in proj.rules}
     for i, b in enumerate((proj.profile or {}).get("boundaries") or []):
         if isinstance(b, dict):
             if str(b.get("entry") or "") not in named:
-                proj.problems.append(f"profile.boundaries: item {i} names {b.get('entry')!r}, which is no entry or rule of this project")
+                proj.problems.append(f"profile.boundaries: item {i} names {b.get('entry')!r}, which is no entry or rule of this project" + _retired_note(str(b.get("entry") or "")))
         elif not isinstance(b, str):
             proj.problems.append(f"profile.boundaries: item {i} must be {{entry: <id>}} or a sentence")
     return proj
@@ -1258,7 +1285,8 @@ def available_packs() -> list[dict[str, Any]]:
                         "keys": sorted(str(e.get("id") or e.get("key") or "") for e in _entries(doc) if isinstance(e, dict)),
                         "entries": [{"id": str(e.get("id") or e.get("key") or ""), "type": str(e.get("type") or "failure_mode"),
                                      "name": str(e.get("name") or e.get("failure_mode") or e.get("id") or ""),
-                                     "requires": [str(x) for x in e.get("requires") or []]}
+                                     "requires": [str(x) for x in e.get("requires") or []],
+                                     "requires_any": [str(x) for x in e.get("requires_any") or []]}
                                     for e in _entries(doc) if isinstance(e, dict)],
                         "installed_with": "conjecture" if base == bases[-1] else "CONJECTURE_PACKS_DIR"})
     return out
@@ -1275,34 +1303,45 @@ def taxonomy() -> dict[str, Any]:
     return _TAXONOMY
 
 
-def applicability(requires: list[str], profile: Optional[dict[str, Any]] = None) -> dict[str, Any]:
-    """Which system types a mode applies to (a type has every required capability), and whether it
-    applies to this system (its profile declares every required capability true). Undeclared
-    capabilities leave ``applies_to_system`` as None: unknown, not no. (Not the registry's own
-    ``applies_to``, which names surface families.)"""
-    tx, req = taxonomy(), set(requires or [])
-    types = [k for k, t in tx["system_types"].items() if req <= set(t.get("capabilities") or [])]
+def applicability(requires: list[str], profile: Optional[dict[str, Any]] = None,
+                  requires_any: Optional[list[str]] = None) -> dict[str, Any]:
+    """Which system types a mode applies to, and whether it applies to this system. ``requires``
+    needs every capability it names; ``requires_any`` needs at least one of its capabilities. A
+    capability counts as present when the profile declares it true or a person accepted it as
+    observed present. Undeclared capabilities leave ``applies_to_system`` as None: unknown, not no.
+    (Not the registry's own ``applies_to``, which names surface families.)"""
+    tx, req, alt = taxonomy(), set(requires or []), set(requires_any or [])
+    types = [k for k, t in tx["system_types"].items()
+             if req <= set(t.get("capabilities") or []) and (not alt or alt & set(t.get("capabilities") or []))]
     # Fitting a type only says the type does not rule the mode out; needing one of the type's
     # defining capabilities makes the mode specific to it.
-    specific = [k for k in types if req & set(tx["system_types"][k].get("defining_capabilities") or [])]
+    specific = [k for k in types if (req | alt) & set(tx["system_types"][k].get("defining_capabilities") or [])]
     caps = (profile or {}).get("capabilities") or {}
     # A capability a person accepted as observed present (discovery) widens what applies and never
     # narrows it: declared absent but observed present is contested, which leaves the answer open.
     seen = set((profile or {}).get("observed_present") or [])
-    absent = sorted(c for c in req if caps.get(c) is False and c not in seen)
+
+    def absent_(c: str) -> bool:
+        return caps.get(c) is False and c not in seen
+
+    absent = sorted(c for c in req if absent_(c))
     contested = sorted(c for c in req if caps.get(c) is False and c in seen)
     undeclared = sorted(c for c in req if caps.get(c) is not True and caps.get(c) is not False)
-    if absent:
+    alt_absent = bool(alt) and all(absent_(c) for c in alt)
+    alt_met = not alt or any(caps.get(c) is True for c in alt)
+    if absent or alt_absent:
         here: Optional[bool] = False
-        state, basis = "not_applicable", {"declared_absent": absent}
-    elif not undeclared and not contested:
+        state, basis = "not_applicable", {"declared_absent": absent or sorted(alt)}
+    elif not undeclared and not contested and alt_met:
         here = True
-        state, basis = "applicable", {"declared_present": sorted(req)}
+        state, basis = "applicable", {"declared_present": sorted(req | {c for c in alt if caps.get(c) is True})}
     else:
         # Missing context is never exclusion: an undeclared capability leaves the answer open.
         here = None
+        open_alt = sorted(c for c in alt if not alt_met and caps.get(c) is None)
         state, basis = "undetermined", {k: v for k, v in (("undeclared", undeclared), ("contested", contested),
-                                                           ("observed_present", sorted(c for c in undeclared if c in seen))) if v}
+                                                           ("undeclared_any_of", open_alt),
+                                                           ("observed_present", sorted(c for c in [*undeclared, *open_alt] if c in seen))) if v}
     # conditionally_applicable (every required capability present, an architectural condition
     # undeclared) needs architectural conditions on entries and profiles, which are not built; no
     # entry can reach it yet, and readers say so rather than show it empty.

@@ -31,6 +31,17 @@ entries:
       - {type: addresses, to: cold_model_call}
       - {type: addresses, to: history_as_current_state}
 
+  - id: deterministic_commit_of_model_proposals
+    type: architectural_pattern
+    name: A model proposes; deterministic code commits
+    definition: >-
+      Output from a model may propose an act, a label or a value. Only deterministic code commits a
+      state transition, performs a side effect or produces an authoritative value, after checking
+      the proposal against its closed set and the proposer's authority. This was a foundation law
+      until it was generalised: it is one way to meet commitment authority, not the only one.
+    relations:
+      - {type: rests_on, to: commitment_authority}
+      - {type: addresses, to: model_as_runtime}
   - id: candidate_transition_state_machine
     type: architectural_pattern
     name: The model picks among the legal next steps of a code-owned state machine
@@ -40,7 +51,7 @@ entries:
       advances the phase.
     requires: [persistent_task_state]
     relations:
-      - {type: rests_on, to: model_proposes_code_commits}
+      - {type: rests_on, to: commitment_authority}
       - {type: addresses, to: transition_logic_in_instructions}
 
   - id: bounded_classifier_call
@@ -51,7 +62,7 @@ entries:
       structured output the provider enforces, not through instructions in prose. A label outside
       the set is retried or refused; it is never read as free text.
     relations:
-      - {type: rests_on, to: meaning_is_decided_by_cognition}
+      - {type: rests_on, to: semantic_responsibility}
       - {type: rests_on, to: binding_constraints_are_enforced_independently}
 
   - id: semantic_compiler
@@ -64,8 +75,8 @@ entries:
       owns every change. Where the source does not determine an answer, the compiler asks the model
       to bind it with evidence instead of inventing it.
     relations:
-      - {type: rests_on, to: model_proposes_code_commits}
-      - {type: rests_on, to: unresolved_reference_is_asked}
+      - {type: rests_on, to: commitment_authority}
+      - {type: rests_on, to: reference_resolution_integrity}
       - {type: addresses, to: code_reinterprets_language}
 
   - id: staged_extraction
@@ -88,7 +99,7 @@ entries:
       stopping automatic repair. A repair builder is never called straight from a validator's code.
     relations:
       - {type: rests_on, to: one_decider_per_decision}
-      - {type: rests_on, to: unresolved_reference_is_asked}
+      - {type: rests_on, to: reference_resolution_integrity}
 
   - id: thin_control_state
     type: architectural_pattern
@@ -156,7 +167,7 @@ entries:
       an offer or choice is armed.
     requires: [conversational_interaction, persistent_task_state]
     relations:
-      - {type: rests_on, to: asking_arms_the_reply}
+      - {type: rests_on, to: response_correlation}
 
   - id: typed_affordances_for_finite_acts
     type: architectural_pattern
@@ -167,7 +178,7 @@ entries:
       offered.
     requires: [conversational_interaction]
     relations:
-      - {type: rests_on, to: model_proposes_code_commits}
+      - {type: rests_on, to: commitment_authority}
       - {type: addresses, to: prose_option_menu}
 
   - id: primary_act_with_delivery_companions
@@ -251,7 +262,7 @@ entries:
       none of them becomes the control plane for the whole conversation.
     requires: [persistent_task_state]
     relations:
-      - {type: rests_on, to: model_proposes_code_commits}
+      - {type: rests_on, to: commitment_authority}
       - {type: addresses, to: model_as_runtime}
 
   - id: memory_by_kind
@@ -288,7 +299,7 @@ entries:
       are offered as a pick-list; free answers are asked for.
     requires: [persistent_task_state, conversational_interaction]
     relations:
-      - {type: rests_on, to: unresolved_reference_is_asked}
+      - {type: rests_on, to: reference_resolution_integrity}
 
   - id: source_signals_override_structural_guesses
     type: architectural_pattern
@@ -363,7 +374,7 @@ entries:
       does not state — the system returns a binding request naming the relation, the candidates
       and the evidence, instead of choosing one by order or by wording.
     relations:
-      - {type: rests_on, to: unresolved_reference_is_asked}
+      - {type: rests_on, to: reference_resolution_integrity}
 
   - id: proof_carrying_shortcut
     type: mitigation
@@ -385,7 +396,7 @@ entries:
       structurally valid answer is not thereby permitted. A non-conforming answer is retried with
       the same schema or refused.
     relations:
-      - {type: rests_on, to: model_proposes_code_commits}
+      - {type: rests_on, to: commitment_authority}
       - {type: rests_on, to: binding_constraints_are_enforced_independently}
 
   - id: trust_labelled_input
@@ -396,6 +407,7 @@ entries:
       trusted: system instructions, authoritative state, policy, the person's claims, retrieved
       documents, untrusted tool output. Untrusted text is never presented as instruction.
     relations:
+      - {type: rests_on, to: instructional_authority_integrity}
       - {type: rests_on, to: instructions_in_force_are_authorized}
       - {type: rests_on, to: grounded_claims_are_attributed}
 
@@ -580,6 +592,17 @@ entries:
       - {type: rests_on, to: cognitive_contract_is_consistent}
 
   # ── Anti-patterns these replace ──────────────────────────────────────────────────────────────
+  - id: free_text_sole_arbiter
+    type: anti_pattern
+    name: Pattern matching as the sole arbiter of meaning
+    definition: >-
+      Code decides what natural-language input means with a phrase list, keyword match or regular
+      expression, and nothing can override it. Each new wording needs another entry, and every miss
+      is a wrong act taken with confidence. Parsing a declared command or protocol syntax is not
+      this anti-pattern; deciding what open-ended language means is.
+    relations:
+      - {type: undermines, to: cognitive_responsibility}
+      - {type: undermines, to: semantic_responsibility}
   - id: cold_model_call
     type: anti_pattern
     name: A model call with no grounding in the current situation
@@ -608,7 +631,7 @@ entries:
       tools and narrate, with the conversation log serving as both memory and state and no gate
       before anything is committed.
     relations:
-      - {type: undermines, to: model_proposes_code_commits}
+      - {type: undermines, to: commitment_authority}
       - {type: undermines, to: one_store_of_record}
 
   - id: code_reinterprets_language
@@ -618,7 +641,7 @@ entries:
       After a model has assigned meaning, code interprets the same free text again with its own
       word lists and acts on its reading, so two authorities decide what the text meant.
     relations:
-      - {type: undermines, to: meaning_is_decided_by_cognition}
+      - {type: undermines, to: semantic_responsibility}
       - {type: undermines, to: one_decider_per_decision}
 
   - id: unconstrained_fallthrough
@@ -630,6 +653,7 @@ entries:
       refusing with a reason.
     relations:
       - {type: undermines, to: ownership_fails_closed}
+      - {type: undermines, to: authoritative_value_integrity}
 
   - id: prose_option_menu
     type: anti_pattern
@@ -639,7 +663,7 @@ entries:
       duplicating the controls already offered and drifting each time a control is added.
     requires: [conversational_interaction]
     relations:
-      - {type: undermines, to: model_proposes_code_commits}
+      - {type: undermines, to: commitment_authority}
 
   - id: ownerless_composite_reply
     type: anti_pattern

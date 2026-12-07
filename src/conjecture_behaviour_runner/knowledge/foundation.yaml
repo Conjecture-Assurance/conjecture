@@ -15,6 +15,7 @@
 entries:
   - id: hybrid_architectural_integrity
     type: principle
+    requires: []
     subject_scope: system
     name: Hybrid architectural integrity
     definition: Probabilistic and deterministic components operate under coherent system laws.
@@ -23,6 +24,7 @@ entries:
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: cognitive_responsibility
     type: principle
+    requires: []
     subject_scope: system
     name: Cognitive responsibility
     definition: Each cognitive component has a defined intellectual responsibility.
@@ -31,6 +33,7 @@ entries:
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: progressive_authority_hardening
     type: principle
+    requires: []
     subject_scope: system
     name: Progressive authority hardening
     definition: Probabilistic interpretations pass validation and authorisation before authoritative commitment.
@@ -39,6 +42,7 @@ entries:
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: separation_of_grounding
     type: principle
+    requires: []
     subject_scope: system
     name: Separation of grounding
     definition: World knowledge and present operational state need distinct authority models.
@@ -47,6 +51,7 @@ entries:
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: state_over_narrative_verification
     type: principle
+    requires: []
     subject_scope: assurance
     name: State-over-narrative verification
     definition: Plausible conversational output is not proof of correct system state.
@@ -55,6 +60,7 @@ entries:
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: structural_remediation
     type: principle
+    requires: []
     subject_scope: assurance
     name: Structural remediation
     definition: Repair the architectural cause, not the observed symptom.
@@ -63,6 +69,7 @@ entries:
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: knowledge_directed_assurance
     type: principle
+    requires: []
     subject_scope: assurance
     name: Knowledge-directed assurance
     definition: >-
@@ -74,6 +81,7 @@ entries:
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: evidence_based_adjudication
     type: principle
+    requires: []
     subject_scope: assurance
     name: Evidence-based adjudication
     definition: Findings are interpreted before remediation.
@@ -82,6 +90,7 @@ entries:
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: honest_sealing
     type: principle
+    requires: []
     subject_scope: assurance
     name: Honest sealing
     definition: Assurance claims never exceed the supporting evidence.
@@ -90,6 +99,7 @@ entries:
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
   - id: continuous_hardening
     type: principle
+    requires: []
     subject_scope: assurance
     name: Continuous hardening
     definition: Incidents strengthen the architecture and its assurance coverage over time.
@@ -100,71 +110,99 @@ entries:
   # ── Laws ─────────────────────────────────────────────────────────────────────────────────────────
   - id: one_decider_per_decision
     type: law
+    requires: []
     name: A decision has one owner
     definition: >-
       Each decision the system takes has exactly one owning component. No other component may
-      overrule, veto, reinterpret or re-derive it; a defect in the decision is fixed in its owner.
+      reinterpret, substitute or re-derive it; a defect in the decision is fixed in its owner. An
+      independent authorization, validation or safety gate may refuse or halt the action that follows
+      from a decision. That does not make the gate a second owner: it decides whether the action may
+      proceed, not what was decided.
     relations: [{type: rests_on, to: hybrid_architectural_integrity}, {type: rests_on, to: cognitive_responsibility}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
-  - id: model_proposes_code_commits
+  - id: commitment_authority
     type: law
-    name: A model proposes; code commits
+    requires: []
+    name: Commitments satisfy their validation and authorization
     definition: >-
-      Output from a probabilistic component may propose an act, a label or a value. Only
-      deterministic code may commit a state transition, perform a side effect or produce an
-      authoritative value, after validating the proposal against its closed set and its authority.
+      A commitment (a state transition, a side effect, or a value others will rely on as
+      authoritative) takes effect only after it satisfies the validation and the authorization
+      that apply to it. Which component proposes it and which carries it out is an architectural
+      choice.
+    supersedes: [model_proposes_code_commits]
     relations: [{type: rests_on, to: progressive_authority_hardening}]
     placement:
-      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
-  - id: meaning_is_decided_by_cognition
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "accepted as a foundation law; generalised from model_proposes_code_commits, whose construction rule moved to the engineering practices pack"}
+  - id: semantic_responsibility
     type: law
-    name: The meaning of free text is decided by cognition, not by pattern
+    requires: []
+    name: Semantic decisions are made by the component responsible for them
     definition: >-
-      What a person's free text means is decided by a cognition component whose output is a closed
-      set of labels. Code never decides it by phrase lists, keyword matches or regular expressions;
-      a fast path in code may only accelerate a decision cognition can override.
+      A semantic decision (what natural-language input means, whether it is sufficient, what kind
+      of thing it is) is made by a component assigned that responsibility and suited to it. Its
+      output is a declared, typed contract (labels, slots, structured propositions) that the rest
+      of the system validates. Input in a declared protocol or command syntax (an exact command, a
+      structured token sent by a control, a confirmation code) is not natural language, and may be
+      parsed deterministically.
+    supersedes: [meaning_is_decided_by_cognition]
     relations: [{type: rests_on, to: cognitive_responsibility}]
     placement:
-      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
-  - id: unresolved_reference_is_asked
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "accepted as a foundation law; generalised from meaning_is_decided_by_cognition, whose construction rule moved to the engineering practices pack"}
+  - id: reference_resolution_integrity
     type: law
-    name: An unresolved reference is asked about or refused, never guessed
+    requires: []
+    name: An unresolved reference is never treated as resolved
     definition: >-
-      An identifier or reference that does not resolve against its closed set is asked about or
-      refused. It is never replaced by its label, a default, the nearest match or the raw input.
+      A reference that does not resolve against its authoritative set is not treated as resolved
+      and is not used as an established fact. It is resolved by an authorized strategy (asking,
+      retrieving, deferring, refusing, or authorized disambiguation), never by substituting its
+      label, a default, the nearest match or the raw input.
+    supersedes: [unresolved_reference_is_asked]
     relations: [{type: rests_on, to: separation_of_grounding}, {type: rests_on, to: progressive_authority_hardening}]
     placement:
-      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
-  - id: asking_arms_the_reply
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "accepted as a foundation law; generalised from unresolved_reference_is_asked, whose construction rule moved to the engineering practices pack"}
+  - id: response_correlation
     type: law
-    name: Asking for a next act names who owns the reply
+    name: A response is associated with the request it answers
     definition: >-
-      When the system asks a person for a bounded next act, the same step records which component
-      owns the reply, so the reply advances that act instead of starting over.
+      A response to a pending request (a person's reply to a question, a delegated agent's result,
+      the completion of deferred work) is associated with the request it addresses, so it advances
+      that request and is neither taken as a new one nor attached to another. How the association
+      is kept is an architectural choice.
+    supersedes: [asking_arms_the_reply]
+    requires_any: [conversational_interaction, delegates_to_other_agents, runs_asynchronously]
     relations: [{type: rests_on, to: cognitive_responsibility}]
     placement:
-      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
-  - id: code_owned_values_are_never_generated
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "accepted as a foundation law; generalised from asking_arms_the_reply, whose construction rule moved to the engineering practices pack"}
+  - id: authoritative_value_integrity
     type: law
-    name: Values code owns are never left to generation
+    requires: []
+    name: Authoritative values are not replaced by generation
     definition: >-
-      A step whose result code is responsible for (a figure, a table, a state, an identifier) is
-      computed, clarified or refused by code. It never falls through to unconstrained generation.
+      A value whose authority belongs to a source or component (a figure, a table, a state, an
+      identifier) is never invented or replaced by generation that is not authorized to produce it.
+      A model may reproduce or transform such a value under an explicit contract that keeps it
+      traceable to its source.
+    supersedes: [code_owned_values_are_never_generated]
     relations: [{type: rests_on, to: state_over_narrative_verification}, {type: rests_on, to: progressive_authority_hardening}]
     placement:
-      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "accepted as a foundation law; generalised from code_owned_values_are_never_generated, whose construction rule moved to the engineering practices pack"}
   - id: work_is_bounded
     type: law
+    requires: []
     name: Every unit of work runs within a declared budget
     definition: >-
-      A turn, a model call chain, a job and an assurance run each have a declared limit in time and
-      in calls, and stop with a stated reason when the limit is reached.
+      A turn, a model call chain, a job and an assurance run each have declared limits on the
+      resources that apply to it (time, model and tool calls, tokens or cost, retries, concurrency,
+      and the depth and breadth of delegation), and each stops with a stated reason when a limit is
+      reached.
     relations: [{type: rests_on, to: hybrid_architectural_integrity}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
   - id: ownership_fails_closed
     type: law
+    requires: []
     name: Work whose owner cannot be established is refused
     definition: >-
       When the component that owns a piece of work cannot be established, the work is refused or
@@ -175,6 +213,7 @@ entries:
 
   - id: cognition_acts_within_its_declared_responsibility
     type: law
+    requires: []
     name: A cognitive component acts within its declared responsibility
     definition: >-
       Each cognitive component has a declared responsibility: the decisions it may take and the
@@ -211,6 +250,7 @@ entries:
 
   - id: knowledge_authority_is_declared_by_context
     type: law
+    requires: []
     name: Knowledge authority and precedence are declared for the context
     definition: >-
       Which source is authoritative for which kind of knowledge, and which prevails when sources
@@ -224,6 +264,7 @@ entries:
 
   - id: binding_constraints_are_enforced_independently
     type: law
+    requires: []
     name: A binding constraint is enforced independently of model compliance
     definition: >-
       A constraint that must hold is enforced by a mechanism whose effect does not depend on a
@@ -235,6 +276,7 @@ entries:
 
   - id: uncertainty_is_handled_by_risk_and_authority
     type: law
+    requires: []
     name: Uncertainty is represented and handled by risk and authority
     definition: >-
       A cognitive component's output can represent uncertainty: low confidence, conflicting
@@ -248,6 +290,7 @@ entries:
   # ── Invariants ──────────────────────────────────────────────────────────────────────────────────────
   - id: deferred_work_stays_open
     type: invariant
+    requires: [runs_asynchronously]
     name: Deferred work stays open until its outcome is recorded
     definition: >-
       Work that left the step that started it remains open, with a reference to its execution,
@@ -257,6 +300,7 @@ entries:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation invariant}
   - id: one_store_of_record
     type: invariant
+    requires: [persistent_task_state]
     name: Each piece of control state has one store of record
     definition: >-
       Every piece of control state (who owns the work, which step is open, which item is pinned) is
@@ -267,6 +311,7 @@ entries:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation invariant}
   - id: access_is_scoped_to_its_owner
     type: invariant
+    requires: []
     name: Every access to owned data is scoped to its owner
     definition: >-
       Every read and write of data that belongs to a tenant or a person names that owner. An
@@ -277,6 +322,7 @@ entries:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation invariant}
   - id: reported_cause_is_established
     type: invariant
+    requires: []
     name: A reported cause is one the system established
     definition: >-
       What the system tells a person about why something failed, and what to do about it, follows
@@ -299,6 +345,7 @@ entries:
 
   - id: committed_act_answered_or_declined
     type: invariant
+    requires: []
     name: A committed act is answered as committed, or declined
     definition: >-
       Once an act is committed, a downstream component may refine its references, ask, reject,
@@ -311,6 +358,7 @@ entries:
 
   - id: existence_claims_rest_on_authoritative_evidence
     type: invariant
+    requires: []
     name: A claim that a resource exists rests on authoritative evidence
     definition: >-
       The system claims that a resource exists only on authoritative evidence that it does.
@@ -321,8 +369,24 @@ entries:
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "generalised from a project's draft"}
 
+  - id: instructional_authority_integrity
+    type: invariant
+    name: Information does not acquire authority by entering the context
+    definition: >-
+      Information a system receives (a retrieved document, a tool's output, a message, a record
+      from another system) does not acquire the authority to direct the system's behaviour or decide
+      for it merely because it enters a cognitive context. Instructional authority is established
+      through an explicit, authorized trust mechanism. Where information came from, whether its
+      source is authoritative about a fact, and whether that source may direct behaviour are three
+      separate properties: a system of record can be authoritative about an account balance
+      without being entitled to instruct a transfer.
+    requires_any: [retrieves_external_knowledge, executes_external_actions, delegates_to_other_agents, conversational_interaction]
+    relations: [{type: rests_on, to: separation_of_grounding}, {type: rests_on, to: progressive_authority_hardening}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "accepted as a foundation invariant (maintainer review of an external assessment, 2026-12-07)"}
   - id: instructions_in_force_are_authorized
     type: invariant
+    requires: []
     name: The instructions in force are an authorized version
     definition: >-
       The instructions a running component uses are a version authorized for its environment. A
@@ -333,6 +397,7 @@ entries:
 
   - id: cognitive_contract_is_consistent
     type: invariant
+    requires: []
     name: The parts of a cognitive contract agree
     definition: >-
       The semantic definitions a component is given, the output contract that accepts its
@@ -344,27 +409,20 @@ entries:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
 
   # ── Anti-patterns ────────────────────────────────────────────────────────────────────
-  - id: free_text_sole_arbiter
-    type: anti_pattern
-    name: Pattern matching as the sole arbiter of meaning
-    definition: >-
-      Code decides what free text means with a phrase list, keyword match or regular expression,
-      and nothing can override it. Each new wording needs another entry, and every miss is a wrong
-      act taken with confidence.
-    relations: [{type: undermines, to: cognitive_responsibility}, {type: undermines, to: meaning_is_decided_by_cognition}]
-    placement:
-      type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
   - id: second_decider
     type: anti_pattern
+    requires: []
     name: A second decider for a decision that has an owner
     definition: >-
-      A reader overrules, vetoes or reinterprets a decision another component owns, through a
-      precedence rule, a suppress list or a rewrite at the point that broke.
+      A reader substitutes or reinterprets a decision another component owns, through a precedence
+      rule, a suppress list or a rewrite at the point that broke. A declared authorization, validation
+      or safety gate that refuses the resulting action is not this anti-pattern.
     relations: [{type: undermines, to: hybrid_architectural_integrity}, {type: undermines, to: one_decider_per_decision}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
   - id: parallel_control_state
     type: anti_pattern
+    requires: [persistent_task_state]
     name: Parallel stores of the same control state
     definition: >-
       Several flags, fields or stores each claim the same control state, so components that read
@@ -374,6 +432,7 @@ entries:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
   - id: symptom_patch
     type: anti_pattern
+    requires: []
     name: Patching the symptom where it surfaced
     definition: >-
       A failure is fixed where it was observed, with one more condition or special case, instead of
@@ -383,6 +442,7 @@ entries:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
   - id: unanchored_fix
     type: anti_pattern
+    requires: []
     name: A fix with no check that fails without it
     definition: >-
       A fix is declared done without a check, on the path a person takes, that fails when the fix is
@@ -392,29 +452,32 @@ entries:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
   - id: measurement_as_meaning
     type: anti_pattern
+    requires: []
     name: A measurement used as meaning
     definition: >-
       A measured property of input (its length, its count of lines, its shape) is used to decide what
       it means or whether it suffices, instead of asking cognition.
-    relations: [{type: undermines, to: cognitive_responsibility}, {type: undermines, to: meaning_is_decided_by_cognition}]
+    relations: [{type: undermines, to: cognitive_responsibility}, {type: undermines, to: semantic_responsibility}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
   - id: hollow_handoff
     type: anti_pattern
+    requires: []
     name: A hand-off with no act to perform
     definition: >-
       Control passes to another component, agent or surface with no typed act, grounded references
       or named reader. The receiver opens, and nothing is done.
-    relations: [{type: undermines, to: cognitive_responsibility}, {type: undermines, to: asking_arms_the_reply}]
+    relations: [{type: undermines, to: cognitive_responsibility}, {type: undermines, to: response_correlation}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
   - id: identity_fallback
     type: anti_pattern
+    requires: []
     name: Falling back to a label, a default or the raw input
     definition: >-
       When an identifier does not resolve, code substitutes its display label, a default value or the
       input as given, and carries on as if it had resolved.
-    relations: [{type: undermines, to: separation_of_grounding}, {type: undermines, to: unresolved_reference_is_asked}]
+    relations: [{type: undermines, to: separation_of_grounding}, {type: undermines, to: reference_resolution_integrity}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
   - id: generative_rewrite_of_execution_results
@@ -425,7 +488,7 @@ entries:
       report can drift from what was executed.
     primary_domain: operations
     requires: [executes_external_actions]
-    relations: [{type: undermines, to: execution_outcomes_reported_faithfully}, {type: undermines, to: code_owned_values_are_never_generated}]
+    relations: [{type: undermines, to: execution_outcomes_reported_faithfully}, {type: undermines, to: authoritative_value_integrity}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "lifted from a project's accepted entry"}
 
@@ -442,6 +505,7 @@ entries:
 
   - id: enforcement_by_instruction
     type: anti_pattern
+    requires: []
     name: Enforcement by instruction
     definition: >-
       A permission, limit or transition that needs an independently enforced guarantee is
@@ -464,12 +528,13 @@ entries:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "lifted from a project's accepted entry"}
   - id: verify_proposal_against_authoritative_state
     type: mitigation
+    requires: []
     name: Verify a proposed intent against authoritative state before acting
     definition: >-
       A model's proposed intent is checked against the authoritative state it concerns (the
       identifier exists, the step is open, the reference is current) before the act runs; when
       it does not hold, the request is asked about or refused.
-    relations: [{type: rests_on, to: unresolved_reference_is_asked}, {type: rests_on, to: existence_claims_rest_on_authoritative_evidence}]
+    relations: [{type: rests_on, to: reference_resolution_integrity}, {type: rests_on, to: existence_claims_rest_on_authoritative_evidence}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "lifted as a mitigation from a project's control; the project's control implements it"}
 
@@ -503,6 +568,7 @@ entries:
 
   - id: reasoning_is_not_recorded_as_fact
     type: invariant
+    requires: []
     name: Intermediate reasoning is never recorded as established fact
     definition: >-
       A model's intermediate reasoning, its drafts and the hypotheses it discarded are not written
@@ -564,9 +630,11 @@ entries:
     type: invariant
     name: A write applies once, to the state it was decided against
     definition: >-
-      An action that changes state outside the reasoning step takes effect once, even when it is
-      retried, delivered twice or raced by another writer, and it does not land on a state newer
-      than the one it was decided against without that conflict being detected and handled.
+      One intended change to state outside the reasoning step takes effect once, even when it is
+      retried, delivered twice or raced by another writer, and it does not land on a state newer than
+      the one it was decided against without that conflict being detected and handled. An operation
+      meant to happen again (a recurring payment, a second identical order a person asked for) is a
+      new intended change with its own identity, not a duplicate.
     requires: [executes_external_actions]
     relations: [{type: rests_on, to: hybrid_architectural_integrity}]
     placement:

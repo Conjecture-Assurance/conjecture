@@ -1,0 +1,46 @@
+# Identifiers retired from Conjecture's knowledge, kept so that history and other projects can
+# follow them. A retired id is never reused, and no active entry, relation, boundary, exclusion or
+# check may name it: the registry reports each such reference with the entry that replaced it.
+# Retiring is a change of meaning, not of name; the entry that supersedes it says so in its own
+# `supersedes:` and the reason here says what changed.
+retired:
+  - id: model_proposes_code_commits
+    retired: "2026-12-07"
+    superseded_by: [commitment_authority]
+    construction_kept_as: [deterministic_commit_of_model_proposals]
+    reason: >-
+      Required one architecture (a model proposes, deterministic code commits). The requirement is
+      that a commitment satisfies the validation and authorization that apply to it.
+  - id: meaning_is_decided_by_cognition
+    retired: "2026-12-07"
+    superseded_by: [semantic_responsibility]
+    construction_kept_as: [free_text_sole_arbiter]
+    reason: >-
+      Banned phrase lists and regular expressions outright, required a closed set of labels, and
+      left declared command syntax nowhere. The requirement is that semantic decisions sit with a
+      component assigned and suited to them, with a typed output contract; the ban is a
+      construction anti-pattern.
+  - id: unresolved_reference_is_asked
+    retired: "2026-12-07"
+    superseded_by: [reference_resolution_integrity]
+    construction_kept_as: [binding_request_when_underdetermined]
+    reason: >-
+      Named one resolution strategy (asking). The requirement is that an unresolved reference is
+      never treated as resolved; asking, retrieving, deferring, refusing and authorized
+      disambiguation all satisfy it.
+  - id: asking_arms_the_reply
+    retired: "2026-12-07"
+    superseded_by: [response_correlation]
+    construction_kept_as: [armed_next_step]
+    reason: >-
+      Covered only a person's reply and named one mechanism (recording an owner). The requirement
+      is that any response to a pending request (a reply, a delegated result, completed deferred
+      work) stays associated with that request.
+  - id: code_owned_values_are_never_generated
+    retired: "2026-12-07"
+    superseded_by: [authoritative_value_integrity]
+    construction_kept_as: [unconstrained_fallthrough]
+    reason: >-
+      Assumed code owns every authoritative value and forbade generation outright. The requirement
+      is that a value is not invented or replaced by generation that has no authority for it; a
+      model may reproduce or transform it under an explicit contract.

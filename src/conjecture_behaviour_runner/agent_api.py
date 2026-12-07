@@ -88,7 +88,7 @@ def op_search_failure_modes(query: str = "", domain: str = "", family: str = "",
     rows = []
     proj = _project(project)
     for m in proj.modes:
-        ap = applicability(m.get("requires") or [], proj.profile)
+        ap = applicability(m.get("requires") or [], proj.profile, m.get("requires_any"))
         if system_type and system_type not in ap["system_types"] or applies_to_system and ap["applies_to_system"] is not True:
             continue
         if domain and m.get("domain") != domain or family and m.get("family") != family:

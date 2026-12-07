@@ -22,10 +22,10 @@ def _with_applicability(d: dict[str, Any]) -> dict[str, Any]:
         # Every entry is resolved, not only failure modes: an unresolved entry would read as unknown.
         surfaces = ((d.get("scope") or {}).get("surfaces")) or []
         for m in (d.get("failure_modes") or []) + (d.get("knowledge") or []):
-            m.update(applicability(m.get("requires") or [], d.get("profile")))
+            m.update(applicability(m.get("requires") or [], d.get("profile"), m.get("requires_any")))
             # Where it applies: each declared surface, by that surface's own capabilities.
             if surfaces:
-                m["surface_applicability"] = {sf["name"]: surface_applicability(m.get("requires") or [], sf, d.get("profile"))["applicability_state"]
+                m["surface_applicability"] = {sf["name"]: surface_applicability(m.get("requires") or [], sf, d.get("profile"), m.get("requires_any"))["applicability_state"]
                                               for sf in surfaces}
         d["taxonomy"] = taxonomy()
     return d

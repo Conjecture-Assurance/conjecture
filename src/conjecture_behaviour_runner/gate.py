@@ -162,7 +162,7 @@ def _subjects(proj, gate: dict[str, Any]) -> list[dict[str, Any]]:
                         "chain": {"principle": r["key"], "guards": r.get("guards") or []}})
     if "failure_modes" in gate["scope"]:
         for m in proj.modes:
-            appl = applicability(m.get("requires") or [], proj.profile)["applies_to_system"]
+            appl = applicability(m.get("requires") or [], proj.profile, m.get("requires_any"))["applies_to_system"]
             by = guarded.get(m["key"], [])
             if by:
                 level = min((r["enforcement"] for r in by), key=LEVELS.index)

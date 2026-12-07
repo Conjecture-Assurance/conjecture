@@ -125,7 +125,7 @@ def _entry(m: FailureMode) -> dict[str, Any]:
     row = {"key": m.key, "type": m.entry_type, "name": m.name, "definition": m.definition, "domain": m.domain_key,
            "family": m.family_key, "context": m.context, "provenance": m.provenance, "overrides": m.overrides,
            "source": m.source, **{k: meta.get(k) for k in ENTRY_META_FIELDS}}
-    for k in ("related_domains", "attached", "verified_by", "requires", "relations", "related_from"):
+    for k in ("related_domains", "attached", "verified_by", "requires", "requires_any", "relations", "related_from"):
         row[k] = row.get(k) or []
     row["placement"] = row.get("placement") or {}
     return {k: row.get(k) for k in ENTRY_FIELDS}
