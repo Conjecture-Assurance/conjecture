@@ -1,0 +1,3 @@
+# Every change needs a maintainer's review. With branch protection on main requiring code-owner
+# review, nothing merges without it.
+* @walidnegm

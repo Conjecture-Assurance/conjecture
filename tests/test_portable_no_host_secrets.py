@@ -101,3 +101,45 @@ def test_host_env_reads_only_the_portable_names() -> None:
     os.environ["CONJECTURE_PRODUCT_EMAIL"] = "alias@example.com"
     assert host_email() == ""
     os.environ.pop("CONJECTURE_PRODUCT_EMAIL", None)
+
+
+# ── what a pull request to the public repository could bring in ─────────────────────────
+# These run in the package's own CI, so every pull request is checked, not only the maintainers'
+# internal tree. Each rule is a shape, never a list of anyone's real values.
+
+RASTER = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff"}
+# The only pictures the package ships are its own marks: drawn, not captured. A screenshot of a
+# running console shows the project it ran on, and a text scan cannot read an image.
+OWN_MARKS = {"src/conjecture_behaviour_runner/static/conjecture-mark.png"}
+THREAD_ID = re.compile(r"\bconv_[0-9a-f]{8,}\b")          # a real conversation, a real person's thread
+WORK_ITEM = re.compile(r"\bB-\d{3,4}\b")                   # a work-tracking row: means nothing to a reader
+SECRET_SHAPES = {
+    "cloud access key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    "API token": re.compile(r"\b(sk-[A-Za-z0-9_-]{24,}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,}|xox[bp]-[A-Za-z0-9-]{20,})\b"),
+}
+
+
+def test_no_screenshots_or_photographs() -> None:
+    hits = [str(p.relative_to(ROOT)) for p in ROOT.rglob("*")
+            if p.is_file() and p.suffix.lower() in RASTER
+            and not {"build", "dist", "__pycache__", ".git"} & set(p.relative_to(ROOT).parts)
+            and str(p.relative_to(ROOT)) not in OWN_MARKS]
+    assert not hits, "a raster image (draw diagrams as SVG):\n" + "\n".join(hits)
+
+
+def test_no_conversation_ids() -> None:
+    hits = [f"{p.relative_to(ROOT)}: {m.group(0)}" for p, t in _tracked_text_files() for m in THREAD_ID.finditer(t)]
+    assert not hits, "a conversation id (a real person's thread):\n" + "\n".join(hits[:20])
+
+
+def test_no_work_item_ids_in_the_source() -> None:
+    hits = [f"{p.relative_to(ROOT)}: {m.group(0)}" for p, t in _tracked_text_files()
+            if (ROOT / "src") in p.parents for m in WORK_ITEM.finditer(t)]
+    assert not hits, "a work-tracking id in the source:\n" + "\n".join(hits[:20])
+
+
+def test_no_secret_shaped_value() -> None:
+    hits = [f"{p.relative_to(ROOT)}: {kind}" for p, t in _tracked_text_files()
+            for kind, rx in SECRET_SHAPES.items() if rx.search(t)]
+    assert not hits, "a value shaped like a secret:\n" + "\n".join(hits)
