@@ -5700,6 +5700,9 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     self, rel="favicon.svg", content_type="image/svg+xml"
                 ):
                     return
+            if path == "/static/reference-model.svg":
+                if _serve_static_file(self, rel="reference-model.svg", content_type="image/svg+xml"):
+                    return
             if path in ("/static/conjecture-mark.png", "/apple-touch-icon.png"):
                 if _serve_static_file(
                     self, rel="conjecture-mark.png", content_type="image/png"

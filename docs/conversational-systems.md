@@ -39,7 +39,7 @@ The class list: [incidents/CATALOG.md](../incidents/CATALOG.md).
 | Asset | Where | Platform concept |
 |---|---|---|
 | Doctrine: *LLM proposes · code enforces*; the sibling [Conversation Control Plane](https://github.com/walidnegm/conversation-control-plane) SDK (ledger, `decide_turn`, anti-patterns A1–A22, roots M/E/S/D) | [CAQ](conversational-authority-quality.md) · the SDK | principle · anti-pattern |
-| 55 failure modes, each with its law, domain, family, plane and context | the pack `conversational_stateful` | failure mode · failure family · pack |
+| 55 entries (53 failure modes, an anti-pattern and a negative verification scenario), each with its law, domain, family, plane and context | the pack `conversational_stateful` | failure mode · failure family · pack |
 | The portable registry: which modes have a runnable seed in this package | [incidents/registry.yaml](../incidents/registry.yaml) | (the bindings from failure mode to check) |
 | The **golden turn**: the stages of one correct turn, used as the first place to look | [below](#the-golden-turn-where-to-look-first) · the CATALOG's stage column | stage model (a proposed concept) |
 | Incident patterns: one folder per runnable seed, an `INCIDENT.md` and a `script.json` | [incidents/patterns/](../incidents/patterns/) | incident · check |
@@ -147,9 +147,20 @@ The inventor crosses exclusive surfaces with typed acts and pre-decide stealers.
 crosses sole-continue kinds with foreign leaves. An optional model proposes new surfaces and
 stealers, and code checks each against the laws and the physics before it becomes a candidate.
 
-**Keep the roles apart.** Author (a model proposes scenarios) → Runner (Python executes and scores;
-it decides no meaning) → Session reviewer (classifies each result: caught by Conjecture, product
-bug, rate limit, infrastructure) → Verdict (a product bug becomes a finding to fix).
+**Keep the roles apart.** Conjecture holds itself to the progressive authority hardening it
+assures in others. Generating a finding is not adjudicating it, and a verdict is not a remediation:
+
+| Responsibility | Authority |
+|---|---|
+| Scenario authoring | An agent proposes |
+| Scenario execution | The runner executes; it decides no meaning |
+| Observation | The driver records what the system did |
+| Deterministic assertions | Code evaluates the invariants |
+| Semantic evaluation | A model evaluates against stated criteria |
+| Finding generation | The session reviewer (an agent), an automated technique or a person classifies each result: caught by Conjecture, product bug, rate limit, infrastructure |
+| Adjudication | A person, or an automated adjudicator the project's governance authorises, records the verdict |
+| Disposition and remediation | An engineering agent or person acting within their authority |
+| Remediation verification | An independent check: red on the defect, green after the fix |
 
 **Turn every real failure into a pattern.** The learning loop, in
 [incidents/README.md](../incidents/README.md): classify → capture (`INCIDENT.md`) → make it

@@ -1,25 +1,32 @@
 # Documentation index
 
 Conjecture is Agentic Engineering Assurance: an open-source engineering assurance platform for AI
-agents and agentic systems. Conversational systems (CAQ) are its first and most mature system type;
-behavioural verification, through its runner, is its first-party evidence provider.
+agents and agentic systems. The documentation follows its structure. The foundations come first,
+then the methodology and the knowledge, then verification, of which the behavioural harness is one
+subsystem. Packs are contextual compositions of knowledge. Conversational systems are the first and
+most mature system type.
 
-| Document | What it is | Path |
-|----------|------------|------|
-| **Project face** | What Conjecture assures, scope and maturity, the argument, the console, the release gate, install | [../README.md](../README.md) |
-| **Vocabulary** | Every concept, its relations and its boundary (generated from the ontology registry) | [ontology.md](./ontology.md) |
-| **Conversational systems** | The first system type: CAQ kept whole, the golden turn as its stage model, the method as first practised, where the Quality Console's views went, the bar for the next system type | [conversational-systems.md](./conversational-systems.md) |
-| **Conversational Authority Quality** | The CAQ thesis and taxonomy | [conversational-authority-quality.md](./conversational-authority-quality.md) |
-| **Portable failure modes** | Modes with a runnable seed in this package; the class catalog; the incident → pattern learning loop (being merged into the conversational pack) | [registry.yaml](../incidents/registry.yaml) · [CATALOG](../incidents/CATALOG.md) · [incidents/README.md](../incidents/README.md) |
-| **Golden-turn lens** | After-act stage lens (0–6 + 5b) from the sibling Control Plane SDK | [Conversational systems](conversational-systems.md#the-golden-turn-where-to-look-first) · [CCP golden turn](https://github.com/walidnegm/conversation-control-plane/blob/main/docs/conversation-control-plane-sdk.md#the-golden-turn--one-correct-turn-end-to-end) |
-| **Behavioural verification specification** (`CBV-SPEC`) | The runner's claim, Script and verifier contracts, scope; normative for the runner only | [SPEC.md](./SPEC.md) |
-| **Candidate discovery** (expand + invent) | Templates, environment, the path diagram | [../templates/candidate_author/README.md](../templates/candidate_author/README.md) · SPEC §2.2 · [images/discovery-pipeline.svg](./images/discovery-pipeline.svg) |
-| **UI driver and run budget** | Pattern + portable modules | [ui-driver-and-run-budget.md](./ui-driver-and-run-budget.md) · `ui_grammar` · `budget.RunBudget` |
-| **Script author prompt seed** | Trajectory + ODD → Conjecture Script | [../prompts/conjecture_script_author.seed.md](../prompts/conjecture_script_author.seed.md) |
-| **Maturity** | When a system type is mature, the runnable battery, known gaps | [MATURITY.md](./MATURITY.md) |
-| **Pipeline stage tracker** | `pipeline_tracker`: a portable progress-strip contract, to be superseded by the assurance ladder | `src/conjecture_behaviour_runner/pipeline_tracker.py` |
-| **Agents** | Working on or adopting Conjecture; host adapter checklist | [../AGENTS.md](../AGENTS.md) |
-| **Contributing** | The four levels, first PRs, hygiene | [../CONTRIBUTING.md](../CONTRIBUTING.md) |
+Each part says where it is written today. A part marked *not yet written as its own document* is
+covered by the sections named; a concept marked *proposed* in the ontology is not a shipped feature.
+
+| Part | What it covers | Where it is written today |
+|------|----------------|---------------------------|
+| **01 Foundations** | Purpose and doctrine; the ontology; the architectural reference model; assurance properties and scope | [../README.md](../README.md) (opening, *What Conjecture assures*, *Scope and maturity*) · [ontology.md](./ontology.md) |
+| **02 Engineering assurance methodology** | Assurance directions (*proposed*), discovery lenses, method stages (frame, baseline, diagnose, seal, evidence, adjudicate, recommend), assessment, adjudication and remediation | Not yet written as its own document: [../README.md](../README.md) *Knowledge-directed engineering assurance* and *Evidence, the ladder and verdicts* · the method in `knowledge/method.yaml` and the skills |
+| **03 Knowledge architecture** | Principles, laws and invariants; risks and failure mechanisms; patterns, anti-patterns and controls; how kinds of knowledge relate; packs and applicability | [../README.md](../README.md) *The ontology* · [ontology.md](./ontology.md) *Relationships between kinds of knowledge* |
+| **04 Verification framework** | Verification requirements; the check catalog; techniques and evidence providers; evidence sufficiency and environments | [../README.md](../README.md) *Risk-informed assessment*, *What Conjecture reads*, *Evidence, the ladder and verdicts* |
+| **05 Behavioural verification** | Scenario language and authoring; scripts and trajectories; runner, drivers and SPI; cognition pinning and live evaluation; sensitivity and regression protection | [SPEC.md](./SPEC.md) (`CBV-SPEC`) · [ui-driver-and-run-budget.md](./ui-driver-and-run-budget.md) · [candidate discovery](../templates/candidate_author/README.md) · [script author prompt seed](../prompts/conjecture_script_author.seed.md) · *The runner's stack* below |
+| **06 Continuous assurance** | Coverage and conformance (*proposed*); findings and verdicts; structural remediation; posture and release gates | [../README.md](../README.md) *Continuous architectural and behavioural assurance*, *Release gates* · [MATURITY.md](./MATURITY.md) |
+| **07 Implementation and integration** | CLI and MCP; configuration; external evidence providers; host integration; contributor examples | [../README.md](../README.md) *Install*, *Adopt it in your repository*, *Coding agents* · [../AGENTS.md](../AGENTS.md) · [../CONTRIBUTING.md](../CONTRIBUTING.md) · [examples](../examples/) |
+| **08 Assurance packs** | Conversational and stateful systems; autonomous task execution, agentic software engineering, enterprise workflows, multi-agent coordination, computer-use systems and agent governance have no content yet | [conversational-systems.md](./conversational-systems.md) · [conversational-authority-quality.md](./conversational-authority-quality.md) · [portable failure modes](../incidents/README.md) |
+
+What belongs to one pack stays in that pack's documents and is not part of the general methodology:
+the conversational pack's discovery geometry (surface × act × stealer), its causal roots (M/E/S/D),
+its construction anti-pattern catalog (A1–A22), the golden-turn lens and its purity programs are in
+[conversational-systems.md](./conversational-systems.md). A project's own construction rules belong
+in that project's engineering context, not here.
+
+## 05 Behavioural verification: the runner
 
 **Working on the runner? Start with five concepts:** Script · Turn · Driver · Observation · Invariant.
 The runner's claim hierarchy (CBV-SPEC §0) is advanced reading — not required for a first PR.

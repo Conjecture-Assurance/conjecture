@@ -2,31 +2,98 @@
 
 **Agentic Engineering Assurance**
 
+**Correct answers are not sufficient evidence of a correct system.**
+
+An agentic system can produce correct answers while violating its architectural boundaries,
+exceeding its delegated authority, corrupting its state or failing to execute its commitments.
+
 Conjecture is an open-source engineering assurance platform for AI agents and agentic systems.
 
-Agentic systems combine probabilistic cognition, knowledge, deterministic execution and governed
-autonomy. Traditional software testing and model evaluation are necessary but insufficient to
-establish confidence in how these components operate together.
+Agentic systems bring together probabilistic cognition, knowledge, deterministic execution and
+governed autonomy. Traditional software testing and model evaluation are necessary but insufficient
+to establish confidence in how these components operate together.
 
-Conjecture connects engineering principles, architectural invariants, failure modes, risks, controls
-and verification evidence to establish justified confidence in the architecture, behaviour and
-operation of agentic systems throughout their engineering lifecycle.
+Conjecture is grounded in an ontology of agentic system assurance. The ontology connects
+architectural principles, laws, risks, failure modes, construction anti-patterns, controls,
+verification requirements and evidence into one assurance model. A reusable body of engineering
+knowledge is expressed through it, across four architectural domains: Cognition, Knowledge,
+Operations and Governance.
 
-**Conjecture defines what needs to be established, determines where it applies, specifies what
-constitutes sufficient evidence, and adjudicates whether it has been established.** It ships the
-normative knowledge; a project supplies its implementation and its evidence.
+Conjecture distinguishes what constitutes correct system behaviour from how a system is constructed
+to achieve it. It provides reusable engineering knowledge without mandating a particular
+architecture, framework or implementation pattern.
 
-Conjecture runs its own behavioural proofs through a driver your project supplies, and can grade answers with DeepEval; for everything else it reads the evidence your tools produce, and judges it.
+Rather than applying a universal checklist, Conjecture builds a contextual assurance model for each
+system. It derives the engineering knowledge that applies from the system's architecture,
+capabilities and operating boundaries. It then evaluates the available evidence, making explicit
+what has been established, what has failed and what remains unknown. The evidence available never
+narrows what applies.
+
+**Conjecture determines what must be established, where it applies, what evidence is sufficient, and
+whether that evidence supports the assurance claim.**
+
+It runs its own behavioural verification through drivers your project supplies. It also brings in
+evidence from your existing testing, evaluation, observability and security tools. Conjecture
+assesses the engineering stack; it does not replace it.
+
+![Conjecture reference model: what it assures, how it establishes confidence, how it sustains it, on the ontology and the body of knowledge](src/conjecture_behaviour_runner/static/reference-model.svg)
+
+**Six questions**
+
+| | Question | |
+|---|---|---|
+| 1 | **Correctness** | What must hold? |
+| 2 | **Failure** | How could it break? |
+| 3 | **Applicability** | Where does it matter? |
+| 4 | **Verification** | How can we establish it? |
+| 5 | **Assurance** | What does the evidence establish? |
+| 6 | **Hardening** | How do we prevent recurrence? |
+
+From knowledge to assurance, in five steps:
+1. **Knowledge:** what is known about engineering correctness and failure.
+2. **Applicability:** which of it is relevant to this system.
+3. **Obligations:** what this system must establish. *(Proposed: today the applicable knowledge
+   and its checks stand in for named obligations.)*
+4. **Verification:** how those obligations are evaluated.
+5. **Assurance:** what the available evidence actually establishes.
 
 **What it does**
 
-- **Knowledge it ships:** failure modes across Cognition, Knowledge, Operations and Governance; a risk registry for agentic AI mapped to OWASP and NIST; a catalog of checks; mitigation patterns and construction anti-patterns.
-- **Your system’s context:** agents, capabilities, product surfaces, operating boundaries, and a stack inventory read from the repository's own manifests and kept current without a schedule.
-- **What applies, and why:** each failure mode, risk and check is applicable, not applicable, undetermined or disputed, from what is declared, discovered and inferred; missing context never improves a score.
-- **Behavioural proofs:** multi-turn scenarios run against the system through a driver your project supplies, with invariants checked after every turn, a budget on model calls, and each run marked stub, pinned or live; answers can be graded with DeepEval.
-- **Evidence it reads and judges:** JUnit test results, run records, SARIF scans and CycloneDX inventories, judged on provenance, freshness, scope, completeness and sufficiency; being covered is never the same as being established.
-- **Verdicts and release gates:** findings adjudicated by people, and a gate for CI that answers met, not met, insufficient evidence or undecidable.
-- **Doors for coding agents:** CLI and MCP operations; agents propose, people decide in a review inbox, and nothing is applied without that decision.
+- **Knowledge it ships:** the ontology; foundation principles; a conversational pack (53 failure
+  modes, plus an anti-pattern and a negative verification scenario); a risk registry for agentic AI
+  mapped to OWASP and NIST; a catalog of checks; and engineering risks, failure modes and
+  construction anti-patterns.
+- **Your system assurance model:** agents, capabilities, product surfaces, operating boundaries,
+  and a stack inventory derived from the repository, with computed freshness.
+- **What applies, and why:** each failure mode, risk and check is applicable, not applicable,
+  undetermined or disputed, from what is declared, discovered and inferred. Missing context never
+  improves a score.
+- **Behavioural verification:** multi-turn scenarios run against the system through a driver your
+  project supplies. Invariants are checked after every turn, model calls are budgeted, and each run
+  is marked stub, pinned or live. Answers can be graded with DeepEval.
+- **Evidence assessment:** JUnit test results, run records, SARIF scan results and CycloneDX
+  inventories, judged on provenance, freshness, scope, completeness and sufficiency. Conjecture
+  ingests and assesses security scan results; it does not run the scanners. Being covered is never
+  the same as being established.
+- **Governed adjudication and release gates:** findings adjudicated under the project's governance,
+  and a CI gate that answers met, not met, insufficient evidence or undecidable.
+- **Agent and developer interfaces:** CLI and MCP operations. Agents propose, people decide, and
+  nothing is applied without that decision.
+
+**How it differs from neighbouring tools**
+
+| Category | The question it answers |
+|---|---|
+| Agent engineering | How do we build the system? |
+| Agent orchestration | How do we execute and coordinate work? |
+| Observability | What happened during execution? |
+| Evaluation | How well does the AI perform? |
+| Security | Where is the system vulnerable or exposed? |
+| Testing | Does the implementation satisfy tested expectations? |
+| **Engineering assurance** | **What justified confidence do we have in the system's integrity, and what remains unestablished?** |
+
+Conjecture is not a superset of these tools. It consumes their evidence and connects it to
+engineering obligations.
 
 ---
 
@@ -41,12 +108,12 @@ Conjecture runs its own behavioural proofs through a driver your project supplie
 | **Operations** | Execution, orchestration, continuity and resilience |
 | **Governance** | Authority, autonomy, supervision, access and behavioural boundaries |
 
-Conjecture does not prescribe one architecture. Agentic systems differ in how they orchestrate
-work, how much autonomy they grant and where authority sits. One example is keeping a model's
-proposal apart from the code that commits a consequential act. That is a strong principle where a
-probabilistic decision leads to an irreversible action, but it is one arrangement among several.
-Conjecture assures the arrangement a system declares: its orchestration, its autonomy levels and
-who holds authority over what.
+Agentic systems differ in how they orchestrate work, how much autonomy they grant and where
+authority sits. Keeping a model's proposal apart from the code that commits a consequential act is
+one example. It is a strong principle where a probabilistic decision leads to an irreversible
+action, but it is one construction among several. Conjecture recognises the failure it guards
+against without requiring every adopter to prevent it the same way. It assures the arrangement a
+system declares: its orchestration, its autonomy levels and who holds authority over what.
 
 ---
 
@@ -57,7 +124,7 @@ stated separately, so the scope is never read as a claim of coverage.
 
 | System type | Typical concerns (scope) | Maturity today |
 |---|---|---|
-| **Conversational systems** | Turn ownership · intent continuity · memory hydration · conversation state integrity | **Most mature.** A pack of 55 failure modes (`conversational_stateful`), behavioural verification, and the method as first practised (CAQ, see [docs/conversational-systems.md](docs/conversational-systems.md)) |
+| **Conversational systems** | Turn ownership · intent continuity · memory hydration · conversation state integrity | **Most mature.** A pack of 53 failure modes, an anti-pattern and a negative verification scenario (`conversational_stateful`), behavioural verification, and the method as first practised (CAQ, see [docs/conversational-systems.md](docs/conversational-systems.md)) |
 | Coding agents | Unintended code mutation · architectural degradation · test manipulation · unauthorised scope expansion | Identified: capabilities and concerns named; no pack yet |
 | Autonomous task agents | Goal drift · runaway execution · false completion · unbounded resource consumption | Identified; no pack yet |
 | Agentic workflows | Invalid state transitions · duplicate side effects · approval bypass · partial transaction failure | Identified; no pack yet |
@@ -597,6 +664,11 @@ script = ConjectureScript(
 )
 assert run_script(script, adapter=MiniAppAdapter(MiniChatApp()), llm_mode=LlmMode.STUB).passed
 ```
+
+This example uses stub cognition: each turn's decision is written into the script. It establishes
+that the deterministic implementation handles the supplied decision correctly (who owns the work,
+what stays pinned). It does not establish that a live model would make that decision on its own;
+that takes pinned or live cognition.
 
 Drive your own app over HTTP with `contrib.http_json.HttpJsonAdapter` (dotted JSON paths for owner,
 pins and outcome). The ledger can live anywhere (your database, LangGraph, Temporal), as long as
