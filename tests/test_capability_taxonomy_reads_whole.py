@@ -52,8 +52,8 @@ def test_the_adaptive_family_is_explicit_and_recursive_improvement_stands_alone(
     assert "recursive_self_improvement" not in taxonomy()["system_types"]["self_evolving"]["defining_capabilities"]
 
 
-def test_coordination_arrangements_relate_to_archetypes_and_are_not_archetypes():
+def test_arrangements_relate_to_archetypes_many_to_many_and_are_not_archetypes():
     tx = taxonomy()
-    arr = tx["coordination_arrangements"]
+    arr = tx["arrangements"]
     assert not set(arr) & set(tx["system_types"])
     assert all(set(a["relates_to"]) <= set(tx["system_types"]) for a in arr.values())

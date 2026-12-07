@@ -103,13 +103,19 @@ A dimension that classifies a system independently of its archetypes — the app
 - is about **system**
 - Values: `application_domain`, `operating_characteristics`, `governance_characteristics`, `criticality`
 
-### coordination arrangement · _proposed_
+### arrangement · _proposed_
 
-How agents and work are organised inside a system — a path that orders work (sequential, choice, fan-out and fan-in, bounded loop), a hub that centres it (manager and workers, hierarchy) or a habitat that shares it (handoff, committee, market, blackboard; a mesh once its protocol is specified).
+A reusable kind of coordination, defining how work progresses, what activates a participant and what settles the work — a path that orders work (sequential, choice, fan-out and fan-in, bounded loop), a hub that centres it (lead and specialists, hierarchy) or a habitat that shares it (handoff, committee, market, shared board; a governed mesh once its protocol is specified).
 
 - is about **system type**
+- Values: `path.sequential`, `path.choice`, `path.fanout_fanin`, `path.bounded_loop`, `hub.manager_worker`, `hub.hierarchy`, `habitat.handoff`, `habitat.committee`, `habitat.market`, `habitat.blackboard`, `habitat.mesh`
+
+### formation · _proposed_
+
+One arrangement instantiated within a defined work boundary of a system, with the work, participants, roles, authority and constraints that make it a concrete coordination boundary. Formations stand side by side; one is not nested inside another.
+
+- is an instance of **arrangement**
 - is part of **system**
-- Values: `path_sequential`, `path_choice`, `path_fanout_fanin`, `path_bounded_loop`, `hub_manager_worker`, `hub_hierarchy`, `habitat_handoff`, `habitat_committee`, `habitat_market`, `habitat_blackboard`, `habitat_mesh`
 
 ### adaptive capability · _proposed_
 

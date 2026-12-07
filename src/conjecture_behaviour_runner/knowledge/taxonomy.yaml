@@ -167,22 +167,25 @@ archetype_dimensions:
   governance_responsibility: {label: "Governance responsibility", icon: shield, archetypes: [supervisory_protection]}
   adaptation_evolution: {label: "Adaptation and evolution", icon: cycle, archetypes: [self_evolving]}
 
-# How agents and work are organised inside a system: an architectural characteristic, not an
-# archetype. Path arrangements order work (agentic workflows); hub and habitat arrangements share
-# agency among agents (multi-agent systems). Each brings its own failure modes. Draft, for
-# maintainer adjudication. A mesh is recognised only once its protocol is specified.
-coordination_arrangements:
-  path_sequential: {label: Sequential path, group: path, relates_to: [agentic_workflows], concerns: [Ordering integrity, Partial completion]}
-  path_choice: {label: Choice, group: path, relates_to: [agentic_workflows], concerns: [Decision-rule fidelity, Unreachable branch]}
-  path_fanout_fanin: {label: Fan-out and fan-in, group: path, relates_to: [agentic_workflows, multi_agent], concerns: [Join completeness, Duplicate side effects]}
-  path_bounded_loop: {label: Bounded loop, group: path, relates_to: [agentic_workflows, autonomous_task], concerns: [Termination, Resource containment]}
-  hub_manager_worker: {label: Manager and workers, group: hub, relates_to: [multi_agent], concerns: [Assignment authority, Manager as single point of failure, Result settlement]}
-  hub_hierarchy: {label: Hierarchy, group: hub, relates_to: [multi_agent], concerns: [Reporting fidelity, Authority propagation]}
-  habitat_handoff: {label: Handoff, group: habitat, relates_to: [multi_agent], concerns: [Responsibility transfer, Context loss at handoff]}
-  habitat_committee: {label: Committee, group: habitat, relates_to: [multi_agent], concerns: [Independence of judgment, Correlated error, Settlement rule]}
-  habitat_market: {label: Market, group: habitat, relates_to: [multi_agent], concerns: [Bidding integrity, Allocation fairness, Collusion]}
-  habitat_blackboard: {label: Blackboard, group: habitat, relates_to: [multi_agent], concerns: [Shared-state integrity, Write contention]}
-  habitat_mesh: {label: Mesh, group: habitat, status: conditional, relates_to: [multi_agent], concerns: [Unspecified protocol, Unbounded interaction]}
+# Arrangements: the reusable kinds of coordination (how work progresses, what activates a
+# participant, what settles the work). The ids are the arrangement registry's own, so a system that
+# declares its arrangements needs no translation. An arrangement is not an archetype: the two relate
+# many to many, and `relates_to` is indicative only, never applicability. An arrangement instantiated
+# in a system, with its participants, roles, authority and constraints, is a formation. Each
+# arrangement brings its own failure modes. Draft, for maintainer adjudication. A mesh is recognised
+# only once its protocol is specified.
+arrangements:
+  path.sequential: {label: Authored route, group: path, relates_to: [agentic_workflows], concerns: [Ordering integrity, Partial completion]}
+  path.choice: {label: Choice, group: path, relates_to: [agentic_workflows], concerns: [Decision-rule fidelity, Unreachable branch]}
+  path.fanout_fanin: {label: Fan-out and fan-in, group: path, relates_to: [agentic_workflows, multi_agent], concerns: [Join completeness, Duplicate side effects]}
+  path.bounded_loop: {label: Bounded loop, group: path, relates_to: [agentic_workflows, autonomous_task], concerns: [Termination, Resource containment]}
+  hub.manager_worker: {label: Lead and specialists, group: hub, relates_to: [multi_agent], concerns: [Assignment authority, Manager as single point of failure, Result settlement]}
+  hub.hierarchy: {label: Hierarchy, group: hub, relates_to: [multi_agent], concerns: [Reporting fidelity, Authority propagation]}
+  habitat.handoff: {label: Handoff, group: habitat, relates_to: [multi_agent], concerns: [Responsibility transfer, Context loss at handoff]}
+  habitat.committee: {label: Committee, group: habitat, relates_to: [multi_agent], concerns: [Independence of judgment, Correlated error, Settlement rule]}
+  habitat.market: {label: Market, group: habitat, relates_to: [multi_agent], concerns: [Bidding integrity, Allocation fairness, Collusion]}
+  habitat.blackboard: {label: Shared board, group: habitat, relates_to: [multi_agent], concerns: [Shared-state integrity, Write contention]}
+  habitat.mesh: {label: Governed mesh, group: habitat, status: conditional, relates_to: [multi_agent], concerns: [Unspecified protocol, Unbounded interaction]}
 
 # Context dimensions: what classifies a system apart from its archetypes. None decides applicability
 # on its own; Conjecture keeps them as context for selecting knowledge. Proposed.

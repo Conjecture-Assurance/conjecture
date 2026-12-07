@@ -100,7 +100,7 @@ concepts:
     where: knowledge/taxonomy.yaml
     domain: system_archetype
     definition: A system archetype — a canonical architectural kind of agentic system, defined by what it does and characterised by indicative assurance concerns. Archetypes overlap and are non-exclusive; a system may exhibit several at once. They support characterising a system and discovering the engineering knowledge relevant to it.
-    boundary: Membership establishes nothing about correctness, safety, maturity or conformance, and does not decide applicability, which is derived from capabilities, architectural characteristics, operating conditions, governance requirements and exposure. Its characteristic concerns are not assurance obligations. Not an application domain, operating environment, criticality or governance configuration, which are context dimensions; not a coordination arrangement, which organises a system inside one.
+    boundary: Membership establishes nothing about correctness, safety, maturity or conformance, and does not decide applicability, which is derived from capabilities, architectural characteristics, operating conditions, governance requirements and exposure. Its characteristic concerns are not assurance obligations. Not an application domain, operating environment, criticality or governance configuration, which are context dimensions; not an arrangement, which is a kind of coordination a system may use, many to many with archetypes.
     relations: [{type: has, to: capability}]
   - key: archetype_dimension
     band: system
@@ -117,13 +117,19 @@ concepts:
     definition: A dimension that classifies a system independently of its archetypes — the application domain it serves, its operating environment, its governance configuration and its criticality as the project's own safety analysis rates it.
     boundary: Not an archetype; a robot, a vehicle or a process plant is an application domain. A context dimension selects context and knowledge; on its own it never decides applicability. Criticality is kept in its source scale and never converted.
     relations: [{type: about, to: system}]
-  - key: coordination_arrangement
+  - key: arrangement
     band: system
     status: proposed
-    domain: coordination_arrangement
-    definition: How agents and work are organised inside a system — a path that orders work (sequential, choice, fan-out and fan-in, bounded loop), a hub that centres it (manager and workers, hierarchy) or a habitat that shares it (handoff, committee, market, blackboard; a mesh once its protocol is specified).
-    boundary: An architectural characteristic of agentic workflows and multi-agent systems, not an archetype. Each arrangement brings its own failure modes; naming one does not establish that it is implemented as declared.
-    relations: [{type: about, to: system_type}, {type: part_of, to: system}]
+    domain: arrangement
+    definition: A reusable kind of coordination, defining how work progresses, what activates a participant and what settles the work — a path that orders work (sequential, choice, fan-out and fan-in, bounded loop), a hub that centres it (lead and specialists, hierarchy) or a habitat that shares it (handoff, committee, market, shared board; a governed mesh once its protocol is specified).
+    boundary: A coordination type, not an archetype; the two relate many to many, and neither decides applicability. Not a formation, which is one arrangement instantiated in a system. Each arrangement brings its own failure modes; naming one does not establish that it is implemented as declared.
+    relations: [{type: about, to: system_type}]
+  - key: formation
+    band: system
+    status: proposed
+    definition: One arrangement instantiated within a defined work boundary of a system, with the work, participants, roles, authority and constraints that make it a concrete coordination boundary. Formations stand side by side; one is not nested inside another.
+    boundary: Not the arrangement it instantiates, and not the composition that connects it to other work. Its authority, autonomy and supervision, with the system's capabilities, are what determine its exposure; its arrangement alone does not.
+    relations: [{type: instance_of, to: arrangement}, {type: part_of, to: system}]
   - key: adaptive_capability
     band: system
     status: proposed
@@ -1362,6 +1368,6 @@ domains:
   system_archetype: {source: "registry.system_archetypes()", values: [conversational_stateful, research_synthesis, coding_agents, autonomous_task, ambient_event_driven, agentic_workflows, multi_agent, computer_use, physical_embodied, realtime_control, supervisory_protection, self_evolving]}
   archetype_dimension: {source: "registry.archetype_dimensions()", values: [interaction_modality, cognitive_purpose, execution_organization, initiation_lifecycle, distribution_of_agency, environment_temporality, governance_responsibility, adaptation_evolution]}
   context_dimension: {source: "registry.context_dimensions()", values: [application_domain, operating_characteristics, governance_characteristics, criticality]}
-  coordination_arrangement: {source: "registry.coordination_arrangements()", values: [path_sequential, path_choice, path_fanout_fanin, path_bounded_loop, hub_manager_worker, hub_hierarchy, habitat_handoff, habitat_committee, habitat_market, habitat_blackboard, habitat_mesh]}
+  arrangement: {source: "registry.arrangements()", values: [path.sequential, path.choice, path.fanout_fanin, path.bounded_loop, hub.manager_worker, hub.hierarchy, habitat.handoff, habitat.committee, habitat.market, habitat.blackboard, habitat.mesh]}
   capability_domain: {source: "registry.CAPABILITY_DOMAINS", values: [cognition, knowledge, operations, governance]}
   type_determination: {source: "discovery.TYPE_DETERMINATIONS", values: [established, observed_unnamed, declared, implied, contradicted, named_only, not_this_type, undetermined]}

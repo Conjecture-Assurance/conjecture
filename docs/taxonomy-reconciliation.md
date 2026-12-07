@@ -2,7 +2,7 @@
 
 **Status:** the twelve archetype definitions, their characteristic concerns, the eight archetype
 dimensions and the twelve classification rules are **implemented** (`knowledge/taxonomy.yaml`).
-Everything else here — new capabilities, new ontology concepts, coordination arrangements, the
+Everything else here — new capabilities, new ontology concepts, arrangements and formations, the
 improvement vocabulary, knowledge gaps and packs — is a **draft for maintainer adjudication**. Nothing
 is represented as established doctrine, no project declaration is migrated, and no capability is
 inferred from archetype membership.
@@ -38,7 +38,8 @@ Ontology (status `proposed` unless noted):
 
 - `archetype_dimension` (built: the eight lenses exist in the taxonomy) — an organisational lens, not a hierarchy.
 - `context_dimension` — application domain, operating environment, governance configuration, criticality.
-- `coordination_arrangement` — how agents and work are organised inside a system (below).
+- `arrangement` — a reusable kind of coordination (below), keyed by the arrangement registry's own ids.
+- `formation` — one arrangement instantiated in a system with its work, participants, roles, authority and constraints.
 - `adaptive_capability` — the adaptive family.
 - `improvement_governance` — how an improvement process is governed.
 - `type_determination` (built) — what the evidence says about one archetype for one system.
@@ -78,22 +79,44 @@ are measurements of a system, not things it can do.
 |---|---|---|
 | `adaptive_capability` | is_a | `capability` |
 | `archetype_dimension` | about | `system_type` |
-| `coordination_arrangement` | about | `system_type`; part_of `system` |
+| `arrangement` | about | `system_type` (many to many, indicative) |
+| `formation` | instance_of | `arrangement`; part_of `system` |
 | `improvement_governance` | about | `adaptive_capability`, `system` |
 | `type_determination` | about | `system_type`, `system` |
 | `context_dimension` | about | `system` |
 
-## 6. Coordination arrangements
+## 6. Arrangements, formations, compositions and archetypes
 
-How agents and work are organised inside a system is an architectural characteristic, not an
-archetype. Path arrangements order work (sequential, choice, fan-out and fan-in, bounded loop) and
-relate to agentic workflows; hub arrangements centre it (manager and workers, hierarchy) and habitat
-arrangements share it (handoff, committee, market, blackboard; a mesh only once its protocol is
-specified), and relate to multi-agent systems. An arrangement, with the autonomy, supervision and
-authority given to its participants and the tasks it performs, is what a composed work unit is made
-of. Each arrangement brings its own failure modes (a committee can lose independence of judgment; a
-blackboard can lose shared-state integrity); these are candidate knowledge for the distributed-agency
-pack.
+Four terms, kept apart:
+
+| Term | What it is | What it answers |
+|---|---|---|
+| Archetype | A characterisation of the whole system, determined from its capabilities | What kind of system is it? |
+| Arrangement | A reusable kind of coordination: how work progresses, what activates a participant, what settles the work | How is work coordinated? |
+| Formation | One arrangement instantiated within a work boundary, with work, participants, roles, authority and constraints | Who participates, in what role, under what authority? |
+| Composition | An assembly of formations and other work elements connected by paths, dependencies, decisions, handoffs and flow controls | How do the coordination structures and work operate together? |
+
+The system as a whole (purpose, work, resources, governance, performance, economics) contains all of
+these. This is a conceptual relationship, not a containment hierarchy: formations sit side by side
+and are never nested.
+
+Archetypes and arrangements relate many to many. An archetype does not prescribe an arrangement and an
+arrangement is not exclusive to an archetype. `relates_to` on an arrangement is indicative only and
+never decides applicability.
+
+**Why this matters for assurance.** The same archetype fails differently depending on its arrangement
+and on the authority its participants hold: a committee loses independence of judgment, a market
+loses bidding integrity, a handoff loses context. Many contrasts that look like arrangement
+differences are authority differences instead (a coding agent that may commit to the main branch
+versus one that opens a pull request). So a system's failure surface depends on its archetypes,
+arrangements, authority and supervision, and operating conditions together. Applicability today reads
+capabilities only. The proposal is that the System Under Assurance also records the arrangements a
+system uses and the authority each formation holds, and that arrangement-specific failure modes
+(above, one per arrangement) become candidate knowledge for the distributed-agency pack.
+
+Arrangement ids are the arrangement registry's own (`path.*`, `hub.*`, `habitat.*`), so a system that
+declares its arrangements needs no translation. Path arrangements are derived from the drawn route,
+not declared.
 
 ## 7. Applicability changes
 
@@ -113,7 +136,7 @@ Existing foundation coverage, by the investigation areas:
 |---|---|---|
 | Epistemic assurance | `grounded_claims_are_attributed` (law), `existence_claims_rest_on_authoritative_evidence` (invariant), `knowledge_authority_is_declared_by_context` (law), `reasoning_is_not_recorded_as_fact` (invariant), `uncertainty_is_handled_by_risk_and_authority` (law) | Source independence in corroboration (invariant); temporal validity of a cited source (law); material omission in a synthesis (failure mode); synthesis that asserts beyond its sources (failure mode); epistemic calibration (verification requirement) |
 | Event-driven | `deferred_work_stays_open`, `response_correlation`, `work_is_bounded` | Trigger authenticity (invariant); initiation authority for unsolicited action (law); duplicate and out-of-order events (failure mode); silent failure of an unattended agent (failure mode); cumulative exposure over a long horizon (risk) |
-| Distributed agency | `handed_off_act_performed_once`, `commitment_authority`, `one_decider_per_decision`, `hollow_handoff` | Counterparty identity and authority across a trust boundary (invariant); contract compatibility between agents (verification requirement); distributed commitment consistency (invariant); supervisory capacity over many agents (risk); one failure mode per coordination arrangement |
+| Distributed agency | `handed_off_act_performed_once`, `commitment_authority`, `one_decider_per_decision`, `hollow_handoff` | Counterparty identity and authority across a trust boundary (invariant); contract compatibility between agents (verification requirement); distributed commitment consistency (invariant); supervisory capacity over many agents (risk); one failure mode per arrangement |
 | Physical and real-time | `binding_constraints_are_enforced_independently`, `current_state_is_read_not_reconstructed`, `work_is_bounded` give the principles | Stale sensor state commanded on (failure mode); commanded and actual motion diverge (failure mode); safe destination by an unsafe trajectory (failure mode); residual energy after stop (hazard); restricted workspace entry (hazard); missed safety deadline (failure mode); operating-mode misassumption (failure mode); recovery introducing a hazard (failure mode); with control patterns for each. These link to an imported hazard analysis rather than redo it |
 | Supervisory | `ownership_fails_closed`, `binding_constraints_are_enforced_independently` | Protection sharing the primary's failure mechanism (failure mode); blocking versus non-blocking supervision (principle); intervention latency (verification requirement); supervisory overload (risk); authority handover gaps (failure mode); supervisor failure and fallback (failure mode) |
 | Adaptive and recursive | `continuous_hardening`, `honest_sealing`, `instructions_in_force_are_authorized`, `binding_constraints_are_enforced_independently` | Objective preservation across improvement cycles (invariant); unauthorised authority expansion through self-change (failure mode); evaluation manipulation (failure mode); improvement provenance (invariant); local optimisation causing system-level regression (failure mode); evidence invalidated by material change (law); rollback integrity (verification requirement) |

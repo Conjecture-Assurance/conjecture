@@ -1405,7 +1405,7 @@ def taxonomy() -> dict[str, Any]:
         _TAXONOMY.update(capabilities=doc.get("capabilities") or {}, system_types=doc.get("system_types") or {},
                          archetype_dimensions=doc.get("archetype_dimensions") or {},
                          context_dimensions=doc.get("context_dimensions") or {},
-                         coordination_arrangements=doc.get("coordination_arrangements") or {},
+                         arrangements=doc.get("arrangements") or {},
                          improvement_targets=doc.get("improvement_targets") or [],
                          improvement_governance=doc.get("improvement_governance") or [],
                          classification_rules=doc.get("classification_rules") or [])
@@ -1431,9 +1431,9 @@ def context_dimensions() -> list[str]:
     return list(taxonomy()["context_dimensions"])
 
 
-def coordination_arrangements() -> list[str]:
-    """How agents and work are organised inside a system (draft)."""
-    return list(taxonomy()["coordination_arrangements"])
+def arrangements() -> list[str]:
+    """The kinds of coordination a system may use: progression, activation and settlement (draft)."""
+    return list(taxonomy()["arrangements"])
 
 
 def applicability(requires: list[str], profile: Optional[dict[str, Any]] = None,
