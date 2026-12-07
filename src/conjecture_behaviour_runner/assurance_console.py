@@ -1797,6 +1797,10 @@ async function asProjectFile() {
     + (d.writable ? '' : '<p class="muted" style="font-size:12px;margin:.4rem 0">This console reads the repository read-only. Edit the file in your editor; paste an edit here and choose Check to see whether it would break anything first.</p>')
     + '<textarea id="asPfText" data-testid="project-file-text" spellcheck="false" style="width:100%;min-height:520px;margin-top:.5rem;font-family:ui-monospace,monospace;font-size:12px;line-height:1.45;border:1px solid #e4e4e7;border-radius:.5rem;padding:.6rem;tab-size:2;white-space:pre;box-sizing:border-box"></textarea>'
     + '<div id="asPfOut" data-testid="project-file-out" style="font-size:12px;margin-top:.5rem"></div></div>'
+    + '<div class="card" data-testid="project-file-history"><strong>Earlier versions</strong> <span class="muted" style="font-size:12px">kept by this console, newest first</span>'
+    + '<p class="muted" style="font-size:12px;margin:.3rem 0">Every save first keeps the version it replaces, outside the repository (the last 50). The console never commits, and Git keeps only what you commit, so this is how a save is undone. Restoring goes through the same checks as a save.</p>'
+    + ((d.history || []).length ? '<table style="width:100%;font-size:12px;border-collapse:collapse">' + d.history.map(v => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.3rem 0">' + escapeHtml(v.saved_at.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2}).*$/, '$1-$2-$3 $4:$5:$6 UTC')) + '</td><td class="mono">' + escapeHtml(v.digest) + '</td><td>' + v.bytes + ' bytes</td><td align="right">' + (d.writable ? '<button type="button" class="secondary" data-pf-restore="' + escapeHtml(v.name) + '">Restore</button>' : '') + '</td></tr>').join('') + '</table>'
+      : '<p class="muted" style="font-size:12px;margin:0">None yet: nothing has been saved from this console.</p>') + '</div>'
     + '<div class="card"><strong>Problems in the file as it is</strong> ' + asChip(String(probs.length), '#3f3f46', '#f4f4f5')
     + (probs.length ? '<ul style="font-size:12px;margin:.4rem 0 0;padding-left:1.1rem">' + probs.map(p => '<li>' + escapeHtml(p) + '</li>').join('') + '</ul>'
       : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">None.</p>') + '</div>';
@@ -1813,7 +1817,7 @@ async function asProjectFile() {
       return;
     }
     out.innerHTML = (r.error ? '<div style="color:#b91c1c">' + escapeHtml(r.error) + '</div>' : '')
-      + (r.ok && !r.error ? '<div style="color:#166534">' + (r.digest ? 'Saved and synced.' : 'This edit adds no problem; it can be saved.') + '</div>' : '')
+      + (r.ok && !r.error ? '<div style="color:#166534">' + (r.digest ? 'Saved and synced. The version it replaced is kept under Earlier versions. Nothing is committed: commit the file in Git when you are ready.' : 'This edit adds no problem; it can be saved.') + '</div>' : '')
       + list('New problems this edit would add', r.new_problems, '#b91c1c')
       + list('Problems it fixes', r.fixed_problems, '#166534')
       + list('Problems already in the file, kept', r.kept_problems, '#52525b');
@@ -1828,6 +1832,13 @@ async function asProjectFile() {
     sv.disabled = false; show(r);
     if (r.ok) { window._asPf = { digest: r.digest, original: ta.value }; dirty(); _asReg = null; }
   };
+  box.querySelectorAll('[data-pf-restore]').forEach(b => b.onclick = async () => {
+    if (ta.value !== window._asPf.original) { out.innerHTML = '<div style="color:#b45309">Save or discard your edits before restoring an earlier version.</div>'; return; }
+    b.disabled = true; out.textContent = 'Restoring…';
+    const r = await post('/api/project-file/restore', { name: b.dataset.pfRestore, base_digest: window._asPf.digest });
+    show(r);
+    if (r.ok) { _asReg = null; asProjectFile(); } else b.disabled = false;
+  });
 }
 async function asSources(force) {
   const box = document.getElementById('asSources'), reg = await asRegistry(force);

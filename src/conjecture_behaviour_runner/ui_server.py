@@ -5571,6 +5571,11 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
 
                 _json_response(self, 200, project_file.read())
                 return
+            if path == "/api/project-file/history":
+                from conjecture_behaviour_runner import project_file
+
+                _json_response(self, 200, {"versions": project_file.history()})
+                return
             if path == "/api/registry":
                 from conjecture_behaviour_runner.registry_api import registry
 
@@ -5780,6 +5785,17 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
 
                         out["sync"] = sync()
                     _json_response(self, 200 if out.get("ok") else 409, out)
+                    return
+                if path == "/api/project-file/restore":
+                    from conjecture_behaviour_runner import project_file
+
+                    body = _read_json_body(self)
+                    out = project_file.restore(str(body.get("name") or ""), str(body.get("base_digest") or ""))
+                    if out.get("ok"):
+                        from conjecture_behaviour_runner.registry_api import sync
+
+                        out["sync"] = sync()
+                    _json_response(self, 200 if out.get("ok") else (409 if out.get("conflict") else 400), out)
                     return
                 if path in ("/api/project-file/check", "/api/project-file/save"):
                     from conjecture_behaviour_runner import project_file

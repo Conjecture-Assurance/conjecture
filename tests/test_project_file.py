@@ -13,6 +13,8 @@ def proj(tmp_path: Path, monkeypatch) -> Path:
     f = tmp_path / "conjecture.yaml"
     f.write_text(BASE, encoding="utf-8")
     monkeypatch.setenv("CONJECTURE_PROJECT", str(f))
+    monkeypatch.setenv("CONJECTURE_PROJECT_HISTORY_DIR", str(tmp_path / "history"))
+    monkeypatch.delenv("CONJECTURE_PROJECT_WRITE_PATH", raising=False)
     return f
 
 
@@ -77,3 +79,36 @@ def test_an_exclusion_of_an_unknown_id_is_refused_by_the_check(proj):
     r = project_file.with_foundation_exclusion(BASE, "no_such_entry", "r")
     assert r["ok"]  # the text edit is made...
     assert project_file.check(r["text"])["ok"] is False  # ...and the check refuses what it would add
+
+
+def test_a_save_keeps_the_version_it_replaces_and_can_be_undone(proj):
+    good = BASE + "host:\n  email: tester@example.com\n"
+    r = project_file.save(good, project_file.read()["digest"])
+    assert r["ok"] and r["previous"]
+    versions = project_file.history()
+    assert len(versions) == 1 and versions[0]["name"] == r["previous"]
+    back = project_file.restore(r["previous"], project_file.read()["digest"])
+    assert back["ok"] and proj.read_text(encoding="utf-8") == BASE
+    assert len(project_file.history()) == 2  # the restore kept the version it replaced too
+
+
+def test_restore_refuses_a_name_it_did_not_keep(proj):
+    assert project_file.restore("../../etc/passwd", project_file.read()["digest"])["ok"] is False
+
+
+def test_a_separate_write_path_is_used_and_a_stale_one_is_refused(proj, tmp_path, monkeypatch):
+    # The writable path stands for a single-file mount; the project file for the live repository view.
+    w = tmp_path / "rw" / "conjecture.yaml"
+    w.parent.mkdir()
+    import os
+    os.link(proj, w)  # the same file, as a fresh single-file mount sees it
+    monkeypatch.setenv("CONJECTURE_PROJECT_WRITE_PATH", str(w))
+    good = BASE + "host:\n  email: tester@example.com\n"
+    assert project_file.save(good, project_file.read()["digest"])["ok"]
+    assert proj.read_text(encoding="utf-8") == good
+    # Git or an editor replaces the live file: the mount still shows the old one.
+    proj.unlink()
+    proj.write_text(BASE + "# replaced by a checkout\n", encoding="utf-8")
+    r = project_file.save(BASE, project_file.read()["digest"])
+    assert r["ok"] is False and r["stale_mount"] is True
+    assert "replaced by a checkout" in proj.read_text(encoding="utf-8")

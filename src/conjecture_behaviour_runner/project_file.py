@@ -8,9 +8,15 @@ An edit is checked before it is written, by the same loader the console reads wi
   there does not block a save, so a file can be repaired one step at a time.
 
 A save names the version it edited (``base_digest``). If the file changed on disk since it was
-opened, the save is refused rather than overwriting someone else's change. The file is written
-in place, which keeps a bind mount pointing at the same file, and Git holds every earlier
-version: the console never commits.
+opened, the save is refused rather than overwriting someone else's change. The console never
+commits, and Git keeps only what is committed, so every save first copies the version it replaces
+into a history folder outside the repository; any of those can be restored through the same checks.
+
+In a container the repository is mounted read-only, and the one writable path is the project file
+mounted on its own (``CONJECTURE_PROJECT_WRITE_PATH``). A single-file mount follows the file it
+was started on: when Git or an editor replaces the file, the mount keeps the old one, and a write
+would land on a copy nobody reads. So a save first checks that the writable path still shows the
+same text as the live file, and afterwards that the live file now holds what was written.
 """
 from __future__ import annotations
 
@@ -29,6 +35,25 @@ def _file() -> Optional[Path]:
     return find_project_file()
 
 
+def _write_path(f: Path) -> Path:
+    """Where a save writes: the separately mounted writable file in a container, else the file."""
+    w = os.getenv("CONJECTURE_PROJECT_WRITE_PATH")
+    return Path(w) if w else f
+
+
+def _history_dir() -> Path:
+    d = os.getenv("CONJECTURE_PROJECT_HISTORY_DIR")
+    return Path(d).expanduser() if d else Path.home() / ".cache" / "conjecture" / "project-file-history"
+
+
+HISTORY_KEEP = 50
+
+
+def _writable(f: Path) -> bool:
+    w = _write_path(f)
+    return w.is_file() and os.access(w, os.W_OK)
+
+
 def read() -> dict[str, Any]:
     """The project file as text, its version, and whether this console may write it."""
     f = _file()
@@ -36,8 +61,48 @@ def read() -> dict[str, Any]:
         return {"ok": False, "error": "No conjecture.yaml was found for this console."}
     raw = f.read_bytes()
     return {"ok": True, "path": str(f), "text": raw.decode("utf-8"), "digest": _digest(raw),
-            "writable": os.access(f, os.W_OK),
+            "writable": _writable(f), "history": history()[:5],
             "problems": _problems(None)}
+
+
+def _keep_previous(raw: bytes) -> Optional[str]:
+    """Copy the version about to be replaced into the history folder; the newest are kept."""
+    from datetime import datetime, timezone
+
+    d = _history_dir()
+    try:
+        d.mkdir(parents=True, exist_ok=True)
+        name = f"conjecture.yaml.{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}.{_digest(raw)}"
+        (d / name).write_bytes(raw)
+        for old in sorted(d.glob("conjecture.yaml.*"))[:-HISTORY_KEEP]:
+            old.unlink()
+        return name
+    except OSError:
+        return None
+
+
+def history() -> list[dict[str, Any]]:
+    """Earlier versions this console replaced, newest first."""
+    d = _history_dir()
+    if not d.is_dir():
+        return []
+    out = []
+    for p in sorted(d.glob("conjecture.yaml.*"), reverse=True):
+        parts = p.name.split(".")
+        out.append({"name": p.name, "saved_at": parts[2] if len(parts) > 3 else "", "digest": parts[-1], "bytes": p.stat().st_size})
+    return out
+
+
+def restore(name: str, base_digest: str) -> dict[str, Any]:
+    """Put an earlier version back, through every check a save goes through."""
+    import re
+
+    if not re.fullmatch(r"conjecture\.yaml\.\d{8}T\d{6}\d*Z\.[0-9a-f]{16}", name or ""):
+        return {"ok": False, "error": "Not a version this console kept."}
+    p = _history_dir() / name
+    if not p.is_file():
+        return {"ok": False, "error": "That earlier version is no longer kept."}
+    return save(p.read_text(encoding="utf-8"), base_digest)
 
 
 def _problems(text: Optional[str]) -> list[str]:
@@ -76,18 +141,29 @@ def save(text: str, base_digest: str) -> dict[str, Any]:
     if _digest(current) != (base_digest or ""):
         return {"ok": False, "conflict": True,
                 "error": "conjecture.yaml changed since you opened it. Reload to see the current file; your edit was not saved."}
-    if not os.access(f, os.W_OK):
+    w = _write_path(f)
+    if not _writable(f):
         return {"ok": False, "read_only": True,
                 "error": "This console can read conjecture.yaml but not write it (the repository is mounted read-only). Edit the file in your editor; this page checks an edit before you save it there."}
+    if w != f and _digest(w.read_bytes()) != _digest(current):
+        return {"ok": False, "stale_mount": True,
+                "error": "Not saved: the console's writable copy of conjecture.yaml no longer shows the live file (it was replaced, for example by a Git checkout). Recreate the console container (a plain restart cannot remount a replaced file), then save again."}
     verdict = check(text)
     if not verdict.get("ok"):
         return {**verdict, "error": "Not saved: the edit would break the project file."}
     data = text.encode("utf-8")
-    with open(f, "r+b") as fh:  # in place: a bind-mounted file keeps its inode
+    kept = _keep_previous(current)
+    if kept is None:
+        return {"ok": False, "error": "Not saved: the version it would replace could not be kept, so the save could not be undone."}
+    with open(w, "r+b") as fh:  # in place: a bind-mounted file keeps its inode
         fh.seek(0)
         fh.write(data)
         fh.truncate()
-    return {"ok": True, "digest": _digest(data), **{k: verdict[k] for k in ("kept_problems", "fixed_problems")}}
+    if _digest(f.read_bytes()) != _digest(data):
+        return {"ok": False, "stale_mount": True, "previous": kept,
+                "error": "The write did not reach the live conjecture.yaml (it was replaced since the console started). Recreate the console container; the file you had is unchanged."}
+    return {"ok": True, "digest": _digest(data), "previous": kept,
+            **{k: verdict[k] for k in ("kept_problems", "fixed_problems")}}
 
 
 def _excluded(doc: Any) -> list[dict[str, Any]]:
