@@ -298,6 +298,19 @@ def test_the_foundation_is_accepted_scoped_and_related():
             assert e.get("subject_scope"), f"{e['id']} states no subject scope"
         if e["type"] == "anti_pattern":
             assert any(r["type"] == "undermines" for r in e.get("relations") or []), f"{e['id']} works against nothing"
+        # A control is one system's mechanism; the foundation holds the reusable pattern (a mitigation).
+        assert e["type"] != "control", f"{e['id']} is a control; the foundation holds mitigations"
+
+
+def test_a_control_implements_a_mitigation(tmp_path):
+    p = _load(tmp_path, """
+  - {id: f, failure_mode: F}
+  - {id: our_gate, type: control, name: Our gate,
+     relations: [{type: instance_of, to: verify_proposal_against_authoritative_state}, {type: prevents, to: f}]}
+""")
+    assert p.problems == []
+    m = next(k for k in p.knowledge if k["key"] == "verify_proposal_against_authoritative_state")
+    assert m["type"] == "mitigation" and {"type": "instance_of", "from": "our_gate"} in m["related_from"]
 
 
 def test_a_project_excludes_a_foundation_entry_with_its_reason(tmp_path):

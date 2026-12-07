@@ -919,9 +919,15 @@ async function asLaws() {
 async function asControls() {
   const box = document.getElementById('asControls');
   const [reg, o] = await Promise.all([asRegistry(), asOntologyData()]);
-  const cs = (reg.knowledge || []).filter(k => k.type === 'control');
-  if (!cs.length) return asNoData(box, 'No control is stated yet.');
-  box.innerHTML = '<div class="card" data-testid="controls"><div class="muted" style="font-size:12px">' + cs.length + ' control' + (cs.length === 1 ? '' : 's') + '</div>'
+  // A mitigation is the reusable pattern; a control is one system's implementation of it.
+  const ms = (reg.knowledge || []).filter(k => k.type === 'mitigation'), cs = (reg.knowledge || []).filter(k => k.type === 'control');
+  if (!cs.length && !ms.length) return asNoData(box, 'No mitigation or control is stated yet.');
+  const row = k => '<div style="border-top:1px solid #f4f4f5;padding:.5rem 0;font-size:13px"><div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">' + asEntryLink(reg, k.key) + ' ' + asEntryStatus(k)
+      + ' <span class="muted" style="font-size:12px">' + escapeHtml(asSourceOf(k.provenance, reg).label) + '</span></div>'
+      + (k.definition ? '<div style="margin:.15rem 0">' + escapeHtml(k.definition) + '</div>' : '') + asRelationBlock(o, reg, k) + '</div>';
+  box.innerHTML = '<div class="card" data-testid="mitigations"><strong>Mitigations</strong> <span class="muted" style="font-size:12px">Reusable patterns that reduce a failure mode’s likelihood or impact</span>'
+    + (ms.length ? ms.map(row).join('') : '<p class="muted" style="font-size:12px">None stated yet.</p>') + '</div>'
+    + '<div class="card" data-testid="controls"><strong>Controls</strong> <span class="muted" style="font-size:12px">Mechanisms in a particular system; each may implement a mitigation · ' + cs.length + ' control' + (cs.length === 1 ? '' : 's') + '</span>'
     + cs.map(k => '<div style="border-top:1px solid #f4f4f5;padding:.5rem 0;font-size:13px"><div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">' + asEntryLink(reg, k.key) + ' ' + asEntryStatus(k)
       + ' <span class="muted" style="font-size:12px">' + escapeHtml(k.provenance === 'local' ? 'this project' : k.provenance) + '</span></div>'
       + (k.definition ? '<div style="margin:.15rem 0">' + escapeHtml(k.definition) + '</div>' : '') + asRelationBlock(o, reg, k) + '</div>').join('') + '</div>';
@@ -1116,17 +1122,18 @@ async function asRiskAssessment() {
   const l = (a.lenses || {})[st.lens] || {}, cat = (a.catalog || []).filter(x => x.lens === st.lens), own = (a.checks || []).filter(c => c.lens === st.lens && !c.uses);
   const byId = {}; (a.checks || []).forEach(c => { byId[c.id] = c; });
   h += '<div class="card" data-testid="ra-checks">' + asCardHead(asHumanize(st.lens) + ' checks', '<span class="muted" style="font-size:12px">' + (l.not_applicable || 0) + ' do not apply</span>')
+    + '<p class="muted" data-testid="ra-checks-sources" style="font-size:12px;margin:.1rem 0 .6rem">Where each part comes from: the <strong>check</strong> (its name, what it verifies, the risks it contributes to) is Conjecture’s recommended practice, from its catalog <span class="mono">' + escapeHtml(a.catalog_title || 'Check catalog') + '</span>, still a draft. Whether it <strong>applies</strong> follows from the capabilities this project declares. The <strong>binding</strong> to a test, scan or review, and the evidence, are the project’s own, declared in <span class="mono">conjecture.yaml</span> under <span class="mono">checks</span>.</p>'
     + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem;margin-bottom:.6rem">'
     + [['Established', l.established, '#047857'], ['Covered by a binding', l.covered, '#18181b'], ['Applicable', l.total, '#18181b'], ['Undetermined or disputed', (l.undetermined || 0) + (l.disputed || 0), '#b45309']].map(x => '<div><div style="font-size:22px;font-weight:700;color:' + x[2] + '">' + (x[1] || 0) + '</div><div class="muted" style="font-size:12px">' + x[0] + '</div></div>').join('') + '</div>'
     + cat.filter(x => x.applicability.state !== 'not_applicable').concat(cat.filter(x => x.applicability.state === 'not_applicable')).map(x => {
       const ap = AS_APPLIES_CHIP[x.applicability.state], bound = x.bound.map(id => byId[id]).filter(Boolean);
       const apTip = (x.requires.length ? 'Needs: ' + x.requires.join(', ') + '. ' : 'Applies to every system. ') + (x.applicability.undetermined.length ? 'Not declared: ' + x.applicability.undetermined.join(', ') + '. ' : '') + (x.applicability.disputed.length ? 'Declared absent but found present: ' + x.applicability.disputed.join(', ') + '.' : '');
-      return '<div data-testid="ra-entry-' + escapeHtml(x.id) + '" style="border-top:1px solid #f4f4f5;padding:.5rem 0' + (x.applicability.state === 'not_applicable' ? ';opacity:.6' : '') + '"><div style="display:flex;justify-content:space-between;gap:1rem"><div><strong style="font-size:13px">' + escapeHtml(x.name) + '</strong> ' + asChip(ap[0], ap[1], ap[2]) + asTip(apTip)
+      return '<div data-testid="ra-entry-' + escapeHtml(x.id) + '" style="border-top:1px solid #f4f4f5;padding:.5rem 0' + (x.applicability.state === 'not_applicable' ? ';opacity:.6' : '') + '"><div style="display:flex;justify-content:space-between;gap:1rem"><div><strong style="font-size:13px">' + escapeHtml(x.name) + '</strong> ' + asChip(ap[0], ap[1], ap[2]) + asTip(apTip) + ' <span class="muted" data-testid="ra-entry-source" style="font-size:11px">Conjecture catalog · draft practice</span>'
         + '<div class="muted" style="font-size:12px">' + escapeHtml(x.verifies || '') + '</div>'
         + '<div class="muted" style="font-size:12px">' + (x.contributes_to.length ? 'contributes to ' + x.contributes_to.map(mono).join(' ') : '') + (x.exercises.length ? ' · exercises ' + x.exercises.map(mono).join(' ') : '') + (x.detects.length ? ' · detects ' + x.detects.map(mono).join(' ') : '') + '</div></div>'
         + '<div style="text-align:right;white-space:nowrap">' + (bound.length ? '' : x.applicability.state === 'not_applicable' ? '' : '<span class="muted" style="font-size:12px">not bound</span>') + '</div></div>'
-        + bound.map(c => { const chip = AS_CHECK_CHIP[c.state] || AS_CHECK_CHIP.not_run; return '<div data-testid="ra-check-' + escapeHtml(c.id) + '" style="margin:.3rem 0 0 1rem;font-size:12px"><div style="display:flex;justify-content:space-between;gap:1rem"><span>' + (c.kind === 'test' ? 'test ' + c.test.map(mono).join(', ') : c.kind === 'scan' ? 'scan by ' + mono(c.scan) : 'review: ' + escapeHtml(c.review)) + '</span>' + asChip(chip[0], chip[1], chip[2]) + '</div><div class="muted">' + escapeHtml(c.basis || '') + '</div>' + asEvidenceLine(c) + '</div>'; }).join('') + '</div>'; }).join('')
-    + (own.length ? '<div style="font-size:13px;font-weight:600;margin-top:.8rem">The project\'s own checks</div>' + own.map(c => { const chip = AS_CHECK_CHIP[c.state] || AS_CHECK_CHIP.not_run; return '<div data-testid="ra-check-' + escapeHtml(c.id) + '" style="border-top:1px solid #f4f4f5;padding:.4rem 0;font-size:12px"><div style="display:flex;justify-content:space-between"><strong>' + escapeHtml(c.name) + '</strong>' + asChip(chip[0], chip[1], chip[2]) + '</div><div class="muted">' + escapeHtml(c.basis || '') + '</div>' + asEvidenceLine(c) + '</div>'; }).join('') : '')
+        + bound.map(c => { const chip = AS_CHECK_CHIP[c.state] || AS_CHECK_CHIP.not_run; return '<div data-testid="ra-check-' + escapeHtml(c.id) + '" style="margin:.3rem 0 0 1rem;font-size:12px"><div style="display:flex;justify-content:space-between;gap:1rem"><span><span class="muted">bound in conjecture.yaml:</span> ' + (c.kind === 'test' ? 'test ' + c.test.map(mono).join(', ') : c.kind === 'scan' ? 'scan by ' + mono(c.scan) : 'review: ' + escapeHtml(c.review)) + '</span>' + asChip(chip[0], chip[1], chip[2]) + '</div><div class="muted">' + escapeHtml(c.basis || '') + '</div>' + asEvidenceLine(c) + '</div>'; }).join('') + '</div>'; }).join('')
+    + (own.length ? '<div style="font-size:13px;font-weight:600;margin-top:.8rem">The project\'s own checks <span class="muted" style="font-size:11px;font-weight:400">defined in conjecture.yaml, not in the catalog</span></div>' + own.map(c => { const chip = AS_CHECK_CHIP[c.state] || AS_CHECK_CHIP.not_run; return '<div data-testid="ra-check-' + escapeHtml(c.id) + '" style="border-top:1px solid #f4f4f5;padding:.4rem 0;font-size:12px"><div style="display:flex;justify-content:space-between"><strong>' + escapeHtml(c.name) + '</strong>' + asChip(chip[0], chip[1], chip[2]) + '</div><div class="muted">' + escapeHtml(c.basis || '') + '</div>' + asEvidenceLine(c) + '</div>'; }).join('') : '')
     + '</div>';
   const risks = (a.risks || []).filter(r => st.risks === 'all' || (st.risks === 'named' ? r.checks.length : st.risks === 'open' ? r.open_findings : !r.checks.length));
   const fb = (v, label) => '<button type="button" class="secondary asRaF" data-v="' + v + '" data-testid="ra-filter-' + v + '" style="' + (st.risks === v ? 'background:#202124;color:#fff' : '') + '">' + label + '</button>';
@@ -1713,7 +1720,7 @@ async function asJourneySetup() {
   const group = where => ms.filter(([, m]) => (m.runs_in || 'api') === where);
   const table = list => '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.3rem">' + list.map(([n, m]) => '<tr style="border-top:1px solid #f4f4f5"><td class="mono" style="padding:.3rem .5rem .3rem 0;vertical-align:top;white-space:nowrap">' + escapeHtml(n) + '</td><td style="padding:.3rem .5rem;vertical-align:top">' + escapeHtml(m.description || '') + '</td><td style="vertical-align:top;white-space:nowrap">' + (m.writes ? asChip('writes', '#92400e', '#fffbeb') : asChip('reads', '#166534', '#f0fdf4')) + '</td></tr>').join('') + '</table>';
   h += '<div class="card" data-testid="journey-maneuvers"><strong>What the driver can do</strong> ' + asChip(ms.length + ' maneuvers', '#202124', '#f4f4f5')
-    + (drv.ok ? '<p class="muted" style="font-size:12px;margin:.3rem 0">Published by <span class="mono">' + escapeHtml(drv.driver) + '</span>. One driver runs a file: a journey uses the API maneuvers, and hands a browser scenario to a <span class="mono">ui</span> step.</p>'
+    + (drv.ok ? '<p class="muted" style="font-size:12px;margin:.3rem 0">These maneuvers belong to <strong>this project</strong>, not to Conjecture: the project wrote a driver for its own system, and the driver publishes what it can do. Conjecture does not know a system\u2019s APIs; it knows only the maneuvers a project hands it, and a journey can use nothing else. A maneuver is to a journey what a skill is to an agent: a named, described capability that a journey (or a journey-writing agent) composes. Published by <span class="mono">' + escapeHtml(drv.driver) + '</span>; a journey uses the API maneuvers and hands a browser scenario to a <span class="mono">ui</span> step.</p>'
       + '<details open><summary style="cursor:pointer;font-size:13px">Through the API ' + asChip(String(group('api').length), '#3f3f46', '#f4f4f5') + '</summary>' + table(group('api')) + '</details>'
       + '<details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:13px">In the browser ' + asChip(String(group('browser').length), '#3f3f46', '#f4f4f5') + '</summary>' + table(group('browser')) + '</details>'
       : '<p style="font-size:12px;color:#b45309;margin:.3rem 0 0">' + escapeHtml(drv.reason || 'No driver.') + '</p>') + '</div>';
@@ -1802,8 +1809,7 @@ async function asSources(force) {
   h += '<div class="card"><strong>Categories</strong> <span class="muted" style="font-size:.78rem">your domains and families; a family named by your registry but never declared has no definition</span>'
     + ['domain', 'family'].map(k => '<div style="margin-top:.5rem"><div class="muted" style="font-size:.75rem">' + (k === 'domain' ? 'Domains' : 'Families') + '</div><div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.2rem">'
       + cats.filter(c => c.kind === k).map(c => asChip(c.label + (k === 'family' ? (c.declared ? ' · ' + (c.status || 'proposed') : ' · no definition') : (c.provenance === 'derived' ? ' · derived' : '')), '#3f3f46', '#f4f4f5')).join('') + '</div></div>').join('')
-    + ((reg.knowledge || []).length ? '<div style="margin-top:.5rem"><div class="muted" style="font-size:.75rem">Entries that are not failure modes</div><div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.2rem">'
-      + reg.knowledge.map(k => asChip(k.name + ' · ' + (AS_ENTRY_TYPE[k.type] || k.type), '#3f3f46', '#f4f4f5')).join('') + '</div></div>' : '') + '</div>';
+    + '<p class="muted" style="font-size:.78rem;margin:.5rem 0 0">A family still proposed waits in <a href="#/proposals">Review</a> with the other drafts.</p>' + '</div>';
   h += '<div class="card"><strong>Problems</strong>' + (problems.length ? '<ul style="font-size:.8rem;margin:.3rem 0">' + problems.map(p => '<li>' + escapeHtml(p) + '</li>').join('') + '</ul>' : '<p class="muted" style="font-size:.8rem;margin:.3rem 0 0">None: every file loaded and validated.</p>')
     + '<p class="muted" style="font-size:.78rem;margin:.3rem 0 0">Start a project of your own: <span class="mono">conjecture registry init</span>, edit the files, then <span class="mono">conjecture registry check</span> and <span class="mono">conjecture registry sync</span>.</p></div>';
   box.innerHTML = h;
@@ -1850,7 +1856,7 @@ async function asModesByType() {
 let _asLadderRung = '';
 async function asLadder() {
   const box = document.getElementById('asLadder');
-  const d = await fetch('/api/coverage').then(x => x.json()).catch(() => ({ available: false }));
+  const [d, reg] = await Promise.all([fetch('/api/coverage').then(x => x.json()).catch(() => ({ available: false })), asRegistry().catch(() => ({}))]);
   if (!d.available) return asNoData(box, d.hint || 'No project registry yet.');
   const c = d.counts || {}, n = d.total || 0, dm = d.dimensions || {};
   // Each dimension on its own (a mode with checks but no rule is still verified); the rung column is the ladder.
@@ -1870,23 +1876,35 @@ async function asLadder() {
       : '<span class="muted">No scan recorded. ' + escapeHtml(s.hint || '') + '</span>') + '</div></div>';
   const has = { governed: i => i.governed_by.length, verified: i => i.verified_by.length, evidenced: i => i.evidenced, inferred: i => i.inferred };
   const rows = (d.items || []).filter(i => !_asLadderRung || (has[_asLadderRung] ? has[_asLadderRung](i) : i.rung === _asLadderRung));
+  const srcCount = {}; (d.items || []).forEach(i => { const l = asSourceOf(i.provenance || 'local', reg).label; srcCount[l] = (srcCount[l] || 0) + 1; });
+  h += '<div class="card" data-testid="ladder-what-you-do"><strong>What you do here</strong><p style="font-size:13px;margin:.3rem 0 0">Each row is one failure mode and how far its assurance has climbed. The <strong>Verdict</strong> column is where a person adjudicates it: choose a disposition, add your reason, and record it. A verdict is appended to the verdict ledger with your note and never overwritten; a later verdict supersedes it. Recording one does <strong>not</strong> finalise the posture: the posture is recomputed every time from the verdicts, the checks and their evidence.</p>'
+    + '<p class="muted" style="font-size:12px;margin:.3rem 0 0" data-testid="ladder-sources">Where these failure modes come from: ' + Object.entries(srcCount).map(([l, k]) => escapeHtml(l) + ' (' + k + ')').join(' · ') + '. Under each name is its identifier and its source.</p></div>';
   h += '<div class="card"><div class="row" style="justify-content:space-between"><strong>Failure modes</strong><span class="muted" style="font-size:.78rem">' + rows.length + ' shown' + (_asLadderRung ? ' · ' + _asLadderRung + ' <a href="#" id="asLadderAll">show all</a>' : '') + '</span></div>'
     + '<table style="width:100%;font-size:.8rem;border-collapse:collapse;margin-top:.4rem"><tr class="muted"><th align="left">Failure mode</th><th align="left">Rung</th><th align="left">Governed by</th><th align="left">Checks</th><th align="left">Verdict</th></tr>'
-    + rows.map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + escapeHtml(i.name) + '<div class="muted mono" style="font-size:.7rem">' + escapeHtml(i.key) + '</div></td>'
+    + rows.map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + escapeHtml(i.name) + '<div class="muted" style="font-size:.7rem"><span class="mono" data-tooltip="Identifier">' + escapeHtml(i.key) + '</span> · ' + escapeHtml(asSourceOf(i.provenance || 'local', reg).label) + '</div></td>'
       + '<td>' + asChip(...AS_RUNG[i.rung]) + (i.checks_without_rule ? '<div class="muted" style="font-size:.7rem;margin-top:.2rem">checks, no rule</div>' : '') + '</td>'
       + '<td style="font-size:.75rem">' + (i.governed_by.length ? i.governed_by.map(escapeHtml).join('<br>') : '<span class="muted">—</span>') + '</td>'
       + '<td style="font-size:.75rem">' + (i.verified_by.length ? i.verified_by.length + ' check' + (i.verified_by.length > 1 ? 's' : '') + (i.evidenced ? ' · passed' : i.inferred ? ' · inferred' : '') : '<span class="muted">—</span>') + (i.failing_checks.length ? '<div style="color:#b91c1c">' + i.failing_checks.length + ' failing</div>' : '') + '</td>'
       + '<td>' + (i.verdict ? asChip(...AS_DISPOSITION[i.verdict.disposition]) + '<div class="muted" style="font-size:.7rem">' + escapeHtml((i.verdict.at || '').slice(0, 10)) + (i.verdict.proposed_by ? ' · proposed by ' + escapeHtml(i.verdict.proposed_by) : '') + '</div>' : '')
-      + '<select data-verdict-for="' + escapeHtml(i.key) + '" style="font-size:.75rem;margin-top:.2rem"><option value="">Record verdict…</option>' + Object.entries(AS_DISPOSITION).map(([k, v]) => '<option value="' + k + '">' + v[0] + '</option>').join('') + '</select></td></tr>').join('')
+      + '<select data-verdict-for="' + escapeHtml(i.key) + '" style="font-size:.75rem;margin-top:.2rem"><option value="">Record verdict…</option>' + Object.entries(AS_DISPOSITION).map(([k, v]) => '<option value="' + k + '">' + v[0] + '</option>').join('') + '</select>'
+      + '<div data-verdict-confirm="' + escapeHtml(i.key) + '" style="display:none;margin-top:.25rem"><input type="text" placeholder="Your reason (required)" style="font-size:.75rem;width:12rem"> <button type="button" data-verdict-record="' + escapeHtml(i.key) + '" style="font-size:.75rem">Record</button></div></td></tr>').join('')
     + '</table></div>';
   box.innerHTML = h;
   box.querySelectorAll('[data-rung]').forEach(b => b.onclick = () => { _asLadderRung = b.dataset.rung; asLadder(); });
   const all = document.getElementById('asLadderAll'); if (all) all.onclick = e => { e.preventDefault(); _asLadderRung = ''; asLadder(); };
-  box.querySelectorAll('[data-verdict-for]').forEach(sel => sel.onchange = async () => {
+  // Choosing a disposition only opens the confirmation; nothing reaches the append-only ledger until
+  // the person gives a reason and presses Record.
+  box.querySelectorAll('[data-verdict-for]').forEach(sel => sel.onchange = () => {
+    const c = box.querySelector('[data-verdict-confirm="' + sel.dataset.verdictFor + '"]');
+    if (c) c.style.display = sel.value ? 'block' : 'none';
+  });
+  box.querySelectorAll('[data-verdict-record]').forEach(b => b.onclick = async () => {
+    const key = b.dataset.verdictRecord, sel = box.querySelector('[data-verdict-for="' + key + '"]'), note = box.querySelector('[data-verdict-confirm="' + key + '"] input');
     if (!sel.value) return;
-    sel.disabled = true;
+    if (!note.value.trim()) { note.focus(); note.style.borderColor = '#b45309'; return; }
+    b.disabled = true;
     await fetch('/api/verdicts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ subject_type: 'failure_mode', subject_key: sel.dataset.verdictFor, disposition: sel.value }) }).then(x => x.json()).catch(() => null);
+      body: JSON.stringify({ subject_type: 'failure_mode', subject_key: key, disposition: sel.value, note: note.value.trim() }) }).then(x => x.json()).catch(() => null);
     asLadder();
   });
 }
@@ -1901,6 +1919,22 @@ const AS_PROPOSAL_TARGET = { observed_capability: ['system-context?tab=capabilit
   verified_by: ['engineering-context', 'Active constitution'], verdict: ['investigations', 'Investigations'], skill: ['skills', 'Method and skills'],
   release_criteria: ['release-readiness', 'Release readiness'] };
 const AS_PROPOSAL_STATE = { proposed: ['waiting', '#1d4ed8', '#eff6ff'], accepted: ['accepted', '#166534', '#f0fdf4'], applied: ['applied', '#166534', '#f0fdf4'], rejected: ['rejected', '#991b1b', '#fef2f2'] };
+// Knowledge that is still a draft is waiting on the maintainer too, so it is listed in the same review.
+// A draft is accepted by recording its placement in the file named, then syncing; this page writes nothing.
+function asDraftsAwaiting(reg) {
+  if (!reg || !reg.available) return '';
+  const isAcc = x => { const t = ((x && x.placement) || {}).type; return t && t.status === 'accepted'; };
+  const entries = (reg.knowledge || []).filter(k => !isAcc(k) && k.name);
+  const fams = (reg.categories || []).filter(c => c.kind === 'family' && c.declared && (c.status || 'proposed') !== 'accepted');
+  if (!entries.length && !fams.length) return '';
+  const where = x => x.provenance === 'foundation' ? 'Conjecture foundation' : (x.source || 'this project');
+  return '<div class="card" data-testid="review-drafts"><strong>Drafts waiting for a decision</strong> ' + asChip(String(entries.length + fams.length), '#202124', '#f4f4f5')
+    + '<p class="muted" style="font-size:12px;margin:.3rem 0">Written into the files but not yet accepted. Accept one by recording its placement (who, when, on what record) in the file shown, then sync. Each opens where it is defined.</p>'
+    + '<table style="width:100%;font-size:12px;border-collapse:collapse"><tr class="muted"><th align="left">Entry</th><th align="left">Kind</th><th align="left">Defined in</th></tr>'
+    + fams.map(c => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(c.label) + '</td><td>Failure family</td><td class="mono">' + escapeHtml(where(c)) + '</td></tr>').join('')
+    + entries.map(k => '<tr style="border-top:1px solid #f4f4f5"><td><a href="#/laws/' + encodeURIComponent(k.key) + '">' + escapeHtml(k.name) + '</a></td><td>' + escapeHtml(AS_ENTRY_TYPE[k.type] || k.type) + '</td><td class="mono">' + escapeHtml(where(k)) + '</td></tr>').join('')
+    + '</table></div>';
+}
 async function asProposals() {
   const box = document.getElementById('asProposals');
   const r = await fetch('/api/proposals').then(x => x.json()).catch(() => ({ items: [] }));
@@ -1910,7 +1944,8 @@ async function asProposals() {
   const pill = (k, l) => '<button type="button" class="' + (f === k ? '' : 'secondary') + '" data-inbox-filter="' + k + '" data-testid="inbox-filter-' + k + '">' + l + '</button>';
   let h = '<div class="card" data-testid="review-inbox"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + open.length + ' waiting for a decision</strong> <span class="muted" style="font-size:12px">· ' + items.length + ' in all</span></div>'
     + '<div class="row" style="gap:.35rem">' + pill('waiting', 'Waiting') + pill('decided', 'Decided') + pill('all', 'All') + '</div></div>'
-    + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Agents propose through the <span class="mono">propose</span> tool and the discovery tools. Deciding is a person\'s: agents have no accept tool.</p></div>';
+    + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Agents propose through the <span class="mono">propose</span> tool and the discovery tools. Deciding is a person\'s: agents have no accept tool.</p>'
+    + '<p class="muted" data-testid="review-who-and-what" style="font-size:12px;margin:.25rem 0 0"><strong>Who decides:</strong> the Conjecture maintainer. There is one review today, not one per customer; the console has no sign-in, so whoever opens it acts as the maintainer and a decision is recorded as made by a person. <strong>What accepting writes:</strong> the decision, on the proposal. A verdict is then added to the verdict ledger and a journey to the journeys folder; every other kind changes nothing until its file is edited and committed. Nothing here writes knowledge into the registry directly.</p></div>';
   if (!shown.length) h += '<div class="card"><p class="muted" style="margin:0">' + (items.length ? 'Nothing here under this filter.' : 'No proposals yet. Point a coding agent at this repository with the Conjecture skills or MCP server.') + '</p></div>';
   h += shown.map(p => { const st = AS_PROPOSAL_STATE[p.status] || [p.status, '#52525b', '#f4f4f5'], tg = AS_PROPOSAL_TARGET[p.kind];
     const canReopen = (p.status === 'accepted' && p.kind !== 'verdict') || p.status === 'rejected';
@@ -1930,6 +1965,7 @@ async function asProposals() {
       + (p.note ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Note: ' + escapeHtml(p.note) + '</div>' : '')
       + ((p.history || []).length ? '<div class="muted" data-testid="proposal-history" style="font-size:12px;margin-top:.3rem">Earlier: ' + p.history.map(x => escapeHtml(x.status) + ' ' + escapeHtml((x.decided_at || '').slice(0, 10)) + (x.note ? ' (' + escapeHtml(x.note) + ')' : '')).join(' · ') + ', then reopened</div>' : '')
       + '</div>'; }).join('');
+  h += asDraftsAwaiting(await asRegistry().catch(() => ({})));
   box.innerHTML = h;
   box.querySelectorAll('[data-inbox-filter]').forEach(b => b.onclick = () => { window._asInboxFilter = b.dataset.inboxFilter; asProposals(); });
   box.querySelectorAll('[data-prop-decide]').forEach(b => b.onclick = async () => {
@@ -2604,6 +2640,13 @@ async function asInvestigations() {
   box.querySelectorAll('[data-inv-filter]').forEach(b => b.onclick = () => { S.filter = b.dataset.invFilter; asInvestigations(); });
   asInvList(); asInvDetail();
 }
+// Where a record came from, in the reader's terms: a behavioural run through the project's adapter,
+// or a scanner's result read from a file the project filed.
+function asInvSource(r) {
+  if (r._src === 'security') return 'from a scan: ' + (r.f.tool || 'scanner') + ' results filed with the project';
+  const a = r.it.adapter || '';
+  return 'from a behavioural run' + (a ? ' through ' + a.replace(/Adapter$/, '') : '') + (r.it.created_at ? ' · ' + String(r.it.created_at).slice(0, 10) : '');
+}
 function asInvTitle(r) { return r._src === 'security' ? (r.f.rule || 'Scan candidate') : (r.it.scenario_purpose || asHumanize(r.it.scenario_id || r.it.id)); }
 function asInvList() {
   const { recs } = window._asInvData, S = window._asInv, el = document.getElementById('asInvList');
@@ -2614,12 +2657,12 @@ function asInvList() {
   const moved = shown.length && !shown.some(r => r._key === S.sel);
   if (moved) S.sel = shown[0]._key;
   el.innerHTML = shown.length ? shown.map(r => { const on = r._key === S.sel;
-    const sub = r._src === 'security' ? escapeHtml((r.f.severity || '') + ' · ' + (r.f.tool || '') + ' · ' + String(r.f.file || '').split('/').pop())
+    const sub = r._src === 'security' ? escapeHtml('Security · ' + (r.f.severity || '') + ' · ' + String(r.f.file || '').split('/').pop())
       : escapeHtml(r.it.scenario_id || '') + ' · ' + (AS_BL_STATE[r.it.status] || [r.it.status])[0];
     const dot = r._src === 'security' ? '#d97706' : ({ needs_review: '#d97706', backlog_fix: '#b91c1c', closed: '#047857' }[r.it.status] || '#a1a1aa');
     return '<button type="button" data-testid="inv-rec" data-inv-key="' + escapeHtml(r._key) + '" style="display:flex;gap:.5rem;width:100%;text-align:left;padding:.45rem .5rem;margin:0 0 2px;border-radius:.45rem;border:1px solid ' + (on ? '#2563eb' : 'transparent') + ';background:' + (on ? '#eff6ff' : 'transparent') + ';color:inherit;cursor:pointer">'
       + '<span style="color:' + dot + ';font-size:10px;margin-top:.2rem">●</span><span style="min-width:0"><span style="display:block;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escapeHtml(asInvTitle(r)) + '</span>'
-      + '<span class="muted" style="font-size:12px">' + (r._src === 'security' ? 'Security · ' : '') + sub + '</span></span></button>'; }).join('')
+      + '<span class="muted" style="font-size:12px">' + sub + '</span><span class="muted" data-testid="inv-rec-source" style="display:block;font-size:11px">' + escapeHtml(asInvSource(r)) + '</span></span></button>'; }).join('')
     : '<p class="muted" style="font-size:12px">No record matches.</p>';
   el.querySelectorAll('[data-inv-key]').forEach(b => b.onclick = () => { S.sel = b.dataset.invKey; asInvList(); asInvDetail(); });
   if (moved && document.getElementById('asInvDetail').innerHTML) asInvDetail();
@@ -2823,7 +2866,7 @@ async function asAdoptedKnowledge() {
    project leaves it out, with its reason, in conjecture.yaml (foundation.exclude). Leaving one out is
    an edit to the project file, checked before it is saved; where the console cannot write the file,
    the edited file comes back to copy. An entry left out is listed, never hidden. ---- */
-const AS_FOUNDATION_ORDER = [['principle', 'Principles'], ['law', 'Laws'], ['invariant', 'Invariants'], ['anti_pattern', 'Anti-patterns'], ['control', 'Controls'], ['verification_requirement', 'Verification requirements']];
+const AS_FOUNDATION_ORDER = [['principle', 'Principles'], ['law', 'Laws'], ['invariant', 'Invariants'], ['anti_pattern', 'Anti-patterns'], ['mitigation', 'Mitigations'], ['control', 'Controls'], ['verification_requirement', 'Verification requirements']];
 function asFoundationSelection(reg) {
   const all = [...(reg.knowledge || []), ...(reg.failure_modes || [])].filter(m => m.provenance === 'foundation');
   const out = (reg.exclusions || []).filter(x => x.pack === 'foundation');
@@ -2993,7 +3036,7 @@ async function asPrograms() {
   const inv = ((snap.program_inventories || {}).programs) || {};
   const card = c => {
     const p = inv[c.id] || {};
-    const counts = [p.native_count != null ? p.native_count + ' inventory rows' : '', p.related_fm_count != null ? p.related_fm_count + ' related failure modes' : '', c.legacy_name ? 'formerly ' + c.legacy_name : ''].filter(Boolean);
+    const counts = [p.native_count != null ? p.native_count + ' inventory rows' : '', p.related_fm_count != null ? p.related_fm_count + ' related failure modes' : ''].filter(Boolean);
     return '<a href="#/program/' + encodeURIComponent(c.id) + '" data-testid="program-card" style="display:block;text-decoration:none;color:inherit;padding:.6rem 0;border-top:1px solid #f4f4f5">'
       + '<div style="font-weight:700;font-size:14px">' + escapeHtml(c.name || c.id) + ' <span class="muted">›</span></div>'
       + '<div style="font-size:12px;margin-top:.1rem">' + (c.concern ? 'Assures <strong>' + escapeHtml(c.concern) + '</strong>' : '<span class="muted">The host does not state which concern this program assures</span>')

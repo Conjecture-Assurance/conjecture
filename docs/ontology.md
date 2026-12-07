@@ -396,9 +396,10 @@ A construction practice that works against sound engineering — authorisation e
 
 ### mitigation · _built_
 
-A pattern that reduces a failure mode's likelihood or impact — a deterministic gate before an external action, a sole owner for a decision.
+A reusable pattern that reduces a failure mode's likelihood or impact — a deterministic gate before an external action, a sole owner for a decision. A knowledge entry of its own; a system's control is one implementation of it.
 
-- addresses **failure mode**
+- prevents **failure mode**
+- detects **failure mode**
 - _Not control:_ A control is a particular mechanism in a particular system; a mitigation is the reusable pattern it implements.
 
 ### control · _proposed_
@@ -578,6 +579,13 @@ What a principle governs — the construction and operation of the system under 
 - _Not knowledge scope:_ Knowledge scope says how far a definition travels and which library holds it; subject scope says whether a principle governs the system or the assurance of it.
 - Values: `system`, `assurance`
 
+### foundation · _built_
+
+Conjecture's own knowledge, held by every project unless the project leaves an entry out with its reason. Admission test: could a competently engineered alternative architecture violate the statement while still achieving correct, safe and governed behaviour? If so, it is not foundational — it is a contextual constraint, an architectural pattern, a mitigation or an adopted engineering rule. A statement is admitted for what it requires, never for the mechanism one system uses to meet it.
+
+- is classified by **knowledge scope**
+- _Not knowledge scope:_ Foundational scope says a definition applies to any agentic system; the foundation is the library that holds Conjecture's own entries. The foundation also holds capability-specific entries, scoped by the capability they require.
+
 ### ownership level · _proposed_
 
 Which of three logical libraries holds a definition — public (Conjecture's body of knowledge, such as unauthorised tool execution or unbounded agent loops), organization (reusable across one organization's systems, such as mandatory human approval or approved model providers) or system (one system under assurance, such as its own graph-integrity invariants). Logical libraries, not three databases.
@@ -627,7 +635,7 @@ Also called: entry.
 - is classified by **placement**
 - is part of **pack**
 - _Not failure mode:_ A failure mode is one type of entry, not the entry point of the body of knowledge.
-- Values: `failure_mode`, `invariant`, `law`, `principle`, `anti_pattern`, `control`, `threat`, `vulnerability`, `exploit`, `hazard`, `accepted_behaviour`, `negative_verification_scenario`, `verification_requirement`, `contextual_constraint`
+- Values: `failure_mode`, `invariant`, `law`, `principle`, `anti_pattern`, `control`, `threat`, `vulnerability`, `exploit`, `hazard`, `accepted_behaviour`, `negative_verification_scenario`, `verification_requirement`, `contextual_constraint`, `mitigation`
 
 ### placement · _built_
 
@@ -1256,13 +1264,15 @@ Which relation may join which kinds of entry. A relation an entry declares must 
 | anti pattern | may violate | law | `undermines` | relations |
 | anti pattern | threatens | invariant | `undermines` | relations |
 | anti pattern | predisposes to | failure mode, failure family | `makes_likely` | relations |
-| control | prevents | failure mode, failure family | `prevents` | relations |
-| control | detects | failure mode, failure family | `detects` | relations |
+| control, mitigation | prevents | failure mode, failure family | `prevents` | relations |
+| control, mitigation | detects | failure mode, failure family | `detects` | relations |
+| control | implements | mitigation | `instance_of` | relations |
+| mitigation | upholds | law, invariant | `rests_on` | relations |
 | control | mitigates | threat, hazard, vulnerability | `addresses` | relations |
 | verification requirement, negative verification scenario | detects | failure mode, failure family | `detects` | relations |
 | exploit | exploits | vulnerability | `exploits` | relations |
 | failure mode | belongs to | failure family | `classified_by` | `failure_family` |
-| contextual constraint | specialises | law | `specialises` | `specialises` |
+| contextual constraint, law, invariant | specialises | law, invariant | `specialises` | `specialises` |
 | verification requirement | is evaluated by | check | `verified_by` | `verified_by` |
 | verification requirement | establishes | assurance property | `has` | `properties` |
 | pack | includes | knowledge entry | `names` | `includes` |

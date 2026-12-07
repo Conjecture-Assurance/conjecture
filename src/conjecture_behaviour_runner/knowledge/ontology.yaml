@@ -322,10 +322,10 @@ concepts:
   - key: mitigation
     band: knowledge
     status: built
-    where: assurance_console.py
-    symbol: mitigations
-    definition: A pattern that reduces a failure mode's likelihood or impact — a deterministic gate before an external action, a sole owner for a decision.
-    relations: [{type: addresses, to: failure_mode}]
+    where: registry.py
+    symbol: ENTRY_TYPES
+    definition: A reusable pattern that reduces a failure mode's likelihood or impact — a deterministic gate before an external action, a sole owner for a decision. A knowledge entry of its own; a system's control is one implementation of it.
+    relations: [{type: prevents, to: failure_mode}, {type: detects, to: failure_mode}]
     boundaries:
       - {term: control, says: "A control is a particular mechanism in a particular system; a mitigation is the reusable pattern it implements."}
   - key: control
@@ -488,6 +488,15 @@ concepts:
     relations: [{type: about, to: principle}]
     boundaries:
       - {term: knowledge_scope, says: "Knowledge scope says how far a definition travels and which library holds it; subject scope says whether a principle governs the system or the assurance of it."}
+  - key: foundation
+    band: knowledge
+    status: built
+    where: registry.py
+    symbol: FOUNDATION_FILE
+    definition: "Conjecture's own knowledge, held by every project unless the project leaves an entry out with its reason. Admission test: could a competently engineered alternative architecture violate the statement while still achieving correct, safe and governed behaviour? If so, it is not foundational — it is a contextual constraint, an architectural pattern, a mitigation or an adopted engineering rule. A statement is admitted for what it requires, never for the mechanism one system uses to meet it."
+    relations: [{type: classified_by, to: knowledge_scope}]
+    boundaries:
+      - {term: knowledge_scope, says: "Foundational scope says a definition applies to any agentic system; the foundation is the library that holds Conjecture's own entries. The foundation also holds capability-specific entries, scoped by the capability they require."}
   - key: ownership_level
     band: knowledge
     status: proposed
@@ -1241,13 +1250,15 @@ knowledge_relations:
   - {from: [anti_pattern], type: undermines, to: [law], reads_as: may violate}
   - {from: [anti_pattern], type: undermines, to: [invariant], reads_as: threatens}
   - {from: [anti_pattern], type: makes_likely, to: [failure_mode, failure_family], reads_as: predisposes to}
-  - {from: [control], type: prevents, to: [failure_mode, failure_family], reads_as: prevents}
-  - {from: [control], type: detects, to: [failure_mode, failure_family], reads_as: detects}
+  - {from: [control, mitigation], type: prevents, to: [failure_mode, failure_family], reads_as: prevents}
+  - {from: [control, mitigation], type: detects, to: [failure_mode, failure_family], reads_as: detects}
+  - {from: [control], type: instance_of, to: [mitigation], reads_as: implements}
+  - {from: [mitigation], type: rests_on, to: [law, invariant], reads_as: upholds}
   - {from: [control], type: addresses, to: [threat, hazard, vulnerability], reads_as: mitigates}
   - {from: [verification_requirement, negative_verification_scenario], type: detects, to: [failure_mode, failure_family], reads_as: detects}
   - {from: [exploit], type: exploits, to: [vulnerability], reads_as: exploits}
   - {from: [failure_mode], type: classified_by, to: [failure_family], reads_as: belongs to, via: failure_family}
-  - {from: [contextual_constraint], type: specialises, to: [law], reads_as: specialises, via: specialises}
+  - {from: [contextual_constraint, law, invariant], type: specialises, to: [law, invariant], reads_as: specialises, via: specialises}
   - {from: [verification_requirement], type: verified_by, to: [check], reads_as: is evaluated by, via: verified_by}
   - {from: [verification_requirement], type: has, to: [assurance_property], reads_as: establishes, via: properties}
   - {from: [pack], type: names, to: [knowledge_entry], reads_as: includes, via: includes}
@@ -1273,7 +1284,7 @@ domains:
   observer: {source: "discovery.OBSERVERS", values: [project_agent, conjecture_agent, person]}
   access: {source: "registry.ACCESS", values: [white_box, grey_box, black_box]}
   evidence_environment: {source: "modes.EVIDENCE_ENVIRONMENTS", values: [stub, pinned_cognition, live_cognition, operational]}
-  entry_type: {source: "registry.ENTRY_TYPES", values: [failure_mode, invariant, law, principle, anti_pattern, control, threat, vulnerability, exploit, hazard, accepted_behaviour, negative_verification_scenario, verification_requirement, contextual_constraint]}
+  entry_type: {source: "registry.ENTRY_TYPES", values: [failure_mode, invariant, law, principle, anti_pattern, control, threat, vulnerability, exploit, hazard, accepted_behaviour, negative_verification_scenario, verification_requirement, contextual_constraint, mitigation]}
   assurance_property: {source: "registry.PROPERTIES", values: [safety, security, reliability, integrity, controllability, resilience, observability, efficiency, maintainability, usability]}
   property_strength: {source: "registry.PROPERTY_STRENGTHS", values: [direct, related, conditional]}
   subject_scope: {source: "registry.SUBJECT_SCOPES", values: [system, assurance]}

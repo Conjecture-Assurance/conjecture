@@ -104,7 +104,7 @@ DEFINITION_KEYS = ("failure_mode", "name", "law", "definition", "dimension", "do
 # law must hold throughout its declared scope. Kept apart.
 ENTRY_TYPES = ("failure_mode", "invariant", "law", "principle", "anti_pattern", "control", "threat",
                "vulnerability", "exploit", "hazard", "accepted_behaviour", "negative_verification_scenario",
-               "verification_requirement", "contextual_constraint")
+               "verification_requirement", "contextual_constraint", "mitigation")
 # How far a definition travels. Set by the conditions a failure necessarily needs; declared to
 # override (implementation-specific is only ever declared). Foundational is measured against the
 # minimal agentic baseline: a system with one or more agents, each a governable performer that

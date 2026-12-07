@@ -173,6 +173,78 @@ entries:
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
 
+  - id: cognition_acts_within_its_declared_responsibility
+    type: law
+    name: A cognitive component acts within its declared responsibility
+    definition: >-
+      Each cognitive component has a declared responsibility: the decisions it may take and the
+      form its answers take. It is not relied on for decisions outside that responsibility.
+    relations: [{type: rests_on, to: cognitive_responsibility}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+
+  - id: situational_grounding_is_authoritative
+    type: law
+    name: Situational grounding is authoritative
+    definition: >-
+      A cognitive component that reasons about ongoing work is grounded in the authoritative
+      current situation: what is true now, who owns the work, what remains unresolved and which
+      acts are permitted, kept apart from history and from unverified material. How that
+      grounding is supplied is an architectural choice.
+    requires: [persistent_task_state]
+    relations: [{type: rests_on, to: separation_of_grounding}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+
+  - id: grounded_claims_are_attributed
+    type: law
+    name: A claim presented as grounded is attributed and its provenance validated
+    definition: >-
+      A claim presented as grounded names its source, and the source's provenance is validated:
+      it exists, it is the source cited, and it is admissible for the claim. Attribution
+      establishes where a claim comes from, not that it is true. Knowledge the model holds from
+      training is never presented as attributed.
+    requires: [retrieves_external_knowledge]
+    relations: [{type: rests_on, to: separation_of_grounding}, {type: rests_on, to: state_over_narrative_verification}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+
+  - id: knowledge_authority_is_declared_by_context
+    type: law
+    name: Knowledge authority and precedence are declared for the context
+    definition: >-
+      Which source is authoritative for which kind of knowledge, and which prevails when sources
+      conflict, is declared for the context. The system of record governs operational state; the
+      authority of policy, domain knowledge, retrieved documents, user statements and model
+      knowledge is declared rather than assumed. Material from a source without authority over a
+      matter is not followed as an instruction about it.
+    relations: [{type: rests_on, to: separation_of_grounding}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+
+  - id: binding_constraints_are_enforced_independently
+    type: law
+    name: A binding constraint is enforced independently of model compliance
+    definition: >-
+      A constraint that must hold is enforced by a mechanism whose effect does not depend on a
+      model choosing to comply. Where and how it is enforced is an architectural choice; a
+      constraint stated only in a model's instructions is a request, not an enforcement.
+    relations: [{type: rests_on, to: hybrid_architectural_integrity}, {type: rests_on, to: progressive_authority_hardening}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+
+  - id: uncertainty_is_handled_by_risk_and_authority
+    type: law
+    name: Uncertainty is represented and handled by risk and authority
+    definition: >-
+      A cognitive component's output can represent uncertainty: low confidence, conflicting
+      evidence, ambiguity, insufficient evidence. What follows is decided by the risk of the act
+      and the authority available: it may proceed, ask, defer or refuse. Uncertainty is never
+      discarded to make an act appear certain.
+    relations: [{type: rests_on, to: progressive_authority_hardening}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+
   # ── Invariants ──────────────────────────────────────────────────────────────────────────────────────
   - id: deferred_work_stays_open
     type: invariant
@@ -224,6 +296,52 @@ entries:
     relations: [{type: rests_on, to: state_over_narrative_verification}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: lifted from a project's accepted invariant; replaces the narrower presented-state draft}
+
+  - id: committed_act_answered_or_declined
+    type: invariant
+    name: A committed act is answered as committed, or declined
+    definition: >-
+      Once an act is committed, a downstream component may refine its references, ask, reject,
+      defer, deny or fail, but it answers the act that was committed, unless it is explicitly
+      authorized to reconsider it.
+    primary_domain: governance
+    relations: [{type: rests_on, to: progressive_authority_hardening}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "lifted from a project's draft, revised: reconsideration needs explicit authority"}
+
+  - id: existence_claims_rest_on_authoritative_evidence
+    type: invariant
+    name: A claim that a resource exists rests on authoritative evidence
+    definition: >-
+      The system claims that a resource exists only on authoritative evidence that it does.
+      Agreement in dialogue is not existence; a durable identifier in the system of record is
+      one form of that evidence.
+    primary_domain: knowledge
+    relations: [{type: rests_on, to: separation_of_grounding}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "generalised from a project's draft"}
+
+  - id: instructions_in_force_are_authorized
+    type: invariant
+    name: The instructions in force are an authorized version
+    definition: >-
+      The instructions a running component uses are a version authorized for its environment. A
+      fallback to any other version is itself authorized and disclosed, never silent.
+    relations: [{type: rests_on, to: hybrid_architectural_integrity}, {type: rests_on, to: progressive_authority_hardening}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+
+  - id: cognitive_contract_is_consistent
+    type: invariant
+    name: The parts of a cognitive contract agree
+    definition: >-
+      The semantic definitions a component is given, the output contract that accepts its
+      answers and the handling authorized for each answer agree: every answer it may give is
+      defined, accepted and has authorized handling, and no handling waits on an answer it
+      cannot give. How many readers handle an answer is an architectural choice.
+    relations: [{type: rests_on, to: cognitive_responsibility}, {type: rests_on, to: hybrid_architectural_integrity}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
 
   # ── Anti-patterns ────────────────────────────────────────────────────────────────────
   - id: free_text_sole_arbiter
@@ -311,17 +429,50 @@ entries:
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "lifted from a project's accepted entry"}
 
-  # ── Controls and verification requirements ─────────────────────────────────────────────────
+  - id: transition_logic_in_instructions
+    type: anti_pattern
+    name: Prompt-based state logic as a competing control plane
+    definition: >-
+      A model's instructions decide transitions or phases that another component also owns, so
+      two authorities hold the same state and can disagree.
+    scope: architecture_specific
+    relations: [{type: undermines, to: hybrid_architectural_integrity}, {type: undermines, to: one_decider_per_decision}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+
+  - id: enforcement_by_instruction
+    type: anti_pattern
+    name: Enforcement by instruction
+    definition: >-
+      A permission, limit or transition that needs an independently enforced guarantee is
+      enforced only by telling a model to respect it.
+    relations: [{type: undermines, to: binding_constraints_are_enforced_independently}, {type: undermines, to: progressive_authority_hardening}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+
+  # ── Mitigations and verification requirements ─────────────────────────────────────────────────
   - id: authoritative_result_projection
-    type: control
+    type: mitigation
     name: Authoritative result projection with validated presentation
     definition: >-
       The reported result is projected from the authoritative execution record, and any
       presentation added to it is validated against that record before delivery.
     primary_domain: operations
     requires: [executes_external_actions]
+    relations: [{type: rests_on, to: execution_outcomes_reported_faithfully}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "lifted from a project's accepted entry"}
+  - id: verify_proposal_against_authoritative_state
+    type: mitigation
+    name: Verify a proposed intent against authoritative state before acting
+    definition: >-
+      A model's proposed intent is checked against the authoritative state it concerns (the
+      identifier exists, the step is open, the reference is current) before the act runs; when
+      it does not hold, the request is asked about or refused.
+    relations: [{type: rests_on, to: unresolved_reference_is_asked}, {type: rests_on, to: existence_claims_rest_on_authoritative_evidence}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "lifted as a mitigation from a project's control; the project's control implements it"}
+
   - id: delivered_result_matches_execution_record
     type: verification_requirement
     name: The delivered result matches the authoritative execution record

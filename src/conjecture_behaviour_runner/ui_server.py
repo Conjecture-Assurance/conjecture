@@ -1865,20 +1865,19 @@ function renderInventoryTables(invProg, catId) {
   }
   // Related failure modes from collective registry
   if (related.length) {
-    html += '<p style="margin:1rem 0 .35rem"><strong>Related failure modes</strong> '
-      + '<span class="muted">(failure modes — click for detail)</span></p>';
+    html += '<p style="margin:1rem 0 .35rem" data-testid="related-fm-lead"><strong>Failure modes this program covers</strong> '
+      + '<span class="muted">(from the project\'s failure-mode registry; open one for its detail. The grey text under each name is its identifier, as written in the files.)</span></p>';
     html += '<div style="overflow:auto;max-height:16rem"><table class="mode-table"><thead><tr>'
-      + '<th>id</th><th>Failure mode</th><th>plane</th><th>lifecycle</th><th></th>'
+      + '<th>Failure mode</th><th>Where it happens</th><th>Status</th>'
       + '</tr></thead><tbody>';
     related.forEach(r => {
       const orphan = r.in_registry === false;
       html += '<tr>'
-        + '<td class="mono"><a href="#/laws/' + encodeURIComponent(r.id || '') + '">'
-        + escapeHtml(r.id || '') + '</a></td>'
-        + '<td>' + escapeHtml(r.title || '') + (orphan ? ' <span class="badge fail">orphan</span>' : '') + '</td>'
-        + '<td class="mono">' + escapeHtml(r.plane || '—') + '</td>'
-        + '<td>' + escapeHtml(r.lifecycle || '—') + '</td>'
-        + '<td><a class="deep-link" href="#/laws/' + encodeURIComponent(r.id || '') + '">Mode</a></td>'
+        + '<td><a href="#/laws/' + encodeURIComponent(r.id || '') + '">' + escapeHtml(r.title || r.id || '') + '</a>'
+        + (orphan ? ' <span class="badge fail">not in the registry</span>' : '')
+        + '<div class="muted mono" style="font-size:11px">' + escapeHtml(r.id || '') + '</div></td>'
+        + '<td>' + escapeHtml(String(r.plane || '—').replace(/_/g, ' ')) + '</td>'
+        + '<td>' + escapeHtml(String(r.lifecycle || '—').replace(/_/g, ' ')) + '</td>'
         + '</tr>';
     });
     html += '</tbody></table></div>';
@@ -2231,26 +2230,23 @@ async function loadProgram(catId) {
         : '<div class="muted">' + (found ? 'The host does not state which concern this program assures.'
           : unread ? 'No assurance snapshot could be read, so what this program assures cannot be shown.'
           : 'This program is not in the host\'s category map.') + '</div>')
-      + (c.legacy_name ? '<div class="muted" style="font-size:12px">Formerly ' + escapeHtml(c.legacy_name) + '</div>' : '')
       + '</div>';
     // Program overview narrative (from quality_category_map)
     html += '<div class="card" style="margin:0 0 .85rem;padding:.75rem .85rem;background:#fafafa">';
     html += '<p style="margin:0 0 .4rem;font-size:.8rem">'
       + (isRuntime
-        ? '<span class="badge partial">runtime proof program</span> — not an FM taxonomy'
-        : '<span class="badge pass">failure-mode classification</span> for this program\'s objective')
+        ? '<span class="badge partial">measures proof</span> — counts where each failure mode has been shown not to happen; it adds no failure modes of its own'
+        : '<span class="badge pass">classifies failure modes</span> for this program\'s objective')
       + '</p>';
-    if (c.fm_unit_label) {
-      html += '<p style="margin:0 0 .45rem;font-size:.85rem"><strong>Definitive FM unit:</strong> '
-        + escapeHtml(c.fm_unit_label) + '</p>';
-    }
     if (c.overview) {
       html += '<p style="margin:0;font-size:.88rem;line-height:1.5;color:#3f3f46">'
         + escapeHtml(c.overview) + '</p>';
     }
+    // Each kind of proof the program counts, named in the reader's terms; an unnamed one shows its id.
+    const LAYER = { static_ratchets: 'checks that read the code', multi_turn_proof: 'multi-turn conversations driven on the real path', join_seek_live: 'checks against the live records', daily_fm_seek: 'the daily search for each failure mode' };
     if (isRuntime && Array.isArray(c.runtime_layers) && c.runtime_layers.length) {
-      html += '<p style="margin:.5rem 0 0;font-size:.8rem" class="muted">Runtime layers: '
-        + '<span class="mono">' + escapeHtml(c.runtime_layers.join(' · ')) + '</span></p>';
+      html += '<p style="margin:.5rem 0 0;font-size:.8rem" class="muted">Proof it counts: '
+        + escapeHtml(c.runtime_layers.map(l => LAYER[l] || l).join(' · ')) + '</p>';
     }
     // A program may declare the failure families it assures; its rows are then the registry's
     // modes in those families, and the complete inventory stays the body of knowledge's.
