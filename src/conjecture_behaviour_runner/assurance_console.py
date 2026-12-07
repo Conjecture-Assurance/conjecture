@@ -663,6 +663,20 @@ async function asPostureRender() {
   const undim = laws.filter(m => !AS_DIMS[m.dimension]).length;
   h += (undim ? '<p class="muted" style="font-size:12px;margin:.3rem 0 0">' + undim + ' failure modes have no domain yet.</p>' : '') + '</div></div>';
 
+  // What must hold, against what can measure it: a requirement is measured only through a failure
+  // mode linked to it or a check it names, so the domain figures above count failure modes alone.
+  {
+    const REQ = ['principle', 'law', 'invariant', 'verification_requirement', 'contextual_constraint'];
+    const req = ((reg && reg.knowledge) || []).filter(k => REQ.includes(k.type) && k.applicability_state !== 'not_applicable');
+    const fmk = new Set(((reg && reg.failure_modes) || []).map(m => m.key));
+    const viaFm = k => (k.relations || []).some(r => fmk.has(r.to)) || (k.related_from || []).some(r => fmk.has(r.from));
+    const linked = req.filter(viaFm).length, checked = req.filter(k => (k.verified_by || []).length).length;
+    const either = req.filter(k => viaFm(k) || (k.verified_by || []).length).length, noDom = req.filter(k => !AS_DIMS[k.domain]).length;
+    h += '<div class="card" data-testid="posture-requirements">' + asCardHead('Requirements and what measures them', 'principles, laws, invariants, verification requirements, contextual constraints', '')
+      + '<p style="font-size:13px;margin:.2rem 0">' + req.length + ' requirements apply or may apply to this system. <strong>' + either + '</strong> can be measured today: '
+      + linked + ' through a failure mode linked to them, ' + checked + ' through a check they name. The other ' + (req.length - either) + ' have nothing that measures them yet, so the domain figures above count failure modes only.</p>'
+      + '<p class="muted" style="font-size:12px;margin:0">' + noDom + ' of them have no primary domain, so they cannot be placed in a domain. Safety and security risks are measured on the <a href="#/risks">Risks</a> page, from the risk registry.</p></div>';
+  }
   // 4 · Depth of the functional lens: sealed, verified, the universe and its boundary.
   const pctOf = (n, d) => d ? 100 * n / d : 0, pc = n => (fc.cells ? Math.round(1000 * n / fc.cells) / 10 : 0) + '%';
   h += '<div class="card" data-testid="lens-functional-detail">' + asCardHead('Failure-mode assurance depth', 'Functional lens · every figure in this card measures this lens only', '')
@@ -833,9 +847,14 @@ function asEntryLink(reg, key) {
 }
 function asTypeOf(reg, key) { const t = asEntryOf(reg, key); return t ? t.type : 'failure_family'; }
 // Outbound (what this entry says of others) and inbound (what others say of it), each read in its own direction.
+function asNeeds(x, label) {
+  const all = (x.requires || []).map(label), any = (x.requires_any || []).map(label);
+  return [all.length ? 'needs ' + all.join(', ') : '', any.length ? 'needs one of ' + any.join(' or ') : ''].filter(Boolean).join('; ');
+}
 function asEntryRelations(o, reg, m) {
   const out = (m.relations || []).map(r => '<li data-relation-out="' + escapeHtml(r.type) + '"><span class="muted">' + escapeHtml(asReadsAs(o, m.type, r.type, asTypeOf(reg, r.to))) + '</span> ' + asEntryLink(reg, r.to) + '</li>');
   if (m.specialises) out.push('<li><span class="muted">specialises</span> ' + asEntryLink(reg, m.specialises) + '</li>');
+  ((m.metadata && m.metadata.supersedes) || []).forEach(k => out.push('<li data-testid="entry-supersedes"><span class="muted">supersedes</span> <span class="mono">' + escapeHtml(k) + '</span> <span class="muted">(retired; its construction rule moved to the engineering practices pack)</span></li>'));
   const inn = (m.related_from || []).map(r => { const src = asEntryOf(reg, r.from);
     return '<li data-relation-in="' + escapeHtml(r.type) + '">' + asEntryLink(reg, r.from) + ' <span class="muted">' + escapeHtml(asReadsAs(o, src ? src.type : '', r.type, m.type)) + ' this</span></li>'; });
   return { out, inn };
@@ -1003,10 +1022,11 @@ async function asRegressions() {
     const q = (document.getElementById('asRegQ').value || '').toLowerCase();
     const al = document.getElementById('asRegAlways').checked, fm = document.getElementById('asRegModes').checked;
     const rows = items.filter(i => (!al || i.always_scoped) && (!fm || (i.failure_modes || []).length)
-      && (!q || (i.file + ' ' + (i.description || '') + ' ' + (i.failure_modes || []).join(' ')).toLowerCase().includes(q)));
+      && (!q || (i.file + ' ' + (i.description || '') + ' ' + (i.failure_modes || []).join(' ')).toLowerCase().includes(q)))
+      .sort((a, b) => String(b.changed || '').localeCompare(String(a.changed || '')) || a.file.localeCompare(b.file));
     document.getElementById('asRegTable').innerHTML = '<p class="muted" style="font-size:.75rem">' + rows.length + ' shown' + (rows.length > 300 ? ' (first 300)' : '') + '</p>'
-      + '<table style="width:100%;font-size:.78rem;border-collapse:collapse">' + rows.slice(0, 300).map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td class="mono" style="font-size:.72rem;width:22rem">'
-        + escapeHtml(i.file) + (i.always_scoped ? ' ' + asChip('always on', '#1d4ed8', '#eff6ff') : '') + '</td><td>' + i.tests + '</td><td>'
+      + '<table style="width:100%;font-size:.78rem;border-collapse:collapse"><tr class="muted" style="text-align:left"><th>File</th><th>Tests</th><th data-testid="reg-col-changed">Last changed</th><th>Added</th><th>What it proves</th></tr>' + rows.slice(0, 300).map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td class="mono" style="font-size:.72rem;width:22rem">'
+        + escapeHtml(i.file) + (i.always_scoped ? ' ' + asChip('always on', '#1d4ed8', '#eff6ff') : '') + '</td><td>' + i.tests + '</td><td style="white-space:nowrap">' + escapeHtml(i.changed || '—') + '</td><td class="muted" style="white-space:nowrap">' + escapeHtml(i.added || 'not committed') + '</td><td>'
         + escapeHtml(i.description || '') + ((i.failure_modes || []).length ? '<div>' + i.failure_modes.map(m => asChip(m, '#7c2d12', '#fff7ed')).join(' ') + '</div>' : '') + '</td></tr>').join('') + '</table>';
   };
   ['asRegQ', 'asRegAlways', 'asRegModes'].forEach(id => { document.getElementById(id).oninput = draw; document.getElementById(id).onchange = draw; });
@@ -1379,7 +1399,7 @@ async function asPacks() {
       + '<div style="font-size:12px;margin-top:.25rem">' + Object.entries(byT).map(([t, xs]) => xs.length + ' ' + escapeHtml((AS_ENTRY_TYPE[t] || t).toLowerCase()) + (xs.length === 1 ? '' : 's')).join(' · ') + ' · from ' + escapeHtml(i.installed_with) + '</div>'
       + '<p class="muted" style="font-size:12px;margin:.3rem 0" data-testid="pack-how-to-choose">Optional: a project takes this pack into its assurance objective by choice. Adopt it with <span class="mono">packs: [' + escapeHtml(i.name) + ']</span> in conjecture.yaml, then leave out any entry you do not follow with <span class="mono">exclude: [{id, reason}]</span> on that pack. An entry that needs a capability your system does not declare does not apply.</p>'
       + Object.entries(byT).map(([t, xs]) => '<details style="margin-top:.2rem"><summary style="cursor:pointer;font-size:12px">' + escapeHtml(AS_ENTRY_TYPE[t] || t) + ' (' + xs.length + ')</summary><div style="font-size:12px;padding:.2rem 0 0 1rem">'
-        + xs.map(e => '<div>' + escapeHtml(e.name) + ' <span class="muted mono" style="font-size:11px">' + escapeHtml(e.id) + '</span>' + ((e.requires || []).length ? ' <span class="muted">· needs ' + escapeHtml(e.requires.map(c => (AS_CAP_KEYS[c] || c).toLowerCase()).join(', ')) + '</span>' : '') + '</div>').join('') + '</div></details>').join('')
+        + xs.map(e => '<div>' + escapeHtml(e.name) + ' <span class="muted mono" style="font-size:11px">' + escapeHtml(e.id) + '</span>' + (asNeeds(e, c => (AS_CAP_KEYS[c] || c).toLowerCase()) ? ' <span class="muted">· ' + escapeHtml(asNeeds(e, c => (AS_CAP_KEYS[c] || c).toLowerCase())) + '</span>' : '') + '</div>').join('') + '</div></details>').join('')
       + '</div>';
   });
   h += '</div><p class="muted" style="font-size:12px">Packs are contextual knowledge, not universal checklists. A potential pack has no content yet; contributions add knowledge, applicability rules, programs and techniques into the existing console, not new navigation.</p>';
@@ -1506,7 +1526,7 @@ function asCtxAgents(ag) {
 function asCtxCapabilities(dv, rows, reg) {
   // What each capability switches on: the entries that need it, from the registry (failure modes and knowledge).
   const all = [].concat((reg && reg.failure_modes) || [], (reg && reg.knowledge) || []);
-  const needs = cap => all.filter(x => (x.requires || []).includes(cap));
+  const needs = cap => all.filter(x => (x.requires || []).includes(cap) || (x.requires_any || []).includes(cap));
   const on = dv && dv.available, by = {}; ((on && dv.capabilities) || []).forEach(c => { by[c.capability] = c; });
   const yes = v => v === true ? '<span style="color:#047857">Yes</span>' : v === false ? '<span class="muted">No</span>' : '<span style="color:#b45309">Not declared</span>';
   const obs = v => v === 'present' ? asChip('present', '#047857', '#ecfdf5') : v === 'absent' ? asChip('absent', '#52525b', '#f4f4f5') : v === 'uncertain' ? asChip('uncertain', '#b45309', '#fffbeb') : '<span class="muted">—</span>';
@@ -1896,7 +1916,7 @@ async function asModesByType() {
       + '<div class="muted" style="font-size:12px;margin-top:.3rem">Typically: ' + (t.capabilities || []).map(capLabel).map(escapeHtml).join(' · ') + '</div>'
       + (open ? Object.entries(byFam).sort((a, b) => b[1].length - a[1].length).map(([f, list]) => '<div style="margin-top:.6rem"><div class="muted" style="font-size:12px">' + escapeHtml(f) + ' · ' + list.length + '</div>'
         + list.map(m => '<div style="font-size:13px;padding:.2rem 0;border-top:1px solid #f4f4f5"><a href="#/mode/' + encodeURIComponent(m.key) + '" style="color:inherit;text-decoration:none">' + escapeHtml(m.name) + '</a> <span class="muted" style="font-size:12px">'
-          + ((m.requires || []).length ? 'needs ' + m.requires.map(capLabel).map(escapeHtml).join(', ') : 'every hybrid system') + '</span></div>').join('') + '</div>').join('') : '')
+          + (asNeeds(m, c => escapeHtml(capLabel(c))) || 'every hybrid system') + '</span></div>').join('') + '</div>').join('') : '')
       + '</div>';
   }).join('');
   box.innerHTML = h;
@@ -2458,7 +2478,7 @@ async function asLibrary() {
   const items = [];
   (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', types: m.system_types || [], name: m.name, domain: m.domain, text: m.definition || '', href: '#/mode/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance), prov: m.provenance, scope: m.scope, spec: m.specific_to || [] }));
   (reg.categories || []).filter(c => c.kind === 'family').forEach(c => items.push({ type: 'Failure family', name: c.label, domain: c.parent, text: c.definition || '', href: '#/families', meta: c.status || '', prov: c.provenance === 'derived' ? 'local' : c.provenance, scope: c.scope }));
-  (reg.knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || k.type, name: k.name, domain: k.domain, text: k.definition || '', href: '#/mode/' + encodeURIComponent(k.key), meta: '', prov: k.provenance, scope: k.scope }));
+  (reg.knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || k.type, types: k.system_types || [], spec: k.specific_to || [], name: k.name, domain: k.domain, text: k.definition || '', href: '#/mode/' + encodeURIComponent(k.key), meta: '', prov: k.provenance, scope: k.scope }));
   (reg.constitution || []).forEach(r => items.push({ type: 'Rule · ' + (AS_SECTION_LABEL[r.section] || r.section), name: asHumanize(r.key), domain: r.domain, text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version, prov: 'local', scope: null }));
   // Whose knowledge a row is: the project's own registry, or a library pack it adopts. Without this
   // a project's own, implementation-level modes read as the library's general knowledge.
@@ -2468,6 +2488,10 @@ async function asLibrary() {
   const scopeLabel = sc => ({ foundational: 'Foundational', capability_specific: 'Capability-specific', architecture_specific: 'Architecture-specific', implementation_specific: 'Implementation-specific' })[sc] || 'Undetermined';
   const st = window._asLib || (window._asLib = { q: '', type: '', dom: '', ctx: '', src: '', spec: false });
   const types = Array.from(new Set(items.map(i => i.type.split(' · ')[0])));
+  // A filter the list no longer offers (a type renamed, a domain with no entries left) would hide
+  // every row with no visible button to undo it; it is dropped instead.
+  if (st.type && !types.includes(st.type)) st.type = '';
+  if (st.dom && !items.some(i => i.domain === st.dom)) st.dom = '';
   const hasLib = items.some(i => srcKind(i.prov) === 'library');
   // How much is the project's own and how much comes from the library, on the filter itself.
   const nOwn = items.filter(i => srcKind(i.prov) === 'own').length, nFound = items.filter(i => srcKind(i.prov) === 'foundation').length;
@@ -2492,6 +2516,13 @@ async function asLibrary() {
       document.getElementById('asLibRes').innerHTML = '<div style="font-size:13px">' + (dc.length ? 'No failure mode here needs ' + escapeHtml(dc.map(asHumanize).join(' or ').toLowerCase()) + ', the capability that makes a system this type. The ones that fit only do not rule it out.' : 'This type has no defining capability of its own, so nothing is specific to it.') + '</div>';
       return;
     }
+    if (!rows.length) {
+      const on = [st.q.trim() && 'search "' + st.q.trim() + '"', st.type && 'type ' + st.type, st.dom && 'domain ' + ((AS_DIMS[st.dom] || {}).label || st.dom),
+        st.src && 'source ' + st.src, st.ctx && 'system type ' + ((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx)].filter(Boolean);
+      document.getElementById('asLibRes').innerHTML = '<div style="font-size:13px" data-testid="lib-empty">No entry matches ' + escapeHtml(on.join(' and ')) + '. <button type="button" class="secondary" id="asLibClearAll">Clear filters</button></div>';
+      document.getElementById('asLibClearAll').onclick = () => { Object.assign(st, { q: '', type: '', dom: '', ctx: '', src: '', spec: false }); asLibrary(); };
+      return;
+    }
     document.getElementById('asLibRes').innerHTML = '<div class="muted" style="font-size:12px;margin-bottom:.4rem">' + rows.length + ' of ' + items.length + '</div><table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="muted" style="font-size:12px"><th align="left">Definition</th><th align="left">Type</th><th align="left">Domain</th><th align="left">Source</th><th align="left">Scope</th></tr>'
       + rows.slice(0, 200).map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.35rem 0"><a href="' + i.href + '" style="color:inherit;text-decoration:none;font-weight:600">' + escapeHtml(i.name) + '</a>'
         + (i.text ? '<div class="muted" style="font-size:12px">' + escapeHtml(i.text.length > 180 ? i.text.slice(0, 180) + '…' : i.text) + '</div>' : '') + '</td><td style="white-space:nowrap;font-size:12px">' + escapeHtml(i.type) + '</td><td class="muted" style="font-size:12px">' + escapeHtml(i.domain ? ((AS_DIMS[i.domain] || {}).label || i.domain) : 'Cross-domain') + '</td>'
@@ -2508,15 +2539,25 @@ async function asLibrary() {
   box.querySelectorAll('.asLibF').forEach(b => { b.onclick = () => { st.spec = b.getAttribute('data-v') === 'spec'; asLibrary(); }; });
 }
 const AS_APPL_STATES = [
-  ['applicable', 'Applicable', '#047857', '#ecfdf5', 'Every capability it requires is declared present.'],
+  ['applicable', 'Applicable', '#047857', '#ecfdf5', 'It needs no capability beyond an agentic system with a model in it, or every capability it needs is declared present.'],
   ['conditionally_applicable', 'Conditionally applicable', '#1d4ed8', '#eff6ff', 'Its required capabilities are present and it also needs an architectural condition that is not declared. Architectural conditions are not recorded on entries or profiles yet, so no entry can be in this state today.'],
-  ['undetermined', 'Undetermined', '#b45309', '#fffbeb', 'A capability it requires is not declared. Missing context leaves the answer open: it is never read as not applicable.'],
-  ['not_applicable', 'Not applicable', '#52525b', '#f4f4f5', 'A capability it requires is declared absent.'],
+  ['undetermined', 'Undetermined', '#b45309', '#fffbeb', 'A capability it needs is not declared, or it states no conditions at all. Missing context leaves the answer open: it is never read as not applicable.'],
+  ['not_applicable', 'Not applicable', '#52525b', '#f4f4f5', 'A capability it needs is declared absent.'],
 ];
 const asApplBasis = m => { const b = m.applicability_basis || {};
   if (b.declared_absent) return 'declared absent: ' + b.declared_absent.join(', ');
   if (b.undeclared) return 'not declared: ' + b.undeclared.join(', ');
-  return (b.declared_present || []).length ? 'declared present: ' + b.declared_present.join(', ') : 'requires no capability'; };
+  if (b.undeclared_any_of) return 'none declared of: ' + b.undeclared_any_of.join(', ');
+  return (b.declared_present || []).length ? 'declared present: ' + b.declared_present.join(', ') : 'needs no particular capability'; };
+// Entries of one applicability state, grouped by knowledge type in the order knowledge is read:
+// what must hold before how it fails.
+const AS_APPL_KIND_ORDER = ['Principle', 'Law', 'Invariant', 'Contextual constraint', 'Verification requirement', 'Control', 'Mitigation', 'Architectural pattern', 'Engineering practice', 'Anti-pattern', 'Threat', 'Hazard', 'Vulnerability', 'Exploit', 'Failure mode'];
+function asApplGroups(list) {
+  const g = {}; list.forEach(m => { (g[m._kind] = g[m._kind] || []).push(m); });
+  const rank = k => { const i = AS_APPL_KIND_ORDER.indexOf(k); return i < 0 ? 99 : i; };
+  return Object.keys(g).sort((a, b) => rank(a) - rank(b)).map(k => '<details data-testid="appl-kind-' + escapeHtml(k.toLowerCase().replace(/ /g, '-')) + '" style="margin:.3rem 0 0 .8rem"><summary style="font-size:12px;cursor:pointer">' + escapeHtml(k) + ' · ' + g[k].length + '</summary>'
+    + '<table style="width:100%;font-size:12px;margin-top:.2rem;border-collapse:collapse">' + g[k].map(m => '<tr style="border-top:1px solid #f4f4f5"><td style="width:45%"><a href="#/mode/' + encodeURIComponent(m.key) + '" style="color:inherit;text-decoration:none">' + escapeHtml(m.name || m.key) + '</a></td><td class="muted">' + escapeHtml(asApplBasis(m)) + '</td></tr>').join('') + '</table></details>').join('');
+}
 async function asApplicability() {
   const box = document.getElementById('asApplicability');
   const [reg, pk, snap] = await Promise.all([asRegistry(), fetch('/api/packs').then(r => r.json()).catch(() => ({})), asSnapshot().catch(() => null)]);
@@ -2533,7 +2574,8 @@ async function asApplicability() {
   const by = {}; AS_APPL_STATES.forEach(st => { by[st[0]] = entries.filter(m => stateOf(m) === st[0]); });
   h += '<div class="card" data-testid="applicability-states"><strong>Applicability to this system</strong> <span class="muted" style="font-size:12px">' + entries.length + ' entries, each resolved against the declared capabilities</span>'
     + AS_APPL_STATES.map(st => '<details data-testid="appl-' + st[0] + '" style="border-top:1px solid #f4f4f5;padding:.4rem 0"><summary style="font-size:13px">' + asChip(st[1], st[2], st[3]) + ' <strong>' + by[st[0]].length + '</strong> <span class="muted" style="font-size:12px">' + escapeHtml(st[4]) + '</span></summary>'
-      + (by[st[0]].length ? '<table style="width:100%;font-size:12px;margin-top:.3rem;border-collapse:collapse">' + by[st[0]].map(m => '<tr style="border-top:1px solid #f4f4f5"><td style="width:45%">' + escapeHtml(m.name || m.key) + ' <span class="muted">' + escapeHtml(m._kind) + '</span></td><td class="muted">' + escapeHtml(asApplBasis(m)) + '</td></tr>').join('') + '</table>' : '<div class="muted" style="font-size:12px">None.</div>') + '</details>').join('')
+      + (by[st[0]].length ? asApplGroups(by[st[0]]) : '<div class="muted" style="font-size:12px">None.</div>') + '</details>').join('')
+    + '<p class="muted" style="font-size:12px;margin:.5rem 0 0">Risks (safety and security) are on the <a href="#/risks">Risks</a> page: they come from a risk registry, not from these entries.</p>'
     + '</div>';
   if (snap) {
     const laws = snap.laws || []; const c = asCover(laws);
