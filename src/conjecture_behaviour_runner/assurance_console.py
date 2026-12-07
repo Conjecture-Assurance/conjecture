@@ -815,7 +815,7 @@ function asSystemTypeCards(reg, st) {
   // Types overlap: a mode counts under every type that has all the capabilities it requires.
   const byCtx = {}; (reg.failure_modes || []).forEach(m => (m.system_types || []).forEach(c => { byCtx[c] = (byCtx[c] || 0) + 1; }));
   // Fitting a type only says the type does not rule a mode out; a mode is specific to the type when
-  // it needs one of the type's defining capabilities (taxonomy). Walid 12-06: the fit count alone
+  // it needs one of the type's defining capabilities (taxonomy). The fit count alone
   // read as "multi-agent failure modes" when none needed delegation.
   const bySpec = {}; (reg.failure_modes || []).forEach(m => (m.specific_to || []).forEach(c => { bySpec[c] = (bySpec[c] || 0) + 1; }));
   const defining = k => ((((reg.taxonomy || {}).system_types || {})[k] || {}).defining_capabilities) || [];
@@ -1410,7 +1410,7 @@ async function asMcp() {
   });
 }
 
-/* ---- Navigation: six objectives, tabs inside, domain as a lens (Walid 12-04) ----
+/* ---- Navigation: six objectives, tabs inside, domain as a lens ----
    Primary navigation = engineering objective; tab = related activity; domain = filter; a pack adds
    knowledge and programs into these, never new sidebar entries. Every view id and route is kept. */
 const AS_SECTIONS = [

@@ -98,7 +98,7 @@ entries:
   portable_seed: null
   law: >-
     A named CONTINUES act must be dispatched by the host to its declared
-    reader even when decide_turn is fresh/bot0. Tool-path plan_act is not
+    reader even when decide_turn is fresh. Tool-path plan_act is not
     delivery if chat() never calls the tool.
   plane: delivery
   family: hollow_delivery

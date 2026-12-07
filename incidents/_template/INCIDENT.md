@@ -4,7 +4,7 @@
 |-------|--------|
 | **Slug** | `patterns/<slug>/` |
 | **Date** | YYYY-MM-DD |
-| **Host** | e.g. Bot0 / external app name |
+| **Host** | e.g. your product or a reference host |
 | **Conversation / ref** | `conv_…` or ticket |
 | **Conjecture-class?** | yes / no (if no, stop — fix elsewhere) |
 

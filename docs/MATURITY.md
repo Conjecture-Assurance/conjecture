@@ -34,7 +34,3 @@ run prints it as a warning every time, until a seed is written.
   *missing* until the report carries one.
 - The console is local-only and has no sign-in. It binds loopback by default and refuses a foreign
   Host or Origin; a hosted console with authentication is on the roadmap.
-
-## Earlier
-
-The readiness disclosure written for 0.1.x: [history/maturity-0.1.7.md](history/maturity-0.1.7.md).

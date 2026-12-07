@@ -4,7 +4,7 @@
 |-------|--------|
 | **Slug** | `act_reinterpreted_downstream` |
 | **Date** | 2026-09-15 |
-| **Host** | Bot0 (control-plane reference host) |
+| **Host** | control-plane reference host |
 | **Conjecture-class?** | yes |
 
 ## Symptom

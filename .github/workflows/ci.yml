@@ -1,9 +1,22 @@
 name: ci
 
+# How a change lands: branch from main, push the branch, open a pull request into main. This
+# workflow runs on the pull request; main is protected, so a pull request merges only when the
+# required checks (test, package) pass, and a maintainer merges it. It runs again on main after
+# the merge.
 on:
-  push:
-    branches: [main, master]
   pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -25,13 +38,15 @@ jobs:
       - name: Version integrity
         run: |
           V_PY=$(python -c "from conjecture_behaviour_runner._version import __version__; print(__version__)")
-          V_META=$(python -c "from importlib.metadata import version; print(version('conjecture-behaviour-runner'))")
+          V_META=$(python -c "from importlib.metadata import version; print(version('conjecture-assurance'))")
           V_CLI=$(conjecture --version)
           test "$V_PY" = "$V_META"
           test "$V_CLI" = "$V_META"
           grep -q "version = \"$V_PY\"" pyproject.toml
       - name: Unit tests
         run: pytest tests/ -q --tb=short
+      - name: Vocabulary is consistent
+        run: conjecture ontology check
       - name: Path-faithful planted bugs (signature claim)
         run: conjecture path-faithful --prove-bugs
       - name: CLI demo

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal HTTP host for Conjecture — proves the generic Driver without Bot0.
+"""Minimal HTTP host for Conjecture — proves the generic Driver without a host product.
 
 Serves MiniChatApp over POST /chat with a portable ``debug`` observation envelope:
 

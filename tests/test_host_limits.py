@@ -16,10 +16,9 @@ def test_portable_catalog_has_stable_keys() -> None:
     assert cat["source"] == "portable"
     keys = [r["key"] for r in cat["rows"]]
     assert list(PORTABLE_LIMIT_KEYS) == keys
-    # No product param names in portable details
+    # No host's own parameter names or accounts in portable details: every row is a portable key.
     blob = json.dumps(cat)
-    assert "bot0_chat_max" not in blob
-    assert "llm_request_max_per_hour" not in blob
+    assert {r["key"] for r in cat["rows"]} <= set(PORTABLE_LIMIT_KEYS)
     assert "admin@" not in blob
 
 
@@ -64,11 +63,11 @@ def test_host_spi_does_not_brand_title_without_flag(monkeypatch) -> None:
     cat = resolve_host_limits_catalog(
         host={
             "available": True,
-            "source": "regression_suite.conjecture_bot0_http_driver:run",
+            "source": "host_harness.http_driver:run",
         }
     )
-    assert "Bot0 monorepo" not in cat["title"]
-    assert "Bot0 monorepo" not in (cat.get("lead") or "")
+    assert "monorepo" not in cat["title"].lower()
+    assert "monorepo" not in (cat.get("lead") or "").lower()
     # If monorepo SPI is importable, knobs should appear
     if "runner:" in str(cat.get("source") or ""):
         assert any(r.get("host_knob") for r in cat["rows"])

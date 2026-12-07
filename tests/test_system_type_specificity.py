@@ -1,7 +1,7 @@
 """A failure mode is specific to a system type only when it needs that type's defining capability.
 
-Walid 12-06: the Multi-agent coordination card listed 31 of Bot0's failure modes, none of which needs
-delegation to another agent. A mode fits a type when the type has every capability the mode needs,
+The Multi-agent coordination card once listed 31 of the first pack's failure modes, none of which
+needs delegation to another agent. A mode fits a type when the type has every capability the mode needs,
 which says only that the type does not rule the mode out. The taxonomy states each type's defining
 capabilities; a mode needing one of them is specific to that type.
 """

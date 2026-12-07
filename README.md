@@ -550,8 +550,7 @@ The method it practised is the platform's method: start from a failure mode; dia
 stage before patching; carry a path from open trajectory to sealed pattern; turn every real failure
 into a pattern. The full account, including where each Quality Console view now lives and what the
 next system type needs before it is called mature, is
-[docs/conversational-systems.md](docs/conversational-systems.md). The 0.1.7 README and a record of
-where each of its files went are in [docs/history/](docs/history/runner-era.md).
+[docs/conversational-systems.md](docs/conversational-systems.md).
 
 ---
 
@@ -574,4 +573,4 @@ alongside its first adopting project and is not yet published here.
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Releases up to 0.1.7, published as
-`conjecture-behaviour-runner`, were MIT and remain available under MIT.
+`conjecture-behaviour-runner`, were licensed under MIT.

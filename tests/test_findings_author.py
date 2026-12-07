@@ -49,7 +49,7 @@ def _evidence_fail() -> dict:
         "run": {
             "passed": False,
             "failures": ["exclusive_owner expected drafting got workflow_builder"],
-            "adapter": "Bot0HttpAdapter",
+            "adapter": "ExampleHttpAdapter",
             "turns": [],
         },
     }

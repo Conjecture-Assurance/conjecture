@@ -5,8 +5,8 @@
 | **Slug** | `cold_system_suggest_miss` |
 | **Failure mode (plain)** | Cold system-suggest miss |
 | **Date** | 2026-07-13 |
-| **Host** | path-faithful mini-app (public demo) · host dogfood Bot0 |
-| **Conversation / ref** | Bot0 a host incident (clinical-research starting point) |
+| **Host** | path-faithful mini-app (public demo) · a reference host |
+| **Conversation / ref** | a reference-host incident (clinical-research starting point) |
 | **Conjecture-class?** | yes (delivery leaf + multi-turn bind) |
 
 ## Symptom (what the user saw)

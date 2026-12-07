@@ -14,7 +14,6 @@ evidence → release gate → gate decision. Agents propose; a person decides.
 | The platform's vocabulary | [docs/ontology.md](docs/ontology.md), generated from the ontology registry (`conjecture ontology check`) |
 | The first and most mature system type: conversational systems (CAQ) | [docs/conversational-systems.md](docs/conversational-systems.md) |
 | Behavioural verification: a technique, not a lens. Its **runner** is code, the platform's first-party evidence provider: it plays multi-turn scripts against a system and writes the evidence the gate reads | Its specification: [docs/SPEC.md](docs/SPEC.md) (**CBV-SPEC**), normative for the runner's contracts only. Agents author scripts with the [script-author prompt seed](prompts/conjecture_script_author.seed.md), which is not yet a skill |
-| What 0.1.7 published, and where each path went | [docs/history/](docs/history/runner-era.md) · [lineage.yaml](docs/history/lineage.yaml) |
 
 No document outranks another. A conflict between them is a defect, fixed where it is wrong.
 

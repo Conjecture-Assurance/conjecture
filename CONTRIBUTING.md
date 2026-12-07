@@ -93,9 +93,9 @@ Prefer PRs that someone needs personally:
 
 | Integration | Driver | Observer | Example | Maintainer |
 |-------------|--------|----------|---------|------------|
-| Path-faithful mini-app | ✅ | ✅ | ✅ planted bugs | Bot0 |
-| Conversation Control Plane | ✅ optional extra | ✅ | ✅ goldens | Bot0 |
-| **HTTP / JSON** | ✅ `HttpJsonAdapter` | ✅ JSON paths | ✅ `examples/http_*` + e2e | Bot0 + samples welcome |
+| Path-faithful mini-app | ✅ | ✅ | ✅ planted bugs | Conjecture maintainers |
+| Conversation Control Plane | ✅ optional extra | ✅ | ✅ goldens | Conjecture maintainers |
+| **HTTP / JSON** | ✅ `HttpJsonAdapter` | ✅ JSON paths | ✅ `examples/http_*` + e2e | Conjecture maintainers + samples welcome |
 | LangGraph | ⬜ Needed | ⬜ Needed | ⬜ Needed | Needed |
 | Temporal | ⬜ Needed | ⬜ Needed | ⬜ Needed | Needed |
 | OpenAI Agents SDK | ⬜ Needed | ⬜ Needed | ⬜ Needed | Needed |
@@ -155,7 +155,17 @@ or `conjecture ui`).
 | Conversational systems, the first system type | [docs/conversational-systems.md](docs/conversational-systems.md) |
 | Agents working on or adopting Conjecture; host adapter checklist | [AGENTS.md](AGENTS.md) |
 | The runner's spec and claim | [docs/SPEC.md](docs/SPEC.md) (**optional for a first PR**) |
-| What 0.1.7 published, and where it went | [docs/history/](docs/history/runner-era.md) |
+
+## How a change lands
+
+1. Branch from `main` (`git switch -c <short-topic>`).
+2. Commit with a message that says why, not only what.
+3. Push the branch and open a pull request into `main`.
+4. CI runs on the pull request: the tests on Python 3.11 and 3.12, the vocabulary check, the
+   planted-bug proof and a wheel build. `main` is protected, so a pull request merges only when
+   they pass, and a maintainer merges it.
+
+Nobody pushes to `main` directly.
 
 ## PR hygiene
 
@@ -165,6 +175,5 @@ or `conjecture ui`).
 - Fail closed on unknown kinds  
 - A new concept is a row in the ontology registry first; `conjecture ontology check` stays clean  
 - Agents propose; a person decides. No code path records a verdict or accepts a proposal on its own  
-- A removed or moved published path gets its row in [docs/history/lineage.yaml](docs/history/lineage.yaml)  
 
 Contributions are made under the Apache License 2.0 (see LICENSE). Welcome.

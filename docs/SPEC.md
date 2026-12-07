@@ -9,7 +9,7 @@
 > (failure mode, verification requirement, evidence, gate, assurance ladder, verdict) are defined
 > in [ontology.md](ontology.md), and its face is the [README](../README.md). This document does not
 > outrank them, and they do not outrank it on the runner's contracts. A conflict is a defect, fixed
-> where it is wrong. The runner era as published: [history/runner-era.md](history/runner-era.md).
+> where it is wrong.
 >
 > **Naming.** An *invariant* is knowledge: a property that must always hold within its scope. The
 > runner does not define one; it checks one against what it observed, so its mechanism is an
@@ -106,7 +106,7 @@ handoff law held under the coded rule-set.
 | | |
 |--|--|
 | **Inspiration** | [Conversation Control Plane](https://github.com/walidnegm/conversation-control-plane) — single-writer turn ownership, entity pins, sole-continue / detour / terminal discipline |
-| **First adopter** | Dogfood: CCP + Bot0-class hosts (own that) |
+| **First adopter** | Dogfood: CCP-shaped conversational hosts (own that) |
 | **Apt applications** | Transactional / high-stakes multi-turn agents that **model** ownership, pins, terminals (FinTech, supply chain, healthcare ops, invoice/workflow ledgers, multi-agent handoffs) |
 | **Not apt** | Pure creative chat; general Q&A with no authoritative mid-flight state; “grade my prose” |
 

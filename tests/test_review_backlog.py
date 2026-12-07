@@ -24,7 +24,7 @@ def test_close_with_patch_closes_open_and_documents_patch(tmp_path: Path) -> Non
                 "passed": False,
                 "failures": ["exclusive_owner"],
                 "thread_id": "conv_abc",
-                "adapter": "Bot0HttpAdapter",
+                "adapter": "ExampleHttpAdapter",
             },
             "product_path": True,
             "findings": {"headline": "improve stole to IR", "verdict": "FAIL"},

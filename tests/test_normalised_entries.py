@@ -90,7 +90,7 @@ def test_the_split_entries_are_related_across_registries_and_served_from_both_en
 
 
 def test_a_contextual_constraint_is_its_own_kind_not_a_law(tmp_path):
-    """Walid, Part 31: a law is what must hold throughout its scope; a contextual constraint
+    """A law is what must hold throughout its scope; a contextual constraint
     restricts permissible behaviour in one context, and may specialise a law. Kept distinct."""
     assert "contextual_constraint" in ENTRY_TYPES
     (tmp_path / "r.yaml").write_text("""entries:

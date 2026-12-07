@@ -95,7 +95,7 @@ DEFINITION_KEYS = ("failure_mode", "name", "law", "definition", "dimension", "do
 # is one kind among them, not the parent of the others.
 # A verification requirement states what must be established, never how (that is a procedure). A
 # contextual constraint restricts permissible behaviour in one context and may specialise a law; a
-# law must hold throughout its declared scope. Kept apart (record Part 31).
+# law must hold throughout its declared scope. Kept apart.
 ENTRY_TYPES = ("failure_mode", "invariant", "law", "principle", "anti_pattern", "control", "threat",
                "vulnerability", "exploit", "hazard", "accepted_behaviour", "negative_verification_scenario",
                "verification_requirement", "contextual_constraint")

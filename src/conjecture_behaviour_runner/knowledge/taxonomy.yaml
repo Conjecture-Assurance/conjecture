@@ -23,7 +23,7 @@ capabilities:
 system_types:
   # defining_capabilities: what makes a system this type. A failure mode needing one of them is
   # SPECIFIC to the type; one needing only capabilities the type has merely FITS it (the type does
-  # not rule it out). Draft (Walid 12-06 asked for the distinction; the choice of each is for review).
+  # not rule it out). Draft: the choice of each is for review.
   conversational_stateful:
     label: Conversational systems
     capabilities: [conversational_interaction, persistent_task_state, executes_external_actions, retrieves_external_knowledge]

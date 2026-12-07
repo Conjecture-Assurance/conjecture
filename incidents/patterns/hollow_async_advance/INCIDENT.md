@@ -6,8 +6,8 @@
 | **Failure mode (plain)** | Hollow advance (silent success) |
 | **Family** | Hollow delivery (sibling of **hollow open** / `pin_without_open`) |
 | **Date** | 2026-07-13 |
-| **Host** | path-faithful mini-app · host dogfood Bot0 |
-| **Conversation / ref** | Bot0 a host incident (Continue to structured draft) |
+| **Host** | path-faithful mini-app · a reference host |
+| **Conversation / ref** | a reference-host incident (Continue to structured draft) |
 | **Conjecture-class?** | yes (open surface after advance) |
 
 ## Symptom (what the user saw)

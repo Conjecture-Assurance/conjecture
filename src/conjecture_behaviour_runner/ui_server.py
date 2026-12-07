@@ -4280,7 +4280,7 @@ function sealBadge(s) {
   if (s === 'partial') return 'partial';
   return 'reg';
 }
-// A failure mode is shown by its friendly name; the stable id is on hover (Walid 12-04).
+// A failure mode is shown by its friendly name; the stable id is on hover.
 function modeLabelHtml(id) {
   id = String(id || '');
   const label = window.asModeLabel ? window.asModeLabel(id) : id;

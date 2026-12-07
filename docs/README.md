@@ -20,7 +20,6 @@ behavioural verification, through its runner, is its first-party evidence provid
 | **Pipeline stage tracker** | `pipeline_tracker`: a portable progress-strip contract, to be superseded by the assurance ladder | `src/conjecture_behaviour_runner/pipeline_tracker.py` |
 | **Agents** | Working on or adopting Conjecture; host adapter checklist | [../AGENTS.md](../AGENTS.md) |
 | **Contributing** | The four levels, first PRs, hygiene | [../CONTRIBUTING.md](../CONTRIBUTING.md) |
-| **History** | The 0.1.7 README as published, and where every published path went | [history/runner-era.md](./history/runner-era.md) · [history/lineage.yaml](./history/lineage.yaml) |
 
 **Working on the runner? Start with five concepts:** Script · Turn · Driver · Observation · Invariant.
 The runner's claim hierarchy (CBV-SPEC §0) is advanced reading — not required for a first PR.
@@ -69,4 +68,3 @@ The runner's claim hierarchy (CBV-SPEC §0) is advanced reading — not required
 - **Candidate author:** [templates/candidate_author/](../templates/candidate_author/) — invent first, expand second  
 - **Examples:** [Scenario YAML](../examples/scenario_sole_continue.yaml) · [authored Script trajectory](../examples/trajectory_authored_sole_continue.json) · [observed PASS/FAIL](../examples/)  
 
-Legacy URL `conjecture-behaviour-runner.md` → [SPEC.md](./SPEC.md).
