@@ -1174,7 +1174,7 @@ const AS_CAP_KEYS = {
 const AS_RECON = { agrees: ['agrees', '#047857', '#ecfdf5'], discrepancy: ['discrepancy', '#b91c1c', '#fef2f2'], undeclared: ['undeclared', '#b45309', '#fffbeb'], unobserved: ['not yet observed', '#52525b', '#f4f4f5'] };
 // System context: a header with the four counts, then five tabs. Every figure is read from the
 // declaration (conjecture.yaml) or from observations a person accepted; nothing is inferred.
-const AS_CTX_TABS = [['overview', 'Overview'], ['agents', 'Agents'], ['capabilities', 'Capabilities'], ['boundaries', 'Operating boundaries'], ['access', 'Assessment access']];
+const AS_CTX_TABS = [['overview', 'Overview'], ['agents', 'Agents'], ['surfaces', 'Product surfaces'], ['capabilities', 'Capabilities'], ['boundaries', 'Operating boundaries'], ['access', 'Assessment access']];
 const AS_ROLE_LABEL = { entry_point: 'Entry point', specialist: 'Specialist', background: 'Background' };
 function asCtxPanel(key, body) {
   return '<div data-ctx-panel="' + key + '" style="display:' + ((window._asCtxTab || 'overview') === key ? 'block' : 'none') + '">' + body + '</div>';
@@ -1198,7 +1198,7 @@ function asCtxOverview(reg, sc, dv, rows, ag, accessLabel) {
   const surf = sc.surfaces.length ? sc.surfaces.map(x => '<div><strong>' + escapeHtml(x.name) + '</strong>' + (Object.keys(x.capabilities || {}).length ? '<div data-testid="surface-capabilities" class="muted" style="font-size:12px">' + Object.entries(x.capabilities).map(([k, v]) => (v ? '' : 'not ') + escapeHtml(asHumanizeKey(k).toLowerCase())).join(' · ') + '</div>' : '') + '</div>').join('') : amber('None declared');
   let h = '<div class="card" data-testid="system-under-test">' + asCardHead('System under test', '<span class="muted" style="font-size:12px">conjecture.yaml</span>', 'The repository is the asset under test; a scope narrows it to the product surface sought. Declared under scope (include, exclude, surfaces).')
     + asCtxRow('Repository', reg.repository ? '<strong>' + escapeHtml(reg.repository) + '</strong>' : '<span class="muted">not known</span>')
-    + asCtxRow('Scope', scope, 'sut-scope') + asCtxRow('Product surfaces', surf, 'sut-surfaces') + asCtxRow('Assessment access', accessLabel || amber('Not declared'));
+    + asCtxRow('Scope', scope, 'sut-scope') + asCtxRow('<a href="#/system-context?tab=surfaces" onclick="asCtxShow(\'surfaces\');return false" style="color:inherit">Product surfaces</a>', surf, 'sut-surfaces') + asCtxRow('Assessment access', accessLabel || amber('Not declared'));
   if (!sc.surfaces.length) h += '<div style="margin-top:.6rem;padding:.6rem .8rem;border-left:3px solid #d4a24c;background:#fafaf7;font-size:12px">Coverage uses the product surfaces derived from the implementation. No surface is declared.</div>';
   h += '</div>';
   // discovery and reconciliation
@@ -1296,6 +1296,35 @@ function asCtxCapabilities(dv, rows) {
     + '<div class="card">' + asCardHead('Assurance concerns', '', 'What each capability puts at stake: the failure families that become applicable when it is present.')
     + rows.map(c => '<details style="border-top:1px solid #f4f4f5;padding:.5rem 0"><summary style="cursor:pointer;font-size:13px;font-weight:600">' + escapeHtml(c[0]) + '</summary><div class="muted" style="font-size:12px;padding:.25rem 0 0 1rem">' + escapeHtml(c[1]) + '</div></details>').join('') + '</div>';
 }
+// Product surfaces: the ways a person reaches the system. What the project declares comes first;
+// what the host derives from its own code is shown apart, under the host's own names.
+function asCtxSurfaces(sc, ag, snap) {
+  const mono = x => '<span class="mono">' + escapeHtml(x) + '</span>', list = (ag && ag.list) || [];
+  let h = '<div class="card" data-testid="declared-surfaces">' + asCardHead('Declared product surfaces', '<span class="muted" style="font-size:12px">' + sc.surfaces.length + ' declared</span>',
+    'A product surface is a way a person reaches the system: a chat, an editor, an API. The project declares them under scope.surfaces; coverage is measured per surface.');
+  if (!sc.surfaces.length) h += '<p style="font-size:13px;margin:0">None declared. Add <span class="mono">surfaces</span> under <span class="mono">scope</span> in conjecture.yaml (a name, the paths that implement it, and what it can do). Until then coverage is measured over the surfaces derived from the implementation, below.</p>';
+  else h += sc.surfaces.map(x => { const on = list.filter(a => (a.surfaces || []).includes(x.name));
+    return '<div style="border-top:1px solid #f4f4f5;padding:.6rem 0"><div style="font-size:13px;font-weight:600">' + escapeHtml(x.name) + '</div>'
+      + (x.description ? '<div style="font-size:13px">' + escapeHtml(x.description) + '</div>' : '')
+      + (x.paths.length ? '<div class="muted" style="font-size:12px">Implemented in ' + x.paths.map(mono).join(', ') + '</div>' : '')
+      + (Object.keys(x.capabilities || {}).length ? '<div data-testid="surface-capabilities" class="muted" style="font-size:12px">' + Object.entries(x.capabilities).map(([k, v]) => (v ? '' : 'not ') + escapeHtml(asHumanizeKey(k).toLowerCase())).join(' · ') + '</div>' : '')
+      + (on.length ? '<div class="muted" style="font-size:12px">Agents here: ' + on.map(a => escapeHtml(a.name)).join(', ') + '</div>' : '') + '</div>'; }).join('');
+  h += '</div>';
+  const sv = (snap && snap.surface_coverage) || {}, rows = sv.surface_rollup || sv.surfaces || [];
+  h += '<div class="card" data-testid="derived-surfaces">' + asCardHead('Derived from the implementation', rows.length ? '<span class="muted" style="font-size:12px">' + rows.length + ' surfaces</span>' : '',
+    'The host reads its own code for the entry points a turn can take, and measures each failure mode on each one. The group names are the host\'s own; they are not Conjecture surface types.');
+  if (!rows.length) h += '<p class="muted" style="font-size:12px;margin:0">' + (snap ? 'The host derives no surfaces.' : 'Derived surfaces come from the host\'s assurance snapshot, which this project does not have.') + '</p>';
+  else {
+    const fam = {};
+    rows.forEach(x => { (fam[x.family || 'unclassified'] = fam[x.family || 'unclassified'] || []).push(x); });
+    h += '<div class="muted" style="font-size:12px;margin:-.2rem 0 .4rem">Entry points the host found in its code, in the host\'s own groups. Each cell is one failure mode on one surface: verified, partly verified, or not yet verified.</div>'
+      + Object.entries(fam).sort((a, b) => b[1].length - a[1].length).map(([k, xs]) => { const s = xs.reduce((n, x) => n + (x.sealed || 0), 0), pt = xs.reduce((n, x) => n + (x.partial || 0), 0), e = xs.reduce((n, x) => n + (x.empty || 0), 0);
+        return '<details style="border-top:1px solid #f4f4f5;padding:.5rem 0"><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:1rem"><span style="font-size:13px;font-weight:600">' + escapeHtml(asHumanizeKey(k)) + ' <span class="muted" style="font-weight:400">· ' + xs.length + '</span></span>'
+          + '<span style="min-width:10rem">' + asBar(s, pt, e) + '</span></summary><div style="padding:.3rem 0 0 1rem">'
+          + xs.map(x => '<div style="display:flex;justify-content:space-between;gap:1rem;font-size:12px;padding:.15rem 0"><span>' + escapeHtml(asHumanizeKey(x.kind || x.surface_id)) + '</span><span class="muted">' + (x.sealed || 0) + ' verified · ' + (x.partial || 0) + ' partly · ' + (x.empty || 0) + ' not yet</span></div>').join('') + '</div></details>'; }).join('');
+  }
+  return h + '</div>';
+}
 function asCtxBoundaries(prof) {
   const b = prof.boundaries || [];
   return '<div class="card" data-testid="operating-boundaries">' + asCardHead('Operating boundaries', '<span class="muted" style="font-size:12px">' + b.length + ' declared</span>', 'The limits the system declares it works within. A boundary is a claim the assessment tests, not evidence that it holds.')
@@ -1313,6 +1342,7 @@ function asCtxAccess(prof) {
 }
 async function asContext() {
   const dv = await fetch('/api/discovery' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => ({ available: false }));
+  const snap = await asSnapshot().catch(() => null);
   const reg = (await asRegistry()) || {}, prof = reg.profile || {}, caps = prof.capabilities || {}, declared = Object.keys(caps).length > 0;
   const accessLabel = { white_box: 'White box', grey_box: 'Grey box', black_box: 'Black box' }[prof.access] || null;
   const rows = AS_CAPS.map(c => { const key = Object.keys(AS_CAP_KEYS).find(k => AS_CAP_KEYS[k] === c[0]); return [c[0], c[1], declared ? caps[key] : undefined, key]; });
@@ -1331,7 +1361,7 @@ async function asContext() {
       + metric(rows.length, 'Capabilities') + metric(sc.surfaces.length, 'Declared surfaces') + '</div>'
     + '<div style="display:flex;gap:1.4rem;border-bottom:1px solid #e4e4e7;margin-bottom:1rem">' + AS_CTX_TABS.map(([k, l]) => '<button data-ctx-tab="' + k + '" data-testid="ctx-tab-' + k + '" onclick="asCtxShow(\'' + k + '\')" style="background:none;border:0;border-bottom:2px solid ' + (k === tab ? '#18181b' : 'transparent') + ';padding:.45rem 0;font-size:13px;cursor:pointer;color:' + (k === tab ? '#18181b' : '#52525b') + ';font-weight:' + (k === tab ? '600' : '400') + '">' + l + '</button>').join('') + '</div>';
   document.getElementById('asContext').innerHTML = head
-    + asCtxPanel('overview', asCtxOverview(reg, sc, dv, rows, ag, accessLabel)) + asCtxPanel('agents', asCtxAgents(ag)) + asCtxPanel('capabilities', asCtxCapabilities(dv, rows))
+    + asCtxPanel('overview', asCtxOverview(reg, sc, dv, rows, ag, accessLabel)) + asCtxPanel('agents', asCtxAgents(ag)) + asCtxPanel('surfaces', asCtxSurfaces(sc, ag, snap)) + asCtxPanel('capabilities', asCtxCapabilities(dv, rows))
     + asCtxPanel('boundaries', asCtxBoundaries(prof)) + asCtxPanel('access', asCtxAccess(prof))
     + '<div class="muted" style="font-size:12px;border-top:1px solid #e4e4e7;margin-top:1rem;padding-top:.6rem">Declared context · conjecture.yaml' + (dv && dv.accepted ? '' : ' · Independent discovery pending') + '</div>';
 }
