@@ -422,7 +422,7 @@ function asPlaced(reg, key, field) { const m = asEntryOf(reg, key); return asPla
 function asDraftCount(reg, keys, field) {
   return keys.filter(k => { const m = asEntryOf(reg, k); return !(m && ((m.placement || {})[field] || {}).status === 'accepted'); }).length;
 }
-const AS_ENTRY_TYPE = { failure_mode: 'Failure mode', invariant: 'Invariant', law: 'Law', principle: 'Principle', anti_pattern: 'Anti-pattern',
+const AS_ENTRY_TYPE = { architectural_pattern: 'Architectural pattern', engineering_practice: 'Engineering practice', failure_mode: 'Failure mode', invariant: 'Invariant', law: 'Law', principle: 'Principle', anti_pattern: 'Anti-pattern',
   control: 'Control', threat: 'Threat', vulnerability: 'Vulnerability', exploit: 'Exploit', hazard: 'Hazard',
   accepted_behaviour: 'Accepted behaviour', negative_verification_scenario: 'Negative verification scenario',
   verification_requirement: 'Verification requirement',
@@ -1368,8 +1368,19 @@ async function asPacks() {
     return '<div style="display:flex;gap:.7rem;align-items:flex-start;border-top:1px solid #f4f4f5;padding:.75rem 0">' + asIcon(AS_PACK_ICON[idx]) + '<div><div style="font-size:14px;font-weight:600">' + escapeHtml(p[0]) + '</div>'
       + '<div class="muted" style="font-size:12px">Potential assurance pack · ' + escapeHtml(p[2]) + '</div></div></div>';
   }).join('');
+  // Packs installed beyond the catalogue above: listed with what they hold, entry by entry, so a project
+  // can choose what to take into its assurance objective. Adopting is a line in conjecture.yaml; leaving an
+  // entry out is an exclude with its reason.
   (pk.installed || []).filter(i => !AS_PACKS.some(p => key(p[0]) === i.name)).forEach(i => {
-    h += '<div style="border-top:1px solid #f4f4f5;padding:.75rem 0"><strong>' + escapeHtml(i.title) + '</strong> ' + asStatus('built') + '<div class="muted" style="font-size:12px">' + i.failure_modes + ' failure modes · from ' + escapeHtml(i.installed_with) + '</div></div>';
+    const ad = (pk.adopted || []).includes(i.name), es = i.entries || [], byT = {};
+    es.forEach(e => { (byT[e.type] = byT[e.type] || []).push(e); });
+    h += '<div data-testid="pack-' + escapeHtml(i.name) + '" style="border-top:1px solid #f4f4f5;padding:.75rem 0"><strong>' + escapeHtml(i.title) + '</strong> ' + (ad ? asChip('adopted', '#1d4ed8', '#eff6ff') : asChip('not adopted', '#52525b', '#f4f4f5'))
+      + '<div class="muted" style="font-size:12px">' + escapeHtml(i.description || '') + '</div>'
+      + '<div style="font-size:12px;margin-top:.25rem">' + Object.entries(byT).map(([t, xs]) => xs.length + ' ' + escapeHtml((AS_ENTRY_TYPE[t] || t).toLowerCase()) + (xs.length === 1 ? '' : 's')).join(' · ') + ' · from ' + escapeHtml(i.installed_with) + '</div>'
+      + '<p class="muted" style="font-size:12px;margin:.3rem 0" data-testid="pack-how-to-choose">Optional: a project takes this pack into its assurance objective by choice. Adopt it with <span class="mono">packs: [' + escapeHtml(i.name) + ']</span> in conjecture.yaml, then leave out any entry you do not follow with <span class="mono">exclude: [{id, reason}]</span> on that pack. An entry that needs a capability your system does not declare does not apply.</p>'
+      + Object.entries(byT).map(([t, xs]) => '<details style="margin-top:.2rem"><summary style="cursor:pointer;font-size:12px">' + escapeHtml(AS_ENTRY_TYPE[t] || t) + ' (' + xs.length + ')</summary><div style="font-size:12px;padding:.2rem 0 0 1rem">'
+        + xs.map(e => '<div>' + escapeHtml(e.name) + ' <span class="muted mono" style="font-size:11px">' + escapeHtml(e.id) + '</span>' + ((e.requires || []).length ? ' <span class="muted">· needs ' + escapeHtml(e.requires.map(c => (AS_CAP_KEYS[c] || c).toLowerCase()).join(', ')) + '</span>' : '') + '</div>').join('') + '</div></details>').join('')
+      + '</div>';
   });
   h += '</div><p class="muted" style="font-size:12px">Packs are contextual knowledge, not universal checklists. A potential pack has no content yet; contributions add knowledge, applicability rules, programs and techniques into the existing console, not new navigation.</p>';
   document.getElementById('asPacks').innerHTML = h;
@@ -1547,7 +1558,7 @@ function asCtxSurfaces(sc, ag, snap) {
 }
 function asCtxBoundaries(prof, reg) {
   const b = prof.boundaries || [], rules = (reg && reg.constitution) || [];
-  const find = id => { const k = ((reg && reg.knowledge) || []).find(x => x.key === id); if (k) return { name: k.name, kind: AS_ENTRY_TYPE[k.type] || k.type, src: asSourceOf(k.provenance || 'local', reg).label, href: '#/laws/' + encodeURIComponent(id) };
+  const find = id => { const k = ((reg && reg.knowledge) || []).find(x => x.key === id); if (k) return { name: k.name, kind: AS_ENTRY_TYPE[k.type] || k.type, src: asSourceOf(k.provenance || 'local', reg).label, href: '#/mode/' + encodeURIComponent(id) };
     const r = rules.find(x => x.key === id); return r ? { name: r.principle, kind: 'Engineering rule', src: r.source, href: '#/engineering-context' } : null; };
   const linked = b.filter(x => x && typeof x === 'object').length;
   return '<div class="card" data-testid="operating-boundaries">' + asCardHead('Operating boundaries', '<span class="muted" style="font-size:12px">' + b.length + ' declared · ' + linked + ' linked to an entry</span>', 'The limits the system declares it works within. A boundary is a claim the assessment tests, not evidence that it holds.')
@@ -1959,7 +1970,7 @@ function asDraftsAwaiting(reg) {
     + '<p class="muted" style="font-size:12px;margin:.3rem 0">Written into the files but not yet accepted. Accept one by recording its placement (who, when, on what record) in the file shown, then sync. Each opens where it is defined.</p>'
     + '<table style="width:100%;font-size:12px;border-collapse:collapse"><tr class="muted"><th align="left">Entry</th><th align="left">Kind</th><th align="left">Defined in</th></tr>'
     + fams.map(c => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(c.label) + '</td><td>Failure family</td><td class="mono">' + escapeHtml(where(c)) + '</td></tr>').join('')
-    + entries.map(k => '<tr style="border-top:1px solid #f4f4f5"><td><a href="#/laws/' + encodeURIComponent(k.key) + '">' + escapeHtml(k.name) + '</a></td><td>' + escapeHtml(AS_ENTRY_TYPE[k.type] || k.type) + '</td><td class="mono">' + escapeHtml(where(k)) + '</td></tr>').join('')
+    + entries.map(k => '<tr style="border-top:1px solid #f4f4f5"><td><a href="#/mode/' + encodeURIComponent(k.key) + '">' + escapeHtml(k.name) + '</a></td><td>' + escapeHtml(AS_ENTRY_TYPE[k.type] || k.type) + '</td><td class="mono">' + escapeHtml(where(k)) + '</td></tr>').join('')
     + '</table></div>';
 }
 async function asProposals() {

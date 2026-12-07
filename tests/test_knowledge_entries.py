@@ -348,3 +348,32 @@ def test_attaching_to_an_excluded_foundation_entry_is_named(tmp_path):
   exclude: [{id: work_is_bounded, reason: not ours}]
 """)
     assert any("work_is_bounded attaches to an entry this project excludes" in x for x in p.problems)
+
+
+def test_the_engineering_practices_pack_is_opt_in_and_loads_clean(tmp_path: Path) -> None:
+    from conjecture_behaviour_runner.registry import available_packs
+
+    _w(tmp_path / "conjecture.yaml", "project: acme\nsystem: coder\npacks: [engineering_practices]\n"
+       "profile:\n  capabilities: {persistent_task_state: true, conversational_interaction: true, delegates_to_other_agents: true}\n")
+    proj = load_project(tmp_path / "conjecture.yaml")
+    assert proj.problems == []
+    mine = [m for m in proj.knowledge if m["provenance"] == "pack:engineering_practices"]
+    assert {m["type"] for m in mine} == {"architectural_pattern", "engineering_practice", "mitigation", "anti_pattern"}
+    # Not foundation: a project that does not adopt it holds none of it.
+    _w(tmp_path / "conjecture.yaml", "project: acme\nsystem: coder\n")
+    assert not [m for m in load_project(tmp_path / "conjecture.yaml").knowledge if m["provenance"].startswith("pack:")]
+    listed = {p["name"]: p for p in available_packs()}
+    assert "engineering_practices" in listed and listed["engineering_practices"]["entries"]
+
+
+def test_a_capability_conditional_foundation_entry_names_its_capability() -> None:
+    import yaml
+
+    from conjecture_behaviour_runner import registry
+
+    doc = yaml.safe_load((Path(registry.__file__).parent / "knowledge" / "foundation.yaml").read_text(encoding="utf-8"))
+    by = {e["id"]: e for e in doc["entries"]}
+    for key in ("current_state_is_read_not_reconstructed", "completion_and_abandonment_are_distinct",
+                "handed_off_act_performed_once", "open_work_keeps_its_owner_through_detours",
+                "interactive_turn_signals_within_a_bound"):
+        assert by[key]["requires"], key

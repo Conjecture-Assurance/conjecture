@@ -56,13 +56,6 @@ A characteristic of how the system is built — one owner of a task at a time, a
 - is a kind of **characteristic**
 - is part of **architectural pattern**
 
-### architectural pattern · _proposed_
-
-A recurring way of constructing an agentic system — a turn-ownership ledger, a supervisor with workers, a state graph, a draft-then-commit pipeline — named by the architectural conditions it brings.
-
-- is about **system**
-- _Not anti pattern:_ A pattern is a construction choice with known conditions; an anti-pattern is a practice that makes failure likely.
-
 ### operating domain · _proposed_
 
 The conditions under which a capability is designed and validated to operate — a capability boundary, never a permission and never a guarantee of outcome. A target domain stays unassessed until evidence exists; at run time the system is inside, outside or unknown, and a missing or stale observation is never proof of being inside. The term comes from automated driving; applying it to software agents is an extension, not a claim that automotive standards govern them.
@@ -296,6 +289,13 @@ The formal obligation to answer for an agent's behaviour and outcomes, anchored 
 
 ## Assurance knowledge
 
+### architectural pattern · _built_
+
+A recurring way of constructing an agentic system — a turn-ownership ledger, a supervisor with workers, a state graph, a draft-then-commit pipeline — named by the architectural conditions it brings. A knowledge entry a project adopts by choice; it is one way to uphold a law, never the law itself.
+
+- is about **system**
+- _Not anti pattern:_ A pattern is a construction choice with known conditions; an anti-pattern is a practice that makes failure likely.
+
 ### principle · _built_
 
 Foundational engineering doctrine that guides construction, operation or assurance. A project's constitution holds its principles with an id, a version, a section, an enforcement level and the checks that enforce them.
@@ -393,6 +393,14 @@ A construction practice that works against sound engineering — authorisation e
 - undermines **invariant**
 - makes likely **failure mode**
 - _Not failure mode:_ An anti-pattern is how something is built; a failure mode is how the system fails. An anti-pattern is related to the doctrine it works against directly, and is never given an invented failure mode to connect it.
+
+### engineering practice · _built_
+
+An adopted engineering rule about how a team builds, changes and proves a system — prove a fix on the user's path, stop after the third attempt, re-measure a finding before acting on it. A knowledge entry a project adopts by choice; it governs the work on the system, not the system's behaviour.
+
+- is about **system**
+- _Not architectural pattern:_ A pattern is how the system is built; a practice is how the team works on it.
+- _Not mitigation:_ A mitigation is a property built into the system that reduces a failure; a practice is a way of working that a team follows.
 
 ### mitigation · _built_
 
@@ -581,7 +589,7 @@ What a principle governs — the construction and operation of the system under 
 
 ### foundation · _built_
 
-Conjecture's own knowledge, held by every project unless the project leaves an entry out with its reason. Admission test: could a competently engineered alternative architecture violate the statement while still achieving correct, safe and governed behaviour? If so, it is not foundational — it is a contextual constraint, an architectural pattern, a mitigation or an adopted engineering rule. A statement is admitted for what it requires, never for the mechanism one system uses to meet it.
+Conjecture's own knowledge, held by every project unless the project leaves an entry out with its reason. Admission test: could a competently engineered alternative architecture, with the capabilities the statement requires, violate it while still achieving correct, safe and governed behaviour? If so, it is not foundational — it is a contextual constraint, an architectural pattern, a mitigation or an adopted engineering rule. A statement is admitted for what it requires, never for the mechanism one system uses to meet it; a statement that holds only where a capability is present (multi-turn state, delegation) is admitted with that capability as its requirement and applies only where it is declared.
 
 - is classified by **knowledge scope**
 - _Not knowledge scope:_ Foundational scope says a definition applies to any agentic system; the foundation is the library that holds Conjecture's own entries. The foundation also holds capability-specific entries, scoped by the capability they require.
@@ -635,7 +643,7 @@ Also called: entry.
 - is classified by **placement**
 - is part of **pack**
 - _Not failure mode:_ A failure mode is one type of entry, not the entry point of the body of knowledge.
-- Values: `failure_mode`, `invariant`, `law`, `principle`, `anti_pattern`, `control`, `threat`, `vulnerability`, `exploit`, `hazard`, `accepted_behaviour`, `negative_verification_scenario`, `verification_requirement`, `contextual_constraint`, `mitigation`
+- Values: `failure_mode`, `invariant`, `law`, `principle`, `anti_pattern`, `control`, `threat`, `vulnerability`, `exploit`, `hazard`, `accepted_behaviour`, `negative_verification_scenario`, `verification_requirement`, `contextual_constraint`, `mitigation`, `architectural_pattern`, `engineering_practice`
 
 ### placement · _built_
 
@@ -1268,6 +1276,9 @@ Which relation may join which kinds of entry. A relation an entry declares must 
 | control, mitigation | detects | failure mode, failure family | `detects` | relations |
 | control | implements | mitigation | `instance_of` | relations |
 | mitigation | upholds | law, invariant | `rests_on` | relations |
+| architectural pattern, engineering practice | upholds | law, invariant | `rests_on` | relations |
+| architectural pattern, engineering practice | operationalizes | principle | `rests_on` | relations |
+| architectural pattern, engineering practice | replaces | anti pattern | `addresses` | relations |
 | control | mitigates | threat, hazard, vulnerability | `addresses` | relations |
 | verification requirement, negative verification scenario | detects | failure mode, failure family | `detects` | relations |
 | exploit | exploits | vulnerability | `exploits` | relations |

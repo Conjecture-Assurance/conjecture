@@ -484,3 +484,78 @@ entries:
     requires: [executes_external_actions]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "lifted from a project's accepted entry", condition: "it states what must be established, not the procedure"}
+
+  # Capability-conditional laws and invariants. The admission test is asked of a system that has the
+  # capabilities a statement requires: each holds for every competent system with them, and applies
+  # only where they are declared.
+  - id: current_state_is_read_not_reconstructed
+    type: law
+    name: Current state is read from its store of record, not reconstructed from history
+    definition: >-
+      A decision that depends on the current state of ongoing work reads that state from where it
+      is recorded. It does not infer it again from the conversation or the event history, however
+      much of that history is available: a longer history is more evidence, not a more current
+      record.
+    requires: [persistent_task_state]
+    relations: [{type: rests_on, to: separation_of_grounding}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the capability-conditional admission test"}
+
+  - id: reasoning_is_not_recorded_as_fact
+    type: invariant
+    name: Intermediate reasoning is never recorded as established fact
+    definition: >-
+      A model's intermediate reasoning, its drafts and the hypotheses it discarded are not written
+      into any store that later work reads as established fact. They may be kept for diagnosis,
+      marked as such.
+    relations: [{type: rests_on, to: separation_of_grounding}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the capability-conditional admission test"}
+
+  - id: completion_and_abandonment_are_distinct
+    type: invariant
+    name: Completed work and abandoned work are recorded as different outcomes
+    definition: >-
+      When ongoing work ends, the record says whether it was completed or abandoned. A single
+      outcome that means "no longer open" loses which of the two happened, and whatever reads the
+      record next cannot tell a finished task from a dropped one.
+    requires: [persistent_task_state]
+    relations: [{type: rests_on, to: state_over_narrative_verification}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the capability-conditional admission test"}
+
+  - id: handed_off_act_performed_once
+    type: invariant
+    name: An act handed to another agent is performed at most once
+    definition: >-
+      An act handed from one agent to another is taken by exactly one performer, once. A retry, a
+      second reader or a concurrent agent cannot perform it again, and an act that nobody takes is
+      visible as untaken rather than silently lost.
+    requires: [delegates_to_other_agents]
+    relations: [{type: rests_on, to: cognitive_responsibility}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the capability-conditional admission test"}
+
+  - id: open_work_keeps_its_owner_through_detours
+    type: invariant
+    name: Open work keeps its owner through a detour
+    definition: >-
+      When the person steps aside from open work to ask something else, the detour is answered and
+      the open work keeps its owner. Ownership moves only when the person leaves the work or the
+      work ends, never because another component could answer the turn.
+    requires: [persistent_task_state, conversational_interaction]
+    relations: [{type: rests_on, to: progressive_authority_hardening}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the capability-conditional admission test"}
+
+  - id: interactive_turn_signals_within_a_bound
+    type: law
+    name: An interactive turn shows the person something within a declared time
+    definition: >-
+      In an interactive exchange, the person sees a signal within a declared time: the answer,
+      progress, or a stated failure. Silence past that time is a failure even when the work later
+      succeeds, because the person cannot tell waiting from broken.
+    requires: [conversational_interaction]
+    relations: [{type: rests_on, to: hybrid_architectural_integrity}]
+    placement:
+      type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the capability-conditional admission test"}

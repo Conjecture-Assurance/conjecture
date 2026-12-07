@@ -62,9 +62,11 @@ concepts:
     definition: A characteristic of how the system is built — one owner of a task at a time, a router choosing the handler for each input, more than one path able to answer the same input, a finite set of control tokens. Architecture-specific knowledge applies only where its conditions hold.
     relations: [{type: is_a, to: characteristic}, {type: part_of, to: architectural_pattern}]
   - key: architectural_pattern
-    band: system
-    status: proposed
-    definition: A recurring way of constructing an agentic system — a turn-ownership ledger, a supervisor with workers, a state graph, a draft-then-commit pipeline — named by the architectural conditions it brings.
+    band: knowledge
+    status: built
+    where: registry.py
+    symbol: ENTRY_TYPES
+    definition: A recurring way of constructing an agentic system — a turn-ownership ledger, a supervisor with workers, a state graph, a draft-then-commit pipeline — named by the architectural conditions it brings. A knowledge entry a project adopts by choice; it is one way to uphold a law, never the law itself.
     relations: [{type: about, to: system}]
     boundaries:
       - {term: anti_pattern, says: "A pattern is a construction choice with known conditions; an anti-pattern is a practice that makes failure likely."}
@@ -319,6 +321,16 @@ concepts:
     relations: [{type: undermines, to: principle}, {type: undermines, to: law}, {type: undermines, to: invariant}, {type: makes_likely, to: failure_mode}]
     boundaries:
       - {term: failure_mode, says: "An anti-pattern is how something is built; a failure mode is how the system fails. An anti-pattern is related to the doctrine it works against directly, and is never given an invented failure mode to connect it."}
+  - key: engineering_practice
+    band: knowledge
+    status: built
+    where: registry.py
+    symbol: ENTRY_TYPES
+    definition: An adopted engineering rule about how a team builds, changes and proves a system — prove a fix on the user's path, stop after the third attempt, re-measure a finding before acting on it. A knowledge entry a project adopts by choice; it governs the work on the system, not the system's behaviour.
+    relations: [{type: about, to: system}]
+    boundaries:
+      - {term: architectural_pattern, says: "A pattern is how the system is built; a practice is how the team works on it."}
+      - {term: mitigation, says: "A mitigation is a property built into the system that reduces a failure; a practice is a way of working that a team follows."}
   - key: mitigation
     band: knowledge
     status: built
@@ -493,7 +505,7 @@ concepts:
     status: built
     where: registry.py
     symbol: FOUNDATION_FILE
-    definition: "Conjecture's own knowledge, held by every project unless the project leaves an entry out with its reason. Admission test: could a competently engineered alternative architecture violate the statement while still achieving correct, safe and governed behaviour? If so, it is not foundational — it is a contextual constraint, an architectural pattern, a mitigation or an adopted engineering rule. A statement is admitted for what it requires, never for the mechanism one system uses to meet it."
+    definition: "Conjecture's own knowledge, held by every project unless the project leaves an entry out with its reason. Admission test: could a competently engineered alternative architecture, with the capabilities the statement requires, violate it while still achieving correct, safe and governed behaviour? If so, it is not foundational — it is a contextual constraint, an architectural pattern, a mitigation or an adopted engineering rule. A statement is admitted for what it requires, never for the mechanism one system uses to meet it; a statement that holds only where a capability is present (multi-turn state, delegation) is admitted with that capability as its requirement and applies only where it is declared."
     relations: [{type: classified_by, to: knowledge_scope}]
     boundaries:
       - {term: knowledge_scope, says: "Foundational scope says a definition applies to any agentic system; the foundation is the library that holds Conjecture's own entries. The foundation also holds capability-specific entries, scoped by the capability they require."}
@@ -1254,6 +1266,9 @@ knowledge_relations:
   - {from: [control, mitigation], type: detects, to: [failure_mode, failure_family], reads_as: detects}
   - {from: [control], type: instance_of, to: [mitigation], reads_as: implements}
   - {from: [mitigation], type: rests_on, to: [law, invariant], reads_as: upholds}
+  - {from: [architectural_pattern, engineering_practice], type: rests_on, to: [law, invariant], reads_as: upholds}
+  - {from: [architectural_pattern, engineering_practice], type: rests_on, to: [principle], reads_as: operationalizes}
+  - {from: [architectural_pattern, engineering_practice], type: addresses, to: [anti_pattern], reads_as: replaces}
   - {from: [control], type: addresses, to: [threat, hazard, vulnerability], reads_as: mitigates}
   - {from: [verification_requirement, negative_verification_scenario], type: detects, to: [failure_mode, failure_family], reads_as: detects}
   - {from: [exploit], type: exploits, to: [vulnerability], reads_as: exploits}
@@ -1284,7 +1299,7 @@ domains:
   observer: {source: "discovery.OBSERVERS", values: [project_agent, conjecture_agent, person]}
   access: {source: "registry.ACCESS", values: [white_box, grey_box, black_box]}
   evidence_environment: {source: "modes.EVIDENCE_ENVIRONMENTS", values: [stub, pinned_cognition, live_cognition, operational]}
-  entry_type: {source: "registry.ENTRY_TYPES", values: [failure_mode, invariant, law, principle, anti_pattern, control, threat, vulnerability, exploit, hazard, accepted_behaviour, negative_verification_scenario, verification_requirement, contextual_constraint, mitigation]}
+  entry_type: {source: "registry.ENTRY_TYPES", values: [failure_mode, invariant, law, principle, anti_pattern, control, threat, vulnerability, exploit, hazard, accepted_behaviour, negative_verification_scenario, verification_requirement, contextual_constraint, mitigation, architectural_pattern, engineering_practice]}
   assurance_property: {source: "registry.PROPERTIES", values: [safety, security, reliability, integrity, controllability, resilience, observability, efficiency, maintainability, usability]}
   property_strength: {source: "registry.PROPERTY_STRENGTHS", values: [direct, related, conditional]}
   subject_scope: {source: "registry.SUBJECT_SCOPES", values: [system, assurance]}

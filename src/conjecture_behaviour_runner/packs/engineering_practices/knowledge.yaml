@@ -1,0 +1,465 @@
+# Conjecture assurance pack: engineering practices and architectural patterns for multi-turn agentic
+# systems. Opt in to adopt it in conjecture.yaml (`packs: [engineering_practices]`), then leave out
+# what the project does not follow (`exclude: [{id, reason}]` on the pack entry).
+#
+# These are NOT foundation. Each failed the admission test: a competently engineered system with the
+# same capabilities could build or work differently and still be correct, safe and governed. A pattern
+# is one way to uphold a foundation law; a practice is a way a team works on the system; a mitigation
+# is a property built into the system that reduces a failure; an anti-pattern is a construction choice
+# that works against the foundation. Each says which foundation entry it upholds, replaces or
+# undermines. Generalised from engineering practice; names no system. Every entry is a draft until the
+# library decides it.
+pack: engineering_practices
+title: Engineering practices and architectural patterns
+version: 1
+description: How multi-turn agentic systems are built, changed and proved — patterns, practices, mitigations and the anti-patterns they replace. Adopted by choice, entry by entry.
+entries:
+
+  # ── Architectural patterns: how the system is built ──────────────────────────────────────────
+  - id: hydrated_call_brief
+    type: architectural_pattern
+    name: A code-built brief for each model call
+    definition: >-
+      Before a model call, code projects what is true now for that call — the open work, its
+      phase, what is unresolved, which acts are permitted — into a short brief. The model reasons
+      with the brief rather than reconstructing the situation from history. When the brief cannot
+      be built in full, the call is narrowed or replaced by a safe fallback, never run partly blind.
+    requires: [persistent_task_state]
+    relations:
+      - {type: rests_on, to: situational_grounding_is_authoritative}
+      - {type: rests_on, to: current_state_is_read_not_reconstructed}
+      - {type: addresses, to: cold_model_call}
+      - {type: addresses, to: history_as_current_state}
+
+  - id: candidate_transition_state_machine
+    type: architectural_pattern
+    name: The model picks among the legal next steps of a code-owned state machine
+    definition: >-
+      Code owns the phases of a piece of work and the legal moves out of each. The model is shown
+      the current phase and the moves allowed from it, and picks one; code checks the pick and
+      advances the phase.
+    requires: [persistent_task_state]
+    relations:
+      - {type: rests_on, to: model_proposes_code_commits}
+      - {type: addresses, to: transition_logic_in_instructions}
+
+  - id: bounded_classifier_call
+    type: architectural_pattern
+    name: A model call answers from a closed set of labels
+    definition: >-
+      A call that decides what something is returns one label from an enumerated set, through a
+      structured output the provider enforces, not through instructions in prose. A label outside
+      the set is retried or refused; it is never read as free text.
+    relations:
+      - {type: rests_on, to: meaning_is_decided_by_cognition}
+      - {type: rests_on, to: binding_constraints_are_enforced_independently}
+
+  - id: semantic_compiler
+    type: architectural_pattern
+    name: The model parses meaning; a compiler decides what may legally exist
+    definition: >-
+      For structured artefacts such as process graphs, the model extracts typed meaning with its
+      evidence, and deterministic code checks whether that meaning can legally exist — exclusive
+      branches are not sequential, an end has no successor, a loop returns to a real step — and
+      owns every change. Where the source does not determine an answer, the compiler asks the model
+      to bind it with evidence instead of inventing it.
+    relations:
+      - {type: rests_on, to: model_proposes_code_commits}
+      - {type: rests_on, to: unresolved_reference_is_asked}
+      - {type: addresses, to: code_reinterprets_language}
+
+  - id: staged_extraction
+    type: architectural_pattern
+    name: Extract facts first, then reconcile, then type
+    definition: >-
+      Extraction from a long source runs in stages: domain-neutral rules, then the facts the source
+      states with their evidence, then reconciliation of defaults and exceptions, and only then a
+      typed representation. Each stage can be inspected before the next runs. Domain knowledge may
+      classify a term; it may not add structure the source does not state.
+    relations:
+      - {type: rests_on, to: grounded_claims_are_attributed}
+
+  - id: adjudication_before_repair
+    type: architectural_pattern
+    name: A validation finding is routed to who may decide before anything repairs it
+    definition: >-
+      When validation finds a problem, the finding is first routed: a structural repair that
+      changes no meaning, a fresh reading of the source, leaving it unresolved, rejecting it, or
+      stopping automatic repair. A repair builder is never called straight from a validator's code.
+    relations:
+      - {type: rests_on, to: one_decider_per_decision}
+      - {type: rests_on, to: unresolved_reference_is_asked}
+
+  - id: thin_control_state
+    type: architectural_pattern
+    name: Control state holds references, not documents
+    definition: >-
+      The state that decides who owns the next turn holds only identifiers, the phase and a
+      reference to where the full working document lives. The document itself stays in its own
+      store.
+    requires: [persistent_task_state]
+    relations:
+      - {type: rests_on, to: one_store_of_record}
+
+  - id: projection_with_journal
+    type: architectural_pattern
+    name: A live projection for routing, an append-only journal for history
+    definition: >-
+      Who owns the work now is kept in a small projection read on every turn; what happened is kept
+      in an append-only journal of lifecycle events, each with its reason. The projection can be
+      rebuilt from the journal; the journal is never edited.
+    requires: [persistent_task_state]
+    relations:
+      - {type: rests_on, to: completion_and_abandonment_are_distinct}
+      - {type: rests_on, to: one_store_of_record}
+
+  - id: claimed_turn_loop
+    type: architectural_pattern
+    name: Each turn is claimed, decided, handled, applied and released
+    definition: >-
+      A turn runs as one loop: claim the conversation so no second turn runs on it, decide the act
+      once, hand it to its owner, apply the resulting state change, release the claim. A turn that
+      arrives while another holds the claim is refused, not queued.
+    requires: [conversational_interaction, persistent_task_state]
+    relations:
+      - {type: rests_on, to: one_decider_per_decision}
+      - {type: rests_on, to: ownership_fails_closed}
+
+  - id: take_once_handoff
+    type: architectural_pattern
+    name: A handed-off act is claimed once by its named owner
+    definition: >-
+      An act handed to another agent carries its owner, its typed arguments and resolved
+      references, and is claimed by that owner with a take-once operation.
+    requires: [delegates_to_other_agents]
+    relations:
+      - {type: rests_on, to: handed_off_act_performed_once}
+      - {type: addresses, to: hollow_handoff}
+
+  - id: declared_stickiness_grade
+    type: architectural_pattern
+    name: Each multi-turn flow declares how it survives a detour
+    definition: >-
+      Every multi-turn flow states one grade: it returns to the same step after any detour; it
+      remembers its path and re-evaluates when the person comes back; or it keeps nothing. What the
+      interface promises (a progress strip, a step card) matches the declared grade.
+    requires: [persistent_task_state, conversational_interaction]
+    relations:
+      - {type: rests_on, to: open_work_keeps_its_owner_through_detours}
+
+  - id: armed_next_step
+    type: architectural_pattern
+    name: Offering a next step arms the reply that accepts it
+    definition: >-
+      When work completes and code offers the next step, the same turn records that offer, so a
+      short affirmative reply advances exactly that step. A short reply means something only while
+      an offer or choice is armed.
+    requires: [conversational_interaction, persistent_task_state]
+    relations:
+      - {type: rests_on, to: asking_arms_the_reply}
+
+  - id: typed_affordances_for_finite_acts
+    type: architectural_pattern
+    name: Finite next acts are offered as typed controls, not prose menus
+    definition: >-
+      When code owns a finite set of next acts, they reach the person as typed controls that send
+      an exact, recognised reply. Prose explains; it is never the only place a finite choice is
+      offered.
+    requires: [conversational_interaction]
+    relations:
+      - {type: rests_on, to: model_proposes_code_commits}
+      - {type: addresses, to: prose_option_menu}
+
+  - id: primary_act_with_delivery_companions
+    type: architectural_pattern
+    name: One primary act per turn, with delivery-only companions
+    definition: >-
+      A turn that asks for several things has one primary act with an owner and side effects, and
+      optional companions that only shape what is shown — report the change, explain the drivers.
+      Companions never become a second decision.
+    requires: [conversational_interaction]
+    relations:
+      - {type: rests_on, to: one_decider_per_decision}
+      - {type: addresses, to: ownerless_composite_reply}
+
+  - id: deterministic_condensation
+    type: architectural_pattern
+    name: Code decides what history is summarised, dropped or kept as a pointer
+    definition: >-
+      Before a model call in long-running work, a deterministic rule condenses prior turns:
+      summarise, drop, or keep as a pointer to a record. The rule is code's, and it feeds the brief;
+      it never replaces the store of record.
+    requires: [persistent_task_state]
+    relations:
+      - {type: rests_on, to: current_state_is_read_not_reconstructed}
+      - {type: addresses, to: history_as_current_state}
+
+  # ── Mitigations: properties built into the system ────────────────────────────────────────────
+  - id: first_signal_budget
+    type: mitigation
+    name: A declared limit on silence before the person sees something
+    definition: >-
+      Each interactive path declares how long it may stay silent before the person sees a
+      response, progress or a stated failure, and a heartbeat or progress signal keeps long work
+      within it.
+    requires: [conversational_interaction]
+    relations:
+      - {type: rests_on, to: interactive_turn_signals_within_a_bound}
+
+  - id: turn_and_churn_caps
+    type: mitigation
+    name: A wall-clock cap per turn and a ceiling on agent-to-agent hops
+    definition: >-
+      One turn has a hard time limit distinct from each model call's timeout, and internal
+      hand-offs between agents within a turn have a ceiling; past either, the turn ends with a
+      stated outcome or goes to a person.
+    relations:
+      - {type: rests_on, to: work_is_bounded}
+
+  - id: repair_contraction_test
+    type: mitigation
+    name: A repair is kept only if it fixes its target and regresses nothing established
+    definition: >-
+      An automatic repair succeeds only when the targeted problem improves, overall structural
+      validity does not get worse, and fidelity to the source does not get worse. Otherwise it is
+      rolled back. One issue code disappearing is not success.
+    relations:
+      - {type: rests_on, to: execution_outcomes_reported_faithfully}
+
+  - id: binding_request_when_underdetermined
+    type: mitigation
+    name: Where the source does not decide, ask for a binding with evidence
+    definition: >-
+      When structure is underdetermined — an outcome with no proved owner, a connection the source
+      does not state — the system returns a binding request naming the relation, the candidates
+      and the evidence, instead of choosing one by order or by wording.
+    relations:
+      - {type: rests_on, to: unresolved_reference_is_asked}
+
+  - id: proof_carrying_shortcut
+    type: mitigation
+    name: A deterministic shortcut past review carries its proof
+    definition: >-
+      A deterministic step may skip a judgement step only when it carries an allowed proof that
+      the change preserves meaning and no hard contradiction is present — never on a tag or a
+      source label alone.
+    relations:
+      - {type: rests_on, to: binding_constraints_are_enforced_independently}
+
+  # ── Engineering practices: how the team works on the system ──────────────────────────────────
+  - id: proof_on_the_users_path
+    type: engineering_practice
+    name: A fix is proved on the path the person takes
+    definition: >-
+      A fix counts only when shown on the same entry point, concurrency and state the person
+      uses — not on a sibling script or a unit called directly. The reported symptom, reproduced and
+      gone, is the proof; a symptom can have a second producer.
+    relations:
+      - {type: rests_on, to: honest_sealing}
+      - {type: addresses, to: proof_off_the_users_path}
+
+  - id: remeasure_before_acting
+    type: engineering_practice
+    name: Re-measure a finding before acting on it
+    definition: >-
+      A measurement is true the day it is taken; a conclusion drawn from it decays. A finding not
+      measured in the current piece of work is re-checked before it is acted on, and corrected
+      where it is recorded if it no longer holds.
+    relations:
+      - {type: rests_on, to: evidence_based_adjudication}
+
+  - id: change_every_gate_of_a_rule
+    type: engineering_practice
+    name: A change to a rule covers every place it is applied
+    definition: >-
+      When the thing changed is a rule rather than a bug, every place that applies it is listed
+      first — what raises it, what calls it, each gate on the pipeline — and the list goes with
+      the change. A rule applied at three of four gates is a trap.
+    relations:
+      - {type: rests_on, to: structural_remediation}
+      - {type: addresses, to: symptom_patch}
+
+  - id: stop_after_the_third_attempt
+    type: engineering_practice
+    name: Stop patching after the third attempt; write the contract
+    definition: >-
+      After three fix attempts on the same area, patching stops and a typed contract with its
+      checks comes before a fourth. When the same reported failure has been fixed twice, work
+      pauses to record the symptom, the layer trace and the failure mode first. Both are measurable
+      from version history.
+    relations:
+      - {type: rests_on, to: structural_remediation}
+      - {type: addresses, to: symptom_patch}
+
+  - id: every_failure_becomes_a_fixture
+    type: engineering_practice
+    name: Every model failure becomes a replayable fixture
+    definition: >-
+      An input that made a model call fail, with the model's raw answer, is saved and replayed by a
+      test without calling the model again. A new kind of input adds a fixture to the same test,
+      not a new rule path.
+    relations:
+      - {type: rests_on, to: continuous_hardening}
+
+  - id: declared_run_budget
+    type: engineering_practice
+    name: Every proving run declares what it may spend
+    definition: >-
+      A run that exercises the real system declares its limit on model calls and time up front, is
+      stopped when it reaches either, and writes only into data it opened or a copy.
+    relations:
+      - {type: rests_on, to: work_is_bounded}
+
+  - id: say_which_kind_of_check
+    type: engineering_practice
+    name: Say which kind of check you have
+    definition: >-
+      A one-off check on the real path, a committed regression test, a behaviour test and coverage
+      of a named failure mode are four different claims, reported as what they are. A one-way limit
+      is kept for important metrics; a test that only asserts a file still says something is used
+      only when the artefact is text.
+    relations:
+      - {type: rests_on, to: honest_sealing}
+
+  - id: before_and_after_on_one_input
+    type: engineering_practice
+    name: Compare before and after on the same stored input
+    definition: >-
+      A claimed improvement is measured on the same stored input, on the real path, before and
+      after, the same way. One run per side is a sample and is reported as one; switching one thing
+      off on the same input measures that thing's cost.
+    relations:
+      - {type: rests_on, to: evidence_based_adjudication}
+
+  - id: prompt_is_a_specification
+    type: engineering_practice
+    name: A runtime prompt specifies behaviour once; its history lives elsewhere
+    definition: >-
+      A prompt states each required behaviour once. How a rule was discovered lives in fixtures and
+      records, structural correctness lives in code, and a failure becomes a prompt rule only when
+      it shows a missing instruction. Rules are not written into a call from a second place.
+    relations:
+      - {type: rests_on, to: cognitive_contract_is_consistent}
+
+  - id: verify_the_served_prompt
+    type: engineering_practice
+    name: Check the prompt the runtime serves, not the publish result
+    definition: >-
+      Before publishing a prompt, the live version is compared with the source so an edit made
+      elsewhere is not erased; after publishing, the text the runtime actually hands the model is
+      checked for the change.
+    relations:
+      - {type: rests_on, to: instructions_in_force_are_authorized}
+
+  - id: prove_in_the_deployment_unit
+    type: engineering_practice
+    name: Prove a dependency where the code runs
+    definition: >-
+      A change to what a component imports or reads is proved inside the deployment unit that runs
+      it, and every way that unit is built carries the change. A check on a development machine,
+      where everything resolves, is not that proof.
+    relations:
+      - {type: rests_on, to: honest_sealing}
+
+  - id: one_owner_per_extracted_fact
+    type: engineering_practice
+    name: Each extracted fact has one extractor
+    definition: >-
+      When a dedicated step owns a kind of fact, the general extractor's output schema stops
+      offering it, so two steps never write the same fact.
+    relations:
+      - {type: rests_on, to: one_decider_per_decision}
+
+  - id: concurrent_agents_ship_the_ratchet
+    type: engineering_practice
+    name: With several coding agents, the check is the defence and coordination the backup
+    definition: >-
+      When more than one agent changes the same code, each change carries the check that fails
+      without it; the files under active change and their holders are named; work is ordered where
+      one change defines what another consumes; a baseline is measured on an isolated copy, never
+      by setting the shared working copy aside; and a near miss is reported with what happened and
+      what is still at risk.
+    relations:
+      - {type: rests_on, to: honest_sealing}
+      - {type: addresses, to: unanchored_fix}
+
+  # ── Anti-patterns these replace ──────────────────────────────────────────────────────────────
+  - id: cold_model_call
+    type: anti_pattern
+    name: A model call with no grounding in the current situation
+    definition: >-
+      A model call in ongoing work is made without the current phase, owner or permitted acts, so
+      it guesses them.
+    requires: [persistent_task_state]
+    relations:
+      - {type: undermines, to: situational_grounding_is_authoritative}
+
+  - id: history_as_current_state
+    type: anti_pattern
+    name: Appending history in place of current state
+    definition: >-
+      The whole history is passed on every call and the model is left to reconstruct what is true
+      now. A larger context window makes this slower to fail, not correct.
+    requires: [persistent_task_state]
+    relations:
+      - {type: undermines, to: current_state_is_read_not_reconstructed}
+
+  - id: model_as_runtime
+    type: anti_pattern
+    name: One model call as the whole runtime
+    definition: >-
+      A single model call is asked to remember, set the phase, choose the act, change state, call
+      tools and narrate, with the conversation log serving as both memory and state and no gate
+      before anything is committed.
+    relations:
+      - {type: undermines, to: model_proposes_code_commits}
+      - {type: undermines, to: one_store_of_record}
+
+  - id: code_reinterprets_language
+    type: anti_pattern
+    name: Code re-reads the language the model already interpreted
+    definition: >-
+      After a model has assigned meaning, code interprets the same free text again with its own
+      word lists and acts on its reading, so two authorities decide what the text meant.
+    relations:
+      - {type: undermines, to: meaning_is_decided_by_cognition}
+      - {type: undermines, to: one_decider_per_decision}
+
+  - id: unconstrained_fallthrough
+    type: anti_pattern
+    name: An unhandled case falls through to unconstrained generation
+    definition: >-
+      When a handler misses, the request passes to an unconstrained model that produces tables,
+      requests or states with no owner, instead of resolving, re-showing the current step or
+      refusing with a reason.
+    relations:
+      - {type: undermines, to: ownership_fails_closed}
+
+  - id: prose_option_menu
+    type: anti_pattern
+    name: A growing prose menu of replies after the meaning was unclear
+    definition: >-
+      After an unclear reply, code answers with a growing list of words the person could type,
+      duplicating the controls already offered and drifting each time a control is added.
+    requires: [conversational_interaction]
+    relations:
+      - {type: undermines, to: model_proposes_code_commits}
+
+  - id: ownerless_composite_reply
+    type: anti_pattern
+    name: A reply assembled from contributors with no owner
+    definition: >-
+      Several components each append to one reply, so a fact is stated more than once, an
+      invitation for earlier work is repeated, and nobody owns what the person reads.
+    requires: [conversational_interaction]
+    relations:
+      - {type: undermines, to: one_decider_per_decision}
+
+  - id: proof_off_the_users_path
+    type: anti_pattern
+    name: Declaring a fix proved on a path the person does not take
+    definition: >-
+      A fix is declared done after a sibling script, a direct call or a different configuration
+      passes, while the path the person uses still fails.
+    relations:
+      - {type: undermines, to: honest_sealing}

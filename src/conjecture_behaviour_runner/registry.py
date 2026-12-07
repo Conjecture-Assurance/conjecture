@@ -104,7 +104,8 @@ DEFINITION_KEYS = ("failure_mode", "name", "law", "definition", "dimension", "do
 # law must hold throughout its declared scope. Kept apart.
 ENTRY_TYPES = ("failure_mode", "invariant", "law", "principle", "anti_pattern", "control", "threat",
                "vulnerability", "exploit", "hazard", "accepted_behaviour", "negative_verification_scenario",
-               "verification_requirement", "contextual_constraint", "mitigation")
+               "verification_requirement", "contextual_constraint", "mitigation", "architectural_pattern",
+               "engineering_practice")
 # How far a definition travels. Set by the conditions a failure necessarily needs; declared to
 # override (implementation-specific is only ever declared). Foundational is measured against the
 # minimal agentic baseline: a system with one or more agents, each a governable performer that
@@ -244,11 +245,13 @@ def _pack_path(ref: str, root: Path) -> Optional[Path]:
     p = (root / ref)
     if p.is_file():
         return p
-    if p.is_dir() and (p / "failure-modes.yaml").is_file():
-        return p / "failure-modes.yaml"
+    # A pack's entries are in failure-modes.yaml, or knowledge.yaml for a pack with no failure modes.
+    for name in ("failure-modes.yaml", "knowledge.yaml"):
+        if p.is_dir() and (p / name).is_file():
+            return p / name
     packs = os.getenv("CONJECTURE_PACKS_DIR")
     for base in ([Path(packs).expanduser()] if packs else []) + [Path(__file__).parent / "packs"]:
-        for cand in (base / ref / "failure-modes.yaml", base / f"{ref}.yaml"):
+        for cand in (base / ref / "failure-modes.yaml", base / ref / "knowledge.yaml", base / f"{ref}.yaml"):
             if cand.is_file():
                 return cand
     return None
@@ -1186,7 +1189,8 @@ def available_packs() -> list[dict[str, Any]]:
     bases = ([Path(packs_env).expanduser()] if packs_env else []) + [Path(__file__).parent / "packs"]
     out, seen = [], set()
     for base in bases:
-        for f in sorted(base.glob("*/failure-modes.yaml")) if base.is_dir() else []:
+        found = sorted([*base.glob("*/failure-modes.yaml"), *base.glob("*/knowledge.yaml")]) if base.is_dir() else []
+        for f in found:
             name = f.parent.name
             if name in seen:
                 continue
@@ -1209,6 +1213,10 @@ def available_packs() -> list[dict[str, Any]]:
                         "version": doc.get("version"), "context": doc.get("context"),
                         "failure_modes": defined.get("failure_mode", 0), "digest": digest,
                         "keys": sorted(str(e.get("id") or e.get("key") or "") for e in _entries(doc) if isinstance(e, dict)),
+                        "entries": [{"id": str(e.get("id") or e.get("key") or ""), "type": str(e.get("type") or "failure_mode"),
+                                     "name": str(e.get("name") or e.get("failure_mode") or e.get("id") or ""),
+                                     "requires": [str(x) for x in e.get("requires") or []]}
+                                    for e in _entries(doc) if isinstance(e, dict)],
                         "installed_with": "conjecture" if base == bases[-1] else "CONJECTURE_PACKS_DIR"})
     return out
 
