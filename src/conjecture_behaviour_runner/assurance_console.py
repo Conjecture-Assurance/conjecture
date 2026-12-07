@@ -25,7 +25,7 @@ VIEWS = (
     "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "investigations", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
     "vocabulary", "projects", "system-map", "surface-map", "programs", "assurance-gaps", "anti-patterns",
     "controls", "verification", "project-file", "journey-setup", "plan", "risks", "failure-modes",
-    "campaigns", "mechanisms", "test-assets", "providers", "evidence-records", "evidence-artifacts", "evidence-quality",
+    "campaigns", "verdicts", "knowledge-readiness", "mechanisms", "test-assets", "providers", "evidence-records", "evidence-artifacts", "evidence-quality",
 )
 
 
@@ -120,6 +120,15 @@ SECTIONS_HTML = "\n".join([
           "left to read it on the right, with the checks that bear on it and what their evidence shows. "
           "A risk is a possibility the system faces; a failure mode is how the system itself goes wrong.",
           "asRisks"),
+    _page("knowledge-readiness", "Relationships and readiness",
+          "<strong>How far the knowledge is carried, and how far this project carries it.</strong> "
+          "Upper: defined, placed, related, verifiable. Lower: applicable, in the plan, bound to a "
+          "check, evidenced, conforming.",
+          "asKnowledgeReadiness"),
+    _page("verdicts", "Verdicts",
+          "<strong>Every adjudication a person recorded:</strong> what was decided about a finding, a "
+          "failure mode or a rule, by whom, on what evidence. A verdict is a record, not a computation.",
+          "asVerdicts"),
     _page("campaigns", "Campaigns",
           "<strong>One recorded run of the plan.</strong> A campaign fixes what is in the assessment and "
           "what is left out, assesses it, and keeps the posture it yielded; running again with a "
@@ -1295,6 +1304,11 @@ function asCampaignDetail(c) {
   let h = '<div class="muted" style="font-size:11px;letter-spacing:.05em;text-transform:uppercase">Assurance campaign</div><div style="font-size:17px;font-weight:700;margin-top:.3rem" data-testid="campaign-name">' + escapeHtml(c.name) + '</div>'
     + '<div class="muted" style="font-size:13px">' + escapeHtml(asWhen(c.recorded_at)) + (c.project_file_digest ? ' · project file ' + escapeHtml(c.project_file_digest) : '') + '</div>'
     + (c.note ? '<div style="font-size:13px;margin-top:.4rem">' + escapeHtml(c.note) + '</div>' : '');
+  h += c.confirmed ? '<div data-testid="campaign-confirmed" style="margin-top:.5rem;font-size:13px">' + asChip('baseline', '#1d4ed8', '#eff6ff') + ' confirmed by ' + escapeHtml(c.confirmed.by) + ' on ' + escapeHtml(asWhen(c.confirmed.at)) + '</div>'
+    : '<div style="margin-top:.5rem;display:flex;gap:.4rem;align-items:center"><input id="asCpBy" data-testid="campaign-confirm-by" placeholder="Your name" style="padding:.3rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
+      + '<button type="button" class="secondary" data-testid="campaign-confirm" onclick="asCampaignConfirm(\'' + c.id + '\')">Confirm as baseline</button><span id="asCpConfMsg" style="font-size:12px"></span></div>';
+  const pol = c.policy || {};
+  h += sec('Policy it ran under', Object.keys(pol).length ? Object.entries(pol).map(([k, v]) => kv(asHumanize(k), v === true ? 'yes' : v === false ? 'no' : v)).join('') : '<div class="muted" style="font-size:13px">Not recorded with this campaign.</div>');
   h += sec('Selection', Object.entries(sel.by_source || {}).map(([k, n]) => kv(AS_SRC_LABEL[k] || k, n + ' entries')).join('') + kv('Constitution rules', sel.constitution_rules || 0)
     + kv('Left out', (sel.left_out || []).length) + ((sel.left_out || []).length ? '<ul style="margin:.2rem 0;padding-left:1.1rem;font-size:12px">' + sel.left_out.map(x => '<li>' + escapeHtml(x.name || x.key) + ' <span class="muted">· ' + escapeHtml(x.reason || 'no reason') + '</span></li>').join('') + '</ul>' : ''));
   const ap = po.applicability || {}, ck = po.checks || {};
@@ -1311,6 +1325,12 @@ function asCampaignDetail(c) {
     h += '<div data-testid="campaign-compared">' + sec('Against ' + escapeHtml(cmp.against_name || 'the previous campaign'), lines.length ? '<ul style="margin:.1rem 0;padding-left:1.1rem;font-size:13px">' + lines.map(l => '<li>' + escapeHtml(l) + '</li>').join('') + '</ul>' : '<div class="muted" style="font-size:13px">No change in selection or posture.</div>') + '</div>';
   } else h += sec('Against the previous campaign', '<div class="muted" style="font-size:13px">The first campaign recorded: nothing to compare.</div>');
   return h;
+}
+async function asCampaignConfirm(id) {
+  const by = (document.getElementById('asCpBy') || {}).value || '';
+  const r = await fetch('/api/campaigns/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, by }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+  if (!r.ok) { const m = document.getElementById('asCpConfMsg'); if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not confirmed.') + '</span>'; return; }
+  asCampaignsView();
 }
 async function asCampaignsView() {
   const box = document.getElementById('asCampaignsView');
@@ -1366,6 +1386,48 @@ function asWholeKnowledgeWire() {
   const q = document.getElementById('asWkQ'); if (q) q.onchange = e => { st.q = e.target.value; asAdoptedKnowledge(); };
   document.querySelectorAll('.asWkS').forEach(b => { b.onclick = () => { st.src = b.getAttribute('data-v'); asAdoptedKnowledge(); }; });
   document.querySelectorAll('.asWkT').forEach(b => { b.onclick = () => { st.state = b.getAttribute('data-v'); asAdoptedKnowledge(); }; });
+}
+async function asVerdicts() {
+  const box = document.getElementById('asVerdicts');
+  const d = await fetch('/api/verdicts').then(r => r.json()).catch(() => null);
+  if (!d) return asNoData(box, 'The verdict record could not be read.');
+  const disp = d.dispositions || {}, items = d.items || [];
+  box.innerHTML = '<div class="card" data-testid="verdicts"><div class="muted" style="font-size:12px;margin-bottom:.4rem">A verdict is one of four dispositions:</div>'
+    + Object.entries(disp).map(([k, v]) => '<div style="font-size:13px;padding:.1rem 0"><strong>' + escapeHtml(asHumanize(k)) + '</strong> <span class="muted">' + escapeHtml(v) + '</span></div>').join('')
+    + '<div style="border-top:1px solid #e4e4e7;margin-top:.6rem;padding-top:.5rem">' + (items.length ? '<table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr class="muted" style="text-align:left"><th>Subject</th><th>Disposition</th><th>Decided by</th><th>When</th></tr></thead><tbody>'
+      + items.map(v => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.25rem 0">' + escapeHtml(asHumanize(v.subject_type || '')) + ' · <span class="mono">' + escapeHtml(v.subject_key || '') + '</span>' + (v.note ? '<div class="muted">' + escapeHtml(v.note) + '</div>' : '') + '</td><td>' + escapeHtml(asHumanize(v.disposition || '')) + '</td><td>' + escapeHtml(v.decided_by || '') + (v.proposed_by ? ' <span class="muted">(proposed by ' + escapeHtml(v.proposed_by) + ')</span>' : '') + '</td><td class="muted">' + escapeHtml(asWhen(v.at)) + '</td></tr>').join('') + '</tbody></table>'
+      : '<p class="muted" style="font-size:13px;margin:0">No verdict recorded yet. A verdict is recorded from a finding, a failure mode or a review in the inbox.</p>') + '</div></div>';
+}
+/* Knowledge relationships and readiness. Upper: how far the knowledge itself is carried (defined,
+   placed, related, verifiable). Lower: how far this project carries it (applicable, in the plan,
+   bound to a check, evidenced, conforming). An empty cell is a relationship not made, never a defect. */
+async function asKnowledgeReadiness() {
+  const box = document.getElementById('asKnowledgeReadiness');
+  const q = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
+  const [reg, asm] = await Promise.all([asRegistry().catch(() => null), fetch('/api/assessment' + q).then(r => r.json()).catch(() => null)]);
+  if (!reg || !reg.available) return asNoData(box, (reg && reg.hint) || 'No conjecture.yaml found.');
+  const entries = [...(reg.failure_modes || []).map(m => ({ ...m, type: 'failure_mode' })), ...(reg.knowledge || [])];
+  const excluded = new Set((reg.exclusions || []).map(x => x.key));
+  const checks = (asm && asm.available && asm.checks) || [], bound = {}, passing = {}, failing = {};
+  const idOf = k => typeof k === 'string' ? k : (k && (k.id || k.key));
+  checks.forEach(c => [...(c.exercises || []), ...(c.detects || [])].map(idOf).forEach(k => { bound[k] = true; if (c.state === 'passing') passing[k] = true; if (c.state === 'failing') failing[k] = true; }));
+  const accepted = m => Object.values(m.placement || {}).some(p => p && p.status === 'accepted');
+  const related = m => (m.relations || []).length + (m.related_from || []).length > 0;
+  const verifiable = m => (m.verified_by || []).length > 0 || !!bound[m.key];
+  const appl = m => ['applicable', 'conditionally_applicable'].includes(m.applicability_state);
+  const cell = (n, d, tid) => '<td style="text-align:right;padding:.3rem .4rem"' + (tid ? ' data-testid="' + tid + '"' : '') + '>' + (d ? n + '<span class="muted"> / ' + d + '</span>' : '<span class="muted">—</span>') + '</td>';
+  const groups = AS_KNOWLEDGE_GROUPS.map(g => [g[0], entries.filter(m => g[1].includes(m.type))]).filter(g => g[1].length);
+  const head = cols => '<thead><tr class="muted" style="font-size:12px;text-align:right"><th style="text-align:left;padding:.3rem .4rem">Knowledge</th>' + cols.map(c => '<th style="padding:.3rem .4rem;font-weight:500">' + c + '</th>').join('') + '</tr></thead>';
+  let h = '<div class="card" data-testid="knowledge-readiness"><strong>Knowledge readiness</strong> <span class="muted" style="font-size:12px">how far each kind of knowledge is carried, whatever the project</span>'
+    + '<table style="width:100%;font-size:13px;border-collapse:collapse;margin-top:.4rem">' + head(['Entries', 'Defined', 'Placement accepted', 'Related to another', 'Verifiable'])
+    + '<tbody>' + groups.map(([g, ms]) => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.3rem .4rem">' + escapeHtml(g) + '</td><td style="text-align:right;padding:.3rem .4rem">' + ms.length + '</td>'
+      + cell(ms.filter(m => (m.definition || '').trim()).length, ms.length) + cell(ms.filter(accepted).length, ms.length) + cell(ms.filter(related).length, ms.length) + cell(ms.filter(verifiable).length, ms.length) + '</tr>').join('') + '</tbody></table></div>';
+  h += '<div class="card" data-testid="project-assurance-readiness"><strong>Project assurance</strong> <span class="muted" style="font-size:12px">how far this project carries it, from applicability to conformance</span>'
+    + '<table style="width:100%;font-size:13px;border-collapse:collapse;margin-top:.4rem">' + head(['Applicable', 'In the plan', 'Bound to a check', 'Evidenced', 'Conforming'])
+    + '<tbody>' + groups.map(([g, ms]) => { const a = ms.filter(appl), inP = a.filter(m => !excluded.has(m.key)), b = inP.filter(m => bound[m.key]), ev = b.filter(m => passing[m.key]), conf = ev.filter(m => !failing[m.key]);
+      return '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.3rem .4rem">' + escapeHtml(g) + '</td>' + cell(a.length, ms.length) + cell(inP.length, a.length) + cell(b.length, inP.length) + cell(ev.length, b.length) + cell(conf.length, ev.length) + '</tr>'; }).join('')
+    + '</tbody></table><p class="muted" style="font-size:12px;margin:.5rem 0 0">Each column reads against the one before it. A dash is a relationship not made: not every law needs a check, and not every entry applies to every system.</p></div>';
+  box.innerHTML = h;
 }
 function asRiskDetail(r, fw, rec, checks) {
   const el = document.getElementById('asRkDetail'); if (!el) return;
@@ -1423,6 +1485,7 @@ async function asPlan() {
     + fig('Applicable obligations established', pct(sufficient.length, applicable.length), 'sufficient of applicable', 'plan-established')
     + '</div></div>';
   // The six parts of the plan, each with what is recorded for it.
+  const cps = await asCampaigns(), base = (cps.campaigns || []).find(c => c.id === cps.baseline) || null;
   const adopted = (pk.adopted || []).length, prof = reg.profile || {};
   const caps = Object.keys(prof.capabilities || {}).length;
   const ages = checks.map(c => c.max_age_days).filter(x => x);
@@ -1430,10 +1493,17 @@ async function asPlan() {
     ['System context', '#/system-context', caps || (prof.types || []).length ? 'Declared: ' + (prof.types || []).length + ' system types, ' + caps + ' capabilities' : 'No system profile is declared', !!caps],
     ['Knowledge selection', '#/adopted-knowledge', 'Foundation' + (adopted ? ' and ' + adopted + ' adopted packs' : ', no pack adopted') + (excluded.size ? '; ' + excluded.size + ' entries left out, each with its reason' : ''), true],
     ['Applicability', '#/applicability', applicable.length + ' applicable · ' + undetermined.length + ' undetermined · ' + entries.filter(m => state(m) === 'not_applicable').length + ' not applicable', true],
-    ['Assurance policy', '#/project-file', 'Inferred passes ' + (asm && asm.accept_inferred ? 'accepted' : 'not accepted') + (ages.length ? '; evidence may be ' + (Math.min(...ages) === Math.max(...ages) ? Math.min(...ages) : Math.min(...ages) + ' to ' + Math.max(...ages)) + ' days old' : '')
-      + '. Not recorded yet: whether evidence must be independent, and whether live-model evaluation is required', false],
+    ['Assurance policy', '#/project-file', (() => { const po = (asm && asm.policy) || {}, said = [];
+      said.push('inferred passes ' + (po.accept_inferred ? 'accepted' : 'not accepted'));
+      if ('independent_evidence' in po) said.push('evidence ' + (po.independent_evidence ? 'must be' : 'need not be') + ' independent');
+      if ('live_model_evaluation' in po) said.push('live-model evaluation ' + (po.live_model_evaluation ? 'required' : 'not required'));
+      said.push(po.max_evidence_age_days ? 'evidence at most ' + po.max_evidence_age_days + ' days old unless a check says otherwise' : (ages.length ? 'evidence may be ' + (Math.min(...ages) === Math.max(...ages) ? Math.min(...ages) : Math.min(...ages) + ' to ' + Math.max(...ages)) + ' days old, as each check states' : 'no evidence age set'));
+      const missing = ['independent_evidence', 'live_model_evaluation', 'max_evidence_age_days'].filter(k => !(k in po));
+      return said.join('; ').replace(/^./, c => c.toUpperCase()) + (missing.length ? '. Not stated in the project file: ' + missing.map(k => asHumanize(k).toLowerCase()).join(', ') : ''); })(),
+      !!(asm && asm.policy && 'independent_evidence' in asm.policy && 'live_model_evaluation' in asm.policy && asm.policy.max_evidence_age_days)],
     ['Planned checks', '#/risk-assessment', checks.length + ' checks declared across ' + new Set(checks.map(c => c.lens)).size + ' lenses', !!checks.length],
-    ['Confirmed baseline', '', 'Not confirmed. No baseline is recorded, so the dashboard reads against every applicable obligation and nothing is outside the plan', false],
+    ['Confirmed baseline', '#/campaigns', base ? escapeHtml(base.name) + ', confirmed by ' + escapeHtml(base.confirmed.by) + ' on ' + escapeHtml(asWhen(base.confirmed.at)) + ': ' + (base.selection || {}).included + ' entries in, ' + ((base.selection || {}).left_out || []).length + ' left out'
+      : 'Not confirmed. No campaign is confirmed as the baseline, so the dashboard reads against every applicable obligation. Record a campaign and confirm it under Campaigns', !!base],
   ];
   h += '<div class="card" data-testid="plan-parts">' + asCardHead('What the plan sets out', parts.filter(x => x[3]).length + ' of ' + parts.length + ' recorded', '')
     + parts.map(x => '<div data-testid="plan-part" style="display:flex;justify-content:space-between;align-items:flex-start;gap:.8rem;padding:.5rem 0;border-top:1px solid #f4f4f5"><div><strong style="font-size:13px">'
@@ -2097,6 +2167,7 @@ function asPackCard(i, idx, adopted, reg) {
 async function asPacks() {
   const [pk, reg, snap] = await Promise.all([fetch('/api/packs').then(r => r.json()).catch(() => ({ installed: [], adopted: [] })), asRegistry(), asSnapshot().catch(() => null)]);
   const inst = {}; (pk.installed || []).forEach(p => { inst[p.name] = p; });
+  const capLabel = Object.fromEntries(asCapList(reg).map(c => [c.key, c.label]));
   const own = (reg.failure_modes || []).filter(m => m.provenance === 'local').length;
   const key = t => t.toLowerCase().replace(/[^a-z]+/g, '_').replace(/^_|_$/g, '').replace('conversational_and_stateful_agentic_systems', 'conversational_stateful');
   let h = '<div class="card"><div style="font-size:13px">This project adopts ' + ((pk.adopted || []).length ? pk.adopted.map(a => '<span class="mono">' + escapeHtml(a) + '</span>').join(', ') : 'no pack')
@@ -2118,7 +2189,7 @@ async function asPacks() {
       + '<div style="font-size:12px;margin-top:.25rem">' + Object.entries(byT).map(([t, xs]) => xs.length + ' ' + escapeHtml((AS_ENTRY_TYPE[t] || t).toLowerCase()) + (xs.length === 1 ? '' : 's')).join(' · ') + ' · from ' + escapeHtml(i.installed_with) + '</div>'
       + '<p class="muted" style="font-size:12px;margin:.3rem 0" data-testid="pack-how-to-choose">Optional: a project takes this pack into its assurance objective by choice. Adopt it with <span class="mono">packs: [' + escapeHtml(i.name) + ']</span> in conjecture.yaml, then leave out any entry you do not follow with <span class="mono">exclude: [{id, reason}]</span> on that pack. An entry that needs a capability your system does not declare does not apply.</p>'
       + Object.entries(byT).map(([t, xs]) => '<details style="margin-top:.2rem"><summary style="cursor:pointer;font-size:12px">' + escapeHtml(AS_ENTRY_TYPE[t] || t) + ' (' + xs.length + ')</summary><div style="font-size:12px;padding:.2rem 0 0 1rem">'
-        + xs.map(e => '<div>' + escapeHtml(e.name) + ' <span class="muted mono" style="font-size:11px">' + escapeHtml(e.id) + '</span>' + (asNeeds(e, c => (AS_CAP_KEYS[c] || c).toLowerCase()) ? ' <span class="muted">· ' + escapeHtml(asNeeds(e, c => (AS_CAP_KEYS[c] || c).toLowerCase())) + '</span>' : '') + '</div>').join('') + '</div></details>').join('')
+        + xs.map(e => { const nd = asNeeds(e, c => (capLabel[c] || c).toLowerCase()); return '<div>' + escapeHtml(e.name) + ' <span class="muted mono" style="font-size:11px">' + escapeHtml(e.id) + '</span>' + (nd ? ' <span class="muted">· ' + escapeHtml(nd) + '</span>' : '') + '</div>'; }).join('') + '</div></details>').join('')
       + '</div>';
   });
   h += '</div><p class="muted" style="font-size:12px">Packs are contextual knowledge, not universal checklists. A potential pack has no content yet; contributions add knowledge, applicability rules, programs and techniques into the existing console, not new navigation.</p>';
@@ -2966,22 +3037,22 @@ const AS_SECTIONS = [
   { key: 'posture', label: 'Posture', icon: '▦', lead: 'The current assurance standing, computed from knowledge, evidence, findings and coverage. Nothing here is authored.', tabs: [
     { label: 'Posture', views: [['posture', 'Posture']] }] },
   { key: 'context', label: 'Context', icon: '☷', lead: 'Define what is being assessed and under which engineering doctrine.', tabs: [
-    { label: 'System', views: [['system-context', 'Profile and capabilities']] },
+    { label: 'System profile', views: [['system-context', 'Profile and capabilities']] },
     { label: 'System map', views: [['system-map', 'System map']] },
-    { label: 'Engineering', views: [['engineering-context', 'Active constitution'], ['constitution-principles', 'Principles'], ['constitution-constraints', 'Constraints'], ['constitution-remediation', 'Remediation protocol'], ['constitution-verification', 'Verification'], ['constitution-history', 'Version history']] },
+    { label: 'Engineering context', views: [['engineering-context', 'Active constitution'], ['constitution-principles', 'Principles'], ['constitution-constraints', 'Constraints'], ['constitution-remediation', 'Remediation protocol'], ['constitution-verification', 'Verification'], ['constitution-history', 'Version history']] },
     ] },
   { key: 'knowledge', label: 'Knowledge', icon: '▥', lead: 'Explore reusable and system-specific engineering knowledge.', tabs: [
     { label: 'Ontology', group: 'Semantic foundation', views: [['vocabulary', 'Ontology']] },
     { label: 'Layers', group: 'Body of knowledge', views: [['knowledge-layers', 'Knowledge layers']] },
-    { label: 'Search', views: [['library', 'Knowledge library']] },
+    { label: 'Relationships & readiness', views: [['knowledge-readiness', 'Relationships and readiness']] },
+    { label: 'Knowledge explorer', views: [['library', 'Knowledge explorer']] },
     { label: 'Principles & laws', views: [['bok-laws', 'Principles and laws']] },
     { label: 'Risks & failure modes', views: [['risks', 'Risks'], ['families', 'Families'], ['failure-modes', 'Failure modes'], ['modes-by-type', 'By system type'], ['laws', 'Failure mode table'], ['programs', 'By program']] },
     { label: 'Anti-patterns', views: [['anti-patterns', 'Construction anti-patterns']] },
     { label: 'Controls & mitigations', views: [['controls', 'Controls'], ['mitigations', 'Checks per failure mode']] },
     { label: 'Verification & checks', views: [['verification', 'Verification and checks']] },
     { label: 'Methods & skills', views: [['skills', 'Method and skills'], ['techniques', 'Techniques']] },
-    { label: 'Packs', group: 'Knowledge composition', views: [['packs', 'Assurance packs']] },
-    { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] }] },
+    { label: 'Packs', group: 'Knowledge composition', views: [['packs', 'Assurance packs']] }] },
   // What must be established: the knowledge selected, the obligations that apply, the policy evidence
   // is judged by, and the baseline the dashboard reads against.
   { key: 'plan', label: 'Assurance Plan', icon: '▧', lead: 'What must be established: the knowledge selected, the obligations that apply, the policy evidence is judged by, and the confirmed baseline the dashboard reads against.', tabs: [
@@ -3005,14 +3076,14 @@ const AS_SECTIONS = [
     { label: 'Evidence quality', views: [['evidence-quality', 'Evidence quality']] }] },
   { key: 'findings', label: 'Findings', icon: '⌕', lead: 'Investigate, adjudicate and structurally resolve weaknesses.', tabs: [
     { label: 'Overview', views: [['findings-stages', 'Overview']] },
-    { label: 'Review inbox', views: [['proposals', 'Review inbox']] },
-    { label: 'Investigations', views: [['investigations', 'Investigations']] }, { label: 'Assurance gaps', views: [['assurance-gaps', 'Assurance gaps']] },
+    { label: 'Candidates', views: [['proposals', 'Candidates for review']] },
+    { label: 'Investigations', views: [['investigations', 'Investigations']] }, { label: 'Verdicts', views: [['verdicts', 'Verdicts']] }, { label: 'Assurance gaps', views: [['assurance-gaps', 'Assurance gaps']] },
     { label: 'Remediation', views: [['remediation', 'Remediation']] }] },
   { key: 'coverage', label: 'Coverage', icon: '▤', lead: 'Understand what is proven, unproven and exposed.', tabs: [
     { label: 'Measures', views: [['coverage-measures', 'Coverage measures']] },
-    { label: 'Assurance ladder', views: [['ladder', 'Assurance ladder']] }, { label: 'Surface map', views: [['surface-map', 'Surface map']] },
+    { label: 'Assurance ladder', views: [['ladder', 'Assurance ladder']] }, { label: 'Product surfaces', views: [['surface-map', 'Surface map']] },
     { label: 'Coverage matrix', views: [['program-surface', 'Coverage verification']] }, { label: 'Seal integrity', views: [['program-purity', 'Seal integrity']] },
-    { label: 'Residual risk', views: [['residual-risk', 'Residual risk']] }, { label: 'Release readiness', views: [['release-readiness', 'Release readiness']] }] },
+    { label: 'Residual exposure', views: [['residual-risk', 'Residual exposure']] }, { label: 'Release readiness', views: [['release-readiness', 'Release readiness']] }] },
   { key: 'settings', label: 'Settings', icon: '⚙', lead: 'Where this project\'s knowledge comes from, the tools that contribute evidence, and the console.', footer: true, tabs: [
     { label: 'Projects', views: [['projects', 'Projects']] },
     { label: 'Project file', views: [['project-file', 'Project file']] },
@@ -3982,6 +4053,8 @@ window.assuranceShow = function (v) {
   if (v === 'risks') return asRisks();
   if (v === 'failure-modes') return asFailureModes();
   if (v === 'campaigns') return asCampaignsView();
+  if (v === 'verdicts') return asVerdicts();
+  if (v === 'knowledge-readiness') return asKnowledgeReadiness();
   if (v === 'mechanisms') return asMechanisms();
   if (v === 'test-assets') return asTestAssets();
   if (v === 'providers') return asProviders();

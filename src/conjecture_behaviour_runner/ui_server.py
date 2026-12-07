@@ -5527,7 +5527,8 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 proj = load_project()
                 names = list(getattr(proj, "risk_registries", None) or [])
                 adopted = bool(names)
-                regs, risks, problems = project_risks(names or [r["name"] for r in installed_risk_registries()])
+                regs, risks, problems = project_risks(names or [r["name"] for r in installed_risk_registries()],
+                                                      getattr(proj, "root", None))
                 _json_response(self, 200, {"adopted": adopted, "problems": problems, "risks": risks,
                                            "registries": [{k: r.get(k) for k in ("name", "title", "description", "provenance", "frameworks")} for r in regs]})
                 return
@@ -5541,7 +5542,9 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 rows = _cp.list_campaigns(home.file)
                 for i, c in enumerate(rows):
                     c["compared"] = _cp.compare(rows[i + 1], c) if i + 1 < len(rows) else None
-                _json_response(self, 200, {"available": home.file is not None, "project": home.project, "campaigns": rows})
+                base = _cp.baseline(home.file)
+                _json_response(self, 200, {"available": home.file is not None, "project": home.project, "campaigns": rows,
+                                           "baseline": base["id"] if base else None})
                 return
             if path == "/api/assessment":
                 # Declared checks against what is on record, and the adopted risks they bear on.
@@ -5780,6 +5783,19 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     from conjecture_behaviour_runner import journey_agent
 
                     _json_response(self, 200, journey_agent.validate(str(_read_json_body(self).get("text") or "")))
+                    return
+                if path == "/api/campaigns/confirm":
+                    # A person confirms one recorded campaign as the baseline, with their name on it.
+                    from conjecture_behaviour_runner import campaigns as _cp
+                    from conjecture_behaviour_runner.registry import load_project
+
+                    body = _read_json_body(self)
+                    home = load_project()
+                    if home.file is None:
+                        _json_response(self, 404, {"ok": False, "error": "No conjecture.yaml was found for this console."})
+                        return
+                    r = _cp.confirm(home.file, str(body.get("id") or ""), str(body.get("by") or ""))
+                    _json_response(self, 200 if r.get("ok") else 400, r)
                     return
                 if path == "/api/campaigns/run":
                     # Record one campaign: the selection as the project file states it now, assessed with

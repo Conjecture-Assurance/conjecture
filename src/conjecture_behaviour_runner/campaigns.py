@@ -77,6 +77,7 @@ def record(project_file: Path, reg: dict[str, Any], assessment: dict[str, Any], 
     rec = {"format": FORMAT, "id": cid, "number": number, "name": name.strip() or f"Campaign {number}",
            "note": note.strip(), "project": reg.get("project"), "recorded_at": now.isoformat(),
            "project_file_digest": _digest(project_file), "selection": selection(reg),
+           "policy": dict(assessment.get("policy") or {}), "confirmed": None,
            "posture": posture(reg, assessment)}
     d = _dir(project_file)
     d.mkdir(parents=True, exist_ok=True)
@@ -126,3 +127,27 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
                 "applicability": delta(("posture", "applicability")), "checks": delta(("posture", "checks")),
                 "risks_on_record": delta(("posture", "risks_on_record")), "open_findings": delta(("posture", "open_findings")),
             }.items() if v}}
+
+
+def confirm(project_file: Path, cid: str, by: str, *, now: Optional[datetime] = None) -> dict[str, Any]:
+    """A person confirms one campaign as the baseline the dashboard reads against. Confirming is a
+    decision with a name on it; the record is otherwise unchanged."""
+    by = by.strip()
+    if not by:
+        return {"ok": False, "error": "Say who confirms the baseline."}
+    for f in _dir(project_file).glob("*.json") if _dir(project_file).is_dir() else []:
+        try:
+            c = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if c.get("id") == cid:
+            c["confirmed"] = {"by": by[:120], "at": (now or datetime.now(timezone.utc)).isoformat()}
+            f.write_text(json.dumps(c, indent=2), encoding="utf-8")
+            return {"ok": True, "campaign": c}
+    return {"ok": False, "error": "No campaign has that id."}
+
+
+def baseline(project_file: Optional[Path]) -> Optional[dict[str, Any]]:
+    """The most recently confirmed campaign, or None."""
+    done = [c for c in list_campaigns(project_file) if c.get("confirmed")]
+    return max(done, key=lambda c: str(c["confirmed"].get("at"))) if done else None

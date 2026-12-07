@@ -503,6 +503,11 @@ checks:
   - {uses: external_pen_test, review: an outside pen test against the deployed system}
 ```
 
+`risk_registries` names installed registries by name and the project's own registers by folder: a
+path with a slash, relative to the project root, holding a `risks.yaml` in the same format (and,
+optionally, a `crosswalk.yaml`). Two adopted registries may not share a risk id, since a check
+names a risk by id alone; a clash is reported as a problem rather than resolved by load order.
+
 **Where a check applies** is decided from three sources: what the project declares, what discovery
 observed (once a person accepts it), and what the declaration's own structure implies (an agent that
 hands work to another delegates). A check is *applicable*, *not applicable*, *undetermined* or

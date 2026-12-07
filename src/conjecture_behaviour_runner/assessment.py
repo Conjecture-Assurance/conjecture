@@ -73,20 +73,45 @@ def installed_risk_registries() -> list[dict[str, Any]]:
 _CACHE: dict[tuple, dict[str, Any]] = {}
 
 
-def load_risk_registry(name: str) -> dict[str, Any]:
-    """One installed registry with its crosswalk, checked: a crosswalk row names a risk that exists.
-    Read once per change of its files."""
-    for base in _bases():
-        f = base / name / "risks.yaml"
-        if f.is_file():
-            break
+def is_project_registry(name: str) -> bool:
+    """A registry named by a path (it has a slash) is the project's own, kept in its repository;
+    a bare name is an installed one."""
+    return "/" in name
+
+
+def load_risk_registry(name: str, root: Optional[Path] = None) -> dict[str, Any]:
+    """One registry with its crosswalk, checked: a crosswalk row names a risk that exists. A bare name
+    is an installed registry; a path is the project's own folder, relative to the project root and
+    inside it. Read once per change of its files."""
+    if is_project_registry(name):
+        f = _project_registry_file(name, root)
+        if f is None:
+            return {"name": name, "risks": [], "frameworks": [], "crosswalk": {},
+                    "problems": [f"risk registry {name}: no risks.yaml in that folder of the project"]}
     else:
-        return {"name": name, "risks": [], "frameworks": [], "crosswalk": {}, "problems": [f"risk registry {name}: not installed"]}
+        for base in _bases():
+            f = base / name / "risks.yaml"
+            if f.is_file():
+                break
+        else:
+            return {"name": name, "risks": [], "frameworks": [], "crosswalk": {}, "problems": [f"risk registry {name}: not installed"]}
     cw_file = f.parent / "crosswalk.yaml"
     key = (str(f), f.stat().st_mtime_ns, cw_file.stat().st_mtime_ns if cw_file.is_file() else 0)
     if key not in _CACHE:
         _CACHE[key] = _read_registry(name, f, cw_file)
     return _CACHE[key]
+
+
+def _project_registry_file(name: str, root: Optional[Path]) -> Optional[Path]:
+    if root is None:
+        return None
+    d = (Path(root) / name).resolve()
+    try:
+        d.relative_to(Path(root).resolve())
+    except ValueError:
+        return None
+    f = d / "risks.yaml"
+    return f if f.is_file() else None
 
 
 def _read_registry(name: str, f: Path, cw_file: Path) -> dict[str, Any]:
@@ -118,14 +143,22 @@ def _read_registry(name: str, f: Path, cw_file: Path) -> dict[str, Any]:
             "risks": risks, "crosswalk": cw, "problems": problems}
 
 
-def project_risks(names: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
-    """The risks of the registries a project adopts, each tagged with its registry."""
+def project_risks(names: list[str], root: Optional[Path] = None) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+    """The risks of the registries a project adopts, each tagged with its registry. ``root`` is the
+    project root, against which a project's own registry path resolves."""
     regs, risks, problems = [], [], []
     for n in names:
-        r = load_risk_registry(n)
+        r = load_risk_registry(n, root)
         problems += r["problems"]
         regs.append(r)
         risks += [{**x, "registry": n} for x in r["risks"]]
+    # A check names a risk by id alone, so two adopted registries may not share one: the check
+    # would bear on whichever risk happened to be read, which is two meanings under one name.
+    owner: dict[str, str] = {}
+    for x in risks:
+        if x["id"] in owner and owner[x["id"]] != x["registry"]:
+            problems.append(f"risk {x['id']} is in both {owner[x['id']]} and {x['registry']}: an adopted id must name one risk")
+        owner.setdefault(x["id"], x["registry"])
     return regs, risks, problems
 
 
@@ -198,6 +231,9 @@ def parse_checks(raw: Any, risk_ids: set[str], problems: list[str]) -> list[dict
                     "detects": [str(x) for x in e.get("detects") or []],
                     "pass": str(c.get("pass") or e.get("pass") or {"test": "tests_pass", "scan": "no_open_high", "review": "review_recorded"}.get((kinds[:1] or [""])[0], "")),
                     "max_age_days": c.get("max_age_days") or e.get("max_age_days") or (7 if (kinds[:1] or [""])[0] in ("test", "scan") else None),
+                    # Whether the check or its catalog entry states its own age limit; the project's
+                    # assurance policy sets the limit for the rest.
+                    "max_age_stated": bool(c.get("max_age_days") or e.get("max_age_days")),
                     "verifies": str(c.get("verifies") or c.get("description") or e.get("verifies") or "")})
     ids = [c["id"] for c in out]
     for n in sorted({n for n in ids if ids.count(n) > 1}):
@@ -438,7 +474,7 @@ def assess(proj: Any, run: Optional[dict[str, Any]] = None, failed: Optional[lis
     with its applicability and whether a binding covers it; per lens, coverage (applicable entries
     with a binding) apart from what is established (their evidence passes); and every adopted risk
     with the checks that contribute to it."""
-    regs, risks, _ = project_risks(getattr(proj, "risk_registries", []) or [])
+    regs, risks, _ = project_risks(getattr(proj, "risk_registries", []) or [], getattr(proj, "root", None))
     rows = scans(getattr(proj, "root", None) if getattr(proj, "file", None) else None, host_scans)
     accept_inferred = bool(((getattr(proj, "assessment", None) or {}).get("accept_inferred")))
     checks = [{**c, **check_status(c, run, failed or [], rows, now, accept_inferred)} for c in getattr(proj, "checks", []) or []]
@@ -479,6 +515,7 @@ def assess(proj: Any, run: Optional[dict[str, Any]] = None, failed: Optional[lis
     return {"risk_registries": [{k: r[k] for k in ("name", "title", "description", "provenance")} | {"risks": len(r["risks"])} for r in regs],
             "checks": checks, "catalog": entries, "catalog_title": cat["title"], "lenses": lenses,
             "check_states": CHECK_STATES, "evidence_tests": EVIDENCE_TESTS, "accept_inferred": accept_inferred,
+            "policy": dict(getattr(proj, "assessment", None) or {}),
             "scan": {k: latest[k] for k in ("name", "at", "tools", "source")} if latest else None,
             "risks": [{"id": r["id"], "name": r.get("name"), "category": r.get("category"), "domain": r.get("domain"), "level": r.get("level"),
                        "registry": r["registry"], "checks": [c["id"] for c in checks if r["id"] in c["risks"]],

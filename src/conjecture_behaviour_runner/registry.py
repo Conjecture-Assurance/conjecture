@@ -786,6 +786,34 @@ def _scope_path(ref: Any, root: Path, where: str, problems: list[str]) -> Option
     return ref.rstrip("/") or "."
 
 
+# The assurance policy: how evidence is judged. accept_inferred lets a pass inferred from a run that
+# lists only failures count; independent_evidence and live_model_evaluation are what the plan requires
+# of evidence (stated, and shown beside each claim); max_evidence_age_days is the age limit for every
+# check that states none of its own.
+ASSESSMENT_POLICY = {"accept_inferred": bool, "independent_evidence": bool, "live_model_evaluation": bool,
+                     "max_evidence_age_days": int}
+
+
+def _assessment_policy(raw: Any, problems: list[str]) -> dict[str, Any]:
+    if raw is None:
+        return {"accept_inferred": False}
+    if not isinstance(raw, dict):
+        problems.append("assessment: must be a mapping")
+        return {"accept_inferred": False}
+    out: dict[str, Any] = {"accept_inferred": False}
+    for k, v in raw.items():
+        want = ASSESSMENT_POLICY.get(k)
+        if want is None:
+            problems.append(f"assessment: {k!r} is not a policy field (" + ", ".join(ASSESSMENT_POLICY) + ")")
+        elif want is bool and not isinstance(v, bool):
+            problems.append(f"assessment: {k} must be true or false")
+        elif want is int and (isinstance(v, bool) or not isinstance(v, int) or v < 1):
+            problems.append(f"assessment: {k} must be a whole number of days, at least 1")
+        else:
+            out[k] = v
+    return out
+
+
 def _surface_capabilities(raw: Any, name: str, problems: list[str]) -> dict[str, bool]:
     """What one product surface can do: the system's capabilities, stated where they are exercised.
     Only true or false; an unstated capability is undetermined at that surface."""
@@ -1039,17 +1067,19 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
     from .assessment import parse_checks, project_risks
     rr = cfg.get("risk_registries") or []
     if not isinstance(rr, list) or not all(isinstance(x, str) for x in rr):
-        proj.problems.append("risk_registries: must be a list of installed risk registry names")
+        proj.problems.append("risk_registries: must be a list of installed risk registry names or project folders")
         rr = []
     proj.risk_registries = list(rr)
-    _, risks, risk_problems = project_risks(proj.risk_registries)
+    _, risks, risk_problems = project_risks(proj.risk_registries, root)
     proj.problems += risk_problems
     proj.checks = parse_checks(cfg.get("checks"), {r["id"] for r in risks}, proj.problems)
-    asm = cfg.get("assessment") or {}
-    if not isinstance(asm, dict) or not isinstance(asm.get("accept_inferred", False), bool):
-        proj.problems.append("assessment: accept_inferred must be true or false")
-    else:
-        proj.assessment = {"accept_inferred": bool(asm.get("accept_inferred", False))}
+    proj.assessment = _assessment_policy(cfg.get("assessment"), proj.problems)
+    # The policy's maximum evidence age is the limit for every check that states none of its own.
+    age = proj.assessment.get("max_evidence_age_days")
+    if age:
+        for c in proj.checks:
+            if not c.get("max_age_stated"):
+                c["max_age_days"] = age
     st = cfg.get("stack")
     if st is not None:
         st = st if isinstance(st, dict) else {"path": st}

@@ -345,7 +345,7 @@ def op_file_scan_results(sarif: Any, author: str = "", scope: str = "", project:
     d.mkdir(parents=True, exist_ok=True)
     f = d / f"{stamp}_{'-'.join(tools) or 'scan'}.sarif"
     f.write_text(json.dumps(doc), encoding="utf-8")
-    regs, _, _ = project_risks(proj.risk_registries)
+    regs, _, _ = project_risks(proj.risk_registries, proj.root)
     mapped = {}
     for fd in findings:
         for rid in finding_risks(fd, regs):

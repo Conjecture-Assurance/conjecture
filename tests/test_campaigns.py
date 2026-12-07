@@ -43,3 +43,12 @@ def test_an_unreadable_record_is_skipped(tmp_path):
     f = tmp_path / "conjecture.yaml"; f.write_text("project: demo\n")
     (tmp_path / "campaigns").mkdir(); (tmp_path / "campaigns" / "bad.json").write_text("{")
     assert cp.list_campaigns(f) == []
+
+
+def test_a_person_confirms_a_campaign_as_the_baseline(tmp_path):
+    f = tmp_path / "conjecture.yaml"; f.write_text("project: demo\n")
+    rec = cp.record(f, _reg(), ASSESS, now=datetime(2026, 12, 7, tzinfo=timezone.utc))
+    assert cp.confirm(f, rec["id"], "  ")["ok"] is False
+    assert cp.confirm(f, "nope", "Walid")["ok"] is False
+    assert cp.confirm(f, rec["id"], "Walid")["ok"] is True
+    assert cp.baseline(f)["confirmed"]["by"] == "Walid"
