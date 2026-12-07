@@ -1,4 +1,5 @@
-"""Ratchet: portable package must not ship host emails, passwords, or tenant ids."""
+"""The package ships no account email, credential or infrastructure address, and its host
+connection has no default identity."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -6,44 +7,60 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src" / "conjecture_behaviour_runner"
 
-# Literals that must never appear as *defaults* in portable source.
-# (Product brand "Bot0" in docs is OK; real account emails are not.)
-FORBIDDEN_SUBSTRINGS = (
-    "admin@aicorp.com",
-    "admin@bot0.ai",
-    "@aicorp.com",
-    "B!t0admin",
-    "bot0admin",
-    "STAGING_DB_PASSWORD",
-    "bot0-staging-bastion",
-    "52.72.134.0",
-)
+import re
+import subprocess
+
+# The package names no adopter's secrets, not even as a list of strings to refuse: a deny-list of
+# real values publishes them. So the rules here are generic. An adopter that wants to check for its
+# own literals does that from its own repository.
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[a-z]{2,})")
+ALLOWED_EMAIL_DOMAINS = {"example.com", "example.org", "example.net", "anthropic.com"}
+URL_CREDENTIAL = re.compile(r"://([^/\s:@]+):([^/\s@]{4,})@")
+PLACEHOLDER_PASSWORDS = re.compile(r"^(pass|password|\$\{[A-Z_]+(:-[a-z]+)?\}|…|\.\.\.)$")
+IPV4 = re.compile(r"\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b")
 
 
-def _iter_text_files():
-    for p in SRC.rglob("*"):
-        if not p.is_file():
-            continue
-        if p.suffix not in {".py", ".md", ".txt", ".yml", ".yaml", ".toml"}:
-            continue
-        if "__pycache__" in p.parts:
-            continue
-        yield p
+def _tracked_text_files():
+    try:
+        out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        paths = [ROOT / p for p in out.splitlines() if p]
+    except (OSError, subprocess.CalledProcessError):
+        paths = [p for p in ROOT.rglob("*") if p.is_file()]
+    for p in paths:
+        if p.is_file() and "__pycache__" not in p.parts and p.name != "MANIFEST.yaml":
+            try:
+                yield p, p.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
 
 
-def test_no_forbidden_host_literals_in_package_src() -> None:
-    hits: list[str] = []
-    for path in _iter_text_files():
-        text = path.read_text(encoding="utf-8", errors="replace")
-        for bad in FORBIDDEN_SUBSTRINGS:
-            if bad in text:
-                rel = path.relative_to(ROOT)
-                hits.append(f"{rel}: contains {bad!r}")
-    assert not hits, "Portable package leaked host-only secrets/defaults:\n" + "\n".join(
-        hits
-    )
+def _private_or_documentation(octets: tuple[int, ...]) -> bool:
+    a, b = octets[0], octets[1]
+    return (a in (0, 10, 127) or (a == 192 and b == 168) or (a == 172 and 16 <= b <= 31)
+            or (a, b) in ((192, 0), (198, 51), (203, 0)) or (a == 169 and b == 254))
+
+
+def test_no_real_email_address_in_the_tree() -> None:
+    hits = [f"{p.relative_to(ROOT)}: {m.group(0)}" for p, t in _tracked_text_files()
+            for m in EMAIL.finditer(t) if m.group(1).lower() not in ALLOWED_EMAIL_DOMAINS]
+    assert not hits, "an email address outside the example domains:\n" + "\n".join(hits)
+
+
+def test_no_credential_in_a_url() -> None:
+    hits = [f"{p.relative_to(ROOT)}: {m.group(1)}:***@" for p, t in _tracked_text_files()
+            for m in URL_CREDENTIAL.finditer(t) if not PLACEHOLDER_PASSWORDS.match(m.group(2))]
+    assert not hits, "a URL carries a credential:\n" + "\n".join(hits)
+
+
+def test_no_public_ip_address() -> None:
+    hits = []
+    for p, t in _tracked_text_files():
+        for m in IPV4.finditer(t):
+            octets = tuple(int(x) for x in m.groups())
+            if max(octets) <= 255 and not _private_or_documentation(octets) and m.group(0).count(".") == 3:
+                hits.append(f"{p.relative_to(ROOT)}: {m.group(0)}")
+    assert not hits, "a public IP address:\n" + "\n".join(hits)
 
 
 def test_host_env_has_no_email_default() -> None:
