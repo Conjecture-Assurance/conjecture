@@ -413,26 +413,39 @@ def _html_page() -> bytes:
     :root { --ink:#202124; --ink2:#3f3f46; --mute:#71717a; --line:#e4e4e7; --panel:#fafafa;
             --bg:#f4f4f5; --blue:#2563eb; --violet:#8753e8; --ok:#047857; --bad:#b91c1c; }
     body { background: var(--bg); color: var(--ink); font-size: 13px; }
-    .side { position: fixed; inset: 0 auto 0 0; width: 14rem; background: #fff;
-            border-right: 1px solid var(--line); display: flex; flex-direction: column;
-            padding: .9rem .6rem; box-sizing: border-box; z-index: 30; overflow-y: auto; }
-    .side-brand { display: flex; gap: .5rem; align-items: center; padding: 0 .4rem .9rem; }
+    /* Sidebar: the house dark navigation (charcoal panel, grey text, an icon per section, the
+       active section lifted). Grouped by stage: define · execute · assess. */
+    .side { position: fixed; inset: 0 auto 0 0; width: 15rem; background: #18181b; color: #d4d4d8;
+            border-right: 1px solid #27272a; display: flex; flex-direction: column;
+            padding: .9rem .5rem; box-sizing: border-box; z-index: 30; overflow-y: auto; }
+    .side-brand { display: flex; gap: .5rem; align-items: center; padding: 0 .45rem .9rem;
+            border-bottom: 1px solid #27272a; margin-bottom: .7rem; }
     .side-brand .brand-mark { margin: 0; width: 1.5rem; height: 1.5rem; }
-    .side-name { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
-    .side-sub { font-size: 11px; color: var(--mute); }
-    .side-nav { display: flex; flex-direction: column; gap: .8rem; flex: 1; }
+    .side-name { font-size: 16px; font-weight: 700; letter-spacing: -.01em; color: #fff; }
+    .side-sub { font-size: 11px; color: #a1a1aa; }
+    .side .muted { color: #a1a1aa; }
+    .side .info-dot { background: #27272a; color: #a1a1aa; border-color: #3f3f46; }
+    .side a { color: #d4d4d8; }
+    .side-nav { display: flex; flex-direction: column; gap: .55rem; flex: 1; }
     .side-group { display: flex; flex-direction: column; gap: 1px; }
-    .side-label { font-size: 11px; font-weight: 600; color: var(--mute); padding: 0 .55rem .25rem; }
-    .side-nav button { text-align: left; background: transparent; color: var(--ink2);
-            border: 0; border-radius: .45rem; padding: .32rem .55rem; font-size: 13px;
-            font-weight: 500; cursor: pointer; }
-    .side-nav button:hover { background: #f4f4f5; color: var(--ink); }
-    .side-nav button.active { background: var(--ink); color: #fff; }
-    .side-foot { border-top: 1px solid var(--line); padding: .6rem .4rem 0; margin-top: .6rem; }
-    .side-foot .chrome-bar { font-size: 11px; line-height: 1.4; white-space: normal;
+    .side-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+            color: #71717a; padding: .45rem .6rem .25rem; }
+    .side-nav button { display: flex; gap: .6rem; align-items: flex-start; text-align: left;
+            background: transparent; color: #a1a1aa; border: 0; border-radius: .45rem;
+            padding: .4rem .6rem; font-size: 13px; font-weight: 500; cursor: pointer; }
+    .side-nav button:hover { background: rgba(39,39,42,.6); color: #fff; }
+    .side-nav button.active { background: #27272a; color: #fff; }
+    .side-nav .nav-icon { width: 16px; height: 16px; flex: none; margin-top: .1rem; fill: none;
+            stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .side-nav .nav-text { display: flex; flex-direction: column; min-width: 0; }
+    .side-nav .nav-sub { font-size: 11px; font-weight: 400; color: #71717a; line-height: 1.35; margin-top: .05rem; }
+    .side-nav button.active .nav-sub, .side-nav button:hover .nav-sub { color: #a1a1aa; }
+    .side-tail { border-top: 1px solid #27272a; padding-top: .5rem; margin-top: auto; }
+    .side-foot { border-top: 1px solid #27272a; padding: .6rem .4rem 0; margin-top: .6rem; color: #71717a; }
+    .side-foot .chrome-bar { font-size: 11px; line-height: 1.4; white-space: normal; color: #71717a;
             background: transparent; border: 0; padding: 0; margin: 0; }
     .side-foot .status-pill { display: block; margin: .3rem 0 0; padding: 0; font-size: 11px; }
-    main { margin-left: 14rem; max-width: 72rem; padding: 1.25rem 1.75rem 3rem; }
+    main { margin-left: 15rem; max-width: 72rem; padding: 1.25rem 1.75rem 3rem; }
     .card { border-radius: .75rem; border-color: var(--line); box-shadow: none; padding: 1rem 1.1rem; }
     .view-title { font-size: 16px; font-weight: 650; margin: 0 0 .25rem;
             display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
@@ -579,7 +592,7 @@ __ASSURANCE_NAV__
   </section>
 
   <!-- The legacy "System map" page is retired: its surface map moved to
-       Coverage, its programs to Assurance → Programs, its method loop to Knowledge → Method,
+       Coverage, its programs to Assurance Mechanisms → Programs, its method loop to Knowledge → Method,
        its open work to Findings → Assurance gaps, its counters to Posture. -->
 
   <!-- ========== PROGRAM DETAIL (Laundry / Antipatterns / Voice / Purity / Surface) ========== -->
@@ -1288,7 +1301,8 @@ python -m __HOST_QUALITY__ daily_seek --registry-id owner_steal --llm</pre>
       <tr><td><strong>Posture</strong></td><td>The current standing, computed. Nothing here is authored.</td></tr>
       <tr><td><strong>Context</strong></td><td>The system being assessed: its profile, map, product surfaces, stack and engineering constitution, the knowledge it adopts, and proposals waiting for a decision.</td></tr>
       <tr><td><strong>Knowledge</strong></td><td>The ontology, the body of knowledge (principles, laws, failure modes, anti-patterns, controls, checks) and the packs that compose it.</td></tr>
-      <tr><td><strong>Assurance</strong></td><td>How each kind of assurance is checked: architecture audit, security, behavioural verification and journeys.</td></tr>
+      <tr><td><strong>Assurance Plan</strong></td><td>What must be established: the knowledge selected, the obligations that apply, the policy evidence is judged by, the planned checks and the confirmed baseline.</td></tr>
+      <tr><td><strong>Assurance Mechanisms</strong></td><td>The means by which assurance is established: architecture audit, security analysis, behavioural verification, evaluations, regression tests and journeys.</td></tr>
       <tr><td><strong>Evidence</strong></td><td>What has been observed: run records and incidents.</td></tr>
       <tr><td><strong>Findings</strong></td><td>Findings, verdicts, assurance gaps and remediation.</td></tr>
       <tr><td><strong>Coverage</strong></td><td>What is established, what is not, and the residual risk.</td></tr>

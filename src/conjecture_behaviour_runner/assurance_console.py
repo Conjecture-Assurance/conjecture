@@ -24,7 +24,7 @@ VIEWS = (
     "constitution-verification", "constitution-history", "registry-sources",
     "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "investigations", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
     "vocabulary", "projects", "system-map", "surface-map", "programs", "assurance-gaps", "anti-patterns",
-    "controls", "verification", "project-file", "journey-setup",
+    "controls", "verification", "project-file", "journey-setup", "plan",
 )
 
 
@@ -113,6 +113,12 @@ SECTIONS_HTML = "\n".join([
           "places a failure mode applies with no proof (per domain), open security candidates and findings "
           "still waiting for a verdict.",
           "asResidual"),
+    _page("plan", "Assurance plan",
+          "<strong>What must be established, and against what.</strong> The plan sets out the system "
+          "context, the knowledge selected, the obligations that apply, the policy evidence is judged by, "
+          "the checks planned, and the confirmed baseline. Posture reads against it. Leaving an obligation "
+          "out of the plan never makes it not applicable: it is shown as outside the plan.",
+          "asPlan"),
     _page("release-readiness", "Release readiness",
           "<strong>Is there enough evidence to release?</strong> Not built yet. This page will combine "
           "the latest scoped and full regression runs, open critical findings, seal regressions, "
@@ -284,7 +290,7 @@ SECTIONS_HTML = "\n".join([
           "<strong>What must be established, and the reusable checks that can establish it.</strong> A "
           "verification requirement states what must be shown, never how. A check definition is reusable "
           "catalog knowledge. The checks a project declares, their runs, evidence and verdicts are not "
-          "knowledge: they live under Assurance and Evidence.",
+          "knowledge: they live under Assurance Mechanisms and Evidence.",
           "asVerification"),
     _page("anti-patterns", "Construction anti-patterns",
           "<strong>Recurring construction practices that produce failures.</strong> Each anti-pattern is "
@@ -366,7 +372,7 @@ const AS_INTEGRATIONS = [
   ['Model and agent evaluation', 'DeepEval', 'built', 'DeepEval grades the answer stage of content evals (faithfulness and relevancy) when a run includes that stage. Retrieval and selection are graded by code. MLflow Evaluate is not used.'],
   ['Simulation and scenario testing', 'Collinear AI · custom environments', 'roadmap', 'Not integrated. Scenario geometry runs on the built-in stub.'],
   ['Regression and integration testing', 'pytest · Playwright', 'built', 'The regression suite (scoped and full) and the headless UI driver.'],
-  ['Security and vulnerability analysis', 'Semgrep · CodeQL · gitleaks · osv-scanner · Bandit · ZAP, through SARIF', 'partial', 'Conjecture runs no scanner. A project runs its own, in its CI or through its coding agent, and files the SARIF log; Conjecture maps each finding to the risks it bears on by code and measures the declared checks (Assurance → Risk-informed). pip-audit and npm audit write no SARIF, so a project cannot file them today; osv-scanner covers the same dependency audit in SARIF. A project may also run scanners through a host extension it declares, as this console\'s own project does.'],
+  ['Security and vulnerability analysis', 'Semgrep · CodeQL · gitleaks · osv-scanner · Bandit · ZAP, through SARIF', 'partial', 'Conjecture runs no scanner. A project runs its own, in its CI or through its coding agent, and files the SARIF log; Conjecture maps each finding to the risks it bears on by code and measures the declared checks (Assurance Mechanisms → Risk-informed). pip-audit and npm audit write no SARIF, so a project cannot file them today; osv-scanner covers the same dependency audit in SARIF. A project may also run scanners through a host extension it declares, as this console\'s own project does.'],
   ['Identity and policy enforcement', 'OPA · SPIFFE/SPIRE', 'partial', 'Grant controls compile to Rego and are decided with OPA; workload identity is roadmap.'],
   ['Architectural and invariant assurance', 'Conjecture assessors and proof runners', 'built', 'Failure-mode registry, multi-turn proof, coverage, verdicts.'],
   ['Expert review and adjudication', 'Human experts · LLM-assisted review', 'partial', 'Verdict is built; LLM-assisted review is partial.'],
@@ -638,20 +644,28 @@ async function asPostureRender() {
     box.innerHTML = h; asPostureWire(snap); return;
   }
 
-  // 3 · The landscape: lenses × domains. Only the functional lens is measured per domain today.
+  // 3 · The landscape: lenses × domains. Functional is measured by verified cells, the check-based
+  // lenses by the checks that reach each domain; a lens nothing reaches shows a dash.
   const dom = {}; Object.keys(AS_DIMS).forEach(k => { const ms = laws.filter(m => m.dimension === k); dom[k] = { ms, c: asCover(ms) }; });
   const postureReg = reg;
-  window._asLandscape = { dom, lenses: lenses.map(r => [r[0], r[1], r[3]]) };
+  // A check-based lens (security, safety, reliability) reaches a domain through what its checks bind:
+  // the primary domain of each risk a check contributes to, and of each failure mode it exercises or
+  // detects. The cell is the share of those checks whose evidence establishes them.
+  const byLens = asChecksByDomain(window._asAssessment, laws);
+  window._asLandscape = { dom, byLens, lenses: lenses.map(r => [r[0], r[1], r[3]]) };
   const cell = (r, k) => {
-    const c = dom[k].c, on = r[0] === 'functional';
-    return '<td style="padding:.3rem;text-align:center"><button type="button" data-testid="landscape-' + r[0] + '-' + k + '" onclick="asLandscapePick(\'' + r[0] + '\',\'' + k + '\')" class="as-cell" style="min-width:3.2rem;padding:.25rem .4rem;border-radius:.45rem;font-size:12px;cursor:pointer;'
-      + (on && c.cells ? 'background:#ecfdf5;border:1px solid #99d5c9;color:#0f766e;font-weight:600">' + asPct(c.any, c.cells) : 'background:#fafafa;border:1px solid #e4e4e7;color:#a1a1aa">—') + '</button></td>';
+    const c = dom[k].c, on = r[0] === 'functional', ck = ((byLens[r[0]] || {})[k]) || [];
+    const ok = ck.filter(x => x.state === 'passing').length;
+    const look = on && c.cells ? 'background:#ecfdf5;border:1px solid #99d5c9;color:#0f766e;font-weight:600">' + asPct(c.any, c.cells)
+      : ck.length ? 'background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-weight:600">' + asPct(ok, ck.length)
+      : 'background:#fafafa;border:1px solid #e4e4e7;color:#a1a1aa">—';
+    return '<td style="padding:.3rem;text-align:center"><button type="button" data-testid="landscape-' + r[0] + '-' + k + '" onclick="asLandscapePick(\'' + r[0] + '\',\'' + k + '\')" class="as-cell" style="min-width:3.2rem;padding:.25rem .4rem;border-radius:.45rem;font-size:12px;cursor:pointer;' + look + '</button></td>';
   };
   h += '<div class="card" data-testid="posture-landscape">' + asCardHead('Assurance landscape', 'select a cell', '')
     + '<p class="muted" data-testid="domains-and-lenses" style="font-size:12px;margin:0 0 .4rem">Two views of one assurance landscape: a primary domain names the responsibility involved, a discovery lens the assurance concern. Each lens applies across all four domains of the whole agentic system, not only the model, and across the interactions between them.</p>'
     + '<table style="width:100%;border-collapse:collapse;font-size:12px"><tr class="muted"><th></th>' + Object.values(AS_DIMS).map(d => '<th style="font-weight:500;padding:.2rem">' + d.label + '</th>').join('') + '</tr>'
     + lenses.map(r => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.3rem .4rem .3rem 0;font-weight:600">' + escapeHtml(r[1]) + '</td>' + Object.keys(AS_DIMS).map(k => cell(r, k)).join('') + '</tr>').join('')
-    + '</table><div class="muted" style="font-size:12px;margin-top:.35rem"><span style="color:#0d9488">●</span> measured coverage &nbsp; <span style="color:#d4d4d8">●</span> not quantified by domain</div>'
+    + '</table><div class="muted" style="font-size:12px;margin-top:.35rem"><span style="color:#0d9488">●</span> functional: verified cells &nbsp; <span style="color:#1d4ed8">●</span> other lenses: checks whose evidence establishes them &nbsp; <span style="color:#d4d4d8">●</span> nothing on record reaches this domain</div>'
     + '<div data-testid="landscape-detail" id="asLandscapeDetail" style="border-top:1px solid #f4f4f5;margin-top:.6rem;padding-top:.6rem"></div>'
     + '<div style="border-top:1px solid #f4f4f5;margin-top:.6rem;padding-top:.5rem"><strong style="font-size:13px">Primary domains</strong>'
     + Object.entries(AS_DIMS).map(([k, d]) => { const ms = dom[k].ms, c = dom[k].c;
@@ -759,10 +773,81 @@ window.asLandscapePick = function (lens, k) {
   const d = AS_DIMS[k], c = L.dom[k].c, lr = L.lenses.find(x => x[0] === lens) || [lens, lens, 'none'];
   el.innerHTML = '<div class="muted" style="font-size:12px">' + escapeHtml(lr[1]) + ' × ' + d.label + '</div>'
     + '<div style="font-size:13px;margin:.15rem 0">' + escapeHtml(d.q) + '</div>'
-    + (lens === 'functional' && c.cells
+    + (lens !== 'functional' && ((L.byLens[lens] || {})[k] || []).length ? asLandscapeChecks((L.byLens[lens] || {})[k])
+      : lens === 'functional' && c.cells
       ? '<div style="font-size:22px;font-weight:700;color:#0f766e">' + asPct(c.any, c.cells) + '</div><div class="muted" style="font-size:12px">' + asNum(c.any) + ' of ' + asNum(c.cells) + ' applicable cells have full or partial verification evidence. <a href="#/domain-' + k + '">Open ' + d.label + '</a></div>'
-      : '<div class="muted" style="font-size:12px">Not quantified: the ' + escapeHtml(lr[1].toLowerCase()) + ' lens records no evidence by domain' + (lr[2] === 'none' ? ', and is not assessed' : '') + '.</div>');
+      : '<div class="muted" style="font-size:12px">Not quantified: ' + (lens === 'functional' ? 'no applicable cell in this domain.' : 'no ' + escapeHtml(lr[1].toLowerCase()) + ' check binds a risk or failure mode in this domain' + (lr[2] === 'none' ? ', and the lens is not assessed' : '') + '.') + '</div>');
 };
+/* The assurance plan. Every figure is computed from Context, Knowledge, the declared checks and the
+   evidence on record; the plan's own parts that are not recorded yet say so. Exclusion from the plan
+   never reads as not applicable: an applicable obligation left out is counted as outside the plan. */
+async function asPlan() {
+  const box = document.getElementById('asPlan');
+  const q = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
+  const [reg, asm, pk] = await Promise.all([asRegistry().catch(() => null), fetch('/api/assessment' + q).then(r => r.json()).catch(() => null),
+    fetch('/api/packs').then(r => r.json()).catch(() => ({}))]);
+  if (!reg || !reg.available) return asNoData(box, (reg && reg.hint) || 'No conjecture.yaml found.');
+  const entries = [...(reg.failure_modes || []), ...(reg.knowledge || [])];
+  const state = m => m.applicability_state || 'undetermined';
+  const applicable = entries.filter(m => ['applicable', 'conditionally_applicable'].includes(state(m)));
+  const undetermined = entries.filter(m => state(m) === 'undetermined');
+  const excluded = new Set((reg.exclusions || []).map(x => x.key));
+  const outside = applicable.filter(m => excluded.has(m.key)), included = applicable.filter(m => !excluded.has(m.key));
+  const checks = (asm && asm.available && asm.checks) || [];
+  // An obligation is sufficiently evidenced when a check that binds it is established by its evidence.
+  const established = new Set(); checks.filter(c => c.state === 'passing').forEach(c => [...(c.exercises || []), ...(c.detects || [])].forEach(k => established.add(typeof k === 'string' ? k : (k && (k.id || k.key)))));
+  const sufficient = included.filter(m => established.has(m.key));
+  const pct = (n, d) => d ? Math.round(100 * n / d) + '%' : '—';
+  const fig = (label, n, sub, tid) => '<div data-testid="' + tid + '" style="padding:.5rem .2rem"><div class="muted" style="font-size:12px">' + label + '</div><div style="font-size:24px;font-weight:700;line-height:1.3">' + n + '</div><div class="muted" style="font-size:12px">' + sub + '</div></div>';
+  let h = '<div class="card" data-testid="plan-coverage">' + asCardHead('Assurance plan coverage', 'computed', 'Applicable obligations come from Context and Knowledge. Included is what the confirmed plan keeps; sufficient evidence means a check that binds the obligation is established by its evidence.')
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.4rem">'
+    + fig('Applicable obligations', applicable.length, undetermined.length + ' undetermined', 'plan-applicable')
+    + fig('Included in plan', included.length, outside.length + ' outside the confirmed plan', 'plan-included')
+    + fig('Sufficient evidence', sufficient.length, 'established by a bound check', 'plan-sufficient')
+    + fig('Plan completion', pct(sufficient.length, included.length), 'sufficient of included', 'plan-completion')
+    + fig('Applicable obligations established', pct(sufficient.length, applicable.length), 'sufficient of applicable', 'plan-established')
+    + '</div></div>';
+  // The six parts of the plan, each with what is recorded for it.
+  const adopted = (pk.adopted || []).length, prof = reg.profile || {};
+  const caps = Object.keys(prof.capabilities || {}).length;
+  const ages = checks.map(c => c.max_age_days).filter(x => x);
+  const parts = [
+    ['System context', '#/system-context', caps || (prof.types || []).length ? 'Declared: ' + (prof.types || []).length + ' system types, ' + caps + ' capabilities' : 'No system profile is declared', !!caps],
+    ['Knowledge selection', '#/adopted-knowledge', 'Foundation' + (adopted ? ' and ' + adopted + ' adopted packs' : ', no pack adopted') + (excluded.size ? '; ' + excluded.size + ' entries left out, each with its reason' : ''), true],
+    ['Applicability', '#/applicability', applicable.length + ' applicable · ' + undetermined.length + ' undetermined · ' + entries.filter(m => state(m) === 'not_applicable').length + ' not applicable', true],
+    ['Assurance policy', '#/project-file', 'Inferred passes ' + (asm && asm.accept_inferred ? 'accepted' : 'not accepted') + (ages.length ? '; evidence may be ' + (Math.min(...ages) === Math.max(...ages) ? Math.min(...ages) : Math.min(...ages) + ' to ' + Math.max(...ages)) + ' days old' : '')
+      + '. Not recorded yet: whether evidence must be independent, and whether live-model evaluation is required', false],
+    ['Planned checks', '#/risk-assessment', checks.length + ' checks declared across ' + new Set(checks.map(c => c.lens)).size + ' lenses', !!checks.length],
+    ['Confirmed baseline', '', 'Not confirmed. No baseline is recorded, so the dashboard reads against every applicable obligation and nothing is outside the plan', false],
+  ];
+  h += '<div class="card" data-testid="plan-parts">' + asCardHead('What the plan sets out', parts.filter(x => x[3]).length + ' of ' + parts.length + ' recorded', '')
+    + parts.map(x => '<div data-testid="plan-part" style="display:flex;justify-content:space-between;align-items:flex-start;gap:.8rem;padding:.5rem 0;border-top:1px solid #f4f4f5"><div><strong style="font-size:13px">'
+      + (x[1] ? '<a href="' + x[1] + '" style="color:inherit;text-decoration:none">' + escapeHtml(x[0]) + ' →</a>' : escapeHtml(x[0])) + '</strong><div class="muted" style="font-size:12px">' + escapeHtml(x[2]) + '</div></div>'
+      + '<span style="flex:none">' + (x[3] ? asChip('Recorded', '#047857', '#ecfdf5') : asChip('Incomplete', '#52525b', '#f4f4f5')) + '</span></div>').join('') + '</div>';
+  box.innerHTML = h;
+}
+// lens → domain → the checks that reach it, from the risks and failure modes each check binds.
+function asChecksByDomain(asm, laws) {
+  const out = {}; if (!asm) return out;
+  const riskDom = {}; (asm.risks || []).forEach(r => { if (r.domain) riskDom[r.id] = r.domain; });
+  const modeDom = {}; (laws || []).forEach(m => { if (m.dimension) { modeDom[m.registry_id] = m.dimension; modeDom[m.id] = m.dimension; } });
+  (asm.checks || []).forEach(c => {
+    const doms = new Set();
+    (c.risks || c.contributes_to || []).forEach(r => { if (riskDom[r]) doms.add(riskDom[r]); });
+    [...(c.exercises || []), ...(c.detects || [])].forEach(m => { const d = modeDom[typeof m === 'string' ? m : (m && (m.id || m.key))]; if (d) doms.add(d); });
+    doms.forEach(d => { ((out[c.lens] = out[c.lens] || {})[d] = out[c.lens][d] || []).push(c); });
+  });
+  return out;
+}
+function asLandscapeChecks(cks) {
+  const ok = cks.filter(x => x.state === 'passing').length;
+  return '<div style="font-size:22px;font-weight:700;color:#1d4ed8">' + asPct(ok, cks.length) + '</div><div class="muted" style="font-size:12px">' + ok + ' of ' + cks.length
+    + ' checks reaching this domain are established by their evidence. A check reaches a domain through the risks and failure modes it binds.</div>'
+    + '<table style="width:100%;font-size:12px;margin-top:.35rem;border-collapse:collapse">' + cks.map(x => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.2rem 0">' + escapeHtml(x.name)
+    // Checks that share a catalog name are told apart by the project's own name for each.
+    + (cks.filter(y => y.name === x.name).length > 1 ? ' <span class="muted">· ' + escapeHtml(asHumanizeKey(x.id)) + '</span>' : '') + '</td><td class="muted">'
+    + escapeHtml(((window._asAssessment || {}).check_states || {})[x.state] ? x.state.replace(/_/g, ' ') : x.state) + '</td></tr>').join('') + '</table>';
+}
 function asPostureWire(snap) {
   const rb = document.getElementById('asPostureRebuild');
   if (rb) rb.onclick = async () => {
@@ -854,7 +939,7 @@ function asNeeds(x, label) {
 function asEntryRelations(o, reg, m) {
   const out = (m.relations || []).map(r => '<li data-relation-out="' + escapeHtml(r.type) + '"><span class="muted">' + escapeHtml(asReadsAs(o, m.type, r.type, asTypeOf(reg, r.to))) + '</span> ' + asEntryLink(reg, r.to) + '</li>');
   if (m.specialises) out.push('<li><span class="muted">specialises</span> ' + asEntryLink(reg, m.specialises) + '</li>');
-  ((m.metadata && m.metadata.supersedes) || []).forEach(k => out.push('<li data-testid="entry-supersedes"><span class="muted">supersedes</span> <span class="mono">' + escapeHtml(k) + '</span> <span class="muted">(retired; its construction rule moved to the engineering practices pack)</span></li>'));
+  (m.supersedes || (m.metadata && m.metadata.supersedes) || []).forEach(k => out.push('<li data-testid="entry-supersedes"><span class="muted">supersedes</span> <span class="mono">' + escapeHtml(k) + '</span> <span class="muted">(retired; its construction rule moved to the engineering practices pack)</span></li>'));
   const inn = (m.related_from || []).map(r => { const src = asEntryOf(reg, r.from);
     return '<li data-relation-in="' + escapeHtml(r.type) + '">' + asEntryLink(reg, r.from) + ' <span class="muted">' + escapeHtml(asReadsAs(o, src ? src.type : '', r.type, m.type)) + ' this</span></li>'; });
   return { out, inn };
@@ -966,7 +1051,7 @@ async function asVerification() {
   h += '<div class="card" data-testid="check-definitions"><strong>Check definitions</strong> <span class="muted" style="font-size:12px">' + cat.length + ' reusable checks in the catalog · ' + cat.filter(c => declared.has(c.id)).length + ' declared by this project</span>'
     + '<table style="width:100%;font-size:12px;margin-top:.3rem;border-collapse:collapse"><tr class="muted"><th align="left">Check</th><th align="left">Kind</th><th align="left">What it verifies</th><th align="left">Declared here</th></tr>'
     + cat.map(c => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + escapeHtml(c.name || c.id) + '</td><td>' + escapeHtml(c.kind || '') + '</td><td>' + escapeHtml(c.verifies || '') + '</td><td>' + (declared.has(c.id) ? 'yes' : '<span class="muted">no</span>') + '</td></tr>').join('')
-    + '</table><p class="muted" style="font-size:12px;margin:.4rem 0 0">How each declared check stands in this system, its evidence and verdict: <a href="#/risk-assessment">Assurance → Risk-informed</a> and <a href="#/run-records">Run records</a>.</p></div>';
+    + '</table><p class="muted" style="font-size:12px;margin:.4rem 0 0">How each declared check stands in this system, its evidence and verdict: <a href="#/risk-assessment">Assurance Mechanisms → Risk-informed</a> and <a href="#/run-records">Run records</a>.</p></div>';
   box.innerHTML = h;
 }
 async function asIncidents() {
@@ -1206,13 +1291,16 @@ const AS_SYSTEM_TYPES = [
   { key: 'multi_agent', label: 'Multi-agent coordination', icon: 'net', concerns: ['Delegation escalation', 'Conflicting commitments', 'Coordination deadlocks', 'Uncontrolled agent proliferation'] },
   { key: 'computer_use', label: 'Computer-use agents', icon: 'screen', concerns: ['Incorrect interface interpretation', 'Unintended actions', 'Session loss', 'Sensitive information exposure'] },
 ];
-function asSystemTypeCards(reg, st) {
-  // Types overlap: a mode counts under every type that has all the capabilities it requires.
-  const byCtx = {}; (reg.failure_modes || []).forEach(m => (m.system_types || []).forEach(c => { byCtx[c] = (byCtx[c] || 0) + 1; }));
+function asSystemTypeCards(reg, st, items) {
+  // Types overlap: an entry counts under every type that has all the capabilities it requires.
+  // The counts come from the same entries, and the same rule, as the list below the cards: a card
+  // that counted failure modes only said "0 specific" above a list of specific laws and invariants.
+  const pool = items || (reg.failure_modes || []).map(m => ({ types: m.system_types, spec: m.specific_to }));
+  const byCtx = {}; pool.forEach(m => (m.types || []).forEach(c => { byCtx[c] = (byCtx[c] || 0) + 1; }));
   // Fitting a type only says the type does not rule a mode out; a mode is specific to the type when
   // it needs one of the type's defining capabilities (taxonomy). The fit count alone
   // read as "multi-agent failure modes" when none needed delegation.
-  const bySpec = {}; (reg.failure_modes || []).forEach(m => (m.specific_to || []).forEach(c => { bySpec[c] = (bySpec[c] || 0) + 1; }));
+  const bySpec = {}; pool.forEach(m => (m.spec || []).forEach(c => { bySpec[c] = (bySpec[c] || 0) + 1; }));
   const defining = k => ((((reg.taxonomy || {}).system_types || {})[k] || {}).defining_capabilities) || [];
   return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><strong>Browse by type of agentic system</strong> <span class="muted" style="font-size:12px">types overlap; applicability is decided by capability</span>'
     + (st.ctx ? '<a href="#/library" id="asLibCtxClear" style="font-size:12px">Show every type</a>' : '') + '</div><div style="margin-top:.6rem">'
@@ -2255,8 +2343,7 @@ const AS_SECTIONS = [
     { label: 'System', views: [['system-context', 'Profile and capabilities']] },
     { label: 'System map', views: [['system-map', 'System map']] },
     { label: 'Engineering', views: [['engineering-context', 'Active constitution'], ['constitution-principles', 'Principles'], ['constitution-constraints', 'Constraints'], ['constitution-remediation', 'Remediation protocol'], ['constitution-verification', 'Verification'], ['constitution-history', 'Version history']] },
-    { label: 'Adopted knowledge', views: [['adopted-knowledge', 'Adopted knowledge']] },
-    { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] }] },
+    ] },
   { key: 'knowledge', label: 'Knowledge', icon: '▥', lead: 'Explore reusable and system-specific engineering knowledge.', tabs: [
     { label: 'Ontology', group: 'Semantic foundation', views: [['vocabulary', 'Ontology']] },
     { label: 'Layers', group: 'Body of knowledge', views: [['knowledge-layers', 'Knowledge layers']] },
@@ -2269,9 +2356,15 @@ const AS_SECTIONS = [
     { label: 'Methods & skills', views: [['skills', 'Method and skills'], ['techniques', 'Techniques']] },
     { label: 'Packs', group: 'Knowledge composition', views: [['packs', 'Assurance packs']] },
     { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] }] },
+  // What must be established: the knowledge selected, the obligations that apply, the policy evidence
+  // is judged by, and the baseline the dashboard reads against.
+  { key: 'plan', label: 'Assurance Plan', icon: '▧', lead: 'What must be established: the knowledge selected, the obligations that apply, the policy evidence is judged by, and the confirmed baseline the dashboard reads against.', tabs: [
+    { label: 'Overview', views: [['plan', 'Assurance plan']] },
+    { label: 'Knowledge selection', views: [['adopted-knowledge', 'Adopted knowledge']] },
+    { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] }] },
   // How assurance is checked, one tab per technique. Lenses and domains are not tabs here: Posture
   // answers how assured the system is by lens and domain; elsewhere they are filters.
-  { key: 'assurance', label: 'Assurance', icon: '◈', lead: 'How assurance is checked, one technique per tab.', tabs: [
+  { key: 'assurance', label: 'Assurance Mechanisms', icon: '◈', lead: 'The means by which assurance is established: techniques, procedures and tools, one per tab.', tabs: [
     { label: 'Static analysis', views: [['architecture-audit', 'Architecture audit'], ['security', 'Security analysis']] },
     { label: 'Behavioural verification', views: [['seek', 'Observe'], ['candidates', 'Author proofs'], ['run', 'Run proofs'], ['journeys', 'Journeys']] },
     { label: 'Evaluations', views: [['content', 'Model and agent evals']] },
@@ -2496,14 +2589,14 @@ async function asLibrary() {
   // How much is the project's own and how much comes from the library, on the filter itself.
   const nOwn = items.filter(i => srcKind(i.prov) === 'own').length, nFound = items.filter(i => srcKind(i.prov) === 'foundation').length;
   const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + escapeHtml(label) + '</button>';
-  box.innerHTML = asSystemTypeCards(reg, st) + '<div class="card"><input id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.55rem .7rem;font-size:14px;border:1px solid #e4e4e7;border-radius:.6rem">'
+  box.innerHTML = asSystemTypeCards(reg, st, items) + '<div class="card"><input id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.55rem .7rem;font-size:14px;border:1px solid #e4e4e7;border-radius:.6rem">'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Knowledge type</span>' + btn('asLibT', '', 'All types', !st.type) + types.map(t => btn('asLibT', t, t, st.type === t)).join('') + '</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Primary domain</span>' + btn('asLibD', '', 'All', !st.dom) + Object.entries(AS_DIMS).filter(([k]) => items.some(i => i.domain === k) || st.dom === k).map(([k, d]) => btn('asLibD', k, d.label, st.dom === k)).join('') + '</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All · ' + items.length, !st.src) + (nFound ? btn('asLibS', 'foundation', 'Foundation · Conjecture · ' + nFound, st.src === 'foundation') : '') + (hasLib || st.src === 'library' ? btn('asLibS', 'library', 'Packs · ' + (items.length - nOwn - nFound), st.src === 'library') : '') + btn('asLibS', 'own', 'Target system · ' + (reg.project || 'this project') + ' · ' + nOwn, st.src === 'own') + (hasLib ? '' : '<span class="muted" data-testid="asLibS-none" style="font-size:12px">no pack adopted: everything outside the foundation is the target system’s own</span>') + '</div>'
     + (st.ctx ? '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">' + escapeHtml((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx) + '</span>' + btn('asLibF', '', 'Everything that fits', !st.spec) + btn('asLibF', 'spec', 'Specific to this type', st.spec) + '</div>' : '')
     // An axis the entries do not record is not offered as an empty filter; it is named here instead.
     + '<p class="muted" data-testid="lib-axes" style="font-size:12px;margin:.45rem 0 0">Filters here: knowledge type, primary domain, provenance and system type (the cards above). Discovery lens, boundary kind, observation scope and risk are not recorded on entries, so they are not offered.</p></div>'
-    + '<div class="card" id="asLibRes"></div>';
+    + '<div class="card" id="asLibRes" data-testid="lib-results"></div>';
   const render = () => {
     const q = st.q.trim().toLowerCase();
     const rows = items.filter(i => (!st.ctx || (i.types || []).includes(st.ctx)) && (!st.type || i.type.startsWith(st.type)) && (!st.dom || i.domain === st.dom) && (!st.src || srcKind(i.prov) === st.src) && (!st.spec || !st.ctx || (i.spec || []).includes(st.ctx)) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q)));
@@ -3055,7 +3148,7 @@ async function asSystemMap() {
   // Overlays: a toggle for each; an unavailable one says why.
   h += '<div class="row" style="gap:.35rem;flex-wrap:wrap;align-items:center;margin-bottom:.7rem"><span class="muted" style="font-size:11px">Overlay</span>'
     + ov.map(o => o[2]
-      ? '<span data-tooltip="' + escapeHtml(o[2]) + '" style="font-size:12px;padding:.2rem .6rem;border-radius:999px;border:1px dashed #d4d4d8;color:#a1a1aa">' + escapeHtml(o[1]) + '</span>'
+      ? '<span data-tooltip="' + escapeHtml(o[2]) + '" data-testid="map-overlay-' + o[0] + '" data-state="unavailable" style="font-size:12px;padding:.2rem .6rem;border-radius:999px;border:1px dashed #d4d4d8;color:#a1a1aa">' + escapeHtml(o[1]) + '</span>'
       : '<button type="button" data-as-overlay="' + o[0] + '" data-testid="map-overlay-' + o[0] + '" style="font-size:12px;padding:.2rem .6rem;border-radius:999px;border:1px solid ' + (o[0] === on ? '#202124;background:#202124;color:#fff' : '#e4e4e7;background:#fff;color:#202124') + '">' + escapeHtml(o[1]) + '</button>').join('') + '</div>';
   // Interaction and initiation surfaces: the host's surface inventory, grouped by family.
   const fam = {};
@@ -3255,6 +3348,7 @@ window.assuranceShow = function (v) {
   else if (v === 'fixtures') asFixtures();
   else if (v === 'residual-risk') asResidual();
   else if (v === 'release-readiness') asRelease();
+  else if (v === 'plan') asPlan();
   else if (v === 'integrations') asIntegrations();
   else if (v === 'risk-assessment') asRiskAssessment();
   else if (v === 'projects') asProjects();
@@ -3273,23 +3367,47 @@ HEAD_SCRIPT = "<script>window.ASSURANCE_VIEWS = %VIEWS%;</script>"
 HEAD_SCRIPT = HEAD_SCRIPT.replace("%VIEWS%", "[" + ", ".join(f"'{v}'" for v in VIEWS) + "]")
 
 
+# The sidebar, in the order assurance is done: the computed standing, then define · execute · assess.
+_NAV_ICONS = {
+    "posture": '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+    "context": '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+    "knowledge": '<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>',
+    "plan": '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+    "assurance": '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+    "evidence": '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/>',
+    "findings": '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/>',
+    "coverage": '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
+    "settings": '<path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+    "help": '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+}
+_NAV = (
+    ("", (("posture", "posture", "Posture", "Conformance, coverage, residual exposure and release readiness"),)),
+    ("Define", (("context", "system-context", "Context", "What are we assuring?"),
+                ("knowledge", "library", "Knowledge", "What engineering knowledge is available?"),
+                ("plan", "plan", "Assurance Plan", "What must we establish?"))),
+    ("Execute", (("assurance", "architecture-audit", "Assurance Mechanisms", "How do we establish it?"),)),
+    ("Assess", (("evidence", "run-records", "Evidence", "What did we observe?"),
+                ("findings", "backlog", "Findings", "What did we discover and conclude?"),
+                ("coverage", "program-surface", "Coverage", "How comprehensively have we assured the system?"))),
+)
+
+
+def _nav_button(section: str, view: str, label: str, sub: str = "") -> str:
+    icon = f'<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">{_NAV_ICONS[section]}</svg>'
+    lead = f'<span class="nav-sub">{sub}</span>' if sub else ""
+    return (f'<button type="button" data-view="{view}" data-section="{section}">{icon}'
+            f'<span class="nav-text"><span class="nav-label">{label}</span>{lead}</span></button>')
+
+
 NAV_HTML = """
       <div class="side-group" style="gap:.3rem">
         <div id="asProjectHead" style="display:flex;justify-content:space-between;align-items:baseline;padding:0 .55rem"><label class="muted" for="asProject" style="font-size:11px">Project</label></div>
-        <select id="asProject" data-testid="project-picker" style="box-sizing:border-box;width:calc(100% - .6rem);min-width:0;max-width:calc(100% - .6rem);margin:0 .3rem;padding:.35rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px;background:#fff;color:#202124;text-overflow:ellipsis;overflow:hidden;white-space:nowrap"><option>Loading…</option></select>
+        <select id="asProject" data-testid="project-picker" style="box-sizing:border-box;width:calc(100% - .6rem);min-width:0;max-width:calc(100% - .6rem);margin:0 .3rem;padding:.35rem .5rem;border:1px solid #3f3f46;border-radius:.5rem;font-size:13px;background:#27272a;color:#e4e4e7;text-overflow:ellipsis;overflow:hidden;white-space:nowrap"><option>Loading…</option></select>
       </div>
-      <div class="side-group">
-        <button type="button" data-view="posture" data-section="posture" data-tooltip="The current assurance standing, derived only">Posture</button>
-        <button type="button" data-view="system-context" data-section="context" data-tooltip="Define what is being assessed and under which engineering doctrine">Context</button>
-        <button type="button" data-view="library" data-section="knowledge" data-tooltip="Explore reusable and system-specific engineering knowledge">Knowledge</button>
-        <button type="button" data-view="architecture-audit" data-section="assurance" data-tooltip="The techniques and programs that establish assurance">Assurance</button>
-        <button type="button" data-view="run-records" data-section="evidence" data-tooltip="What has been observed: run records and incidents">Evidence</button>
-        <button type="button" data-view="backlog" data-section="findings" data-tooltip="Investigate, adjudicate and structurally resolve weaknesses">Findings</button>
-        <button type="button" data-view="program-surface" data-section="coverage" data-tooltip="Understand what is proven, unproven and exposed">Coverage</button>
-      </div>
-      <div class="side-group" style="border-top:1px solid #e4e4e7;padding-top:.5rem">
-        <button type="button" data-view="registry-sources" data-section="settings" data-tooltip="Registry sources, integrations, configuration">Settings</button>
-        <button type="button" data-view="help" data-section="help">Help</button>
+""" + "".join(
+    '      <div class="side-group">' + (f'<div class="side-label">{g}</div>' if g else "")
+    + "".join(_nav_button(*b) for b in items) + "</div>\n" for g, items in _NAV) + """      <div class="side-group side-tail">
+        """ + _nav_button("settings", "registry-sources", "Settings") + _nav_button("help", "help", "Help") + """
       </div>
 """
 

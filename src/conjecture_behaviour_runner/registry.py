@@ -99,7 +99,7 @@ _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 _KNOWN_KEYS = {"id", "failure_mode", "name", "law", "definition", "dimension", "domain",
                "failure_family", "context", "verified_by", "requires", "requires_any", "specialises", "overrides",
                "type", "primary_domain", "related_domains", "scope", "placement", "relations", "properties",
-               "subject_scope"}
+               "subject_scope", "supersedes"}
 # The fields that state what an entry IS. An entry that reuses a pack's id with any of them is
 # a competing definition unless it declares the override; with none, it attaches requirements.
 DEFINITION_KEYS = ("failure_mode", "name", "law", "definition", "dimension", "domain",
@@ -454,6 +454,8 @@ def _mode(proj: Project, ref: str, key: str, e: dict[str, Any], provenance: str,
             "specialises": str(e["specialises"]) if e.get("specialises") else None, "attached": [],
             "verified_by": checks, "requires": [str(c) for c in (e.get("requires") or [])],
             "requires_any": [str(c) for c in (e.get("requires_any") or [])],
+            # The retired ids this entry generalises; each is recorded in knowledge/retired.yaml.
+            "supersedes": [str(c) for c in (e.get("supersedes") or [])],
             "properties": _properties(proj, ref, key, e.get("properties")),
             "relations": _relations(proj, ref, key, e.get("relations")), "related_from": [],
             "metadata": {**{k: v for k, v in e.items() if k not in _KNOWN_KEYS},
@@ -627,11 +629,11 @@ def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior:
 ENTRY_FIELDS = ("key", "type", "name", "definition", "domain", "related_domains", "family", "context", "provenance",
                 "overrides", "override_reason", "specialises", "attached", "source", "verified_by", "requires", "requires_any",
                 "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs",
-                "subject_scope")
+                "subject_scope", "supersedes")
 # Fields kept on the entry beyond its own columns, in the store's metadata.
 ENTRY_META_FIELDS = ("related_domains", "override_reason", "specialises", "attached", "verified_by", "requires", "requires_any",
                      "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs",
-                     "subject_scope")
+                     "subject_scope", "supersedes")
 CATEGORY_FIELDS = ("kind", "key", "label", "parent", "provenance", "description")
 # A family's own knowledge, kept on its category (empty for a domain).
 FAMILY_FIELDS = ("declared", "definition", "status", "scope", "properties", "placement", "includes", "excludes",

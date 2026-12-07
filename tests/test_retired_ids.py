@@ -65,3 +65,16 @@ def test_response_correlation_is_capability_specific_and_any_of_one_is_refused(t
     assert rc["scope"] == "capability_specific" and len(rc["requires_any"]) == 3
     reg = "entries:\n  - {id: mine_one, type: invariant, name: Mine, definition: Mine., requires_any: [persistent_task_state]}\n"
     assert any("requires_any names one capability" in x for x in _project(tmp_path, "", reg).problems)
+
+
+def test_the_served_entry_says_what_it_supersedes(tmp_path: Path):
+    # Both stores serve the row: the files directly, and the database from what sync wrote.
+    from conjecture_behaviour_runner.registry import ENTRY_META_FIELDS, entry_row
+    from conjecture_behaviour_runner.store.models import FailureMode
+    from conjecture_behaviour_runner.store.sync import _entry
+    p = _project(tmp_path, "")
+    m = next(x for x in p.knowledge if x["key"] == "commitment_authority")
+    assert "model_proposes_code_commits" in entry_row(m)["supersedes"]
+    stored = FailureMode(key=m["key"], entry_type=m["type"], name=m["name"], definition=m["definition"],
+                         meta={**m["metadata"], **{k: m.get(k) for k in ENTRY_META_FIELDS}})
+    assert "model_proposes_code_commits" in _entry(stored)["supersedes"]
