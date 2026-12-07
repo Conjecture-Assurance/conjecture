@@ -16,6 +16,7 @@ Everything is read from the project's own files on this machine. Nothing is sent
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -39,6 +40,8 @@ PROPOSAL_KINDS = {
     "observed_surface": "A way into the implemented system, under a declared product surface or undeclared "
                         "(filed by observe_surface)",
     "observation_gap": "What discovery could not settle, and what would settle it (filed by note_gap)",
+    "journey": "A journey for the project's journeys folder (payload: path, content — the YAML). Filed by "
+               "propose_journey, which checks it first, never by propose",
     "verdict": "Adjudicate a subject (payload: subject_type finding|failure_mode|rule, subject_key, "
                "disposition confirmed_weakness|false_positive|inconclusive|verified_mitigation)",
 }
@@ -208,6 +211,8 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
     from conjecture_behaviour_runner.discovery import OBSERVATION_KINDS
     if kind in OBSERVATION_KINDS and not _checked:  # only the checked path files an observation
         return {"ok": False, "error": f"file a {kind} with observe_capability, observe_surface or note_gap"}
+    if kind == "journey" and not _checked:
+        return {"ok": False, "error": "file a journey with propose_journey, which checks it first"}
     if kind not in PROPOSAL_KINDS:
         return {"ok": False, "error": f"kind must be one of {', '.join(PROPOSAL_KINDS)}"}
     if isinstance(payload, str):
@@ -399,11 +404,40 @@ def decide_proposal(id: str, decision: str, note: str = "", project: Optional[st
                                  proposed_by=r.get("author") or "agent", project=project)
         if not applied.get("ok"):
             return applied
+    if decision == "accepted" and r.get("kind") == "journey":
+        applied = _write_accepted_journey(r.get("payload") or {})
+        if not applied.get("ok"):
+            return applied
     r.update(status=decision, decided_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), note=note,
              decided_by=decided_by)
     f.write_text(json.dumps(r, indent=2), encoding="utf-8")
     return {"ok": True, "id": id, "status": decision, "applied": applied,
             "next": "Accepted proposals are applied by editing the named files (the console shows the change)."}
+
+
+def _write_accepted_journey(pl: dict[str, Any]) -> dict[str, Any]:
+    """An accepted journey goes into the journeys folder when this process may write there, and is
+    checked again first: the driver or the grammar may have changed since it was proposed. It never
+    replaces a journey that exists."""
+    from conjecture_behaviour_runner import journey_agent, journeys
+    v = journey_agent.validate(str(pl.get("content") or ""))
+    if not v["ok"]:
+        return {"ok": False, "error": "The journey no longer checks; it was not accepted.", **v}
+    root = journeys.journeys_dir()
+    rel = str(pl.get("path") or "")
+    if root is None:
+        return {"ok": True, "written": False, "note": "No journeys folder is configured; add the file by hand: " + rel}
+    target = (root / rel).resolve()
+    if root.resolve() not in target.parents:
+        return {"ok": False, "error": "The journey's path leaves the journeys folder."}
+    if target.exists():
+        return {"ok": False, "error": f"{rel} already exists; propose it under another name or edit that file."}
+    if not os.access(root, os.W_OK):
+        return {"ok": True, "written": False, "path": rel,
+                "note": "The journeys folder is read-only for this console; the accepted journey is in the proposal for you to add as " + rel}
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(str(pl["content"]), encoding="utf-8")
+    return {"ok": True, "written": True, "path": rel}
 
 
 def op_get_method(project: Optional[str] = None) -> dict[str, Any]:
@@ -442,6 +476,53 @@ def op_define(term: str) -> dict[str, Any]:
     return ontology.define(term)
 
 
+# ── journeys ─────────────────────────────────────────────────────────────────────────
+
+def op_journey_contract() -> dict[str, Any]:
+    """Read before writing a journey: the step grammar, the maneuvers the declared driver supports,
+    the journey settings (folders, driver, default budget) and the rules a journey is checked
+    against. Follow the conjecture-author-journey skill (get_skill) to write one."""
+    from conjecture_behaviour_runner import journey_agent
+    return journey_agent.contract()
+
+
+def op_list_journeys() -> dict[str, Any]:
+    """The journeys in the project's journeys folder, by use case, each with its steps and last run."""
+    from conjecture_behaviour_runner import journeys
+    return journeys.list_journeys()
+
+
+def op_get_journey(id: str) -> dict[str, Any]:
+    """One journey: its file, its steps in plain words, what each step checks, and its runs."""
+    from conjecture_behaviour_runner import journeys
+    j = journeys.get_journey(id)
+    return j if j else {"ok": False, "error": f"no journey {id!r}"}
+
+
+def op_validate_journey(content: str) -> dict[str, Any]:
+    """Check a journey's YAML against the step grammar and the driver's maneuvers. Problems block
+    it; warnings do not. Changes nothing."""
+    from conjecture_behaviour_runner import journey_agent
+    return journey_agent.validate(content)
+
+
+def op_propose_journey(path: str, content: str, rationale: str = "", author: str = "agent",
+                       project: Optional[str] = None) -> dict[str, Any]:
+    """File a journey for a person to accept: checked first and refused, with every reason, if it
+    does not check. ``path`` is relative to the journeys folder (use_case/name.yaml). Writes no
+    journey file and runs nothing."""
+    from conjecture_behaviour_runner import journey_agent
+    return journey_agent.propose(path, content, rationale=rationale, author=author, project=project)
+
+
+def op_get_journey_run(name: str) -> dict[str, Any]:
+    """One journey run: its summary and every step's result (the observed trajectory). Follow the
+    conjecture-read-journey-run skill to say what it established."""
+    from conjecture_behaviour_runner import journeys
+    r = journeys.get_run(name)
+    return r if r else {"ok": False, "error": f"no run {name!r}"}
+
+
 # ── catalog ──────────────────────────────────────────────────────────────────────────
 
 _S, _I = {"type": "string"}, {"type": "integer"}
@@ -467,7 +548,7 @@ OPERATIONS: dict[str, dict[str, Any]] = {
     "list_concepts": {"fn": op_list_concepts, "params": {"band": _S}, "required": []},
     "define": {"fn": op_define, "params": {"term": _S}, "required": ["term"]},
     "propose": {"fn": op_propose, "required": ["kind", "payload"],
-                "params": {"kind": {"type": "string", "enum": [k for k in PROPOSAL_KINDS if not k.startswith("observ")]},
+                "params": {"kind": {"type": "string", "enum": [k for k in PROPOSAL_KINDS if not k.startswith("observ") and k != "journey"]},
                            "payload": {"type": "object"}, "rationale": _S,
                            "evidence": {"type": "array", "items": _S},
                            "author": {"type": "string", "description": "Who proposes (agent and model name)"}, **_PROJ}},
@@ -484,6 +565,16 @@ OPERATIONS: dict[str, dict[str, Any]] = {
                           "params": {"sarif": {"type": "object", "description": "A SARIF 2.1 log, as produced by the scanner"},
                                      "author": {"type": "string", "description": "Who ran and filed it (agent and model name)"},
                                      "scope": {"type": "string", "description": "What was scanned: the whole repository, or the paths"}, **_PROJ}},
+    "journey_contract": {"fn": op_journey_contract, "params": {}, "required": []},
+    "list_journeys": {"fn": op_list_journeys, "params": {}, "required": []},
+    "get_journey": {"fn": op_get_journey, "params": {"id": _S}, "required": ["id"]},
+    "validate_journey": {"fn": op_validate_journey, "params": {"content": {"type": "string", "description": "The journey's YAML"}},
+                         "required": ["content"]},
+    "propose_journey": {"fn": op_propose_journey, "required": ["path", "content"],
+                        "params": {"path": {"type": "string", "description": "Relative to the journeys folder: use_case/name.yaml"},
+                                   "content": {"type": "string", "description": "The journey's YAML"}, "rationale": _S,
+                                   "author": {"type": "string", "description": "Who proposes (agent and model name)"}, **_PROJ}},
+    "get_journey_run": {"fn": op_get_journey_run, "params": {"name": _S}, "required": ["name"]},
     "list_proposals": {"fn": op_list_proposals, "params": {"status": _S, **_PROJ}, "required": []},
     "coverage": {"fn": op_coverage, "params": {"rung": _S, **_PROJ}, "required": []},
     "list_verdicts": {"fn": op_list_verdicts, "params": {"subject_type": _S, "subject_key": _S, **_PROJ},
@@ -492,7 +583,7 @@ OPERATIONS: dict[str, dict[str, Any]] = {
 
 
 # The operations that file something for a person to review; every other operation only reads.
-WRITE_OPERATIONS = ("propose", "observe_capability", "observe_surface", "note_gap", "file_scan_results")
+WRITE_OPERATIONS = ("propose", "observe_capability", "observe_surface", "note_gap", "file_scan_results", "propose_journey")
 
 
 def description(name: str) -> str:

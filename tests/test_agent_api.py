@@ -51,7 +51,7 @@ def test_mcp_serves_every_operation(tmp_path):
     assert resp[2]["result"]["structuredContent"]["count"] == 1
     ro = {t["name"]: t["annotations"]["readOnlyHint"] for t in resp[1]["result"]["tools"]}
     # Only the operations that file something for a person write; the observation tools are among them.
-    assert sorted(n for n, r in ro.items() if not r) == ["file_scan_results", "note_gap", "observe_capability", "observe_surface", "propose"]
+    assert sorted(n for n, r in ro.items() if not r) == ["file_scan_results", "note_gap", "observe_capability", "observe_surface", "propose", "propose_journey"]
 
 
 def _governed_project(tmp_path):

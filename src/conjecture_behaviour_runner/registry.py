@@ -72,6 +72,7 @@ pack's definition stands.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import os
 import re
@@ -212,9 +213,21 @@ def find_project_file(start: Optional[Path] = None) -> Optional[Path]:
     return None
 
 
+_READ_CACHE: dict[str, Any] = {}
+
+
 def _read(path: Path) -> tuple[Any, str]:
+    """A source file, parsed. Parsed once per content (keyed by its hash: a timestamp can repeat
+    within one tick), with the C loader when PyYAML has one; the console reads the same files on
+    every request."""
     raw = path.read_bytes()
-    return _yaml().safe_load(raw.decode("utf-8")), hashlib.sha256(raw).hexdigest()[:16]
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest not in _READ_CACHE:
+        if len(_READ_CACHE) > 512:
+            _READ_CACHE.clear()
+        y = _yaml()
+        _READ_CACHE[digest] = y.load(raw.decode("utf-8"), Loader=getattr(y, "CSafeLoader", y.SafeLoader))
+    return copy.deepcopy(_READ_CACHE[digest]), digest[:16]
 
 
 def _pack_path(ref: str, root: Path) -> Optional[Path]:

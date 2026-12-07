@@ -3249,6 +3249,16 @@ async function openJourney(id) {
     + '<div class="muted mono" style="font-size:.72rem">' + escapeHtml(j.file || '') + ' · scenario ' + escapeHtml(j.scenario_id || '') + '</div>'
     + (j.about ? '<pre class="muted" style="white-space:pre-wrap;font-size:.78rem;margin:.5rem 0 0">' + escapeHtml(j.about) + '</pre>' : '')
     + '</div>';
+  const ck = j.check || {}, cs = ck.summary || {};
+  html += '<div class="card" data-testid="journey-check"><strong>Check</strong> '
+    + (ck.ok ? '<span class="badge pass">checks</span>' : '<span class="badge fail">does not check</span>')
+    + '<div class="muted" style="font-size:.78rem;margin-top:.3rem">' + escapeHtml((cs.runs_in && cs.runs_in !== 'unstated' ? 'runs in the ' + cs.runs_in + ' driver' : 'driver not determined'))
+    + ' · ' + (cs.crosses_a_model ? (cs.budget_stated ? 'crosses a model, budget stated' : 'crosses a model, no budget stated') : 'no model calls')
+    + ' · ' + ((cs.writing_maneuvers || []).length ? 'writes through ' + cs.writing_maneuvers.map(escapeHtml).join(', ') : 'reads only') + '</div>'
+    + (j.writes ? '<div style="font-size:.78rem;margin-top:.2rem">Writes: ' + escapeHtml(j.writes) + '</div>' : '')
+    + ((ck.problems || []).length ? '<ul style="font-size:.78rem;color:#b91c1c;margin:.3rem 0 0;padding-left:1.1rem">' + ck.problems.map(p => '<li>' + escapeHtml(p) + '</li>').join('') + '</ul>' : '')
+    + ((ck.warnings || []).length ? '<details style="margin-top:.3rem"><summary class="muted" style="font-size:.75rem;cursor:pointer">' + ck.warnings.length + ' warnings</summary><ul style="font-size:.75rem;margin:.2rem 0 0;padding-left:1.1rem">' + ck.warnings.map(p => '<li>' + escapeHtml(p) + '</li>').join('') + '</ul></details>' : '')
+    + '</div>';
   html += '<div class="card"><strong>Runs</strong> <span class="muted">(' + (j.runs || []).length + ')</span>';
   if (!(j.runs || []).length) html += '<p class="muted" style="margin:.4rem 0 0">Not run since runs were kept. Run it from the command line; it will appear here.</p>';
   else {
@@ -4965,7 +4975,7 @@ function routeFromHash() {
   if (view === 'run') updateRunSelectedHint();
   if (view === 'backlog') loadBacklog();
   if (view === 'content') loadContentReports();
-  if (view === 'journeys') loadJourneys();
+  if (view === 'journeys') { if (params && params.id) window._jrId = params.id; loadJourneys(); }
   if (view === 'admin') loadAdminStatus();
   if (view === 'laws') {
     loadLaws(lawId || null);
@@ -5550,6 +5560,11 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     return
                 _json_response(self, 200, {"available": True, "project": proj.project, **reconcile(proj)})
                 return
+            if path == "/api/journey-contract":
+                from conjecture_behaviour_runner import journey_agent
+
+                _json_response(self, 200, journey_agent.contract())
+                return
             if path == "/api/project-file":
                 from conjecture_behaviour_runner import project_file
 
@@ -5718,6 +5733,11 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     out = decide_proposal(str(body.get("id") or ""), str(body.get("decision") or ""),
                                           str(body.get("note") or ""))
                     _json_response(self, 200 if out.get("ok") else 400, out)
+                    return
+                if path == "/api/journey-check":
+                    from conjecture_behaviour_runner import journey_agent
+
+                    _json_response(self, 200, journey_agent.validate(str(_read_json_body(self).get("text") or "")))
                     return
                 if path in ("/api/project-file/check", "/api/project-file/save"):
                     from conjecture_behaviour_runner import project_file

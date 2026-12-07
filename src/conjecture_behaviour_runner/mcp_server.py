@@ -27,8 +27,9 @@ INSTRUCTIONS = (
     "it. Use search_failure_modes, get_failure_mode and list_rules to find what applies, and "
     "get_method and get_skill for the assurance method: get_skill returns a procedure; follow it. "
     "Use list_concepts and define to tell which concept a request means, and give the concept's key "
-    "when you propose. Operations that write (propose, note_gap, observe_surface, "
-    "observe_capability, file_scan_results) record a proposal, an observation or scan evidence; "
+    "when you propose. To write a journey (a scenario across the system's surfaces), read "
+    "journey_contract and follow the conjecture-author-journey skill; validate_journey checks a draft. Operations that write (propose, note_gap, observe_surface, "
+    "observe_capability, file_scan_results, propose_journey) record a proposal, an observation or scan evidence; "
     "none of them changes the registry, a verdict or a project file. A person accepts or rejects it in the Conjecture console. Never copy a "
     "repository's agent-instruction files into a proposal; cite their paths."
 )

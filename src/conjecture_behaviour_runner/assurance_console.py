@@ -24,7 +24,7 @@ VIEWS = (
     "constitution-verification", "constitution-history", "registry-sources",
     "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "investigations", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
     "vocabulary", "projects", "system-map", "surface-map", "programs", "assurance-gaps", "anti-patterns",
-    "controls", "verification", "project-file",
+    "controls", "verification", "project-file", "journey-setup",
 )
 
 
@@ -313,6 +313,13 @@ SECTIONS_HTML = "\n".join([
           "saved: it must be valid YAML and add no new problem. A save names the version you opened, so "
           "it never overwrites a change made since, and then syncs the console. Git keeps every earlier "
           "version; the console never commits.", "asProjectFile"),
+    _page("journey-setup", "Journeys",
+          "<strong>How journeys are written, checked and run.</strong> A journey is a scenario that crosses "
+          "the system the way a person works a case, with what must hold after each step and a budget. "
+          "The journey agent writes and reads them: code states the grammar, asks the driver what it can do, "
+          "checks every journey and files it for you to accept; two skills carry the judgement. Nothing here "
+          "runs a journey: a run spends model calls and writes into the system, so it runs from the command "
+          "line with the budget the journey states.", "asJourneySetup"),
     _page("registry-sources", "Registry sources",
           "<strong>Where this project's knowledge comes from.</strong> Git owns the declarative files "
           "(conjecture.yaml, registries, categories, constitution); the database holds the applied copy. "
@@ -552,7 +559,14 @@ function asHBar(n, max, color) {
 const asCardHead = (title, right, tip) => '<div class="row" style="justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem"><strong style="font-size:14px">' + title + (tip ? asTip(tip) : '') + '</strong>'
   + (right ? '<span class="muted" style="font-size:12px">' + right + '</span>' : '') + '</div>';
 
-async function asPosture() {
+// Two routes can ask for the page at once (a hash change and the shell's first show); they share one
+// render, so the page is not replaced under a click that is already on it.
+let _asPostureRun = null;
+function asPosture() {
+  if (!_asPostureRun) _asPostureRun = asPostureRender().finally(() => { _asPostureRun = null; });
+  return _asPostureRun;
+}
+async function asPostureRender() {
   const box = document.getElementById('asPosture');
   const [snap, reg] = await Promise.all([asSnapshot().catch(() => null), asRegistry().catch(() => null)]);
   const ev = await asRuleEvidence().catch(() => ({ run: null, failed: [] }));
@@ -1668,6 +1682,44 @@ async function asHistory() {
       + '</td><td>+' + (h.added || 0) + ' / −' + (h.removed || 0) + '</td><td class="mono" style="font-size:.72rem">' + h.sources.map(x => escapeHtml(x.ref) + ' ' + escapeHtml(x.digest || '—')).join('<br>') + '</td></tr>').join('')
     + '</table></div>';
 }
+// Journey setup: the settings and where each comes from, the driver's maneuvers, a check, and how an agent writes one.
+async function asJourneySetup() {
+  const box = document.getElementById('asJourneySetup');
+  const c = await fetch('/api/journey-contract').then(r => r.json()).catch(e => ({ error: String(e) }));
+  if (c.error) return asNoData(box, c.error);
+  const st = c.settings || {}, drv = c.driver || {};
+  const row = (label, s, note) => '<tr><td style="padding:.25rem .5rem .25rem 0">' + label + '</td><td class="mono" style="font-size:12px">' + escapeHtml(String((s || {}).value ?? '—')) + '</td><td class="muted" style="font-size:12px">' + escapeHtml((s || {}).source || '') + (s && s.from ? ' · ' + escapeHtml(s.from) : '') + (note ? ' · ' + note : '') + '</td></tr>';
+  let h = '<div class="card" data-testid="journey-settings"><strong>Settings</strong>'
+    + '<table style="font-size:13px;margin-top:.4rem;border-collapse:collapse">' + row('Journeys folder', st.dir) + row('Runs folder', st.runs_dir, 'on the machine that runs them') + row('Driver', st.driver)
+    + '<tr><td style="padding:.25rem .5rem .25rem 0">Default budget</td><td class="mono" style="font-size:12px">' + (st.budget ? st.budget.llm_calls + ' model calls · ' + st.budget.seconds + ' s' : '—') + '</td><td class="muted" style="font-size:12px">' + escapeHtml((st.budget || {}).source || '') + ' · conjecture.yaml (journeys.budget)</td></tr></table>'
+    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">Set them in the <span class="mono">journeys:</span> block of conjecture.yaml (Settings → Project file); the environment is read when the file says nothing.</p></div>';
+  const ms = Object.entries(drv.maneuvers || {});
+  const group = where => ms.filter(([, m]) => (m.runs_in || 'api') === where);
+  const table = list => '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.3rem">' + list.map(([n, m]) => '<tr style="border-top:1px solid #f4f4f5"><td class="mono" style="padding:.3rem .5rem .3rem 0;vertical-align:top;white-space:nowrap">' + escapeHtml(n) + '</td><td style="padding:.3rem .5rem;vertical-align:top">' + escapeHtml(m.description || '') + '</td><td style="vertical-align:top;white-space:nowrap">' + (m.writes ? asChip('writes', '#92400e', '#fffbeb') : asChip('reads', '#166534', '#f0fdf4')) + '</td></tr>').join('') + '</table>';
+  h += '<div class="card" data-testid="journey-maneuvers"><strong>What the driver can do</strong> ' + asChip(ms.length + ' maneuvers', '#202124', '#f4f4f5')
+    + (drv.ok ? '<p class="muted" style="font-size:12px;margin:.3rem 0">Published by <span class="mono">' + escapeHtml(drv.driver) + '</span>. One driver runs a file: a journey uses the API maneuvers, and hands a browser scenario to a <span class="mono">ui</span> step.</p>'
+      + '<details open><summary style="cursor:pointer;font-size:13px">Through the API ' + asChip(String(group('api').length), '#3f3f46', '#f4f4f5') + '</summary>' + table(group('api')) + '</details>'
+      + '<details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:13px">In the browser ' + asChip(String(group('browser').length), '#3f3f46', '#f4f4f5') + '</summary>' + table(group('browser')) + '</details>'
+      : '<p style="font-size:12px;color:#b45309;margin:.3rem 0 0">' + escapeHtml(drv.reason || 'No driver.') + '</p>') + '</div>';
+  h += '<div class="card"><strong>Check a journey</strong><p class="muted" style="font-size:12px;margin:.3rem 0">Paste a journey’s YAML. It is checked against the grammar and the driver; nothing is saved or run.</p>'
+    + '<textarea id="asJsText" data-testid="journey-check-text" spellcheck="false" style="width:100%;min-height:180px;font-family:ui-monospace,monospace;font-size:12px;border:1px solid #e4e4e7;border-radius:.5rem;padding:.5rem;box-sizing:border-box;white-space:pre"></textarea>'
+    + '<div class="row" style="margin-top:.4rem"><button type="button" class="secondary" id="asJsCheck">Check</button></div><div id="asJsOut" data-testid="journey-check-out" style="font-size:12px;margin-top:.4rem"></div></div>';
+  h += '<div class="card"><strong>How an agent writes one</strong><ol style="font-size:13px;margin:.4rem 0 0;padding-left:1.2rem">'
+    + '<li>The agent reads <span class="mono">journey_contract</span> and follows the <span class="mono">conjecture-author-journey</span> skill.</li>'
+    + '<li>It checks its draft with <span class="mono">validate_journey</span>, then files it with <span class="mono">propose_journey</span>, which refuses a journey that does not check.</li>'
+    + '<li>You accept or reject it in Context → Proposals. An accepted journey is written into the journeys folder when the console may write there.</li>'
+    + '<li>You run it from the command line with its budget. To read a run, the agent follows <span class="mono">conjecture-read-journey-run</span>.</li></ol>'
+    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">Any agent connected through Settings → Agent access (MCP) can do this.</p></div>';
+  h += '<div class="card"><strong>Rules a journey is checked against</strong><ul style="font-size:12px;margin:.3rem 0 0;padding-left:1.1rem">' + (c.rules || []).map(r => '<li>' + escapeHtml(r) + '</li>').join('') + '</ul></div>';
+  box.innerHTML = h;
+  document.getElementById('asJsCheck').onclick = async () => {
+    const out = document.getElementById('asJsOut');
+    out.textContent = 'Checking…';
+    const r = await fetch('/api/journey-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: document.getElementById('asJsText').value }) }).then(x => x.json()).catch(e => ({ ok: false, problems: [String(e)] }));
+    const list = (t, xs, color) => xs && xs.length ? '<div style="color:' + color + ';margin-top:.3rem"><strong>' + t + '</strong><ul style="margin:.2rem 0 0;padding-left:1.1rem">' + xs.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul></div>' : '';
+    out.innerHTML = (r.ok ? '<div style="color:#166534">Checks.</div>' : '<div style="color:#b91c1c">Does not check.</div>') + list('Problems', r.problems, '#b91c1c') + list('Warnings', r.warnings, '#52525b');
+  };
+}
 // The project file: shown as Git holds it, edited only through a check that refuses a broken file.
 async function asProjectFile() {
   const box = document.getElementById('asProjectFile');
@@ -2119,6 +2171,7 @@ const AS_SECTIONS = [
   { key: 'settings', label: 'Settings', icon: '⚙', lead: 'Where this project\'s knowledge comes from, the tools that contribute evidence, and the console.', footer: true, tabs: [
     { label: 'Projects', views: [['projects', 'Projects']] },
     { label: 'Project file', views: [['project-file', 'Project file']] },
+    { label: 'Journeys', views: [['journey-setup', 'Journeys']] },
     { label: 'Registry sources', views: [['registry-sources', 'Registry sources']] }, { label: 'Integrations', views: [['integrations', 'Integrations']] },
     { label: 'Agent access', views: [['agent-access', 'Agent access (MCP)']] },
     { label: 'Configuration', views: [['admin', 'Configuration']] }] },
@@ -2943,6 +2996,7 @@ window.assuranceShow = function (v) {
   if (v === 'constitution-history') return asHistory();
   if (v === 'registry-sources') return asSources();
   if (v === 'project-file') return asProjectFile();
+  if (v === 'journey-setup') return asJourneySetup();
   if (v === 'proposals') return asProposals();
   if (v === 'agent-access') return asMcp();
   if (v === 'skills') return asSkills();

@@ -48,7 +48,8 @@ _STEP_LINE = re.compile(r"^\s*-\s+id:\s*['\"]?([A-Za-z0-9_.-]+)")
 
 
 def journeys_dir() -> Optional[Path]:
-    raw = (os.getenv("CONJECTURE_JOURNEYS_DIR") or "").strip()
+    from .journey_agent import settings
+    raw = str(settings()["dir"]["value"] or "").strip()
     if not raw:
         return None
     p = Path(raw).expanduser()
@@ -56,7 +57,8 @@ def journeys_dir() -> Optional[Path]:
 
 
 def runs_dir() -> Path:
-    return Path(os.path.expanduser(os.getenv("CONJECTURE_JOURNEY_RUNS_DIR") or DEFAULT_RUNS_DIR))
+    from .journey_agent import settings
+    return Path(os.path.expanduser(str(settings()["runs_dir"]["value"] or DEFAULT_RUNS_DIR)))
 
 
 # ── journeys (the files) ─────────────────────────────────────────────────────
@@ -186,9 +188,19 @@ def get_journey(journey_id: str) -> Optional[dict[str, Any]]:
         "scenario_id": data.get("scenario_id"),
         "about": _leading_comment(data["_text"].splitlines()),
         "goal_state": data.get("goal_state") or [],
+        "writes": data.get("writes"),
         "steps": steps,
         "runs": runs,
+        "check": _check(data["_text"]),
     }
+
+
+def _check(text: str) -> dict[str, Any]:
+    from .journey_agent import validate
+    try:
+        return validate(text)
+    except Exception as e:  # noqa: BLE001 -- a check that cannot run says so, it does not pass
+        return {"ok": False, "problems": [f"The check could not run ({e.__class__.__name__})."], "warnings": []}
 
 
 def list_journeys() -> dict[str, Any]:

@@ -1249,7 +1249,7 @@ domains:
   rule_section: {source: "registry.SECTIONS", values: [principle, constraint, remediation, verification, practice, governance]}
   ladder_rung: {source: "coverage.RUNGS", values: [named, governed, verified, evidenced]}
   method_stage: {source: "skills.stages()", values: [frame, baseline, diagnose, seal, evidence, adjudicate, recommend]}
-  proposal_kind: {source: "agent_api.PROPOSAL_KINDS", values: [project_file, failure_mode, rule, guards, verified_by, release_criteria, host, skill, observed_capability, observed_surface, observation_gap, verdict]}
+  proposal_kind: {source: "agent_api.PROPOSAL_KINDS", values: [project_file, failure_mode, rule, guards, verified_by, release_criteria, host, skill, observed_capability, observed_surface, observation_gap, journey, verdict]}
   observation_state: {source: "discovery.OBSERVATION_STATES", values: [present, absent, uncertain]}
   reconciliation_state: {source: "discovery.RECONCILIATION_STATES", values: [agrees, discrepancy, undeclared, unobserved]}
   observer: {source: "discovery.OBSERVERS", values: [project_agent, conjecture_agent, person]}
