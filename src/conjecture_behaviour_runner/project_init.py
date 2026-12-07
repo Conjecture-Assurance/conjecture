@@ -241,3 +241,88 @@ def register(directory: str, digest: str, *, door: str) -> dict[str, Any]:
     _remember(plan["project"], f)
     _audit("project_register", {"repository": plan["repository"], "project": plan["project"], "digest": digest}, True, started, door)
     return {"ok": True, "repository": plan["repository"], "project": plan["project"], "synced": bool(synced)}
+
+
+# ── rename ───────────────────────────────────────────────────────────────────────────
+
+_PROJECT_LINE = re.compile(r"^project:[ \t]*(\S.*?)[ \t]*$", re.M)
+
+
+def _rename_target(project: str) -> tuple[Optional[Path], list[str]]:
+    """The conjecture.yaml of a project this console knows, by its current name."""
+    known = known_projects()
+    if project in known:
+        return Path(known[project]), []
+    home = load_project()
+    if home.file is not None and home.project == project:
+        return home.file, []
+    return None, [f"{project!r} is not a project this console knows"]
+
+
+def plan_rename(project: str, to: str) -> dict[str, Any]:
+    """What renaming a project would change, and the digest that authorizes it. Writes nothing.
+
+    A name is the project's handle in three places, kept in step: the ``project:`` line of its
+    conjecture.yaml, the console's list of known projects, and the database row its verdicts and
+    operations hang from (they follow the row, not the name, so nothing is re-keyed)."""
+    project, to = (project or "").strip(), (to or "").strip().lower()
+    f, problems = _rename_target(project)
+    if f is None:
+        return {"ok": False, "problems": problems}
+    if not _SLUG.match(to):
+        problems.append(f"new name {to!r}: lowercase letters, digits, - and _, up to 64 characters")
+    if to == project:
+        problems.append("the new name is the current name")
+    if to in known_projects():
+        problems.append(f"{to!r} is already a project this console knows")
+    if not os.access(f, os.W_OK):
+        problems.append(f"{f} cannot be written from here (a read-only checkout or mount): rename it where "
+                        "the repository is writable, with: conjecture registry rename")
+    text = f.read_text(encoding="utf-8")
+    lines = _PROJECT_LINE.findall(text)
+    if len(lines) != 1 or lines[0].strip("'\"") != project:
+        problems.append(f"{f}: expected one 'project: {project}' line to change")
+    from .store.db import database_url
+    if database_url() and not problems:
+        from .store import session
+        from .store.models import Project as Row
+        with session() as s:
+            if s.query(Row).filter_by(slug=to).one_or_none() is not None:
+                problems.append(f"the database already holds a project named {to!r}")
+    new_text = _PROJECT_LINE.sub(f"project: {to}", text, count=1)
+    digest = hashlib.sha256(json.dumps({"file": str(f), "from": project, "to": to, "text": new_text}, sort_keys=True).encode()).hexdigest()
+    return {"ok": not problems, "project": project, "to": to, "file": str(f), "problems": problems, "digest": digest,
+            "changes": [f"{f.name}: project: {project} → project: {to}", f"known projects: {project} → {to}",
+                        "database: the project row is renamed; its verdicts and operations follow it"]}
+
+
+def rename(project: str, to: str, digest: str, *, door: str) -> dict[str, Any]:
+    """Rename a project: only with the preview's digest. The file change is left for review in Git."""
+    started = time.monotonic()
+    plan = plan_rename(project, to)
+    if not plan["ok"] or not digest or digest != plan["digest"]:
+        out = plan if not plan["ok"] else {**plan, "ok": False, "problems": ["the project changed since the preview, or none was authorized: preview again"]}
+        _audit("project_rename", {"project": project, "to": to, "refused": out["problems"]}, False, started, door)
+        return out
+    f = Path(plan["file"])
+    f.write_text(_PROJECT_LINE.sub(f"project: {plan['to']}", f.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+    from .store.db import database_url
+    renamed_row = False
+    if database_url():
+        from .store import session
+        from .store.models import Project as Row
+        with session() as s:
+            row = s.query(Row).filter_by(slug=plan["project"]).one_or_none()
+            if row is not None:
+                row.slug = row.name = plan["to"]
+                s.commit()
+                renamed_row = True
+    from .ledger import _dir
+    kf = _dir() / KNOWN_PROJECTS
+    known = known_projects()
+    known.pop(plan["project"], None)
+    known[plan["to"]] = str(f)
+    kf.write_text(json.dumps(known, indent=2, sort_keys=True), encoding="utf-8")
+    _audit("project_rename", {"project": plan["project"], "to": plan["to"], "file": str(f), "digest": digest}, True, started, door)
+    return {"ok": True, "project": plan["to"], "was": plan["project"], "file": str(f), "database_row": renamed_row,
+            "note": "conjecture.yaml changed: review it and commit it yourself."}

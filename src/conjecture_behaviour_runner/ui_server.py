@@ -6099,8 +6099,14 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     name, system = str(body.get("project") or ""), str(body.get("system") or "")
                     scope = body.get("scope") if isinstance(body.get("scope"), dict) else None
                     caps = body.get("capabilities") if isinstance(body.get("capabilities"), dict) else None
-                    if mode not in ("init", "register"):
-                        _json_response(self, 400, {"ok": False, "problems": ["mode must be init or register"]})
+                    if mode not in ("init", "register", "rename"):
+                        _json_response(self, 400, {"ok": False, "problems": ["mode must be init, register or rename"]})
+                        return
+                    if mode == "rename":
+                        to = str(body.get("to") or "")
+                        out = (pi.plan_rename(name, to) if path.endswith("preview")
+                               else pi.rename(name, to, str(body.get("digest") or ""), door="console"))
+                        _json_response(self, 200, out)
                         return
                     if path.endswith("preview"):
                         out = pi.plan_init(d, name, system, scope, caps) if mode == "init" else pi.plan_register(d)

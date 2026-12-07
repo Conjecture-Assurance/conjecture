@@ -150,6 +150,28 @@ def _cmd_registry(args: argparse.Namespace) -> int:
     from pathlib import Path
 
     from .registry import load_project
+    if args.registry_cmd == "rename":
+        # The same service the console calls: preview what changes, authorize, then rename.
+        from . import project_init as pi
+        plan = pi.plan_rename(args.name, args.to)
+        for c in plan.get("changes") or []:
+            print(f"would change: {c}")
+        if not plan["ok"]:
+            print("\n".join(plan["problems"]), file=sys.stderr)
+            return 2
+        if not args.yes:
+            if not sys.stdin.isatty():
+                print("Nothing changed. Re-run with --yes to authorize.", file=sys.stderr)
+                return 2
+            if input("Authorize? [y/N] ").strip().lower() not in ("y", "yes"):
+                print("Nothing changed.")
+                return 1
+        out = pi.rename(args.name, args.to, plan["digest"], door="cli")
+        if not out["ok"]:
+            print("\n".join(out["problems"]), file=sys.stderr)
+            return 2
+        print(f"renamed {out['was']} to {out['project']}. {out['note']}")
+        return 0
     if args.registry_cmd in ("init", "register"):
         # The same service the console calls: preview, authorize, then write (never overwrite).
         from . import project_init as pi
@@ -642,7 +664,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         help=argparse.SUPPRESS,
     )
 
-    p_reg = sub.add_parser("registry", help="Your own failure modes and categories: init | check | sync")
+    p_reg = sub.add_parser("registry", help="Your own failure modes and categories: init | register | rename | check | sync")
     p_reg_sub = p_reg.add_subparsers(dest="registry_cmd")
     p_ri = p_reg_sub.add_parser("init", help="Initialize a new project in a repository: preview, authorize, write (never overwrites)")
     p_ri.add_argument("--dir", default=".", help="The repository (inside CONJECTURE_WORKSPACE_ROOTS, default your home directory)")
@@ -657,6 +679,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_rr = p_reg_sub.add_parser("register", help="Register an existing project with this installation (writes nothing into the repository)")
     p_rr.add_argument("--dir", default=".")
     p_rr.add_argument("--yes", action="store_true", help="Authorize without asking")
+    p_rn = p_reg_sub.add_parser("rename", help="Rename a project this console knows: its conjecture.yaml, the known projects and the database row")
+    p_rn.add_argument("name", help="The project's current name")
+    p_rn.add_argument("--to", required=True, help="The new name")
+    p_rn.add_argument("--yes", action="store_true", help="Authorize without asking")
     for name, hlp in (("check", "Validate conjecture.yaml and every file it names"),
                       ("sync", "Apply the files to the database (CONJECTURE_DATABASE_URL)")):
         pr = p_reg_sub.add_parser(name, help=hlp)

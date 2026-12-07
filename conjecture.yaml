@@ -1,7 +1,7 @@
 # Conjecture as a Conjecture project: the assurance console assured by its own method.
 # Git owns this file. Discovery reads the code and is reconciled against what is declared here;
 # a declaration is a claim, not proof.
-project: conjecture
+project: conjecture-runner
 system: Conjecture
 packs: [conversational_stateful]
 
@@ -59,3 +59,7 @@ scope:
         persistent_task_state: true
         modifies_source_code: true        # project creation
         executes_external_actions: true
+
+# No agents of its own yet: coding agents act on Conjecture (Agent access); its own Discovery Agent
+# is planned. Declared empty, so this reads as none rather than unknown.
+agents: []

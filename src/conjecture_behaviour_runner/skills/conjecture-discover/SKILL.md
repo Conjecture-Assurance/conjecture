@@ -36,10 +36,19 @@ Tools: the MCP server if registered (`claude mcp add conjecture -- conjecture mc
 4. Find the ways into the system — routes, tools, jobs, agent entry points, pages:
    `observe_surface(name, paths, reason, declared_surface)`. Name the declared product surface it
    belongs to; leave `declared_surface` out when none fits, and it is reported as undeclared.
-5. What you cannot settle: `note_gap(subject_type, subject, question, would_settle)`. If the
+5. The system's own agents. Most agent platforms keep a list of their agents: find it (a
+   registry, a catalog, a configuration file) and read it rather than inferring agents from the
+   code. Propose the `agents` section of `conjecture.yaml` with `propose(kind="project_file")`:
+   for each agent its `name`, `id`, `description`, the `surfaces` it is on, its `tools`, its
+   `prompts` (`key`, `role` and `where` the prompt lives; never the prompt's text) and its `skills`
+   — the ways a person uses it, each with the tools it calls or none. Name where you read the list
+   in `agent_registry` (`path`, `symbol`). State only what the registry records; leave a skill or
+   prompt out rather than guess it, and note what is missing with `note_gap`. A system with no
+   agents of its own declares `agents: []`.
+6. What you cannot settle: `note_gap(subject_type, subject, question, would_settle)`. If the
    person you are working with can answer, ask them, then report what they told you as an
    observation that cites the files they pointed you to.
-6. Tell the person how many observations you filed, which disagree with the declaration, and the
+7. Tell the person how many observations you filed, which disagree with the declaration, and the
    gaps; they review them in the console (Context → Proposals).
 
 ## Rules

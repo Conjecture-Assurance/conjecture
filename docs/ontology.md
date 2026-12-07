@@ -206,7 +206,7 @@ The least system foundational knowledge is measured against — an agentic syste
 - has **agent**
 - _Not capability:_ The baseline is what every agentic system has; a capability is what only some have. Conversation, persistent state and delegation are capabilities, not part of the baseline.
 
-### agent · _proposed_
+### agent · _declared_
 
 A performer that is software — it decides and acts on its own in the context of work, through tool calls, which is why it is governed. It is given a responsibility, an authority, discretion within that authority, autonomy, supervision and an accountable party. A worker, not a unit of work. Neither a language model by itself nor a deterministic workflow is necessarily an agent.
 
@@ -217,6 +217,20 @@ A performer that is software — it decides and acts on its own in the context o
 - has **autonomy**
 - has **supervision**
 - has **accountability**
+
+### agent skill · _declared_
+
+A way a person uses one of the system's agents, named as they would name it, with the tools it calls — or none, when the agent is used without tools. The unit a person reaches an agent by, and so the unit its failures are found in.
+
+- is part of **agent**
+- _Not skill:_ A skill is Conjecture's own instructions for a coding agent; an agent skill is a way a person uses an agent of the system under assurance.
+- _Not agent prompt:_ An agent skill is what a person does with the agent; a prompt is what the agent runs with to do it.
+
+### agent prompt · _declared_
+
+A prompt one of the system's agents runs with, named by its key and where it lives (a prompt library, a file), with its role (system, classifier, ...). Conjecture records where a prompt lives, never its text.
+
+- is part of **agent**
 
 ### responsibility · _proposed_
 

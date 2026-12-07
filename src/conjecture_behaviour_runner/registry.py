@@ -162,6 +162,8 @@ class Project:
     profile: dict[str, Any] = field(default_factory=dict)
     # Which part of the repository is the system under assurance, and its product surfaces.
     scope: dict[str, Any] = field(default_factory=dict)
+    # The system's own agents: each with the ways a person uses it (skills), its tools and its prompts.
+    agents: dict[str, Any] = field(default_factory=lambda: {"declared": False, "registry": None, "list": []})
     pack_categories: list[tuple[str, Any]] = field(default_factory=list)
     # A pack's entries this project leaves out, each with its reason (declared in conjecture.yaml).
     exclusions: list[dict[str, Any]] = field(default_factory=list)
@@ -184,7 +186,7 @@ class Project:
                 "categories": {k: sum(1 for c in self.categories if c["kind"] == k) for k in ("domain", "family")},
                 "context_parts": self.context_parts,
                 "constitution_rules": {s: sum(1 for r in self.rules if r["status"] == s) for s in ("documented", "enforced")},
-                "exclusions": self.exclusions,
+                "exclusions": self.exclusions, "agents": len(self.agents.get("list") or []),
                 "sources": self.sources, "engineering_context": self.context, "problems": self.problems}
 
 
@@ -672,6 +674,70 @@ def _system_scope(raw: Any, root: Path, problems: list[str]) -> dict[str, Any]:
     return out
 
 
+def _names(raw: Any, where: str, problems: list[str]) -> list[str]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or not all(isinstance(x, str) and x.strip() for x in raw):
+        problems.append(f"{where}: must be a list of names")
+        return []
+    return [x.strip() for x in raw]
+
+
+def _system_agents(raw: Any, registry: Any, surfaces: list[str], problems: list[str]) -> dict[str, Any]:
+    """The system's own agents, as the project declares them. Each names the ways a person uses it
+    (skills: with the tools each calls, or none), the tools it can call and the prompts it runs with.
+    Conjecture records where a prompt lives, never its text. Undeclared is not "none": an empty
+    list says the system has no agents of its own."""
+    out: dict[str, Any] = {"declared": raw is not None, "registry": None, "list": []}
+    if registry is not None:
+        if isinstance(registry, dict) and str(registry.get("path") or "").strip():
+            out["registry"] = {k: str(registry[k]) for k in ("path", "symbol", "description") if registry.get(k)}
+        else:
+            problems.append("agent_registry: needs a path (and optionally a symbol and a description)")
+    if raw is None:
+        return out
+    if not isinstance(raw, list):
+        problems.append("agents: must be a list")
+        return out
+    for i, a in enumerate(raw):
+        if not isinstance(a, dict) or not str(a.get("name") or "").strip():
+            problems.append(f"agents[{i}]: needs a name")
+            continue
+        name = str(a["name"]).strip()
+        where = f"agents {name}"
+        tools = _names(a.get("tools"), f"{where}: tools", problems)
+        on = _names(a.get("surfaces"), f"{where}: surfaces", problems)
+        for s in on:
+            if s not in surfaces:
+                problems.append(f"{where}: surface {s!r} is not declared under scope.surfaces")
+        skills = []
+        for j, s in enumerate(a.get("skills") or []):
+            if not isinstance(s, dict) or not str(s.get("name") or "").strip():
+                problems.append(f"{where}: skills[{j}] needs a name")
+                continue
+            uses = _names(s.get("tools"), f"{where}: skill {s['name']}: tools", problems)
+            for u in uses:
+                if tools and u not in tools:
+                    problems.append(f"{where}: skill {s['name']!r} uses {u!r}, which is not one of the agent's tools")
+            skills.append({"name": str(s["name"]).strip(), "description": str(s.get("description") or ""), "tools": uses})
+        prompts = []
+        for j, pr in enumerate(a.get("prompts") or []):
+            if not isinstance(pr, dict) or not str(pr.get("key") or "").strip():
+                problems.append(f"{where}: prompts[{j}] needs a key")
+                continue
+            prompts.append({k: str(pr[k]) for k in ("key", "role", "where", "description") if pr.get(k)})
+        out["list"].append({"name": name, "id": str(a.get("id") or ""), "description": str(a.get("description") or ""),
+                            "surfaces": on, "tools": tools, "skills": skills, "prompts": prompts})
+    for kind, vals in (("agents", [x["name"] for x in out["list"]]),):
+        for n in sorted({n for n in vals if vals.count(n) > 1}):
+            problems.append(f"{kind}: {n!r} is declared more than once")
+    for ag in out["list"]:
+        names = [s["name"] for s in ag["skills"]]
+        for n in sorted({n for n in names if names.count(n) > 1}):
+            problems.append(f"agents {ag['name']}: skill {n!r} is declared more than once")
+    return out
+
+
 def load_project(path: Optional[Path] = None) -> Project:
     """Read ``conjecture.yaml`` and every source it names. Never raises on bad content: each
     problem is listed in ``Project.problems`` so ``registry check`` can show all of them."""
@@ -701,6 +767,8 @@ def load_project(path: Optional[Path] = None) -> Project:
     if seen:  # what discovery established, beside the declaration and never written into it
         proj.profile = {**prof, "observed_present": seen, **({"observed_present_at": at} if at else {})}
     proj.scope = _system_scope(cfg.get("scope"), root, proj.problems)
+    proj.agents = _system_agents(cfg.get("agents"), cfg.get("agent_registry"),
+                                 [s["name"] for s in proj.scope.get("surfaces") or []], proj.problems)
     # A surface cannot have what the system as a whole is declared not to have.
     for sf in proj.scope.get("surfaces") or []:
         for k, v in (sf.get("capabilities") or {}).items():

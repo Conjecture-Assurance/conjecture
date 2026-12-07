@@ -1029,9 +1029,25 @@ concepts:
   # keeps apart. They are the vocabulary the knowledge speaks about, not objects Conjecture builds.
   - key: agent
     band: system
-    status: proposed
+    status: declared
+    where: "conjecture.yaml: agents"
     definition: A performer that is software — it decides and acts on its own in the context of work, through tool calls, which is why it is governed. It is given a responsibility, an authority, discretion within that authority, autonomy, supervision and an accountable party. A worker, not a unit of work. Neither a language model by itself nor a deterministic workflow is necessarily an agent.
     relations: [{type: part_of, to: system}, {type: has, to: responsibility}, {type: has, to: authority}, {type: has, to: discretion}, {type: has, to: autonomy}, {type: has, to: supervision}, {type: has, to: accountability}]
+  - key: agent_skill
+    band: system
+    status: declared
+    where: "conjecture.yaml: agents[].skills"
+    definition: A way a person uses one of the system's agents, named as they would name it, with the tools it calls — or none, when the agent is used without tools. The unit a person reaches an agent by, and so the unit its failures are found in.
+    relations: [{type: part_of, to: agent}]
+    boundaries:
+      - {term: skill, says: "A skill is Conjecture's own instructions for a coding agent; an agent skill is a way a person uses an agent of the system under assurance."}
+      - {term: agent_prompt, says: "An agent skill is what a person does with the agent; a prompt is what the agent runs with to do it."}
+  - key: agent_prompt
+    band: system
+    status: declared
+    where: "conjecture.yaml: agents[].prompts"
+    definition: A prompt one of the system's agents runs with, named by its key and where it lives (a prompt library, a file), with its role (system, classifier, ...). Conjecture records where a prompt lives, never its text.
+    relations: [{type: part_of, to: agent}]
   - key: responsibility
     band: system
     status: proposed

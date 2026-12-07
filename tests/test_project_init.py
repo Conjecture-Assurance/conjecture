@@ -143,3 +143,52 @@ def test_a_project_may_be_a_folder_of_a_repository(ws: Path) -> None:
     (ws / "repo" / "packages" / "svc").mkdir(parents=True)
     plan = pi.plan_init(str(ws / "repo" / "packages" / "svc"), project="svc")
     assert plan["ok"], plan["problems"]
+
+
+def _initialized(ws: Path, name: str = "demo") -> Path:
+    plan = pi.plan_init(str(ws / "repo"), project=name)
+    assert pi.initialize(str(ws / "repo"), plan["digest"], project=name, door="cli")["ok"]
+    return ws / "repo" / "conjecture.yaml"
+
+
+def test_a_rename_is_previewed_then_changes_the_file_and_the_known_projects_together(ws: Path) -> None:
+    f = _initialized(ws)
+    before = f.read_text()
+    plan = pi.plan_rename("demo", "demo-runner")
+    assert plan["ok"], plan["problems"]
+    assert f.read_text() == before  # the preview writes nothing
+    assert pi.rename("demo", "demo-runner", "not-the-digest", door="cli")["ok"] is False
+    out = pi.rename("demo", "demo-runner", plan["digest"], door="console")
+    assert out["ok"] and out["was"] == "demo" and out["project"] == "demo-runner"
+    assert load_project(f).project == "demo-runner"
+    assert f.read_text().replace("project: demo-runner", "project: demo") == before  # only that line changed
+    assert set(pi.known_projects()) == {"demo-runner"}
+    assert [o for o in _ops(Path.cwd()) if o.get("operation") == "project_rename" and o.get("ok")]
+
+
+def test_a_rename_refuses_an_unknown_project_a_bad_name_and_a_taken_one(ws: Path) -> None:
+    _initialized(ws)
+    assert not pi.plan_rename("nope", "x")["ok"]
+    assert not pi.plan_rename("demo", "Not A Slug")["ok"]
+    assert not pi.plan_rename("demo", "demo")["ok"]
+    (ws / "other" / ".git").mkdir(parents=True)
+    plan = pi.plan_init(str(ws / "other"), project="taken")
+    pi.initialize(str(ws / "other"), plan["digest"], project="taken", door="cli")
+    assert "already a project" in " ".join(pi.plan_rename("demo", "taken")["problems"])
+
+
+def test_the_cli_renames_through_the_same_service(ws: Path) -> None:
+    from conjecture_behaviour_runner.cli import main
+    _initialized(ws)
+    assert main(["registry", "rename", "demo", "--to", "demo2", "--yes"]) == 0
+    assert set(pi.known_projects()) == {"demo2"}
+
+
+def test_a_rename_is_refused_at_preview_when_the_file_cannot_be_written(ws: Path) -> None:
+    f = _initialized(ws)
+    f.chmod(0o444)
+    try:
+        plan = pi.plan_rename("demo", "demo2")
+        assert not plan["ok"] and "cannot be written" in " ".join(plan["problems"])
+    finally:
+        f.chmod(0o644)

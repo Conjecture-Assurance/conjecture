@@ -9,3 +9,7 @@ __pycache__/
 **/scenarios/evidence/
 **/scenarios/invent_run.json
 **/scenarios/last_author_run.json
+
+# Conjecture's local state in any project folder: proposals, observations, verdicts, known
+# projects (with local paths). Never committed.
+.conjecture/

@@ -51,12 +51,14 @@ def _registry(project: Optional[str] = None) -> dict[str, Any]:
             own_prof = load_project(Path(own)).profile
             if own_prof.get("observed_present"):
                 d["profile"] = {**d["profile"], **{k: own_prof[k] for k in ("observed_present", "observed_present_at") if k in own_prof}}
-        # The scope is Git's: read from the project's own conjecture.yaml.
-        if "scope" not in d:
+        # The scope and the agents are Git's: read from the project's own conjecture.yaml.
+        if "scope" not in d or "agents" not in d:
             f = Path(known[d["project"]]) if d.get("project") in known else (home.file if home.project == d.get("project") else None)
             if f is not None and Path(f).is_file():
                 p = load_project(Path(f))
-                d["scope"], d["repository"] = p.scope, _repository_name(p.root)
+                d.setdefault("scope", p.scope)
+                d.setdefault("repository", _repository_name(p.root))
+                d.setdefault("agents", p.agents)
     return d
 
 
@@ -108,7 +110,7 @@ def _from_files(path=None) -> dict[str, Any]:
     p = load_project(path)
     if p.file is None:
         return {"available": False, "store": "files", "hint": " ".join(p.problems)}
-    return {"available": True, "store": "files", "project": p.project, "projects": [p.project], "systems": [p.system], "profile": p.profile, "scope": p.scope,
+    return {"available": True, "store": "files", "project": p.project, "projects": [p.project], "systems": [p.system], "profile": p.profile, "scope": p.scope, "agents": p.agents,
             "repository": _repository_name(p.root), "context_parts": p.context_parts,
             "failure_modes": [entry_row(m) for m in p.modes],
             "knowledge": [entry_row(m) for m in p.knowledge],

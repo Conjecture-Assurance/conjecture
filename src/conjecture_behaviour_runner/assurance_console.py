@@ -566,11 +566,19 @@ async function asPosture() {
     + '</div>';
 
   // 2 · Each discovery lens: its question, its state and its figure.
+  // Every lens has the same shape: one figure over its own denominator and a bar, or an empty track
+  // that says no coverage measure exists for it yet. A figure is never made up for a lens without one.
+  const rules = ((reg && reg.available !== false && reg.constitution) || []);
+  const evidenced = rules.filter(x => asRuleStatus(x, ev) === 'evidenced').length;
+  const lensFigure = r => r[0] === 'functional' && laws.length ? { n: fc.any, max: fc.cells, label: 'surface verification coverage', color: '#0d9488' }
+    : r[0] === 'architectural' && rules.length ? { n: evidenced, max: rules.length, label: 'constitution rules evidenced', color: '#0d9488' } : null;
   const lensBody = r => {
-    if (r[0] === 'functional' && laws.length) return '<div style="margin-top:.3rem"><span style="font-size:20px;font-weight:700">' + asPct(fc.any, fc.cells) + '</span> <span class="muted" style="font-size:12px">surface verification coverage</span>'
-      + asHBar(fc.any, fc.cells, '#0d9488') + '<div class="muted" style="font-size:12px;margin-top:.25rem">' + laws.length + ' failure modes · ' + laws.filter(m => m.lifecycle === 'sealed').length + ' lifecycle-sealed</div></div>';
-    if (r[3] === 'none') return '<div class="muted" style="font-size:12px;margin-top:.3rem;border:1px dashed #e4e4e7;border-radius:.5rem;padding:.35rem .55rem">' + r[4] + '</div>';
-    return '<div style="font-size:12px;margin-top:.3rem">' + r[4] + '</div>';
+    const f = lensFigure(r);
+    const fig = f ? '<div style="margin-top:.3rem" data-testid="lens-figure"><span style="font-size:20px;font-weight:700">' + asPct(f.n, f.max) + '</span> <span class="muted" style="font-size:12px">' + f.label + ' · ' + asNum(f.n) + ' of ' + asNum(f.max) + '</span>' + asHBar(f.n, f.max, f.color) + '</div>'
+      : '<div style="margin-top:.3rem" data-testid="lens-figure-none"><span style="font-size:20px;font-weight:700;color:#a1a1aa">—</span> <span class="muted" style="font-size:12px">no coverage measure yet</span>'
+        + '<div style="height:.45rem;border-radius:999px;border:1px dashed #d4d4d8;margin-top:.25rem"></div></div>';
+    const text = r[0] === 'functional' && laws.length ? laws.length + ' failure modes · ' + laws.filter(m => m.lifecycle === 'sealed').length + ' lifecycle-sealed' : r[4];
+    return fig + '<div class="muted" style="font-size:12px;margin-top:.25rem">' + text + '</div>';
   };
   const lensRow = (r, pre) => { const c = AS_LENS_STATE[r[3]];
     return '<div data-testid="' + pre + r[0] + '" data-state="' + r[3] + '" style="display:flex;gap:.7rem;padding:.65rem 0;border-top:1px solid #f4f4f5">'
@@ -1141,6 +1149,24 @@ function asDiscoveryCards(dv, rows, yes) {
         + ((d.evidence || []).length ? asTip('Evidence: ' + d.evidence.map(e => e.path + (e.lines ? ':' + e.lines : '')).join(', ')) : '') + '</td><td>' + (rc ? asChip(rc[0], rc[1], rc[2]) : '') + '</td><td class="muted">' + escapeHtml(c[1]) + '</td></tr>'; }).join('') + '</table></div>';
   return h;
 }
+function asAgentsCard(ag) {
+  // The system's own agents: the ways a person uses each one (skills), its tools and its prompts.
+  ag = ag || { declared: false, registry: null, list: [] };
+  const mono = x => '<span class="mono">' + escapeHtml(x) + '</span>', list = ag.list || [];
+  const reg = ag.registry ? '<p style="font-size:12px;margin:.3rem 0">The system keeps its own list in ' + mono(ag.registry.path) + (ag.registry.symbol ? ' (' + mono(ag.registry.symbol) + ')' : '') + (ag.registry.description ? '. ' + escapeHtml(ag.registry.description) : '') + '</p>' : '';
+  let body;
+  if (!ag.declared) body = '<p class="muted" style="font-size:12px;margin:.3rem 0 0">Not declared. Add <span class="mono">agents</span> to conjecture.yaml, or ask a coding agent to fill them in from the system\'s own registry (the conjecture-discover skill).</p>';
+  else if (!list.length) body = '<p style="font-size:12px;margin:.3rem 0 0" data-testid="agents-none">The system declares no agents of its own.</p>';
+  else body = list.map(a => '<div data-testid="agent-' + escapeHtml(a.id || a.name) + '" style="border-top:1px solid #f4f4f5;padding:.45rem 0">'
+    + '<div><strong>' + escapeHtml(a.name) + '</strong>' + (a.id ? ' ' + mono(a.id) : '') + (a.surfaces.length ? ' <span class="muted" style="font-size:12px">on ' + a.surfaces.map(escapeHtml).join(', ') + '</span>' : '') + '</div>'
+    + (a.description ? '<div class="muted" style="font-size:12px">' + escapeHtml(a.description) + '</div>' : '')
+    + '<div style="font-size:12px;margin-top:.25rem"><strong>Skills</strong> ' + (a.skills.length ? a.skills.map(s => '<div style="margin-left:.6rem">' + escapeHtml(s.name) + ' <span class="muted">' + (s.tools.length ? 'with ' + s.tools.map(mono).join(', ') : 'without tools') + '</span>' + (s.description ? '<div class="muted">' + escapeHtml(s.description) + '</div>' : '') + '</div>').join('') : '<span class="muted">none declared yet</span>') + '</div>'
+    + '<div style="font-size:12px;margin-top:.2rem"><strong>Prompts</strong> ' + (a.prompts.length ? a.prompts.map(pr => mono(pr.key) + (pr.role ? ' <span class="muted">' + escapeHtml(pr.role) + '</span>' : '')).join(' · ') + (a.prompts[0].where ? ' <span class="muted">in ' + escapeHtml(a.prompts[0].where) + '</span>' : '') : '<span class="muted">none declared</span>') + '</div>'
+    + (a.tools.length ? '<details style="font-size:12px;margin-top:.2rem"><summary><strong>Tools</strong> <span class="muted">' + a.tools.length + '</span></summary><div style="margin:.2rem 0 0 .6rem">' + a.tools.map(mono).join(' · ') + '</div></details>' : '<div style="font-size:12px;margin-top:.2rem"><strong>Tools</strong> <span class="muted">none declared</span></div>')
+    + '</div>').join('');
+  return '<div class="card" data-testid="system-agents"><strong>Agents</strong> <span class="muted" style="font-size:12px">' + (list.length ? list.length + ' declared · ' : '') + 'a skill is a way a person uses the agent, with its tools or without</span>' + reg + body
+    + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Declared in conjecture.yaml under <span class="mono">agents</span>. Conjecture records where each prompt lives, never its text.</p></div>';
+}
 async function asContext() {
   const dv = await fetch('/api/discovery' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => ({ available: false }));
   const reg = await asRegistry(), prof = (reg && reg.profile) || {}, caps = prof.capabilities || {}, declared = Object.keys(caps).length > 0;
@@ -1159,7 +1185,7 @@ async function asContext() {
       : '<span class="muted">None declared. Coverage is measured over the surfaces the host derives from its code.</span>') + '</td></tr></table>'
     + (sc.description ? '<p style="font-size:12px;margin:.35rem 0 0">' + escapeHtml(sc.description) + '</p>' : '')
     + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Declared in conjecture.yaml under <span class="mono">scope</span> (include, exclude, surfaces).</p></div>';
-  document.getElementById('asContext').innerHTML = sut + '<div class="card"><strong>Assessed system</strong> <span class="muted">' + escapeHtml((reg.systems || []).join(', ') || '—') + '</span><p style="font-size:.82rem;margin:.3rem 0">'
+  document.getElementById('asContext').innerHTML = sut + asAgentsCard(reg && reg.agents) + '<div class="card"><strong>Assessed system</strong> <span class="muted">' + escapeHtml((reg.systems || []).join(', ') || '—') + '</span><p style="font-size:.82rem;margin:.3rem 0">'
     + (declared ? 'Architecture: <strong>' + escapeHtml((prof.architecture || 'not declared').replace(/_/g, ' ')) + '</strong>. Types: <strong>' + ((prof.types || []).map(t => escapeHtml(((AS_SYSTEM_TYPES.find(x => x.key === t) || {}).label) || t)).join(', ') || 'not declared') + '</strong> (they overlap; capabilities decide applicability). Access: <strong>' + (access || 'not declared') + '</strong>. Declared in conjecture.yaml (<span class="mono">profile</span>).'
       : 'No profile is declared. Add <span class="mono">profile</span> (architecture, access, capabilities, boundaries) to conjecture.yaml.') + '</p></div>'
     + asDiscoveryCards(dv, rows, yes)
@@ -1718,8 +1744,16 @@ async function asProjects() {
       : 'Nothing was written. ' + escapeHtml((st.result.problems || []).join(' '))) + '</div>';
   h += '</div>';
   const known = Object.entries(info.known || {});
-  h += '<div class="card" data-testid="projects-known"><strong>Projects added here</strong> <span class="muted" style="font-size:12px">' + (reg && reg.home ? 'besides the console\'s own project, <span class="mono">' + escapeHtml(reg.home) + '</span>' : '') + '</span>'
-    + (known.length ? '<table style="width:100%;font-size:12px;margin-top:.4rem">' + known.map(([k, f]) => '<tr><td><strong>' + escapeHtml(k) + '</strong></td><td class="mono muted">' + escapeHtml(f) + '</td></tr>').join('') + '</table>' : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">None yet.</p>') + '</div>';
+  const rn = window._asRn || {};
+  const rnBtn = (k, label, primary, dis) => '<button type="button" data-testid="pj-rename-' + label.toLowerCase().split(' ')[0] + '" onclick="asRenameSend(' + (primary ? 'true' : 'false') + ')"' + (dis ? ' disabled' : '') + ' style="font-size:12px;padding:.2rem .7rem;border-radius:999px;border:1px solid ' + (primary ? '#202124' : '#e4e4e7') + ';background:' + (primary ? (dis ? '#f4f4f5;color:#a1a1aa' : '#202124;color:#fff') : '#fff;color:#202124') + ';cursor:' + (dis ? 'default' : 'pointer') + '">' + label + '</button>';
+  const rnForm = k => rn.project !== k ? '' : '<tr><td colspan="3" data-testid="pj-rename-form" style="padding:.4rem 0 .6rem .6rem"><label style="font-size:12px"><span style="font-weight:600">New name</span> <input id="pj-rename-to" data-testid="pj-rename-to" value="' + escapeHtml(rn.to || '') + '" placeholder="lowercase, digits, - and _" style="padding:.25rem .45rem;border:1px solid #e4e4e7;border-radius:.4rem;font-size:12px"></label> '
+    + rnBtn(k, 'Preview', false, false) + ' ' + rnBtn(k, 'Authorize rename', true, !(rn.plan && rn.plan.ok))
+    + (rn.plan ? '<div data-testid="pj-rename-preview" style="font-size:12px;margin-top:.35rem">' + ((rn.plan.problems || []).length ? '<strong>Cannot rename yet</strong><ul style="margin:.2rem 0">' + rn.plan.problems.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>' : 'Authorizing changes:<ul style="margin:.2rem 0">' + (rn.plan.changes || []).map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>') + '</div>' : '')
+    + (rn.result ? '<div data-testid="pj-rename-result" style="font-size:12px;margin-top:.35rem;padding:.4rem .6rem;border-radius:.5rem;background:#f4f4f5">' + (rn.result.ok ? 'Renamed <strong>' + escapeHtml(rn.result.was) + '</strong> to <strong>' + escapeHtml(rn.result.project) + '</strong>. ' + escapeHtml(rn.result.note || '') : 'Nothing was changed. ' + escapeHtml((rn.result.problems || []).join(' '))) + '</div>' : '') + '</td></tr>';
+  const row = (k, f, own) => '<tr style="border-top:1px solid #f4f4f5"><td><strong>' + escapeHtml(k) + '</strong>' + (own ? ' <span class="muted">the console\'s own project</span>' : '') + '</td><td class="mono muted">' + escapeHtml(f || '') + '</td><td style="text-align:right"><button type="button" data-testid="pj-rename-open-' + escapeHtml(k) + '" onclick="window._asRn=' + (rn.project === k ? '{}' : '{project:' + escapeHtml(JSON.stringify(k)) + '}') + ';asProjects()" style="font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.15rem .6rem;cursor:pointer">Rename</button></td></tr>' + rnForm(k);
+  const rows = (reg && reg.home && !(info.known || {})[reg.home] ? [[reg.home, '', true]] : []).concat(known.map(([k, f]) => [k, f, false]));
+  h += '<div class="card" data-testid="projects-known"><strong>Projects</strong> <span class="muted" style="font-size:12px">this console knows; a name is changed in its conjecture.yaml, here and in the database together</span>'
+    + (rows.length ? '<table style="width:100%;font-size:12px;margin-top:.4rem">' + rows.map(r => row(r[0], r[1], r[2])).join('') + '</table>' : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">None yet.</p>') + '</div>';
   box.innerHTML = h;
   const discard = () => { asProjectsRead(); if (window._asPj.plan || window._asPj.result) { window._asPj.plan = null; window._asPj.result = null; asProjects(); } };
   box.querySelectorAll('input,select').forEach(el => { el.onchange = discard; });
@@ -1730,6 +1764,15 @@ function asProjectsRead() {
   const caps = {}; document.querySelectorAll('[data-cap]').forEach(el => { if (el.value) caps[el.getAttribute('data-cap')] = el.value === 'true'; });
   if (st.mode === 'init') st.caps = caps;
 }
+window.asRenameSend = async function (authorize) {
+  const rn = window._asRn || {}, el = document.getElementById('pj-rename-to');
+  rn.to = el ? el.value.trim() : (rn.to || '');
+  const body = { mode: 'rename', project: rn.project, to: rn.to, digest: authorize && rn.plan ? rn.plan.digest : '' };
+  const out = await fetch('/api/projects/' + (authorize ? 'create' : 'preview'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(e => ({ ok: false, problems: [String(e)] }));
+  if (authorize) { rn.result = out; if (out.ok) { rn.plan = null; if (window._asProject === out.was) window._asProject = out.project; _asReg = null; asProjectPicker(); } }
+  else { rn.plan = out; rn.result = null; }
+  window._asRn = rn; asProjects();
+};
 window.asProjectsSend = async function (authorize) {
   asProjectsRead();
   const st = window._asPj, list = x => (x || '').split(',').map(t => t.trim()).filter(Boolean);
@@ -1740,6 +1783,24 @@ window.asProjectsSend = async function (authorize) {
   else { st.plan = out; st.result = null; }
   asProjects();
 };
+// A status card in the panel while the console works: each step, a spinner on the current one, the
+// time taken. It says what is happening — opening a project reads; nothing in it writes.
+function asBusy(title, steps) {
+  if (!document.getElementById('asSpinStyle')) document.head.insertAdjacentHTML('beforeend', '<style id="asSpinStyle">@keyframes asSpin{to{transform:rotate(360deg)}}.as-spin{display:inline-block;width:12px;height:12px;border:2px solid #e4e4e7;border-top-color:#2563eb;border-radius:50%;animation:asSpin .8s linear infinite;vertical-align:-2px}</style>');
+  const bar = document.getElementById('asSectionBar');
+  let box = document.getElementById('asStatus');
+  if (!box && bar) { bar.insertAdjacentHTML('afterend', '<div id="asStatus"></div>'); box = document.getElementById('asStatus'); }
+  const dim = on => { let n = box && box.nextElementSibling; while (n) { n.style.opacity = on ? '.4' : ''; n = n.nextElementSibling; } };
+  const t0 = Date.now(); let at = 0, failed = '';
+  const paint = () => { if (!box) return;
+    box.innerHTML = '<div class="card" data-testid="as-status" style="font-size:13px"><div style="display:flex;align-items:center;gap:.5rem"><span class="as-spin"></span><strong>' + escapeHtml(title) + '</strong> <span class="muted" style="font-size:12px">' + ((Date.now() - t0) / 1000).toFixed(1) + 's · reading only, nothing is written</span></div>'
+      + '<ul style="list-style:none;margin:.4rem 0 0;padding:0;font-size:12px">' + steps.map((x, i) => '<li data-testid="as-status-step" style="padding:.1rem 0;color:' + (i < at ? '#047857' : i === at ? '#202124' : '#a1a1aa') + '">' + (i < at ? '✓' : i === at ? '…' : '·') + ' ' + escapeHtml(x) + '</li>').join('') + '</ul>'
+      + (failed ? '<div style="margin-top:.35rem;font-size:12px">Could not finish: ' + escapeHtml(failed) + '</div>' : '') + '</div>'; };
+  dim(true); paint(); const tick = setInterval(paint, 200);
+  const end = () => { clearInterval(tick); dim(false); };
+  return { step: i => { at = i; paint(); }, done: () => { end(); if (box) box.innerHTML = ''; },
+           fail: m => { end(); failed = m; at = Math.max(at, 0); paint(); const sp = box && box.querySelector('.as-spin'); if (sp) sp.remove(); } };
+}
 async function asProjectPicker() {
   const sel = document.getElementById('asProject');
   if (!sel) return;
@@ -1747,8 +1808,18 @@ async function asProjectPicker() {
   const ps = (reg && reg.projects) || [];
   sel.innerHTML = ps.length ? ps.map(p => '<option value="' + escapeHtml(p) + '"' + (p === reg.project ? ' selected' : '') + '>' + escapeHtml(p) + '</option>').join('') : '<option>No project</option>';
   sel.disabled = ps.length < 2;
-  if (!document.getElementById('asAddProject')) sel.insertAdjacentHTML('afterend', '<a id="asAddProject" data-testid="add-project" href="#/projects" class="muted" style="font-size:11px;margin-right:.4rem;text-decoration:none">+ Add</a>');
-  sel.onchange = () => { window._asProject = sel.value; _asReg = null; _asEvidence = null; window.assuranceShow(window._appView || 'posture'); };
+  const head = document.getElementById('asProjectHead');
+  if (!document.getElementById('asAddProject')) (head || sel).insertAdjacentHTML(head ? 'beforeend' : 'afterend', '<a id="asAddProject" data-testid="add-project" href="#/projects" class="muted" style="font-size:11px;text-decoration:none">+ Add</a>');
+  // A long name is cut with an ellipsis in the menu; the whole name is in the open list and here.
+  sel.setAttribute('data-tooltip', sel.value || '');
+  sel.onchange = async () => {
+    window._asProject = sel.value; _asReg = null; _asEvidence = null; sel.setAttribute('data-tooltip', sel.value);
+    // Opening a project only reads: say what is being read, step by step, in the panel itself.
+    const s = asBusy('Opening ' + sel.value, ['Reading its registry from the database and its conjecture.yaml (scope, surfaces, agents)',
+      'Working out which failure modes apply', 'Showing the page']);
+    try { await asRegistry(); s.step(1); s.step(2); await window.assuranceShow(window._appView || 'posture'); s.done(); }
+    catch (e) { s.fail(String(e)); }
+  };
 }
 async function asLibrary() {
   const box = document.getElementById('asLibrary'), reg = await asRegistry();
@@ -1768,11 +1839,13 @@ async function asLibrary() {
   const st = window._asLib || (window._asLib = { q: '', type: '', dom: '', ctx: '', src: '', spec: false });
   const types = Array.from(new Set(items.map(i => i.type.split(' · ')[0])));
   const hasLib = items.some(i => srcKind(i.prov) === 'library');
+  // How much is the project's own and how much comes from the library, on the filter itself.
+  const nOwn = items.filter(i => srcKind(i.prov) === 'own').length;
   const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + escapeHtml(label) + '</button>';
   box.innerHTML = asSystemTypeCards(reg, st) + '<div class="card"><input id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.55rem .7rem;font-size:14px;border:1px solid #e4e4e7;border-radius:.6rem">'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Knowledge type</span>' + btn('asLibT', '', 'All types', !st.type) + types.map(t => btn('asLibT', t, t, st.type === t)).join('') + '</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Primary domain</span>' + btn('asLibD', '', 'All', !st.dom) + Object.entries(AS_DIMS).filter(([k]) => items.some(i => i.domain === k) || st.dom === k).map(([k, d]) => btn('asLibD', k, d.label, st.dom === k)).join('') + '</div>'
-    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All', !st.src) + btn('asLibS', 'own', 'Own · ' + (reg.project || 'this project'), st.src === 'own') + (hasLib || st.src === 'library' ? btn('asLibS', 'library', 'Library packs', st.src === 'library') : '<span class="muted" data-testid="asLibS-none" style="font-size:12px">no library pack adopted, so every entry is the project\'s own</span>') + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All · ' + items.length, !st.src) + btn('asLibS', 'own', 'Own · ' + (reg.project || 'this project') + ' · ' + nOwn, st.src === 'own') + (hasLib || st.src === 'library' ? btn('asLibS', 'library', 'Library packs · ' + (items.length - nOwn), st.src === 'library') : '<span class="muted" data-testid="asLibS-none" style="font-size:12px">no library pack adopted, so every entry is the project\'s own</span>') + '</div>'
     + (st.ctx ? '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">' + escapeHtml((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx) + '</span>' + btn('asLibF', '', 'Everything that fits', !st.spec) + btn('asLibF', 'spec', 'Specific to this type', st.spec) + '</div>' : '')
     // An axis the entries do not record is not offered as an empty filter; it is named here instead.
     + '<p class="muted" data-testid="lib-axes" style="font-size:12px;margin:.45rem 0 0">Filters here: knowledge type, primary domain, provenance and system type (the cards above). Discovery lens, boundary kind, observation scope and risk are not recorded on entries, so they are not offered.</p></div>'
@@ -1792,7 +1865,7 @@ async function asLibrary() {
     document.getElementById('asLibRes').innerHTML = '<div class="muted" style="font-size:12px;margin-bottom:.4rem">' + rows.length + ' of ' + items.length + '</div><table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="muted" style="font-size:12px"><th align="left">Definition</th><th align="left">Type</th><th align="left">Domain</th><th align="left">Source</th><th align="left">Scope</th></tr>'
       + rows.slice(0, 200).map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.35rem 0"><a href="' + i.href + '" style="color:inherit;text-decoration:none;font-weight:600">' + escapeHtml(i.name) + '</a>'
         + (i.text ? '<div class="muted" style="font-size:12px">' + escapeHtml(i.text.length > 180 ? i.text.slice(0, 180) + '…' : i.text) + '</div>' : '') + '</td><td style="white-space:nowrap;font-size:12px">' + escapeHtml(i.type) + '</td><td class="muted" style="font-size:12px">' + escapeHtml(i.domain ? ((AS_DIMS[i.domain] || {}).label || i.domain) : 'Cross-domain') + '</td>'
-        + '<td style="white-space:nowrap;font-size:12px">' + escapeHtml(srcLabel(i.prov)) + '</td><td class="muted" style="white-space:nowrap;font-size:12px">' + (i.type.startsWith('Rule') ? '—' : escapeHtml(scopeLabel(i.scope))) + '</td></tr>').join('') + '</table>';
+        + '<td style="white-space:nowrap;font-size:12px" data-testid="lib-source-' + srcKind(i.prov) + '">' + (srcKind(i.prov) === 'own' ? asChip(srcLabel(i.prov), '#fff', '#202124') : asChip(srcLabel(i.prov), '#52525b', '#f4f4f5')) + '</td><td class="muted" style="white-space:nowrap;font-size:12px">' + (i.type.startsWith('Rule') ? '—' : escapeHtml(scopeLabel(i.scope))) + '</td></tr>').join('') + '</table>';
   };
   render();
   const qi = document.getElementById('asLibQ');
@@ -2435,8 +2508,8 @@ HEAD_SCRIPT = HEAD_SCRIPT.replace("%VIEWS%", "[" + ", ".join(f"'{v}'" for v in V
 
 NAV_HTML = """
       <div class="side-group" style="gap:.3rem">
-        <label class="muted" for="asProject" style="font-size:11px;padding:0 .55rem">Project</label>
-        <select id="asProject" style="margin:0 .3rem;padding:.35rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px;background:#fff"><option>Loading…</option></select>
+        <div id="asProjectHead" style="display:flex;justify-content:space-between;align-items:baseline;padding:0 .55rem"><label class="muted" for="asProject" style="font-size:11px">Project</label></div>
+        <select id="asProject" data-testid="project-picker" style="box-sizing:border-box;width:calc(100% - .6rem);min-width:0;max-width:calc(100% - .6rem);margin:0 .3rem;padding:.35rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px;background:#fff;color:#202124;text-overflow:ellipsis;overflow:hidden;white-space:nowrap"><option>Loading…</option></select>
       </div>
       <div class="side-group">
         <button type="button" data-view="posture" data-section="posture" data-tooltip="The current assurance standing, derived only">Posture</button>

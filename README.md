@@ -165,6 +165,7 @@ conjecture registry init --dir REPO [--include PATH] [--surface NAME] [--capabil
                              # previews conjecture.yaml (+ a starter registry), writes only on --yes or a yes at the prompt;
                              # never overwrites, never commits. The console's Settings → Projects calls the same service
 conjecture registry register --dir REPO   # an existing conjecture.yaml: validated and made known; nothing written into the repo
+conjecture registry rename NAME --to NEW  # its conjecture.yaml, the known projects and the database row, together
 conjecture registry check    # validates every file the project names; exits 1 on a problem
 CONJECTURE_UI_HOST=127.0.0.1 conjecture ui --port 8765
 ```
@@ -184,6 +185,15 @@ engineering_context:
   - {path: AGENTS.md, kind: agent_instructions}         # cited by path, never copied
   - {path: assurance/constitution.yaml, kind: constitution}
 release: assurance/release.yaml            # release criteria for the gate
+agent_registry: {path: app/agents.py, symbol: AGENTS}   # where the system keeps its own list
+agents:                                    # the system's own agents; `agents: []` says it has none
+  - name: Refunds assistant
+    tools: [lookup_order, issue_refund]
+    skills:                                # the ways a person uses the agent, each with its tools or none
+      - {name: Ask about a refund, tools: [lookup_order]}
+      - {name: Request a refund, tools: [lookup_order, issue_refund]}
+    prompts:                               # where each prompt lives, never its text
+      - {key: refunds.system, role: system, where: prompt library}
 ```
 
 ```yaml
