@@ -90,16 +90,16 @@ def _clean(text: str) -> str:
 
 
 def _project_block() -> tuple[dict[str, Any], Optional[Path]]:
-    from .registry import _yaml, find_project_file
+    from .registry import _yaml, find_project_file, project_root
     f = find_project_file()
     if f is None:
         return {}, None
     try:
         doc = _yaml().safe_load(f.read_text(encoding="utf-8")) or {}
     except Exception:  # noqa: BLE001 -- an unreadable project file is reported on its own page
-        return {}, f.parent
+        return {}, project_root(f)
     block = doc.get("journeys") if isinstance(doc, dict) else None
-    return (block if isinstance(block, dict) else {}), f.parent
+    return (block if isinstance(block, dict) else {}), project_root(f)
 
 
 def settings() -> dict[str, Any]:

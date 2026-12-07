@@ -41,12 +41,13 @@ def test_an_edit_that_adds_a_problem_is_not_saved(proj):
     assert proj.read_text(encoding="utf-8") == BASE
 
 
-def test_a_sound_edit_is_saved_in_place(proj):
-    before = proj.stat().st_ino
+def test_a_sound_edit_is_saved_whole_and_leaves_nothing_beside_it(proj):
+    proj.chmod(0o640)
     good = BASE + "host:\n  email: tester@example.com\n"
     r = project_file.save(good, project_file.read()["digest"])
     assert r["ok"] is True and proj.read_text(encoding="utf-8") == good
-    assert proj.stat().st_ino == before
+    assert proj.stat().st_mode & 0o777 == 0o640
+    assert sorted(x.name for x in proj.parent.iterdir()) == ["conjecture.yaml", "history"]
 
 
 def test_a_save_over_a_newer_file_is_refused(proj):

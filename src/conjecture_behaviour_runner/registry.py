@@ -4,7 +4,10 @@ Git owns declarative knowledge. Each Conjecture user keeps their own failure mod
 their own categories; the packs they adopt from the library sit beside them with provenance. This
 module only READS and validates the files. ``store.sync`` applies them to the database.
 
-``conjecture.yaml`` (at the root of the assessed system, or named by ``CONJECTURE_PROJECT``)::
+``conjecture.yaml`` (named by ``CONJECTURE_PROJECT``, or found from the working folder upward,
+either at the root of the assessed system or in its ``.conjecture/`` folder; see
+``locate_project_file``). Every path it names resolves against the project root, which is the
+folder above ``.conjecture/`` when the file is kept there::
 
     project: my-org                 # optional; defaults to the folder name
     system: my-agent
@@ -84,9 +87,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
-__all__ = ["Project", "load_project", "find_project_file", "available_packs", "PROJECT_FILE"]
+__all__ = ["Project", "load_project", "find_project_file", "locate_project_file", "project_file_in", "project_root",
+           "available_packs", "PROJECT_FILE", "PROJECT_DIR"]
 
 PROJECT_FILE = "conjecture.yaml"
+# The project's own folder. Keeping conjecture.yaml in it is optional; it suits a container, which can
+# mount the folder writable and see the current file after Git replaces it (a mounted single file
+# stays bound to the file it was started on).
+PROJECT_DIR = ".conjecture"
 _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 _KNOWN_KEYS = {"id", "failure_mode", "name", "law", "definition", "dimension", "domain",
                "failure_family", "context", "verified_by", "requires", "specialises", "overrides",
@@ -212,16 +220,51 @@ class Project:
                 "sources": self.sources, "engineering_context": self.context, "problems": self.problems}
 
 
-def find_project_file(start: Optional[Path] = None) -> Optional[Path]:
+def project_root(f: Path) -> Path:
+    """The folder a project file's paths resolve against: the folder above ``.conjecture/`` when the
+    file is kept there, else the file's own folder."""
+    f = Path(f)
+    return f.parent.parent if f.parent.name == PROJECT_DIR else f.parent
+
+
+def _layouts(d: Path) -> list[Path]:
+    """The project files a folder holds, in either layout."""
+    return [c for c in (d / PROJECT_FILE, d / PROJECT_DIR / PROJECT_FILE) if c.is_file()]
+
+
+def project_file_in(d: Path) -> tuple[Optional[Path], Optional[str]]:
+    """The project file one folder holds, in either layout, and why none can be chosen."""
+    found = _layouts(d)
+    if len(found) > 1:
+        return None, (f"{d} holds both {PROJECT_FILE} and {PROJECT_DIR}/{PROJECT_FILE}, so which one is the "
+                      f"project is ambiguous: keep one, or name it with CONJECTURE_PROJECT")
+    return (found[0] if found else None), None
+
+
+def locate_project_file(start: Optional[Path] = None) -> tuple[Optional[Path], Optional[str]]:
+    """The project file and, when none can be chosen, why. ``CONJECTURE_PROJECT`` names a file (used
+    as named) or a folder; otherwise the working folder and its parents are searched. A folder may
+    keep the file at its root or in ``.conjecture/``; a folder that holds both is refused rather than
+    guessed, unless the file itself is named."""
     env = os.getenv("CONJECTURE_PROJECT")
     if env:
         p = Path(env).expanduser()
-        return p if p.is_file() else (p / PROJECT_FILE if (p / PROJECT_FILE).is_file() else None)
+        if p.is_file():
+            return p, None
+        if p.is_dir():
+            return project_file_in(p)
+        return None, None
     here = (start or Path.cwd()).resolve()
     for d in (here, *here.parents):
-        if (d / PROJECT_FILE).is_file():
-            return d / PROJECT_FILE
-    return None
+        if _layouts(d):
+            return project_file_in(d)
+    return None, None
+
+
+def find_project_file(start: Optional[Path] = None) -> Optional[Path]:
+    """The project file, or None when there is none or the choice is ambiguous (``load_project``
+    reports which)."""
+    return locate_project_file(start)[0]
 
 
 _READ_CACHE: dict[str, Any] = {}
@@ -941,12 +984,12 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
 
     ``text`` checks an edit before it is saved: the project file's content is taken from it, and
     every path it names still resolves against the file's own folder."""
-    f = Path(path) if path else find_project_file()
+    f, why = (Path(path), None) if path else locate_project_file()
     if f is None:
         root = Path.cwd()
         return Project(root=root, file=None, project=root.name, system=root.name,
-                       problems=[f"no {PROJECT_FILE} found (run: conjecture registry init)"])
-    root = f.parent
+                       problems=[why or f"no {PROJECT_FILE} found (run: conjecture registry init)"])
+    root = project_root(f)
     try:
         cfg = _yaml().safe_load(text) if text is not None else _read(f)[0]
     except (OSError, ValueError) as e:

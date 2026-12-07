@@ -253,7 +253,15 @@ conjecture registry check    # validates every file the project names; exits 1 o
 CONJECTURE_UI_HOST=127.0.0.1 conjecture ui --port 8765
 ```
 
-`conjecture.yaml` is the project file, and Git owns it. A worked example:
+`conjecture.yaml` is the project file, and Git owns it. Keep it at the root of your repository
+or in its `.conjecture/` folder; every path it names resolves from the repository root either
+way. Conjecture finds it from the working folder upward, or where `CONJECTURE_PROJECT` names it (a
+file, or a folder holding one). A folder holding both is refused rather than guessed. In a
+container, prefer `.conjecture/`: mount that folder writable to edit the file from the console,
+and the rest of the repository stays read-only. A single mounted file stays bound to the file the
+container started on, so after a Git checkout replaces it the console would see a stale copy.
+
+A worked example:
 
 ```yaml
 project: refunds-agent

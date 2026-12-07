@@ -189,8 +189,10 @@ def config_from_project(repo: str) -> dict:
 
     import yaml
 
-    f = Path(repo) / "conjecture.yaml"
-    if not f.is_file():
+    from .registry import project_file_in
+
+    f, _ = project_file_in(Path(repo))
+    if f is None:
         return {}
     doc = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
     cfg = doc.get("process_measures") or {}

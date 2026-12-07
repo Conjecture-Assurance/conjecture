@@ -5,6 +5,11 @@
 #   PROJECT_DIR=/path/to/your/repo docker compose -f deploy/docker-compose.yml up -d
 #   open http://127.0.0.1:8765
 #
+# The project file may sit at the repository root or in its .conjecture/ folder (not both). To edit
+# it from the console, keep it in .conjecture/ and uncomment the writable mount below: only that
+# folder becomes writable. A mounted folder shows the current file after Git replaced it; a single
+# mounted file would stay bound to the old one, so the root layout is read-only in a container.
+#
 # Already run PostgreSQL? Drop the `db` service and set CONJECTURE_DATABASE_URL to your own
 # database (give Conjecture its own database and role).
 services:
@@ -28,9 +33,10 @@ services:
       db: { condition: service_healthy }
     environment:
       CONJECTURE_DATABASE_URL: postgresql+psycopg2://conjecture:${CONJECTURE_DB_PASSWORD:-conjecture}@db:5432/conjecture
-      CONJECTURE_PROJECT: /project/conjecture.yaml
+      CONJECTURE_PROJECT: /project
     volumes:
       - ${PROJECT_DIR:-.}:/project:ro
+      # - ${PROJECT_DIR:-.}/.conjecture:/project/.conjecture
     ports:
       - "127.0.0.1:${CONJECTURE_PORT:-8765}:8765"
 volumes:

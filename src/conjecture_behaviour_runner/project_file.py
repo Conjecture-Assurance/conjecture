@@ -12,11 +12,17 @@ opened, the save is refused rather than overwriting someone else's change. The c
 commits, and Git keeps only what is committed, so every save first copies the version it replaces
 into a history folder outside the repository; any of those can be restored through the same checks.
 
-In a container the repository is mounted read-only, and the one writable path is the project file
-mounted on its own (``CONJECTURE_PROJECT_WRITE_PATH``). A single-file mount follows the file it
-was started on: when Git or an editor replaces the file, the mount keeps the old one, and a write
-would land on a copy nobody reads. So a save first checks that the writable path still shows the
-same text as the live file, and afterwards that the live file now holds what was written.
+A save is atomic: the new text is written to a temporary file beside the project file and renamed
+over it, so a reader sees the old file or the new one, never half of either. Two saves at once are
+serialised by a lock, and the second is refused by the version check.
+
+In a container the repository is mounted read-only. Mount the project's ``.conjecture/`` folder
+writable and keep ``conjecture.yaml`` in it: a mounted folder shows whatever file is there now, so a
+save reaches the live file even after Git or an editor replaced it. Nothing else in the repository
+becomes writable. A project that keeps the file at its root can still mount that one file writable
+(``CONJECTURE_PROJECT_WRITE_PATH``), but a mounted single file stays bound to the file it was started
+on; such a save writes in place, checks first that the writable path still shows the live file, and
+checks afterwards that the live file holds what was written.
 """
 from __future__ import annotations
 
@@ -36,7 +42,7 @@ def _file() -> Optional[Path]:
 
 
 def _write_path(f: Path) -> Path:
-    """Where a save writes: the separately mounted writable file in a container, else the file."""
+    """Where a save writes: a separately mounted writable copy of a root-level file, else the file."""
     w = os.getenv("CONJECTURE_PROJECT_WRITE_PATH")
     return Path(w) if w else f
 
@@ -51,7 +57,51 @@ HISTORY_KEEP = 50
 
 def _writable(f: Path) -> bool:
     w = _write_path(f)
-    return w.is_file() and os.access(w, os.W_OK)
+    if not (w.is_file() and os.access(w, os.W_OK)):
+        return False
+    # An atomic save creates a file beside the project file, so its folder must be writable too.
+    return w != f or os.access(f.parent, os.W_OK)
+
+
+def _write_atomic(f: Path, data: bytes) -> None:
+    """Write ``data`` to a temporary file in ``f``'s folder and rename it over ``f``."""
+    import tempfile
+
+    st = f.stat()
+    mode = st.st_mode & 0o777
+    fd, tmp = tempfile.mkstemp(prefix=f".{f.name}.", suffix=".saving", dir=str(f.parent))
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.chmod(tmp, mode)
+        try:  # keep the owner, so a container running as another user does not take the file over
+            os.chown(tmp, st.st_uid, st.st_gid)
+        except (OSError, AttributeError):
+            pass
+        os.replace(tmp, f)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+class _SaveLock:
+    """One save at a time for this history folder (and so this project file)."""
+
+    def __enter__(self):
+        d = _history_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        self.fh = open(d / ".save.lock", "a+b")
+        try:
+            import fcntl
+            fcntl.flock(self.fh, fcntl.LOCK_EX)
+        except ImportError:  # no flock on this platform: the version check still refuses a lost update
+            pass
+        return self
+
+    def __exit__(self, *exc):
+        self.fh.close()
 
 
 def read() -> dict[str, Any]:
@@ -137,33 +187,42 @@ def save(text: str, base_digest: str) -> dict[str, Any]:
     f = _file()
     if f is None:
         return {"ok": False, "error": "No conjecture.yaml was found for this console."}
-    current = f.read_bytes()
-    if _digest(current) != (base_digest or ""):
-        return {"ok": False, "conflict": True,
-                "error": "conjecture.yaml changed since you opened it. Reload to see the current file; your edit was not saved."}
     w = _write_path(f)
     if not _writable(f):
         return {"ok": False, "read_only": True,
                 "error": "This console can read conjecture.yaml but not write it (the repository is mounted read-only). Edit the file in your editor; this page checks an edit before you save it there."}
-    if w != f and _digest(w.read_bytes()) != _digest(current):
-        return {"ok": False, "stale_mount": True,
-                "error": "Not saved: the console's writable copy of conjecture.yaml no longer shows the live file (it was replaced, for example by a Git checkout). Recreate the console container (a plain restart cannot remount a replaced file), then save again."}
     verdict = check(text)
     if not verdict.get("ok"):
         return {**verdict, "error": "Not saved: the edit would break the project file."}
     data = text.encode("utf-8")
-    kept = _keep_previous(current)
-    if kept is None:
-        return {"ok": False, "error": "Not saved: the version it would replace could not be kept, so the save could not be undone."}
-    with open(w, "r+b") as fh:  # in place: a bind-mounted file keeps its inode
-        fh.seek(0)
-        fh.write(data)
-        fh.truncate()
-    if _digest(f.read_bytes()) != _digest(data):
-        return {"ok": False, "stale_mount": True, "previous": kept,
-                "error": "The write did not reach the live conjecture.yaml (it was replaced since the console started). Recreate the console container; the file you had is unchanged."}
+    with _SaveLock():
+        current = f.read_bytes()
+        if _digest(current) != (base_digest or ""):
+            return {"ok": False, "conflict": True,
+                    "error": "conjecture.yaml changed since you opened it. Reload to see the current file; your edit was not saved."}
+        if w != f and _digest(w.read_bytes()) != _digest(current):
+            return {"ok": False, "stale_mount": True, "error": _STALE}
+        kept = _keep_previous(current)
+        if kept is None:
+            return {"ok": False, "error": "Not saved: the version it would replace could not be kept, so the save could not be undone."}
+        if w == f:
+            _write_atomic(f, data)
+        else:
+            with open(w, "r+b") as fh:  # a separately mounted single file must keep its inode
+                fh.seek(0)
+                fh.write(data)
+                fh.truncate()
+        if _digest(f.read_bytes()) != _digest(data):
+            return {"ok": False, "stale_mount": True, "previous": kept,
+                    "error": "The write did not reach the live conjecture.yaml; the file you had is unchanged. " + _MOUNT_HINT}
     return {"ok": True, "digest": _digest(data), "previous": kept,
             **{k: verdict[k] for k in ("kept_problems", "fixed_problems")}}
+
+
+_MOUNT_HINT = ("A single mounted file stays bound to the file it was started on; keep conjecture.yaml in the "
+               "project's .conjecture/ folder and mount that folder writable instead.")
+_STALE = ("Not saved: the console's writable copy of conjecture.yaml no longer shows the live file (it was "
+          "replaced, for example by a Git checkout). " + _MOUNT_HINT)
 
 
 def _excluded(doc: Any) -> list[dict[str, Any]]:

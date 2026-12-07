@@ -32,7 +32,7 @@ from typing import Any, Optional
 
 import yaml
 
-from .registry import PROJECT_FILE, _STARTER_REGISTRY, _system_scope, load_project
+from .registry import PROJECT_FILE, _STARTER_REGISTRY, _system_scope, load_project, project_file_in
 
 REGISTRY_FILE = "assurance/failure-modes.yaml"
 STACK_FILE = "assurance/stack.cdx.json"
@@ -128,9 +128,10 @@ def plan_init(directory: str, project: str = "", system: str = "",
     target, problems = _target(directory)
     if target is None:
         return {"ok": False, "problems": problems}
-    if (target / PROJECT_FILE).exists():
+    existing, why = project_file_in(target)
+    if existing is not None or why:
         return {"ok": False, "existing": True, "repository": str(target),
-                "problems": [f"{target / PROJECT_FILE} already exists: register the existing project instead"]}
+                "problems": [why or f"{existing} already exists: register the existing project instead"]}
     project = (project or target.name).strip().lower()
     system = (system or project).strip()
     if not _SLUG.match(project):
@@ -228,15 +229,15 @@ def plan_register(directory: str) -> dict[str, Any]:
     target, problems = _target(directory)
     if target is None:
         return {"ok": False, "problems": problems}
-    f = target / PROJECT_FILE
-    if not f.is_file():
-        return {"ok": False, "repository": str(target), "missing": True,
-                "problems": [f"{f} does not exist: initialize a new project instead"]}
+    f, why = project_file_in(target)
+    if f is None:
+        return {"ok": False, "repository": str(target), "missing": not why,
+                "problems": [why or f"{target / PROJECT_FILE} does not exist: initialize a new project instead"]}
     p = load_project(f)
     digest = hashlib.sha256(f.read_bytes()).hexdigest()
     return {"ok": not p.problems, "repository": str(target), "project": p.project, "system": p.system,
             "summary": p.summary(), "scope": p.scope, "problems": p.problems, "digest": digest,
-            "files": [{"path": PROJECT_FILE, "content": f.read_text(encoding="utf-8")}]}
+            "files": [{"path": str(f.relative_to(target)), "content": f.read_text(encoding="utf-8")}]}
 
 
 def register(directory: str, digest: str, *, door: str) -> dict[str, Any]:
@@ -248,7 +249,7 @@ def register(directory: str, digest: str, *, door: str) -> dict[str, Any]:
         out = plan if not plan["ok"] else {**plan, "ok": False, "problems": ["conjecture.yaml changed since the preview, or none was authorized: preview again"]}
         _audit("project_register", {"repository": plan.get("repository") or directory, "refused": out["problems"]}, False, started, door)
         return out
-    f = Path(plan["repository"]) / PROJECT_FILE
+    f = project_file_in(Path(plan["repository"]))[0]
     synced = None
     from .store.db import database_url
     if database_url():

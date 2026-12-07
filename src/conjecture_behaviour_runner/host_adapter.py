@@ -62,8 +62,10 @@ def host_config() -> dict[str, Any]:
         doc = {}
     h = doc.get("host") if isinstance(doc.get("host"), dict) else {}
     ext = h.get("extensions") if isinstance(h.get("extensions"), dict) else {}
-    cfg = {"root": f.parent, "driver": h.get("driver") or None, "python": h.get("python") or None,
-           "reports": {k: f.parent / str(v) for k, v in (h.get("reports") or {}).items() if v}
+    from conjecture_behaviour_runner.registry import project_root
+    root = project_root(f)
+    cfg = {"root": root, "driver": h.get("driver") or None, "python": h.get("python") or None,
+           "reports": {k: root / str(v) for k, v in (h.get("reports") or {}).items() if v}
            if isinstance(h.get("reports"), dict) else {},
            "extensions": {k: str(v) for k, v in ext.items() if k in SLOTS and v},
            # The test account the driver signs in as. Never a password: that stays in the environment.

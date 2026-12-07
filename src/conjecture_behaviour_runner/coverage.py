@@ -55,7 +55,8 @@ def ladder(project: Optional[str] = None) -> dict[str, Any]:
         return {"available": False, "hint": reg.get("hint")}
     ev = latest_full_run()
     src = ev["source"]
-    root = Path(project).parent if project and str(project).endswith(".yaml") else Path.cwd()
+    from conjecture_behaviour_runner.registry import project_root
+    root = project_root(Path(project)) if project and str(project).endswith(".yaml") else Path.cwd()
     now = _dt.datetime.now(_dt.timezone.utc)
     guarded: dict[str, list[str]] = {}
     for r in reg.get("constitution") or []:

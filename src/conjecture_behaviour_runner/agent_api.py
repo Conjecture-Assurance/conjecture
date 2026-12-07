@@ -156,6 +156,7 @@ def op_survey(directory: str = ".", max_files: int = 20000) -> dict[str, Any]:
     """Facts about a repository for an agent drafting its project file: manifests, test locations,
     agent-instruction files (names and sizes only — never their text), and whether Conjecture is
     already set up. Measurement only; deciding what the system IS stays with the agent."""
+    from conjecture_behaviour_runner.registry import project_file_in
     root = Path(directory).resolve()
     manifests, tests, seen = {}, {}, 0
     for p in root.rglob("*"):
@@ -175,7 +176,7 @@ def op_survey(directory: str = ".", max_files: int = 20000) -> dict[str, Any]:
             "languages": sorted(manifests), "manifests": {k: v[:10] for k, v in manifests.items()},
             "test_dirs": [{"dir": d, "test_files": n} for d, n in top_tests],
             "agent_instruction_files": instr,
-            "conjecture_project": str(root / "conjecture.yaml") if (root / "conjecture.yaml").is_file() else None,
+            "conjecture_project": (lambda f: str(f) if f else None)(project_file_in(root)[0]),
             "proposal_kinds": PROPOSAL_KINDS}
 
 
