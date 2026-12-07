@@ -1201,6 +1201,61 @@ async function asEvidenceQuality() {
         + cell(r.commit ? true : false, 'Recorded', 'Not supplied') + cell(r.complete, 'Yes', 'No') + '<td class="muted" style="font-size:12px">' + escapeHtml(lim) + '</td></tr>'; }).join('')
     + '</tbody></table></div>';
 }
+/* Architecture audit workspace: tabs over one record. The criteria read as a parameter list with
+   the selected parameter on the right; the question is the registry's own wording. */
+const AS_GRADE_TONE = { pass: '#16a34a', partial: '#c2410c', fail: '#dc2626' };
+function asAuditWorkspace(data) {
+  const st = window._asAa || (window._asAa = { tab: 'overview', param: '' });
+  const reg = data.registry || {}, rep = data.report || {}, sm = data.summary || {};
+  const params = reg.parameters || [], concepts = reg.concepts || [], results = rep.results || [];
+  const res = {}; results.forEach(r => { res[r.concept_id] = r; });
+  const grade = String(rep.overall_grade || '');
+  const cap = x => x ? x.charAt(0).toUpperCase() + x.slice(1) : '';
+  asRegistry().then(r => { const el = document.getElementById('auditProvider'); if (el) el.textContent = asProjectLabel(r) + ' project plug-in · v' + (reg.audit_version || sm.audit_version || '?'); }).catch(() => {});
+  const stat = (n, l, color) => '<div><div style="font-size:20px;font-weight:600' + (color ? ';color:' + color : '') + '">' + escapeHtml(String(n)) + '</div><div class="muted" style="font-size:12px">' + l + '</div></div>';
+  document.getElementById('auditHeadStats').innerHTML = stat(concepts.length || sm.concept_count || 0, 'Assessment concepts') + stat(params.length || sm.parameter_count || 0, 'Parameters')
+    + stat(grade ? cap(grade) : 'Not run', 'Latest grade', AS_GRADE_TONE[grade] || '#71717a');
+  const tabs = [['overview', 'Overview'], ['criteria', 'Criteria'], ['configuration', 'Configuration'], ['execution', 'Execution'], ['doctrine', 'Doctrine']];
+  const showTab = () => {
+    document.getElementById('auditTabs').innerHTML = tabs.map(t => '<button type="button" data-aat="' + t[0] + '" data-testid="audit-tab-' + t[0] + '" style="all:unset;cursor:pointer;font-size:13px;padding:.3rem .7rem;border-radius:.5rem;' + (st.tab === t[0] ? 'background:#f4f4f5;font-weight:600' : '') + '">' + t[1] + '</button>').join('');
+    document.querySelectorAll('#auditTabs [data-aat]').forEach(b => { b.onclick = () => { st.tab = b.getAttribute('data-aat'); showTab(); }; });
+    document.querySelectorAll('#view-architecture-audit [data-aapane]').forEach(p => { p.style.display = p.getAttribute('data-aapane') === st.tab ? '' : 'none'; });
+  };
+  window.asAuditTab = t => { st.tab = t; showTab(); };
+  showTab();
+  const ofParam = pid => concepts.filter(c => c.parameter === pid);
+  const pGrade = pid => { const gs = ofParam(pid).map(c => (res[c.id] || {}).grade).filter(Boolean); return !gs.length ? '' : gs.includes('fail') ? 'fail' : gs.includes('partial') ? 'partial' : 'pass'; };
+  document.getElementById('auditOverview').innerHTML = '<div data-testid="audit-overview" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:.4rem">'
+    + params.map(p => { const g = pGrade(p.id); return '<button type="button" onclick="window._asAa.param=\'' + p.id + '\';asAuditTab(\'criteria\');asAuditCriteriaDraw()" style="all:unset;cursor:pointer;border:1px solid #e4e4e7;border-radius:.6rem;padding:.5rem .65rem">'
+      + '<div style="font-size:13px;font-weight:600">' + escapeHtml(p.title || p.id) + '</div><div class="muted" style="font-size:12px">' + ofParam(p.id).length + ' concepts · <span style="color:' + (AS_GRADE_TONE[g] || '#71717a') + '">' + (g ? cap(g) : 'not assessed') + '</span></div></button>'; }).join('') + '</div>';
+  window.asAuditCriteriaDraw = () => {
+    if (!params.some(p => p.id === st.param)) st.param = params.length ? params[0].id : '';
+    const p = params.find(x => x.id === st.param);
+    const list = '<div class="muted" style="font-size:11px;letter-spacing:.05em;text-transform:uppercase;margin-bottom:.3rem">Assessment parameters</div>'
+      + params.map(x => '<button type="button" data-aap="' + x.id + '" data-testid="audit-param-' + x.id + '" style="all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;font-size:13px;padding:.35rem .5rem;border-radius:.45rem;' + (x.id === st.param ? 'background:#f4f4f5' : '') + '">' + escapeHtml(x.title || x.id) + '</button>').join('');
+    let d = '';
+    if (p) {
+      const cs = ofParam(p.id), sec = (t, b) => '<div style="border-top:1px solid #e4e4e7;padding:.7rem 0 .2rem"><div style="font-size:14px;font-weight:600;margin-bottom:.3rem">' + t + '</div>' + b + '</div>';
+      const limits = [];
+      cs.forEach(c => { const r = res[c.id] || {}; (r.findings || []).forEach(f => limits.push(escapeHtml(f.message || f.code || ''))); (r.open_questions_for_depth || []).forEach(q => limits.push('Open question: ' + escapeHtml(q))); });
+      d = '<div style="font-size:16px;font-weight:700" data-testid="audit-param-title">' + escapeHtml(p.title || p.id) + '</div><div class="muted" style="font-size:12px">Selected assessment parameter</div>'
+        + '<div style="font-size:13px;margin:.45rem 0 .7rem">' + escapeHtml(p.question || '') + '</div>'
+        + sec('Assessment concepts', cs.length ? cs.map(c => { const r = res[c.id] || {}; return '<div style="font-size:13px;padding:.12rem 0;display:flex;justify-content:space-between;gap:.6rem"><span>' + escapeHtml(c.title || c.id) + '</span><span class="muted" style="font-size:12px;white-space:nowrap">'
+          + (r.grade ? '<span style="color:' + (AS_GRADE_TONE[r.grade] || '#71717a') + '">' + cap(r.grade) + '</span> · ' + asFmtN(r.passed_count) + ' / ' + asFmtN(r.criteria_count) + ' criteria' : 'not assessed') + '</span></div>'; }).join('') : '<div class="muted" style="font-size:13px">No concept assesses this parameter yet.</div>')
+        + sec('Related engineering knowledge', '<div class="muted" style="font-size:13px">Foundation principles, applicable laws and project-specific doctrine.</div>'
+          + ['bok-laws', 'Principles and laws', 'engineering-context', 'Engineering context'].reduce((a, x, i, arr) => i % 2 ? a : a + '<a href="#/' + x + '" style="display:flex;justify-content:space-between;text-decoration:none;color:#202124;font-size:13px;padding:.28rem 0">' + arr[i + 1] + '<span class="muted">›</span></a>', ''))
+        + sec('Assessment limitations', limits.length ? '<ul data-testid="audit-param-limits" style="margin:.1rem 0;padding-left:1.1rem;font-size:13px">' + limits.slice(0, 8).map(x => '<li>' + x + '</li>').join('') + '</ul>' : '<div class="muted" style="font-size:13px" data-testid="audit-param-limits">None recorded in the latest run.</div>')
+        + '<details data-testid="audit-param-criteria" style="border-top:1px solid #e4e4e7;padding:.6rem 0 .2rem"><summary style="cursor:pointer;font-size:13px">Inspect criteria</summary>'
+        + cs.map(c => (((res[c.id] || {}).criteria) || []).map(k => '<div style="font-size:12px;padding:.2rem 0"><span style="color:' + (k.passed ? '#16a34a">✓' : '#dc2626">✗') + '</span> <span class="mono">' + escapeHtml(k.id) + '</span> <span class="muted">' + escapeHtml(k.evidence || k.detail || '') + '</span></div>').join('')).join('') + '</details>'
+        + '<a href="#/evidence-records" onclick="window._asEv={src:\'audit\',sel:\'\'}" style="display:flex;justify-content:space-between;text-decoration:none;color:#202124;font-size:13px;padding:.32rem 0">View latest report in Evidence<span class="muted">›</span></a>'
+        + '<a href="#" onclick="asAuditTab(\'doctrine\');return false" style="display:flex;justify-content:space-between;text-decoration:none;color:#202124;font-size:13px;padding:.32rem 0">View reference doctrine<span class="muted">›</span></a>';
+    }
+    document.getElementById('auditCriteria').innerHTML = '<div style="display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:.9rem;align-items:start"><div data-testid="audit-params">' + list + '</div>'
+      + '<div data-testid="audit-param-detail" style="border:1px solid #e4e4e7;border-radius:.8rem;padding:.9rem 1rem">' + d + '</div></div>';
+    document.querySelectorAll('#auditCriteria [data-aap]').forEach(b => { b.onclick = () => { st.param = b.getAttribute('data-aap'); window.asAuditCriteriaDraw(); }; });
+  };
+  window.asAuditCriteriaDraw();
+}
 function asRiskDetail(r, fw, rec, checks) {
   const el = document.getElementById('asRkDetail'); if (!el) return;
   if (!r) { el.innerHTML = '<p class="muted" style="font-size:13px">Pick a risk to read it.</p>'; return; }

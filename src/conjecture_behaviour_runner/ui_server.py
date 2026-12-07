@@ -537,58 +537,53 @@ __ASSURANCE_NAV__
 
   <!-- ========== OFFER 2 · ARCHITECTURE AUDIT ========== -->
   <section class="app-view" id="view-architecture-audit" data-view="architecture-audit">
-    <div class="view-title">Architecture Audit · Offer 2</div>
-    <p class="muted" style="margin:.25rem 0 .75rem;font-size:.88rem;max-width:48rem">
-      Hybrid <strong>probabilistic + deterministic</strong> multi-agent systems —
-      consistency, resilience, authority, ownership, progressive hardening, exposure,
-      memory, heterogeneity, observability, time/space.
-      <strong>Not</strong> multi-turn freezes (Offer 1 · Map / Observe / Runner).
-      Inventory is a <strong>dynamic YAML registry</strong>; implement concepts one-by-one.
-      Subject: the host product as declared in conjecture.yaml.
-      Storage: file-based artifacts (not Postgres).
-    </p>
-    <div class="row" style="gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem">
-      <button type="button" id="btnAuditRefresh">Load inventory</button>
-      <button type="button" id="btnAuditRun">Run dogfood audit</button>
-      <button type="button" class="secondary" id="btnAuditDepth">Load full prompt + evidence</button>
+    <!-- A mechanism workspace: criteria, configuration, execution and doctrine are separate tabs;
+         prompts and raw payloads are artifacts behind a fold, not the page. -->
+    <div class="card" data-testid="audit-workspace">
+      <div style="font-size:17px;font-weight:700">Architecture Audit</div>
+      <div class="muted" id="auditProvider" style="font-size:13px;margin-top:.1rem">Project plug-in</div>
+      <div id="auditHeadStats" data-testid="audit-head" style="display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin:.7rem 0">—</div>
+      <div id="auditTabs" style="display:flex;gap:.3rem;flex-wrap:wrap;border-bottom:1px solid #e4e4e7;padding-bottom:.7rem;margin-bottom:.8rem"></div>
+      <div data-aapane="overview" data-testid="audit-pane-overview">
+        <p class="muted" style="font-size:13px;margin:0 0 .6rem">Assesses a hybrid probabilistic and deterministic multi-agent system against twelve architecture parameters: consistency, resilience, authority, ownership, progressive hardening, exposure, memory, grounding, heterogeneity, observability, time and space, and operational control. Static assessors scan the code without a model; review prompts let a person or a model interrogate the inventory and its evidence. It is a project plug-in: its method is this project&#39;s, not imposed on others.</p>
+        <div id="auditOverview">—</div>
+      </div>
+      <div data-aapane="criteria" data-testid="audit-pane-criteria" style="display:none"><div id="auditCriteria">—</div></div>
+      <div data-aapane="configuration" data-testid="audit-pane-configuration" style="display:none">
+        <p class="muted" style="font-size:13px;margin:0 0 .5rem">Static assessors need no configuration. The review prompts are versioned; the live one is <code>audit_review</code> v1, the others are planned.</p>
+        <div class="row" style="gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem;align-items:center">
+          <label class="muted" style="font-size:.8rem" for="auditPromptMode">Prompt</label>
+          <select id="auditPromptMode" style="font-size:.85rem;padding:.25rem .4rem;border-radius:.35rem;border:1px solid #d4d4d8">
+            <option value="audit_review" selected>audit_review (live)</option>
+            <option value="invent">invent (planned)</option>
+            <option value="compare">compare (planned)</option>
+            <option value="interrogate">interrogate (planned)</option>
+          </select>
+          <button type="button" class="secondary" id="btnAuditPromptShow" style="font-size:.8rem">Show prompt</button>
+        </div>
+        <div id="auditPromptMeta" class="card" style="margin-bottom:.5rem;padding:.65rem .85rem;font-size:.82rem">—</div>
+        <details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:13px;font-weight:600">System instruction</summary>
+          <pre id="auditPromptSystem" style="max-height:14rem;overflow:auto;font-size:.72rem;white-space:pre-wrap;background:#fafafa;border:1px solid #e4e4e7;border-radius:.4rem;padding:.75rem">Loading…</pre></details>
+        <details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:13px;font-weight:600">User payload (evidence-bound)</summary>
+          <pre id="auditPromptUser" style="max-height:18rem;overflow:auto;font-size:.72rem;white-space:pre-wrap;background:#fafafa;border:1px solid #e4e4e7;border-radius:.4rem;padding:.75rem">Load the full prompt after a run.</pre></details>
+        <div id="auditPromptCatalog" class="muted" style="font-size:.78rem;margin:.5rem 0 0">—</div>
+      </div>
+      <div data-aapane="execution" data-testid="audit-pane-execution" style="display:none">
+        <div class="row" style="gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem">
+          <button type="button" id="btnAuditRefresh">Load inventory</button>
+          <button type="button" id="btnAuditRun">Run the audit</button>
+          <button type="button" class="secondary" id="btnAuditDepth">Load full prompt + evidence</button>
+        </div>
+        <div id="auditSummary" class="card" style="margin-bottom:.75rem;padding:.75rem 1rem">—</div>
+        <div class="muted" style="font-size:12px;margin-bottom:.6rem">The latest report is an execution record: <a href="#/evidence-records" data-testid="audit-to-evidence" onclick="window._asEv={src:'audit',sel:''}">view it in Evidence</a>.</div>
+        <details><summary style="cursor:pointer;font-size:13px;font-weight:600">Latest run, in full</summary><div id="auditReport">—</div></details>
+        <details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:13px;font-weight:600">Inventory: parameters and concepts</summary><div id="auditInventory">—</div></details>
+      </div>
+      <div data-aapane="doctrine" data-testid="audit-pane-doctrine" style="display:none">
+        <p class="muted" style="font-size:13px;margin:0 0 .5rem">Reference models the audit uses (memory layers, observability layers). Not scores: a shared picture for people and model review.</p>
+        <div id="auditDoctrine" style="font-size:.82rem">—</div>
+      </div>
     </div>
-    <div id="auditSummary" class="card" style="margin-bottom:.75rem;padding:.75rem 1rem">—</div>
-
-    <div class="view-title" style="font-size:1rem">Doctrine visibility</div>
-    <p class="muted" style="font-size:.82rem;max-width:48rem;margin:.2rem 0 .5rem">
-      Notional models the audit uses (memory layers · observability layers).
-      Not scores — shared picture for humans and LLM review.
-    </p>
-    <div id="auditDoctrine" class="card" style="margin-bottom:1rem;padding:.75rem 1rem;font-size:.82rem">—</div>
-
-    <div class="view-title" style="font-size:1rem">Audit prompts (versioned)</div>
-    <p class="muted" style="font-size:.82rem;max-width:48rem;margin:.2rem 0 .5rem">
-      Static assessors scan code without an LLM. These prompts are for
-      <strong>human / LLM review</strong> of inventory + evidence.
-      Live today: <code>audit_review</code> <strong>v1</strong>.
-      Later: invent · compare · interrogate (select to preview planned system text).
-    </p>
-    <div class="row" style="gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem;align-items:center">
-      <label class="muted" style="font-size:.8rem" for="auditPromptMode">Mode</label>
-      <select id="auditPromptMode" style="font-size:.85rem;padding:.25rem .4rem;border-radius:.35rem;border:1px solid #d4d4d8">
-        <option value="audit_review" selected>audit_review (live)</option>
-        <option value="invent">invent (planned)</option>
-        <option value="compare">compare (planned)</option>
-        <option value="interrogate">interrogate (planned)</option>
-      </select>
-      <button type="button" class="secondary" id="btnAuditPromptShow" style="font-size:.8rem">Show prompt</button>
-    </div>
-    <div id="auditPromptMeta" class="card" style="margin-bottom:.5rem;padding:.65rem .85rem;font-size:.82rem">—</div>
-    <div class="view-title" style="font-size:.95rem">System instruction</div>
-    <pre id="auditPromptSystem" style="max-height:14rem;overflow:auto;font-size:.72rem;white-space:pre-wrap;background:#fafafa;border:1px solid #e4e4e7;border-radius:.4rem;padding:.75rem">Loading…</pre>
-    <div class="view-title" style="font-size:.95rem;margin-top:.65rem">User payload (evidence-bound)</div>
-    <pre id="auditPromptUser" style="max-height:18rem;overflow:auto;font-size:.72rem;white-space:pre-wrap;background:#fafafa;border:1px solid #e4e4e7;border-radius:.4rem;padding:.75rem">Select mode / load full prompt after a dogfood run.</pre>
-    <div id="auditPromptCatalog" class="muted" style="font-size:.78rem;margin:.5rem 0 1rem">—</div>
-
-    <div class="view-title" style="font-size:1rem">Inventory · parameters &amp; concepts</div>
-    <div id="auditInventory" style="margin-bottom:1rem">—</div>
-    <div class="view-title" style="font-size:1rem">Latest run</div>
-    <div id="auditReport">—</div>
   </section>
 
   <!-- The legacy "System map" page is retired: its surface map moved to
@@ -1591,6 +1586,7 @@ function renderArchitectureAudit(data) {
     return;
   }
   renderAuditDoctrine(data);
+  if (typeof asAuditWorkspace === 'function') asAuditWorkspace(data);
   const s = data.summary || {};
   const report = data.report;
   if (sum) {
