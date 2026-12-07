@@ -161,7 +161,7 @@ adapter) and `[dev]` (pytest).
 
 ```bash
 cd /path/to/your/repo
-conjecture registry init --dir REPO [--capability NAME=true|false ...]
+conjecture registry init --dir REPO [--include PATH] [--surface NAME] [--capability NAME=true|false ...]
                              # previews conjecture.yaml (+ a starter registry), writes only on --yes or a yes at the prompt;
                              # never overwrites, never commits. The console's Settings → Projects calls the same service
 conjecture registry register --dir REPO   # an existing conjecture.yaml: validated and made known; nothing written into the repo

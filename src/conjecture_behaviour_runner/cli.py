@@ -157,7 +157,10 @@ def _cmd_registry(args: argparse.Namespace) -> int:
         for c in getattr(args, "capability", None) or []:  # name=true|false; anything else is reported by the service
             k, _, v = c.partition("=")
             caps[k.strip()] = {"true": True, "false": False}.get(v.strip().lower(), v.strip())
-        plan = (pi.plan_init(args.dir, project=args.name or "", system=args.system or "", capabilities=caps) if args.registry_cmd == "init"
+        scope = {k: v for k, v in (("include", getattr(args, "include", None) or []),
+                                   ("exclude", getattr(args, "exclude", None) or []),
+                                   ("surfaces", [{"name": n} for n in (getattr(args, "surface", None) or [])])) if v} or None
+        plan = (pi.plan_init(args.dir, project=args.name or "", system=args.system or "", scope=scope, capabilities=caps) if args.registry_cmd == "init"
                 else pi.plan_register(args.dir))
         for f in plan.get("files") or []:
             print(f"--- {f['path']}" + (" (already exists, read only)" if args.registry_cmd == "register" else " (would be written)"))
@@ -175,7 +178,7 @@ def _cmd_registry(args: argparse.Namespace) -> int:
                 print("Nothing written.")
                 return 1
         out = (pi.initialize(args.dir, plan["digest"], project=args.name or "", system=args.system or "",
-                             capabilities=caps, door="cli")
+                             scope=scope, capabilities=caps, door="cli")
                if args.registry_cmd == "init" else pi.register(args.dir, plan["digest"], door="cli"))
         if not out["ok"]:
             print("\n".join(out["problems"]), file=sys.stderr)
@@ -645,6 +648,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_ri.add_argument("--dir", default=".", help="The repository (inside CONJECTURE_WORKSPACE_ROOTS, default your home directory)")
     p_ri.add_argument("--name", default=None, help="Project name (default: the repository's directory name)")
     p_ri.add_argument("--system", default=None)
+    p_ri.add_argument("--include", action="append", metavar="PATH", help="A path that is the system (repeatable; none: the whole repository)")
+    p_ri.add_argument("--exclude", action="append", metavar="PATH", help="A path the system leaves out (repeatable)")
+    p_ri.add_argument("--surface", action="append", metavar="NAME", help="A product surface being evaluated (repeatable)")
     p_ri.add_argument("--capability", action="append", metavar="NAME=true|false",
                       help="What the system can do; decides which failure modes apply (repeatable). Unanswered stays undetermined")
     p_ri.add_argument("--yes", action="store_true", help="Authorize the previewed files without asking")

@@ -127,3 +127,13 @@ def test_the_profile_holds_only_the_capabilities_answered(ws: Path) -> None:
     bad = pi.plan_init(str(repo), capabilities={"reads_minds": True, "conversational_interaction": "maybe"})
     assert not bad["ok"]
     assert any("reads_minds" in x for x in bad["problems"]) and any("conversational_interaction" in x for x in bad["problems"])
+
+
+def test_the_cli_passes_the_same_scope_as_the_console(ws: Path, capsys) -> None:
+    from conjecture_behaviour_runner.cli import main
+    rc = main(["registry", "init", "--dir", str(ws / "repo"), "--name", "demo", "--include", "app",
+               "--surface", "Chat", "--capability", "conversational_interaction=true", "--yes"])
+    assert rc == 0, capsys.readouterr()
+    p = load_project(ws / "repo" / "conjecture.yaml")
+    assert p.scope["include"] == ["app"] and [s["name"] for s in p.scope["surfaces"]] == ["Chat"]
+    assert p.profile["capabilities"] == {"conversational_interaction": True}
