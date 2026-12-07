@@ -408,14 +408,19 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     p_ui = sub.add_parser(
         "ui",
-        help="The Conjecture console (a local web UI; default port 8765, binds 0.0.0.0 unless --host or CONJECTURE_UI_HOST)",
+        help="The Conjecture console (a local-only web UI on 127.0.0.1:8765; it has no sign-in)",
     )
     p_ui.add_argument(
         "--host",
         default=None,
-        help="Bind address (default: CONJECTURE_UI_HOST or 0.0.0.0 — WSL-safe)",
+        help="Bind address (default: CONJECTURE_UI_HOST or 127.0.0.1)",
     )
     p_ui.add_argument("--port", type=int, default=8765)
+    p_ui.add_argument(
+        "--allow-network",
+        action="store_true",
+        help="Allow a non-loopback bind; only for a container whose port is published on 127.0.0.1",
+    )
     p_ui.add_argument(
         "--no-browser",
         action="store_true",
@@ -429,6 +434,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             host=ns.host,
             port=ns.port,
             open_browser=not ns.no_browser,
+            allow_network=ns.allow_network,
         )
         return 0
 

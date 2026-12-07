@@ -482,10 +482,21 @@ engineering context and constitution, and proposals), Knowledge (the library, fa
 system type, the method and skills, the vocabulary), Assurance, Findings, Coverage (the ladder and
 verdicts), Settings (integrations and agent access, including an MCP inspector) and Help.
 
-**Run it locally.** The server binds `0.0.0.0` by default, and its HTTP API, including deciding
-proposals and recording verdicts, is not authenticated. Bind it to loopback
-(`CONJECTURE_UI_HOST=127.0.0.1` or `--host 127.0.0.1`) or put it behind your own authentication.
-Do not expose it to a network you do not trust.
+**Local-only.** The console is a developer tool for your own machine and has no sign-in: anyone
+who can reach its port can decide proposals and record verdicts. So it is held to this machine:
+
+- It binds `127.0.0.1` by default. Binding any other address is refused unless you pass
+  `--allow-network` (or set `CONJECTURE_UI_ALLOW_NETWORK=1`), and then it prints a warning. In a
+  container it must bind `0.0.0.0` inside, so publish the port on loopback only
+  (`127.0.0.1:8765:8765`), never on a network interface.
+- A request whose `Host` is not a loopback name is refused, so a web page cannot reach the console
+  by pointing a DNS name at 127.0.0.1. Add a name on purpose with `CONJECTURE_UI_ALLOWED_HOSTS`.
+- A write carrying a browser `Origin` from anywhere but loopback is refused, so another site open
+  in the same browser cannot post to it.
+- Files are served by id from the console's own folders; an id that is a path is answered as not
+  found.
+
+A hosted console with sign-in is on the roadmap, not in v1.
 
 **Storage.** Without a database, the console reads your Git files, and records (verdicts, the
 operation log) go to JSONL files under `.conjecture/`. With PostgreSQL, Git still owns the knowledge

@@ -5646,7 +5646,21 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             if "/api/" in (args[0] if args else ""):
                 super().log_message(fmt, *args)
 
+        def _refuse_non_local(self, writes: bool) -> bool:
+            """Local-only: refuse a non-loopback Host, and a write from a non-loopback Origin."""
+            from conjecture_behaviour_runner.local_only import host_allowed, origin_allowed
+
+            if not host_allowed(self.headers.get("Host")):
+                _json_response(self, 403, {"error": "the console is local-only: open it at http://127.0.0.1"})
+                return True
+            if writes and not origin_allowed(self.headers.get("Origin")):
+                _json_response(self, 403, {"error": "the console is local-only: writes from another origin are refused"})
+                return True
+            return False
+
         def do_GET(self) -> None:  # noqa: N802
+            if self._refuse_non_local(False):
+                return
             parsed = urlparse(self.path)
             path = parsed.path
             qs = parse_qs(parsed.query or "")
@@ -6026,6 +6040,8 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             _json_response(self, 404, {"error": "not_found"})
 
         def do_POST(self) -> None:  # noqa: N802
+            if self._refuse_non_local(True):
+                return
             parsed = urlparse(self.path)
             path = parsed.path
             qs = parse_qs(parsed.query or "")
@@ -6455,16 +6471,8 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
 
 
 def _default_ui_host() -> str:
-    """Bind host for local console.
-
-    Default **0.0.0.0** so WSL2 / Docker / LAN browsers can reach the port
-    (127.0.0.1-only is invisible from Windows host when forwarding fails).
-    Override: ``CONJECTURE_UI_HOST=127.0.0.1``.
-    """
-    env = (os.environ.get("CONJECTURE_UI_HOST") or "").strip()
-    if env:
-        return env
-    return "0.0.0.0"
+    """Bind host for the console: loopback unless CONJECTURE_UI_HOST says otherwise (local_only)."""
+    return (os.environ.get("CONJECTURE_UI_HOST") or "").strip() or "127.0.0.1"
 
 
 def _guess_lan_ips() -> list[str]:
@@ -6500,9 +6508,12 @@ def serve_ui(
     host: str | None = None,
     port: int = 8765,
     open_browser: bool = True,
+    allow_network: bool = False,
 ) -> None:
-    """Block and serve the local Quality Console (Conjecture UI)."""
-    bind_host = (host or _default_ui_host()).strip() or "0.0.0.0"
+    """Block and serve the local console. Loopback only unless ``allow_network`` (local_only)."""
+    from conjecture_behaviour_runner.local_only import network_warning, resolve_bind
+
+    bind_host = resolve_bind(host, allow_network=allow_network)
     handler = _make_handler()
 
     class _ReuseHTTPServer(ThreadingHTTPServer):
@@ -6535,6 +6546,9 @@ def serve_ui(
         f"  Surface map (same port, no http.server) → {open_url}surface-map",
         flush=True,
     )
+    warn = network_warning(bind_host)
+    if warn:
+        print("  " + warn, flush=True)
     if bind_host in ("0.0.0.0", "::", "[::]"):
         for ip in _guess_lan_ips():
             print(
@@ -6574,10 +6588,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument(
         "--host",
         default=None,
-        help="Bind address (default: CONJECTURE_UI_HOST or 0.0.0.0)",
+        help="Bind address (default: CONJECTURE_UI_HOST or 127.0.0.1)",
     )
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--no-browser", action="store_true")
+    p.add_argument("--allow-network", action="store_true", help="Allow a non-loopback bind (a container publishing on 127.0.0.1 only)")
     args = p.parse_args(argv)
-    serve_ui(host=args.host, port=args.port, open_browser=not args.no_browser)
+    serve_ui(host=args.host, port=args.port, open_browser=not args.no_browser, allow_network=args.allow_network)
     return 0

@@ -138,6 +138,18 @@ def _item_path(backlog_dir: Path, item_id: str) -> Path:
     return backlog_dir / "items" / f"{item_id}.json"
 
 
+def _existing_item_path(backlog_dir: Path, item_id: str) -> Path | None:
+    """The item's file when the id is well formed and the item exists, else None.
+
+    An id from a request is checked here, not trusted: one that is not a safe item id (a path,
+    say) is answered as not found instead of raising out of the request handler.
+    """
+    if not isinstance(item_id, str) or not _SAFE.match(item_id):
+        return None
+    path = _item_path(backlog_dir, item_id)
+    return path if path.is_file() else None
+
+
 def enqueue_review(
     *,
     scenario_id: str,
@@ -350,8 +362,8 @@ def get_backlog_item(
     backlog_dir: str | Path | None = None,
 ) -> dict[str, Any]:
     bdir = resolve_backlog_dir(backlog_dir)
-    path = _item_path(bdir, item_id)
-    if not path.is_file():
+    path = _existing_item_path(bdir, item_id)
+    if path is None:
         return {"ok": False, "error": "not_found", "id": item_id}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -375,8 +387,8 @@ def update_backlog_item(
 ) -> dict[str, Any]:
     """Session agent writes classification + analysis + fixes after reading conv_id."""
     bdir = resolve_backlog_dir(backlog_dir)
-    path = _item_path(bdir, item_id)
-    if not path.is_file():
+    path = _existing_item_path(bdir, item_id)
+    if path is None:
         return {"ok": False, "error": "not_found", "id": item_id}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -516,8 +528,8 @@ def close_with_patch(
     Resulting item: ``status=closed``, ``classification=fixed``, ``patch`` filled.
     """
     bdir = resolve_backlog_dir(backlog_dir)
-    path = _item_path(bdir, item_id)
-    if not path.is_file():
+    path = _existing_item_path(bdir, item_id)
+    if path is None:
         return {"ok": False, "error": "not_found", "id": item_id}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
