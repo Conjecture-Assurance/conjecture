@@ -9,16 +9,16 @@
 # list below is a reading aid for the library, not a classification a project is forced into.
 
 capabilities:
-  persistent_task_state: {label: Maintains persistent task state, risks: State corruption, lost continuity, stale state}
-  conversational_interaction: {label: Conversational interaction, risks: Turn ownership, intent drift, context loss}
-  modifies_source_code: {label: Modifies source code, risks: Unauthorised mutation, architectural regression}
-  executes_external_actions: {label: Executes external actions, risks: Side-effect integrity, authorisation, idempotency}
-  delegates_to_other_agents: {label: Delegates to other agents, risks: Authority propagation, delegation limits}
-  retrieves_external_knowledge: {label: Retrieves external knowledge, risks: Grounding, provenance, information leakage}
-  runs_asynchronously: {label: Runs asynchronously, risks: Cancellation, re-attachment, orphaned execution}
-  operates_autonomously: {label: Operates autonomously, risks: Goal drift, resource containment, supervision}
-  uses_computer_interfaces: {label: Uses computer interfaces, risks: Action verification, interface ambiguity}
-  operates_across_tenants: {label: Operates across tenants, risks: Isolation, identity and access enforcement}
+  persistent_task_state: {label: Maintains persistent task state, risks: "State corruption, lost continuity, stale state"}
+  conversational_interaction: {label: Conversational interaction, risks: "Turn ownership, intent drift, context loss"}
+  modifies_source_code: {label: Modifies source code, risks: "Unauthorised mutation, architectural regression"}
+  executes_external_actions: {label: Executes external actions, risks: "Side-effect integrity, authorisation, idempotency"}
+  delegates_to_other_agents: {label: Delegates to other agents, risks: "Authority propagation, delegation limits"}
+  retrieves_external_knowledge: {label: Retrieves external knowledge, risks: "Grounding, provenance, information leakage"}
+  runs_asynchronously: {label: Runs asynchronously, risks: "Cancellation, re-attachment, orphaned execution"}
+  operates_autonomously: {label: Operates autonomously, risks: "Goal drift, resource containment, supervision"}
+  uses_computer_interfaces: {label: Uses computer interfaces, risks: "Action verification, interface ambiguity"}
+  operates_across_tenants: {label: Operates across tenants, risks: "Isolation, identity and access enforcement"}
 
 system_types:
   # defining_capabilities: what makes a system this type. A failure mode needing one of them is

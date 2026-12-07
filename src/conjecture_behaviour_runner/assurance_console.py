@@ -1837,18 +1837,8 @@ const AS_PACKS = [
   ['Computer-use systems', 'proposed', 'Interface misreading · unintended actions · session loss · sensitive data exposure'],
   ['Agent governance and authority', 'proposed', 'Responsibility · authority · autonomy · supervision · access · operating boundaries'],
 ];
-const AS_CAPS = [
-  ['Maintains persistent task state', 'State corruption, lost continuity, stale state', true],
-  ['Conversational interaction', 'Turn ownership, intent drift, context loss', true],
-  ['Modifies source code', 'Unauthorised mutation, architectural regression', false],
-  ['Executes external actions', 'Side-effect integrity, authorisation, idempotency', true],
-  ['Delegates to other agents', 'Authority propagation, delegation limits', true],
-  ['Retrieves external knowledge', 'Grounding, provenance, information leakage', true],
-  ['Runs asynchronously', 'Cancellation, re-attachment, orphaned execution', true],
-  ['Operates autonomously', 'Goal drift, resource containment, supervision', null],
-  ['Uses computer interfaces', 'Action verification, interface ambiguity', false],
-  ['Operates across tenants', 'Isolation, identity and access enforcement', true],
-];
+// The capabilities are the taxonomy's, read from the registry: no second list here.
+const asCapList = reg => Object.entries(((reg && reg.taxonomy) || {}).capabilities || {}).map(([key, c]) => ({ key, label: c.label || asHumanize(key), risks: c.risks || '' }));
 AS_STATUS.proposed = AS_STATUS.roadmap;
 function asCards(items, cols) {
   return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(' + (cols || 14) + 'rem,1fr));gap:.6rem">' + items.join('') + '</div>';
@@ -2035,11 +2025,6 @@ async function asPacks() {
   h += '</div><p class="muted" style="font-size:12px">Packs are contextual knowledge, not universal checklists. A potential pack has no content yet; contributions add knowledge, applicability rules, programs and techniques into the existing console, not new navigation.</p>';
   document.getElementById('asPacks').innerHTML = h;
 }
-const AS_CAP_KEYS = {
-  persistent_task_state: 'Maintains persistent task state', conversational_interaction: 'Conversational interaction', modifies_source_code: 'Modifies source code',
-  executes_external_actions: 'Executes external actions', delegates_to_other_agents: 'Delegates to other agents', retrieves_external_knowledge: 'Retrieves external knowledge',
-  runs_asynchronously: 'Runs asynchronously', operates_autonomously: 'Operates autonomously', uses_computer_interfaces: 'Uses computer interfaces', operates_across_tenants: 'Operates across tenants',
-};
 // Declared against observed: what discovery established, reconciled by code from what a person accepted.
 const AS_RECON = { agrees: ['agrees', '#047857', '#ecfdf5'], discrepancy: ['discrepancy', '#b91c1c', '#fef2f2'], undeclared: ['undeclared', '#b45309', '#fffbeb'], unobserved: ['not yet observed', '#52525b', '#f4f4f5'] };
 // System context: a header with the four counts, then five tabs. Every figure is read from the
@@ -2257,8 +2242,8 @@ async function asContext() {
   const stk = await fetch('/api/stack' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => null);
   const reg = (await asRegistry()) || {}, prof = reg.profile || {}, caps = prof.capabilities || {}, declared = Object.keys(caps).length > 0;
   const accessLabel = { white_box: 'White box', grey_box: 'Grey box', black_box: 'Black box' }[prof.access] || null;
-  const rows = AS_CAPS.map(c => { const key = Object.keys(AS_CAP_KEYS).find(k => AS_CAP_KEYS[k] === c[0]); return [c[0], c[1], declared ? caps[key] : undefined, key]; });
-  Object.keys(caps).filter(k => !AS_CAP_KEYS[k]).forEach(k => rows.push([k.replace(/_/g, ' '), 'Declared by the project', caps[k], k]));
+  const capList = asCapList(reg), rows = capList.map(c => [c.label, c.risks, declared ? caps[c.key] : undefined, c.key]);
+  Object.keys(caps).filter(k => !capList.some(c => c.key === k)).forEach(k => rows.push([k.replace(/_/g, ' '), 'Declared by the project', caps[k], k]));
   const sc = reg.scope || { declared: false, include: [], exclude: [], surfaces: [] }, ag = reg.agents || { declared: false, list: [] }, list = ag.list || [];
   const q = new URLSearchParams((location.hash.split('?')[1]) || ''), want = q.get('tab');
   if (want && AS_CTX_TABS.some(x => x[0] === want)) window._asCtxTab = want;
@@ -3233,8 +3218,8 @@ async function asApplicability() {
   }
   const caps = ((reg.profile || {}).capabilities) || {};
   h += '<div class="card"><strong>By capability</strong><p class="muted" style="font-size:12px;margin:.3rem 0">Applicability follows what the system does, not its vendor or category. Declared in the <a href="#/system-context">system profile</a>; an undeclared capability leaves every entry that needs it undetermined.</p><table style="width:100%;font-size:13px;border-collapse:collapse">'
-    + AS_CAPS.map(cp => { const k = Object.keys(AS_CAP_KEYS).find(x => AS_CAP_KEYS[x] === cp[0]); const v = caps[k];
-      return '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(cp[0]) + '</td><td>' + (v === true ? asChip('declared present', '#047857', '#ecfdf5') : v === false ? asChip('declared absent', '#52525b', '#f4f4f5') : asChip('undeclared: undetermined', '#b45309', '#fffbeb')) + '</td><td class="muted">' + escapeHtml(cp[1]) + '</td></tr>'; }).join('') + '</table></div>';
+    + asCapList(reg).map(cp => { const v = caps[cp.key];
+      return '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(cp.label) + '</td><td>' + (v === true ? asChip('declared present', '#047857', '#ecfdf5') : v === false ? asChip('declared absent', '#52525b', '#f4f4f5') : asChip('undeclared: undetermined', '#b45309', '#fffbeb')) + '</td><td class="muted">' + escapeHtml(cp.risks) + '</td></tr>'; }).join('') + '</table></div>';
   box.innerHTML = h;
 }
 // One failure mode in place (C5): everything the registry and snapshot hold for it, a way back, and
