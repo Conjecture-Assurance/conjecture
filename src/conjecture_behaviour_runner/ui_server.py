@@ -496,7 +496,6 @@ def _html_page() -> bytes:
 __ASSURANCE_NAV__
     </nav>
     <div class="side-foot">
-      <div class="chrome-bar" id="seekChrome">observation: loading…</div>
       <span class="status-pill" id="status"></span>
     </div>
   </aside>
@@ -1961,7 +1960,7 @@ function renderArchitectureAudit(data) {
       ' · concepts: ' + (s.concept_count || 0) +
       ' · implemented: <code>' + escapeHtml((s.implemented || []).join(', ') || '—') + '</code>' +
       ' · stubs: ' + ((s.stubs || []).length) +
-      (report ? ' · last overall: <strong>' + escapeHtml(String(report.overall_grade || '—')) + '</strong>' : ' · no run yet') +
+      (report ? ' · last overall: <strong>' + escapeHtml(String(report.overall_grade || '—').replace(/_/g, ' ')) + '</strong>' : ' · no run yet') +
       '</div>' +
       '<div class="muted" style="font-size:.75rem;margin-top:.25rem">registry: ' + escapeHtml(String(s.registry_path || '')) + '</div>';
   }
@@ -1985,15 +1984,18 @@ function renderArchitectureAudit(data) {
     rep.innerHTML = '<p class="muted">No artifact yet. Click <strong>Run dogfood audit</strong>.</p>';
     return;
   }
-  let rh = '<p><strong>Overall:</strong> ' + escapeHtml(String(report.overall_grade)) +
+  // A check that could not examine the system has not failed: it says not assessed, and why.
+  const aaGrade = g => String(g || '').replace(/_/g, ' ');
+  let rh = '<p><strong>Overall:</strong> ' + escapeHtml(aaGrade(report.overall_grade)) +
     ' · subject <code>' + escapeHtml(String(report.subject || '')) + '</code>' +
     ' · ' + escapeHtml(String(report.ran_at || '')) + '</p>';
   (report.results || []).forEach(res => {
     rh += '<div class="card" style="margin:.5rem 0;padding:.65rem .85rem">';
     rh += '<div><strong>' + escapeHtml(res.concept_id || '') + '</strong> · grade <code>' +
-      escapeHtml(String(res.grade || '')) + '</code>';
+      escapeHtml(aaGrade(res.grade)) + '</code>';
     if (res.passed_count != null) rh += ' · criteria ' + res.passed_count + '/' + res.criteria_count;
     rh += '</div>';
+    if (res.reason) rh += '<div class="muted" data-testid="aa-not-assessed" style="font-size:12px">Not assessed: ' + escapeHtml(res.reason) + '</div>';
     if (res.message) rh += '<div class="muted" style="font-size:.8rem">' + escapeHtml(res.message) + '</div>';
     if (res.criteria && res.criteria.length) {
       rh += '<table class="mode-table" style="margin-top:.4rem"><thead><tr>' +
@@ -2593,7 +2595,7 @@ async function loadProgram(catId) {
     // What the program is: the concern it assures and the context it was written for. These are facts
     // about the program, not explanation, so they stay in the page rather than behind the ⓘ.
     const crumb = isMethod ? 'Coverage · the assurance method\'s own program'
-      : 'Assurance / Programs' + (c.context ? ' / ' + c.context : '');
+      : 'Knowledge / Programs' + (c.context ? ' / ' + c.context : '');
     html += '<div data-testid="program-identity" style="margin:0 0 .7rem;font-size:13px">'
       + '<div class="muted" style="font-size:12px">' + escapeHtml(crumb) + '</div>'
       + (c.concern ? '<div>' + (isMethod ? 'Assures the assurance itself: ' : 'Assures ') + '<strong>' + escapeHtml(c.concern) + '</strong>'

@@ -493,13 +493,11 @@ async function asPosture() {
       + (r[6] ? '<div class="muted" style="font-size:11px">' + escapeHtml(r[6]) + '</div>' : '')
       + (r[5] ? '<a href="' + r[5] + '" style="color:inherit;font-weight:700;text-decoration:none">' + escapeHtml(r[1]) + '</a>' : '<strong>' + escapeHtml(r[1]) + '</strong>')
       + '<div class="muted">' + escapeHtml(r[2]) + '</div></td><td style="padding:.4rem .5rem;white-space:nowrap">' + asChip(c[0], c[1], c[2]) + '</td><td style="padding:.4rem 0">' + r[4] + '</td></tr>'; };
-  let h = '<div class="card" data-testid="posture-lenses"><div class="row" style="justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap"><strong style="font-size:14px">Posture by discovery lens</strong>'
+  let h = '<div class="card" data-testid="posture-lenses"><div class="row" style="justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap"><strong style="font-size:14px">Posture by discovery lens' + asTip('Each lens asks its own question. A lens shows what is declared and what evidence covers it; with no data it says it is not assessed and why. No figure on this page is the completeness of the whole system.') + '</strong>'
     + '<span class="muted" style="font-size:12px">' + rows.filter(r => r[3] === 'none').length + ' of ' + rows.length + ' not assessed</span></div>'
-    + '<p class="muted" style="font-size:12px;margin:.25rem 0 .5rem">Each lens asks its own question. A lens shows what is declared and what evidence covers it; with no data it says it is not assessed and why. No figure on this page is the completeness of the whole system.</p>'
     + '<table style="width:100%;font-size:12px;border-collapse:collapse">' + rows.map(r => tr(r, 'lens-')).join('') + '</table></div>'
-    + '<div class="card" data-testid="posture-axes"><div class="row" style="justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap"><strong style="font-size:14px">Other axes</strong>'
+    + '<div class="card" data-testid="posture-axes"><div class="row" style="justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap"><strong style="font-size:14px">Other axes' + asTip('Not lenses: risk works downstream of them, the boundary kind says how a crossing can be decided, and the observation scope says how long an observation runs.') + '</strong>'
     + '<span class="muted" style="font-size:12px">' + axes.filter(r => r[3] === 'none').length + ' of ' + axes.length + ' not assessed</span></div>'
-    + '<p class="muted" style="font-size:12px;margin:.25rem 0 .5rem">Not lenses: risk works downstream of them, the boundary kind says how a crossing can be decided, and the observation scope says how long an observation runs.</p>'
     + '<table style="width:100%;font-size:12px;border-collapse:collapse">' + axes.map(r => tr(r, 'axis-')).join('') + '</table></div>';
   if (!snap) { box.innerHTML = h; return; }
   const laws = snap.laws || [], sc = (snap.surface_coverage || {}).summary || {};
@@ -543,11 +541,11 @@ async function asPosture() {
     + ' partial</span><span style="color:#b91c1c">' + (sc.empty || 0).toLocaleString() + ' unproven</span></div>'
     + '<p class="muted" style="font-size:.75rem;margin:.4rem 0 0"><a href="#/program/surface_law_coverage">Open the coverage board</a></p></div>';
   const pri = laws.filter(m => (m.surface_cells || 0) > 0).sort((a, b) => (a.surface_any_pct || 0) - (b.surface_any_pct || 0)).slice(0, 5);
-  h += '<div class="card"><strong>Priority assurance work</strong><p class="muted" style="font-size:.75rem;margin:.2rem 0 .4rem">The failure modes with the lowest share of their applicable surfaces proven. The share counts surface proof only; the regression checks a mode already has are listed beside it. Lifecycle: <strong>named</strong> is in the registry with no seal yet; <strong>sealed</strong> has its law and a ratchet registered.</p>';
+  h += '<div class="card"><strong>Priority assurance work' + asTip('The failure modes with the fewest of their applicable surfaces proven. Surfaces count surface proof only; the regression checks a mode already has are listed beside it. Named: in the registry with no seal yet. Sealed: its law and a regression check are registered.') + '</strong>';
   pri.forEach(m => {
     h += '<a href="#/mode/' + encodeURIComponent(m.registry_id) + '" style="display:block;text-decoration:none;color:inherit;padding:.4rem 0;border-top:1px solid #f4f4f5">'
       + asModeName(m) + '<div class="muted" style="font-size:.75rem">' + escapeHtml((AS_DIMS[m.dimension] || {}).label || 'No domain') + ' · '
-      + (m.surface_any_pct ?? 0) + '% of ' + m.surface_cells + ' applicable surfaces proven · <span data-testid="priority-checks">' + (m.ratchet_count || 0) + ' regression check' + (m.ratchet_count === 1 ? '' : 's') + ' registered'
+      + Math.round((m.surface_any_pct || 0) * m.surface_cells / 100) + ' of ' + m.surface_cells + ' surfaces proven · <span data-testid="priority-checks">' + (m.ratchet_count || 0) + ' regression check' + (m.ratchet_count === 1 ? '' : 's')
       + ((m.ratchets_missing || []).length ? ', ' + m.ratchets_missing.length + ' missing' : '') + '</span> · ' + escapeHtml(m.lifecycle || '') + '</div></a>';
   });
   // Posture is computed, so every figure on it names its inputs: requirements, coverage, evidence, findings.
@@ -561,12 +559,13 @@ async function asPosture() {
     ['findings', 'Open critical · open review findings', (su.open_critical_count ?? '—') + ' · ' + (su.backlog_open ?? '—'), 'Findings and verdicts not yet closed', 'findings', '#/backlog'],
     ['priority', 'Priority assurance work', pri.length + ' modes', 'Lowest share of applicable surfaces proven, from the coverage above', 'coverage', '#/residual-risk'],
   ];
-  h += '</div><div class="card" data-testid="posture-trace"><strong>How each figure is computed</strong><p class="muted" style="font-size:12px;margin:.25rem 0 .4rem">No figure here is a score of its own: each is computed from the inputs named, and opens them.</p>'
+  // Folded, not removed: every figure stays traceable to its inputs, one click away.
+  h += '</div><details class="card" data-testid="posture-trace"><summary style="cursor:pointer" data-testid="posture-trace-open"><strong>How each figure is computed</strong> <span class="muted" style="font-size:12px">each figure from the inputs it names</span></summary>'
     + '<table style="width:100%;font-size:12px;border-collapse:collapse"><tr class="muted"><th align="left">Figure</th><th align="left">Value</th><th align="left">Computed from</th><th align="left">Input</th></tr>'
     + trace.map(t => '<tr data-testid="trace-' + t[0] + '" style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + (t[5] ? '<a href="' + t[5] + '" style="color:inherit">' + escapeHtml(t[1]) + '</a>' : escapeHtml(t[1])) + '</td><td><strong>' + escapeHtml(String(t[2])) + '</strong></td><td class="muted">' + escapeHtml(t[3]) + '</td><td>' + escapeHtml(t[4]) + '</td></tr>').join('')
     + '</table>';
   // Posture is computed only: the authored tool-ecosystem table lives under Settings, not here.
-  h += '</div><p class="muted" data-testid="posture-derived" style="font-size:12px;margin:.4rem 0 0">Derived from the registry, the assurance snapshot ('
+  h += '</details><p class="muted" data-testid="posture-derived" style="font-size:12px;margin:.4rem 0 0">Derived from the registry, the assurance snapshot ('
     + escapeHtml((snap.generated_at || '').replace('T', ' ').slice(0, 16)) + ' UTC), run records and scans. Nothing on this page is authored.</p>';
   box.innerHTML = h;
   const rb = document.getElementById('asPostureRebuild');
@@ -1427,19 +1426,20 @@ const AS_SECTIONS = [
     { label: 'Layers', views: [['knowledge-layers', 'Knowledge layers']] },
     { label: 'Search', views: [['library', 'Knowledge library']] },
     { label: 'Principles & laws', views: [['bok-laws', 'Principles and laws']] },
-    { label: 'Risks & failure modes', views: [['families', 'Families'], ['modes-by-type', 'By system type'], ['laws', 'Failure modes']] },
+    { label: 'Risks & failure modes', views: [['families', 'Families'], ['modes-by-type', 'By system type'], ['laws', 'Failure modes'], ['programs', 'By program']] },
     { label: 'Anti-patterns', views: [['anti-patterns', 'Construction anti-patterns']] },
-    { label: 'Method & skills', views: [['skills', 'Method and skills']] },
+    { label: 'Method & skills', views: [['skills', 'Method and skills'], ['techniques', 'Techniques']] },
     { label: 'Vocabulary', views: [['vocabulary', 'Vocabulary']] },
     { label: 'Mitigations', views: [['mitigations', 'Mitigation patterns']] },
     { label: 'Packs', views: [['packs', 'Assurance packs']] },
     { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] }] },
-  { key: 'assurance', label: 'Assurance', icon: '◈', lead: 'The techniques and programs that establish assurance.', domains: true, tabs: [
-    { label: 'Architecture', views: [['architecture-audit', 'Architecture audit'], ['security', 'Security analysis'], ['techniques', 'Techniques']] },
-    { label: 'Behavioural', views: [['seek', 'Observe'], ['candidates', 'Author proofs'], ['run', 'Run proofs'], ['journeys', 'Journeys']] },
+  // How assurance is checked, one tab per technique. Lenses and domains are not tabs here: Posture
+  // answers how assured the system is by lens and domain; elsewhere they are filters.
+  { key: 'assurance', label: 'Assurance', icon: '◈', lead: 'How assurance is checked, one technique per tab.', tabs: [
+    { label: 'Static analysis', views: [['architecture-audit', 'Architecture audit'], ['security', 'Security analysis']] },
+    { label: 'Behavioural verification', views: [['seek', 'Observe'], ['candidates', 'Author proofs'], ['run', 'Run proofs'], ['journeys', 'Journeys']] },
     { label: 'Evaluations', views: [['content', 'Model and agent evals']] },
-    { label: 'Suites and fixtures', views: [['regressions', 'Regression suite'], ['fixtures', 'Fixtures']] },
-    { label: 'Programs', views: [['programs', 'All programs'], ['program-authority', 'Authority'], ['program-memory', 'State and context'], ['program-voice', 'Interaction and delivery'], ['program-laundry', 'Cognitive responsibility'], ['program-antipattern', 'Construction integrity']] }] },
+    { label: 'Regression tests', views: [['regressions', 'Regression suite'], ['fixtures', 'Fixtures']] }] },
   { key: 'evidence', label: 'Evidence', icon: '◉', lead: 'What has been observed: run records and incidents. Evidence supports or refutes a claim; it is not the conclusion.', tabs: [
     { label: 'Run records', views: [['run-records', 'Run records']] }, { label: 'Incidents', views: [['incidents', 'Incidents']] }] },
   { key: 'findings', label: 'Findings', icon: '⌕', lead: 'Investigate, adjudicate and structurally resolve weaknesses.', tabs: [
@@ -1457,9 +1457,15 @@ const AS_SECTIONS = [
     { label: 'Configuration', views: [['admin', 'Configuration']] }, { label: 'Demo', views: [['demo', 'Demo']] }] },
   { key: 'help', label: 'Help', icon: '?', lead: 'How to use the console.', footer: true, tabs: [{ label: 'Help', views: [['help', 'Help']] }, { label: 'About', views: [['about', 'About Conjecture']] }] },
 ];
+const asTip = t => ' <span class="info-dot" data-tooltip="' + escapeHtml(t) + '">i</span>';
 const AS_DOMAIN_VIEWS = { 'domain-cognition': 'cognition', 'domain-knowledge': 'knowledge', 'domain-operations': 'operations', 'domain-governance': 'governance' };
+// A program is a named group of failure modes, so a program's page sits with the failure modes.
+const AS_PROGRAM_VIEWS = ['program-authority', 'program-memory', 'program-voice', 'program-laundry', 'program-antipattern'];
+const asSec = key => AS_SECTIONS.find(s => s.key === key);
 function asLocate(view) {
-  if (AS_DOMAIN_VIEWS[view]) return { sec: AS_SECTIONS[3], tab: AS_SECTIONS[3].tabs[0] };
+  // A domain page is a view of posture: it is reached from Posture's domain cards.
+  if (AS_DOMAIN_VIEWS[view]) return { sec: asSec('posture'), tab: asSec('posture').tabs[0] };
+  if (AS_PROGRAM_VIEWS.includes(view)) { const k = asSec('knowledge'); return { sec: k, tab: k.tabs.find(t => t.views.some(v => v[0] === 'programs')) }; }
   // A view reached from two sections (Applicability) stays in the one it was reached from; a failure
   // mode opened in place keeps the section and tab it was opened from.
   const prev = AS_SECTIONS.find(s => s.key === window._asLastSection);
@@ -1479,13 +1485,14 @@ function asRenderSection(view) {
   const pill = (href, label, on, sub) => '<a href="#/' + href + '" data-testid="section-' + (sub ? 'view-' : 'tab-') + href + '" style="text-decoration:none;display:inline-block;padding:' + (sub ? '.2rem .6rem' : '.35rem .8rem') + ';border-radius:999px;font-size:' + (sub ? '12px' : '13px') + ';border:1px solid ' + (on ? '#202124' : '#e4e4e7') + ';background:' + (on ? (sub ? '#f4f4f5' : '#202124') : '#fff') + ';color:' + (on && !sub ? '#fff' : '#202124') + '">' + escapeHtml(label) + '</a>';
   let h = '<div class="card" style="padding:.8rem 1rem"><div style="display:flex;align-items:baseline;gap:.5rem"><span style="font-size:18px">' + sec.icon + '</span><span style="font-size:16px;font-weight:700">' + escapeHtml(sec.label) + '</span>'
     + '<span class="muted" style="font-size:12px">' + escapeHtml(sec.lead) + '</span></div>'
-    + '<div style="display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.55rem">' + sec.tabs.map(t => pill(t.views[0][0], t.label, t === tab, false)).join('') + '</div>';
+    // A section with one page has no tab row: the section's name is the page's name.
+    + (sec.tabs.length > 1 ? '<div style="display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.55rem">' + sec.tabs.map(t => pill(t.views[0][0], t.label, t === tab, false)).join('') + '</div>' : '');
   const subs = tab.views.length > 1 ? tab.views : [];
-  if (subs.length) h += '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem">' + subs.map(v => pill(v[0], v[1], v[0] === view, true)).join('') + '</div>';
-  if (sec.domains && tab.label === 'Architecture' && !AS_DOMAIN_VIEWS[view]) {
-    h += '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem;align-items:center"><span class="muted" style="font-size:11px;margin-right:.2rem">Primary domain</span>'
-      + Object.entries(AS_DOMAIN_VIEWS).map(([v, d]) => pill(v, AS_DIMS[d].label, v === view, true)).join('') + '</div>';
-  }
+  const onView = AS_PROGRAM_VIEWS.includes(view) ? 'programs' : view;
+  if (subs.length) h += '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem">' + subs.map(v => pill(v[0], v[1], v[0] === onView, true)).join('') + '</div>';
+  // On a one-page section the page's own title card would repeat the section's name.
+  document.querySelectorAll('.app-view > .card:first-child').forEach(c => { c.style.display = ''; });
+  if (sec.tabs.length === 1 && tab.views.length === 1 && tab.views[0][0] === view) { const pg = document.querySelector('#view-' + view + ' > .card:first-child'); if (pg) pg.style.display = 'none'; }
   bar.innerHTML = h + '</div>';
 }
 async function asProjectPicker() {
@@ -1884,7 +1891,7 @@ async function asPrograms() {
   };
   const byCtx = {};
   cats.filter(c => c.role !== 'method').forEach(c => { const k = c.context || 'Context not stated'; (byCtx[k] = byCtx[k] || []).push(c); });
-  let h = Object.entries(byCtx).map(([ctx, cs]) => '<div class="card"><div class="muted" style="font-size:12px">Assurance / Programs / ' + escapeHtml(ctx) + '</div>' + cs.map(card).join('') + '</div>').join('');
+  let h = Object.entries(byCtx).map(([ctx, cs]) => '<div class="card"><div class="muted" style="font-size:12px">Knowledge / Programs / ' + escapeHtml(ctx) + '</div>' + cs.map(card).join('') + '</div>').join('');
   const meth = cats.filter(c => c.role === 'method');
   if (meth.length) h += '<div class="card"><strong>The assurance method\'s own programs</strong><p class="muted" style="font-size:12px;margin:.2rem 0 0">They assure the assurance itself, not the system\'s architecture, so they live in Coverage.</p>' + meth.map(card).join('') + '</div>';
   box.innerHTML = h;
