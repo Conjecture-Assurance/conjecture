@@ -1,10 +1,9 @@
-"""Portable host-product connection settings — **env only, no baked secrets**.
+"""How Conjecture reaches the system under test: its API base URL, the test account and a timeout.
 
-Extract rule
-------------
-Never hardcode product emails, tenant ids, public IPs, passwords, or API keys
-in this package. Host monorepos set environment variables. Empty means
-"not configured" — Admin/UI must show that honestly.
+Each value comes from an environment variable on the console's process, else from the project
+file's ``host:`` block (``email``, ``base_url``, ``timeout_s``). The password comes only from the
+environment. This package ships no account of its own; empty means not configured, and the
+console says so.
 
 Canonical env (portable)
 ------------------------
@@ -28,9 +27,17 @@ def _env(*names: str, default: str = "") -> str:
     return default
 
 
+def _project(key: str) -> str:
+    try:
+        from conjecture_behaviour_runner.host_adapter import host_config
+        return str((host_config().get("account") or {}).get(key) or "")
+    except Exception:  # noqa: BLE001 -- an unreadable project file means not configured here
+        return ""
+
+
 def host_email() -> str:
-    """Product test account email — empty if unset (never invent a demo email)."""
-    return _env("CONJECTURE_HOST_EMAIL")
+    """The test account's email — empty if unset (never invent a demo email)."""
+    return _env("CONJECTURE_HOST_EMAIL") or _project("email")
 
 
 def host_password() -> str:
@@ -40,11 +47,11 @@ def host_password() -> str:
 
 def host_base_url() -> str:
     """Product API base URL — empty if unset (host must set for E2E)."""
-    return _env("CONJECTURE_HOST_BASE_URL")
+    return _env("CONJECTURE_HOST_BASE_URL") or _project("base_url")
 
 
 def host_timeout_s(default: float = 120.0) -> float:
-    raw = _env("CONJECTURE_HOST_TIMEOUT_S")
+    raw = _env("CONJECTURE_HOST_TIMEOUT_S") or _project("timeout_s")
     if not raw:
         return default
     try:

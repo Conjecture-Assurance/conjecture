@@ -19,7 +19,8 @@ from conjecture_behaviour_runner import agent_api
 PROTOCOL = "2025-06-18"
 
 INSTRUCTIONS = (
-    "Conjecture is an engineering assurance platform for agentic systems. It holds a body of "
+    "Conjecture is an engineering assurance platform for agentic systems. Its own discovery agent and "
+    "a project's coding agent both use these tools. Conjecture holds a body of "
     "knowledge (principles, laws, failure modes, anti-patterns, controls and checks, organised by "
     "an ontology), this project's engineering constitution, and the evidence and verdicts recorded "
     "against them. Start with survey and project to learn the repository and what is declared about "

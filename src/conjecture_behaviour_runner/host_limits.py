@@ -110,12 +110,13 @@ def portable_limits_catalog() -> dict[str, Any]:
         "scope": "portable",
         "source": "portable",
         "host_profile": "generic",
-        "title": "Host product abuse controls (why empty shells / 429s)",
+        "title": "Rate limits on the system under test",
         "lead": (
-            "Host adapter runs hit the *product's* own rate limits — Conjecture "
-            "does not own those caps. Populate product knobs via host SPI "
-            "(CONJECTURE_HOST_LIMITS_PROVIDER or host.product_limits_catalog). "
-            "GeometryHoldAdapter never calls product chat/login."
+            "Runs against the system under test meet its own rate limits; a refused "
+            "request (429) can leave an empty conversation behind. Conjecture does not "
+            "set these limits. The driver reports the system's values through "
+            "product_limits_catalog (or CONJECTURE_HOST_LIMITS_PROVIDER); runs against "
+            "the stub never call the system."
         ),
         "rows": rows,
         "tune_hint": (

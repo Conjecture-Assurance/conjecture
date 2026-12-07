@@ -1,4 +1,4 @@
-"""Local UI server — story + prove-bugs + candidate Scenarios API (stdlib HTTP)."""
+"""Local UI server — candidate Scenarios API (stdlib HTTP)."""
 from __future__ import annotations
 
 import json
@@ -11,24 +11,21 @@ from pathlib import Path
 from conjecture_behaviour_runner.ui_server import _make_handler
 
 
-def test_ui_story_and_prove_bugs() -> None:
+def test_the_retired_demo_page_is_not_served() -> None:
+    """The mini-app demo left the console; the planted-bug proof lives on the CLI
+    (`conjecture path-faithful --prove-bugs`, test_cli)."""
+    import urllib.error
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), _make_handler())
     port = httpd.server_address[1]
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/story") as resp:
-            story = json.load(resp)
-        assert "plot" in story
-        assert len(story.get("turns") or []) >= 1
-
-        req = urllib.request.Request(
-            f"http://127.0.0.1:{port}/api/prove-bugs", method="POST"
-        )
-        with urllib.request.urlopen(req) as resp:
-            report = json.load(resp)
-        assert report.get("helpful") is True
-        assert report.get("clean_passes") is True
+        for method, path in (("GET", "/api/story"), ("POST", "/api/prove-bugs"), ("POST", "/api/run-healthy")):
+            req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method, data=b"{}" if method == "POST" else None)
+            try:
+                urllib.request.urlopen(req)
+                raise AssertionError(f"{path} is still served")
+            except urllib.error.HTTPError as e:
+                assert e.code == 404, (path, e.code)
     finally:
         httpd.shutdown()
 

@@ -51,7 +51,7 @@ def host_config() -> dict[str, Any]:
     """The ``host:`` block of the project file, re-read when the file changes."""
     f = _project_file()
     if f is None:
-        return {"root": None, "driver": None, "extensions": {}, "python": None, "reports": {}}
+        return {"root": None, "driver": None, "extensions": {}, "python": None, "reports": {}, "account": {}}
     key = f"{f}:{f.stat().st_mtime_ns}"
     if _cache.get("key") == key:
         return _cache["cfg"]
@@ -65,7 +65,9 @@ def host_config() -> dict[str, Any]:
     cfg = {"root": f.parent, "driver": h.get("driver") or None, "python": h.get("python") or None,
            "reports": {k: f.parent / str(v) for k, v in (h.get("reports") or {}).items() if v}
            if isinstance(h.get("reports"), dict) else {},
-           "extensions": {k: str(v) for k, v in ext.items() if k in SLOTS and v}}
+           "extensions": {k: str(v) for k, v in ext.items() if k in SLOTS and v},
+           # The test account the driver signs in as. Never a password: that stays in the environment.
+           "account": {k: str(h[k]) for k in ("email", "base_url", "timeout_s") if h.get(k) not in (None, "")}}
     _cache.update(key=key, cfg=cfg)
     return cfg
 

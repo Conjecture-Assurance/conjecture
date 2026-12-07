@@ -46,7 +46,7 @@ def test_merge_via_json_env(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.delenv("CONJECTURE_HOST_LIMITS_ALLOW_BRANDING", raising=False)
     cat = resolve_host_limits_catalog(host={})
     # Title stays portable — SPI fills knobs only
-    assert "empty shells" in cat["title"].lower() or "abuse" in cat["title"].lower()
+    assert cat["title"] == "Rate limits on the system under test"
     assert cat["title"] != "Acme limits"
     assert cat["host_profile"] == "acme"
     hour = next(r for r in cat["rows"] if r["key"] == "llm_hour")

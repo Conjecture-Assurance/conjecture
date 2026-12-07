@@ -24,7 +24,7 @@ VIEWS = (
     "constitution-verification", "constitution-history", "registry-sources",
     "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "investigations", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
     "vocabulary", "projects", "system-map", "surface-map", "programs", "assurance-gaps", "anti-patterns",
-    "controls", "verification",
+    "controls", "verification", "project-file",
 )
 
 
@@ -307,6 +307,12 @@ SECTIONS_HTML = "\n".join([
           "handler an agent uses, so the answers are exactly what an agent gets. Tools that only read can "
           "be tried here; the one that writes (<span class=\"mono\">propose</span>) runs only from an agent.",
           "asMcp"),
+    _page("project-file", "Project file",
+          "<strong>conjecture.yaml, as Git holds it.</strong> It declares the project, its system, the "
+          "product surfaces, the stack, the agents and the packs it adopts. An edit is checked before it is "
+          "saved: it must be valid YAML and add no new problem. A save names the version you opened, so "
+          "it never overwrites a change made since, and then syncs the console. Git keeps every earlier "
+          "version; the console never commits.", "asProjectFile"),
     _page("registry-sources", "Registry sources",
           "<strong>Where this project's knowledge comes from.</strong> Git owns the declarative files "
           "(conjecture.yaml, registries, categories, constitution); the database holds the applied copy. "
@@ -1662,6 +1668,54 @@ async function asHistory() {
       + '</td><td>+' + (h.added || 0) + ' / −' + (h.removed || 0) + '</td><td class="mono" style="font-size:.72rem">' + h.sources.map(x => escapeHtml(x.ref) + ' ' + escapeHtml(x.digest || '—')).join('<br>') + '</td></tr>').join('')
     + '</table></div>';
 }
+// The project file: shown as Git holds it, edited only through a check that refuses a broken file.
+async function asProjectFile() {
+  const box = document.getElementById('asProjectFile');
+  const d = await fetch('/api/project-file').then(r => r.json()).catch(e => ({ ok: false, error: String(e) }));
+  if (!d.ok) return asNoData(box, d.error || 'No conjecture.yaml found.');
+  window._asPf = { digest: d.digest, original: d.text };
+  const probs = d.problems || [];
+  box.innerHTML = '<div class="card" data-testid="project-file">'
+    + '<div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><span class="mono" style="font-size:12px">' + escapeHtml(d.path) + '</span> '
+    + asChip('version ' + d.digest, '#3f3f46', '#f4f4f5') + ' '
+    + (d.writable ? asChip('editable here', '#166534', '#f0fdf4') : asChip('read-only here', '#92400e', '#fffbeb')) + ' <span id="asPfDirty" class="muted" style="font-size:12px"></span></div>'
+    + '<div class="row" style="gap:.4rem"><button type="button" class="secondary" id="asPfReset">Discard edits</button><button type="button" class="secondary" id="asPfCheck">Check</button>'
+    + (d.writable ? '<button type="button" id="asPfSave">Save and sync</button>' : '') + '</div></div>'
+    + (d.writable ? '' : '<p class="muted" style="font-size:12px;margin:.4rem 0">This console reads the repository read-only. Edit the file in your editor; paste an edit here and choose Check to see whether it would break anything first.</p>')
+    + '<textarea id="asPfText" data-testid="project-file-text" spellcheck="false" style="width:100%;min-height:520px;margin-top:.5rem;font-family:ui-monospace,monospace;font-size:12px;line-height:1.45;border:1px solid #e4e4e7;border-radius:.5rem;padding:.6rem;tab-size:2;white-space:pre;box-sizing:border-box"></textarea>'
+    + '<div id="asPfOut" data-testid="project-file-out" style="font-size:12px;margin-top:.5rem"></div></div>'
+    + '<div class="card"><strong>Problems in the file as it is</strong> ' + asChip(String(probs.length), '#3f3f46', '#f4f4f5')
+    + (probs.length ? '<ul style="font-size:12px;margin:.4rem 0 0;padding-left:1.1rem">' + probs.map(p => '<li>' + escapeHtml(p) + '</li>').join('') + '</ul>'
+      : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">None.</p>') + '</div>';
+  const ta = document.getElementById('asPfText'), out = document.getElementById('asPfOut');
+  ta.value = d.text;
+  const dirty = () => { document.getElementById('asPfDirty').textContent = ta.value !== window._asPf.original ? '· unsaved edits' : ''; };
+  ta.addEventListener('input', dirty);
+  ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); const p = ta.selectionStart; ta.setRangeText('  ', p, ta.selectionEnd, 'end'); dirty(); } });
+  const list = (title, xs, color) => xs && xs.length ? '<div style="margin-top:.3rem;color:' + color + '"><strong>' + title + '</strong><ul style="margin:.2rem 0 0;padding-left:1.1rem">' + xs.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul></div>' : '';
+  const show = r => {
+    if (r.yaml_error) {
+      out.innerHTML = '<div style="color:#b91c1c">' + escapeHtml(r.yaml_error) + '</div>';
+      if (r.line) { const lines = ta.value.split('\n'); const start = lines.slice(0, r.line - 1).join('\n').length + (r.line > 1 ? 1 : 0); ta.focus(); ta.setSelectionRange(start, start + (lines[r.line - 1] || '').length); }
+      return;
+    }
+    out.innerHTML = (r.error ? '<div style="color:#b91c1c">' + escapeHtml(r.error) + '</div>' : '')
+      + (r.ok && !r.error ? '<div style="color:#166534">' + (r.digest ? 'Saved and synced.' : 'This edit adds no problem; it can be saved.') + '</div>' : '')
+      + list('New problems this edit would add', r.new_problems, '#b91c1c')
+      + list('Problems it fixes', r.fixed_problems, '#166534')
+      + list('Problems already in the file, kept', r.kept_problems, '#52525b');
+  };
+  const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(e => ({ ok: false, error: String(e) }));
+  document.getElementById('asPfCheck').onclick = async () => { out.textContent = 'Checking…'; show(await post('/api/project-file/check', { text: ta.value })); };
+  document.getElementById('asPfReset').onclick = () => { ta.value = window._asPf.original; dirty(); out.textContent = ''; };
+  const sv = document.getElementById('asPfSave');
+  if (sv) sv.onclick = async () => {
+    sv.disabled = true; out.textContent = 'Saving…';
+    const r = await post('/api/project-file/save', { text: ta.value, base_digest: window._asPf.digest });
+    sv.disabled = false; show(r);
+    if (r.ok) { window._asPf = { digest: r.digest, original: ta.value }; dirty(); _asReg = null; }
+  };
+}
 async function asSources(force) {
   const box = document.getElementById('asSources'), reg = await asRegistry(force);
   if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
@@ -1670,7 +1724,7 @@ async function asSources(force) {
   let h = '<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem"><div><strong>' + escapeHtml(reg.project) + '</strong> <span class="muted">· system ' + escapeHtml((reg.systems || []).join(', ')) + '</span><div class="muted" style="font-size:.78rem">'
     + (reg.store === 'database' ? 'Read from the database' + (reg.last_sync && reg.last_sync.at ? ', last synced ' + escapeHtml(reg.last_sync.at.replace('T', ' ').slice(0, 16)) : '') : 'Read from the Git files (no database configured)')
     + (reg.store_error ? ' · <span style="color:#b45309">' + escapeHtml(reg.store_error) + '</span>' : '') + '</div></div>'
-    + (reg.store === 'database' ? '<button type="button" id="asSyncBtn">Sync from Git</button>' : '') + '</div><div id="asSyncOut" class="muted" style="font-size:.8rem;margin-top:.4rem"></div></div>';
+    + (reg.store === 'database' ? '<button type="button" id="asSyncBtn" data-tooltip="Re-reads conjecture.yaml and every file it names into the console’s database. Writes no file and keeps verdicts, proposals and runs.">Sync from Git</button>' : '') + '</div><div id="asSyncOut" class="muted" style="font-size:.8rem;margin-top:.4rem"></div></div>';
   h += '<div class="card"><strong>Failure modes by provenance</strong><div style="font-size:.85rem;margin-top:.3rem">' + Object.entries(prov).map(([k, v]) => asChip(k === 'local' ? 'your registry' : k, '#3f3f46', '#f4f4f5') + ' ' + v).join(' &nbsp; ') + '</div>'
     + '<p class="muted" style="font-size:.78rem;margin:.4rem 0 0">A pack\'s definition is never changed silently. An entry of yours relates to a pack\'s entry in one of four declared ways, listed below; any other reuse of a pack\'s id is a problem, and the pack\'s definition stands.</p></div>';
   h += asDeclaredRelations(reg);
@@ -1983,7 +2037,7 @@ async function asMcp() {
     + (info.serverInfo ? '<div style="font-size:13px"><strong>' + escapeHtml(info.serverInfo.name) + '</strong> ' + escapeHtml(info.serverInfo.version || '') + ' · protocol ' + escapeHtml(info.protocolVersion || '') + '</div><p style="font-size:12px;margin:.3rem 0 0">' + escapeHtml(info.instructions || '') + '</p>' : '')
     + '<details style="margin-top:.4rem"><summary class="muted" style="font-size:12px;cursor:pointer">Show the raw exchange</summary>' + asMcpExchange(init) + '</details></div>';
   h += '<div class="card" data-testid="mcp-tools"><strong>3 · Tools</strong> <span class="mono muted" style="font-size:12px">tools/list</span> ' + asChip(tools.length + ' tools', '#202124', '#f4f4f5')
-    + '<p class="muted" style="font-size:12px;margin:.3rem 0">The tools Conjecture offers to any agent you connect (Claude Code, Cursor or another MCP client): each tool’s name, description and input schema, as the agent receives them. Try a read-only tool here to see what it returns.</p>'
+    + '<p class="muted" style="font-size:12px;margin:.3rem 0">The tools Conjecture exposes over MCP, each with its name, description and input schema, as an agent receives them. Two kinds of agent call them: Conjecture’s own discovery agent, which follows the conjecture-discover skill and observes the system independently of the project, and the project’s coding agent (Claude Code, Cursor or another MCP client). Try a read-only tool here to see what it returns.</p>'
     + '<details style="margin:.2rem 0 .5rem"><summary class="muted" style="font-size:12px;cursor:pointer">Show the raw tools/list response</summary>' + asMcpExchange(list) + '</details>'
     + tools.map(t => {
         const ro = (t.annotations || {}).readOnlyHint;
@@ -2064,9 +2118,10 @@ const AS_SECTIONS = [
     { label: 'Residual risk', views: [['residual-risk', 'Residual risk']] }, { label: 'Release readiness', views: [['release-readiness', 'Release readiness']] }] },
   { key: 'settings', label: 'Settings', icon: '⚙', lead: 'Where this project\'s knowledge comes from, the tools that contribute evidence, and the console.', footer: true, tabs: [
     { label: 'Projects', views: [['projects', 'Projects']] },
+    { label: 'Project file', views: [['project-file', 'Project file']] },
     { label: 'Registry sources', views: [['registry-sources', 'Registry sources']] }, { label: 'Integrations', views: [['integrations', 'Integrations']] },
     { label: 'Agent access', views: [['agent-access', 'Agent access (MCP)']] },
-    { label: 'Configuration', views: [['admin', 'Configuration']] }, { label: 'Demo', views: [['demo', 'Demo']] }] },
+    { label: 'Configuration', views: [['admin', 'Configuration']] }] },
   { key: 'help', label: 'Help', icon: '?', lead: 'How to use the console.', footer: true, tabs: [{ label: 'Help', views: [['help', 'Help']] }, { label: 'About', views: [['about', 'About Conjecture']] }] },
 ];
 const asTip = t => ' <span class="info-dot" data-tooltip="' + escapeHtml(t) + '">i</span>';
@@ -2887,6 +2942,7 @@ window.assuranceShow = function (v) {
   if (v === 'constitution-verification') return asRules('verification', 'asRulesVerification');
   if (v === 'constitution-history') return asHistory();
   if (v === 'registry-sources') return asSources();
+  if (v === 'project-file') return asProjectFile();
   if (v === 'proposals') return asProposals();
   if (v === 'agent-access') return asMcp();
   if (v === 'skills') return asSkills();

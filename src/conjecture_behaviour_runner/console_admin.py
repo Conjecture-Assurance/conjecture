@@ -31,12 +31,20 @@ def _project_driver() -> str:
     return str(host_config().get("driver") or "")
 
 
+def _project_account(key: str):
+    def read() -> str:
+        from conjecture_behaviour_runner.host_adapter import host_config
+        return str((host_config().get("account") or {}).get(key) or "")
+    read.field = f"host.{key}"
+    return read
+
+
 _SETTINGS: tuple[tuple[str, tuple[str, ...], bool, str, Any], ...] = (
-    ("Host account email", ("CONJECTURE_HOST_EMAIL",), False, "none (not configured)", None),
-    ("Host account password", ("CONJECTURE_HOST_PASSWORD",), True, "none (not configured)", None),
-    ("Host API base URL", ("CONJECTURE_HOST_BASE_URL",), False, "none (not configured)", None),
-    ("Host request timeout (s)", ("CONJECTURE_HOST_TIMEOUT_S",), False, "120", None),
-    ("Host driver", ("CONJECTURE_HOST_RUNNER",), False, "none (no driver)", lambda: _project_driver()),
+    ("Test account email", ("CONJECTURE_HOST_EMAIL",), False, "none (not configured)", _project_account("email")),
+    ("Test account password", ("CONJECTURE_HOST_PASSWORD",), True, "none (not configured)", None),
+    ("System under test: API base URL", ("CONJECTURE_HOST_BASE_URL",), False, "none (not configured)", _project_account("base_url")),
+    ("Request timeout (s)", ("CONJECTURE_HOST_TIMEOUT_S",), False, "120", _project_account("timeout_s")),
+    ("Driver", ("CONJECTURE_HOST_RUNNER",), False, "none (no driver)", lambda: _project_driver()),
     ("Candidates folder", ("CONJECTURE_CANDIDATES_DIR",), False, "the project's candidates folder", None),
     ("Findings reviewer", ("CONJECTURE_FINDINGS_REVIEWER",), False, "session", None),
     ("Proposal model endpoint", ("CONJECTURE_INVENT_LLM_BASE_URL", "OPENAI_BASE_URL"), False, "the OpenAI API when a key is set, else none", None),
@@ -62,7 +70,8 @@ def value_sources() -> list[dict[str, Any]]:
             continue
         pv = project() if project else ""
         if pv:
-            rows.append({"setting": label, "source": "project file", "from": "conjecture.yaml (host.driver)", "value": pv})
+            field = getattr(project, "field", "host.driver")
+            rows.append({"setting": label, "source": "project file", "from": f"conjecture.yaml ({field})", "value": pv})
             continue
         rows.append({"setting": label, "source": "default", "from": " or ".join(names), "value": default})
     return rows

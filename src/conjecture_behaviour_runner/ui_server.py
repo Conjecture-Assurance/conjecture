@@ -1,4 +1,4 @@
-"""Local browser UI for Conjecture demos (stdlib only — no Flask/FastAPI).
+"""Local browser UI for the Conjecture console (stdlib only — no Flask/FastAPI).
 
   conjecture ui
   # open http://127.0.0.1:8765
@@ -1171,7 +1171,7 @@ python -m __HOST_QUALITY__ daily_seek --registry-id owner_steal --llm</pre>
   <!-- Where each value comes from: the environment variable that set it, the project file, or the default. -->
   <div class="card" data-testid="value-sources">
     <strong>Where each value comes from</strong>
-    <p class="muted" style="margin:.35rem 0 .5rem; font-size:.82rem">Each setting names its source: an environment variable on the console's process, the project file, or the code default. A secret shows only whether it is set.</p>
+    <p class="muted" style="margin:.35rem 0 .5rem; font-size:.82rem">Each setting names its source: an environment variable on the console's process (in a Docker setup, the service's environment in the compose file), the project file's host block, or the code default. A secret shows only whether it is set.</p>
     <table id="adminSourcesTable" style="width:100%;font-size:12px;border-collapse:collapse"><tbody><tr><td class="muted">Loading…</td></tr></tbody></table>
   </div>
 
@@ -1244,7 +1244,7 @@ python -m __HOST_QUALITY__ daily_seek --registry-id owner_steal --llm</pre>
       <pre id="adminRunnerLog" class="muted" style="margin:.65rem 0 0;max-height:14rem;font-size:.72rem;background:#fafafa;color:#18181b;border:1px solid #e4e4e7;padding:.65rem;border-radius:.4rem;overflow:auto">No events yet — run a candidate.</pre>
     </div>
     <div class="card" style="grid-column: 1 / -1">
-      <strong id="adminLimitsTitle">Host product abuse controls (why empty shells / 429s)</strong>
+      <strong id="adminLimitsTitle">Rate limits on the system under test</strong>
       <p class="muted" style="margin:.35rem 0 .5rem; font-size:.82rem" id="adminLimitsLead">
         Portable categories (login · chat · LLM burst/hour · thread create · empty shells).
         Product-specific knobs are filled by host SPI when available.
@@ -1276,415 +1276,42 @@ python -m __HOST_QUALITY__ daily_seek --registry-id owner_steal --llm</pre>
   </div>
   </section>
 
-  <!-- ========== DEMO ========== -->
-  <section class="app-view" id="view-demo" data-view="demo">
-  <div class="card">
-    <div class="view-title">Path-faithful demo</div>
-    <p class="view-lead">Mini-app sole-continue story (not host product E2E). Healthy PASS; planted bugs must FAIL.</p>
-    <div class="row">
-      <button id="btnHealthy" type="button">Run healthy story</button>
-      <button id="btnProve" class="secondary" type="button">Prove planted bugs</button>
-    </div>
-  </div>
-
-  <div class="card" id="storyCard">
-    <strong id="storyTitle">Loading story…</strong>
-    <p class="muted" id="storyWhy"></p>
-    <p class="muted" id="storyPlot"></p>
-    <p class="muted" id="storyGreen"></p>
-    <div id="plannedTurns"></div>
-  </div>
-
-  <div class="card" id="resultCard" style="display:none">
-    <div class="row">
-      <strong>What just ran</strong>
-      <span id="resultBadge" class="badge"></span>
-      <span class="muted mono" id="resultMeta"></span>
-    </div>
-    <div id="resultTurns"></div>
-  </div>
-
-  <div class="card" id="proveCard" style="display:none">
-    <div class="row">
-      <strong>Planted-bug proof</strong>
-      <span id="proveBadge" class="badge"></span>
-    </div>
-    <p class="muted">Same story four ways: clean must PASS; three deliberate state bugs must FAIL.</p>
-    <div class="grid2" id="proveGrid"></div>
-  </div>
-  </section>
-
   <!-- ========== HELP ========== -->
   <section class="app-view" id="view-help" data-view="help">
-  <div class="card">
+  <div class="card" data-testid="help-guide">
     <div class="view-title">Help</div>
-    <p class="view-lead" style="margin:0">
-      Three lenses on the same system: <strong>what we name</strong> (taxonomy),
-      <strong>how we plug into a product</strong> (harness), and
-      <strong>how we dedicate agents / LLM skills</strong> so discovery stays rigorous
-      and hooked into the monorepo.
-    </p>
-    <p class="muted" style="margin:.65rem 0 0; font-size:.88rem">
-      Core nouns: <strong>Script</strong> · <strong>Turn</strong> · <strong>Driver</strong> ·
-      <strong>Observation</strong> · <strong>Invariant</strong>.
-      Scenario = flexible description of twists (precursor to Script). See docs/SPEC.md.
-    </p>
+    <p class="view-lead" style="margin:0">The console reads one project: its <span class="mono">conjecture.yaml</span>, the knowledge it adopts, and the evidence recorded against it. The files in Git are the authority; the console shows them and records what people decide.</p>
   </div>
-
-  <details class="help-block" open>
-    <summary style="cursor:pointer; font-weight:700; font-size:.95rem">
-      0 · Approach map (do not merge quality jobs)
-    </summary>
-    <p class="muted" style="margin:.5rem 0">
-      Epic: <span class="mono">host quality-console epic (not shipped)</span> ·
-      Categories: <span class="mono">host quality-category epic (not shipped)</span> ·
-      Diagnostics: taxonomy §2.4 patching note · AGENTS.md banner.
-    </p>
-    <div class="stack-box" style="margin:.5rem 0">Doctrine names · registry freezes the id · purity tracks seal grade
-· ratchets enforce in code · multi-turn path-faithful proof
-· coverage (join / live SoR) crawls · the Console navigates all of it.
-
-Sections:
-  Posture   — the current standing, computed only
-  Context   — system profile · system map · engineering context · adopted knowledge · proposals
-  Knowledge — library · principles and laws · failure modes · anti-patterns · method · vocabulary · packs
-  (Applicability is determined from Context and Knowledge, reached from both)
-  Assurance — architecture · behavioural (observe · author · run · journeys) · suites and fixtures · programs
-  Evidence  — run records · incidents
-  Findings  — findings and verdicts · assurance gaps · remediation
-  Coverage  — ladder · surface map · coverage matrix · seal integrity · residual risk · release
-
-Categories (split forever):
-  cognitive_authority · construction_antipattern · code_poison_laundry
-  product_voice · purity_scoreboard · surface_law_coverage
-
-Diagnostic ladder:
-  User hit → FM slug → Root M/E/S/D → A# → earliest layer → seal + ratchet
-
-Coding-agent note (every diagnostic):
-  DO NOT invent · hotfix · break-fix · shortcut · regress
-  FOLLOW LAWS · AGENTS.md · no laundry / regex as sole NL arbiter
-
-CLI:
-  python -m __HOST_QUALITY__ law_seek --quick
-  python -m __HOST_QUALITY__ console_snapshot
-  conjecture ui   # http://127.0.0.1:8765</div>
-    <p class="muted" style="margin:.5rem 0 0; font-size:.85rem">
-      Deep-links: <span class="mono">#/system-map</span> ·
-      <span class="mono">#/laws/owner_steal</span> ·
-      <span class="mono">#/seek?registry=finite_chip_rerun</span> ·
-      <span class="mono">#/candidates?mode=owner_steal</span>.
-      Purity v2–v4 stay scoreboards (not a duplicate Laws tab).
-    </p>
-  </details>
-
-  <!-- 1. Taxonomy -->
-  <details class="help-block">
-    <summary style="cursor:pointer; font-weight:700; font-size:.95rem">
-      1 · Working taxonomy (not FMEA reinvention)
-    </summary>
-    <p class="muted" style="margin:.5rem 0">
-      Small layered map so discovery, classification, and validation stay consistent.
-      <em>Not</em> a full FMEA product — only enough structure to connect failure laws,
-      incidents, trajectories, executable tests, and evidence.
-    </p>
-    <table class="muted" style="width:100%; border-collapse:collapse; font-size:.85rem; margin:.5rem 0">
-      <thead>
-        <tr style="text-align:left; border-bottom:1px solid #d4d4d8">
-          <th style="padding:.3rem .4rem">Layer</th>
-          <th style="padding:.3rem .4rem">What it is</th>
-          <th style="padding:.3rem .4rem">Example</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.4rem; vertical-align:top"><strong>Failure mode</strong><br/><span class="mono">id / slug</span></td>
-          <td style="padding:.4rem">Named class of prohibited/incorrect behavior in CAQ-FM /
-            <span class="mono">registry.yaml</span>. Slug = unique id for the <em>class</em>, not one occurrence.</td>
-          <td style="padding:.4rem" class="mono">owner_steal, hollow_open, draft_improve_to_ir</td>
-        </tr>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.4rem; vertical-align:top"><strong>Incident</strong></td>
-          <td style="padding:.4rem">One observed production, soak, eval, or test occurrence of a mode.
-            Many incidents → one mode.</td>
-          <td style="padding:.4rem">Open improve request stolen to the structured representation</td>
-        </tr>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.4rem; vertical-align:top"><strong>Candidate scenario</strong></td>
-          <td style="padding:.4rem">One authored multi-turn trajectory that can expose or stress a mode.
-            Inventory rows are trajectories, not modes.</td>
-          <td style="padding:.4rem" class="mono">invent_…_glossary_concept · residual…</td>
-        </tr>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.4rem; vertical-align:top"><strong>Script / sealed pattern</strong></td>
-          <td style="padding:.4rem">CI-runnable form (setup, turns, asserts). Registry
-            <span class="mono">portable_seed</span> → <span class="mono">patterns/&lt;seed&gt;/</span>.</td>
-          <td style="padding:.4rem" class="mono">patterns/owner_steal_mid_continue/</td>
-        </tr>
-        <tr>
-          <td style="padding:.4rem; vertical-align:top"><strong>Execution evidence</strong></td>
-          <td style="padding:.4rem">Trace, assertions, artifacts, verdict from a run —
-            proof the law held or broke under that trajectory.</td>
-          <td style="padding:.4rem">evidence/…/latest.json · findings tables</td>
-        </tr>
-      </tbody>
-    </table>
-    <p class="muted" style="margin:.65rem 0 .35rem; font-size:.85rem"><strong>Discovery workflow</strong></p>
-    <p class="muted" style="margin:0; font-size:.85rem">
-      <strong>Invent</strong> surface × act × stealer ·
-      <strong>Expand</strong> sole×foreign · matrix · residual ·
-      Maturation: <strong>Open trajectory → Candidate scenario → Sealed pattern → Execution evidence</strong>
-    </p>
-    <p class="muted" style="margin:.65rem 0 0; font-size:.85rem">
-      <strong>Guardrails:</strong> mode slug ≠ incident id ≠ scenario id.
-      Script = runnable artifact. Proof = evidence + verdict (+ session review).
-    </p>
-  </details>
-
-  <!-- 2. Harness plugs -->
-  <details class="help-block" open>
-    <summary style="cursor:pointer; font-weight:700; font-size:.95rem">
-      2 · Harness plugs (pedantic; for seasoned testers)
-    </summary>
-    <p class="muted" style="margin:.5rem 0; font-size:.85rem">
-      Conjecture is a <strong>test harness</strong>: it runs multi-turn scripts and must drive
-      <em>some</em> product while staying product-agnostic. Everyday speech calls every interface
-      an “API.” We split names so <strong>who calls whom</strong> is clear.
-    </p>
-    <pre class="muted" style="margin:.5rem 0; font-size:.72rem; background:#f4f4f5; color:#18181b; padding:.65rem; border-radius:.4rem; overflow:auto">YOU / CI / this console
-       │  (1) How you invoke Conjecture  →  CLI · run_script() · this UI
-       ▼
-  ┌─────────────┐
-  │  Conjecture │  testing tool
-  └──────┬──────┘
-         │  (2) How Conjecture invokes the product
-         │      standardized plugin: observe_turn → Observation
-         ▼
-  ┌─────────────┐
-  │ Adapter /   │  product-specific glue (implements the plugin)
-  │ Driver      │
-  └──────┬──────┘
-         │  (3) How the product is actually called
-         ▼
-  ┌─────────────┐
-  │ Product API │  chat / SSE / session / ledger (the host product)
-  └─────────────┘</pre>
-    <table class="muted" style="width:100%; border-collapse:collapse; font-size:.85rem; margin:.5rem 0">
-      <thead>
-        <tr style="text-align:left; border-bottom:1px solid #d4d4d8">
-          <th style="padding:.3rem .4rem">Term</th>
-          <th style="padding:.3rem .4rem">Meaning here</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.35rem .4rem; vertical-align:top"><strong>Contract</strong></td>
-          <td style="padding:.35rem .4rem">Shared test language: Script · Turn · Observation (owner · pins) ·
-            invariants · failure-mode slug · PASS healthy / FAIL planted.</td>
-        </tr>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.35rem .4rem; vertical-align:top"><strong>Plugin interface (SPI)</strong></td>
-          <td style="padding:.35rem .4rem">Plug shape <em>Conjecture defines</em> and <em>calls</em>.
-            Hosts implement <span class="mono">ControlPlaneAdapter</span>
-            (<span class="mono">apply_effect</span> · <span class="mono">observe_turn</span>).</td>
-        </tr>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.35rem .4rem; vertical-align:top"><strong>Adapter / Driver</strong></td>
-          <td style="padding:.35rem .4rem">One concrete plugin for one product.
-            Portable: <span class="mono">GeometryHoldAdapter</span> (stub),
-            <span class="mono">MiniAppAdapter</span>. Host products supply their own
-            HTTP/driver via <span class="mono">CONJECTURE_HOST_RUNNER</span>.</td>
-        </tr>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.35rem .4rem; vertical-align:top"><strong>Product API</strong></td>
-          <td style="padding:.35rem .4rem">How clients call the chatbot (auth, chat, SSE, control). Adapter uses these —
-            not the same arrow as “how you start Conjecture.”</td>
-        </tr>
-        <tr>
-          <td style="padding:.35rem .4rem; vertical-align:top"><strong>Hook</strong></td>
-          <td style="padding:.35rem .4rem">Step inside the Adapter: arrange · act · wait · observe · evidence.
-            Multi-turn E2E = sequence of hooks.</td>
-        </tr>
-      </tbody>
-    </table>
-    <p class="muted" style="margin:.5rem 0 0; font-size:.85rem">
-      <strong>SPI ≠ product API:</strong> product API = callers come to the chatbot;
-      SPI = Conjecture calls <em>your</em> Adapter and gets owner · pins · outcome.
-      That is what keeps the harness product-agnostic. Host E2E uses product HTTP only
-      (no harness SQL). Host identity is env-only
-      (<span class="mono">CONJECTURE_HOST_EMAIL</span> / <span class="mono">BASE_URL</span> /
-      <span class="mono">PASSWORD</span>).
-    </p>
-  </details>
-
-  <!-- 3. Agentic architecture / pipeline -->
-  <details class="help-block" open>
-    <summary style="cursor:pointer; font-weight:700; font-size:.95rem">
-      3 · Agentic architecture — author · runner · session reviewer · fix backlog
-    </summary>
-    <p class="muted" style="margin:.5rem 0; font-size:.85rem">
-      Conjecture is a <strong>portable pipeline</strong>. Host products
-      wire identity, adapters, and labels via <strong>environment variables</strong> —
-      nothing product-specific is baked into the package defaults.
-      Skills stay split so discovery is rigorous and hooked into <em>your</em> monorepo.
-    </p>
-    <pre class="muted" style="margin:.5rem 0; font-size:.72rem; background:#f4f4f5; color:#18181b; padding:.65rem; border-radius:.4rem; overflow:auto">1 AUTHOR (LLM skill)     invent / expand scenarios
-   provider from CONJECTURE_INVENT_LLM_*   →  code laws + physics
-              │
-              ▼  candidate YAML
-2 RUNNER (Python only)   execute Act · score envelopes
-   GeometryHoldAdapter or Host runner (CONJECTURE_HOST_RUNNER)
-              │  evidence + conversation_id
-              ▼
-3 SESSION REVIEWER       verdict on what just happened
-   monorepo coding agent (label: CONJECTURE_SESSION_AGENT_LABEL)
-   mode: CONJECTURE_FINDINGS_REVIEWER=session (default)
-   classifies: conjecture_caught | product_bug | rate_limit | infra
-              │  suggested_fixes[]
-              ▼
-4 VERDICT (backlog)      product_bug → backlog_fix
-   same session can implement seals in-tree</pre>
-    <table class="muted" style="width:100%; border-collapse:collapse; font-size:.85rem; margin:.5rem 0">
-      <thead>
-        <tr style="text-align:left; border-bottom:1px solid #d4d4d8">
-          <th style="padding:.3rem .4rem">Skill</th>
-          <th style="padding:.3rem .4rem">Who</th>
-          <th style="padding:.3rem .4rem">Owns</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.4rem; vertical-align:top"><strong>Author</strong></td>
-          <td style="padding:.4rem">Invent LLM (any OpenAI-compatible endpoint)</td>
-          <td style="padding:.4rem">Propose scenarios / geometry. Code backs laws + physics.
-            Env: <span class="mono">CONJECTURE_INVENT_LLM_BASE_URL</span> ·
-            <span class="mono">_MODEL</span> · <span class="mono">_API_KEY</span>
-            (or <span class="mono">OPENAI_API_KEY</span> fallback).</td>
-        </tr>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.4rem; vertical-align:top"><strong>Runner</strong></td>
-          <td style="padding:.4rem">Python — no NL “meaning”</td>
-          <td style="padding:.4rem">Drive stub or product Host adapter, evaluate invariants, write evidence.
-            Soft PASS ≠ good product flow.
-            Host: <span class="mono">CONJECTURE_HOST_RUNNER</span> +
-            <span class="mono">CONJECTURE_HOST_EMAIL</span> /
-            <span class="mono">_PASSWORD</span> / <span class="mono">_BASE_URL</span>.</td>
-        </tr>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.4rem; vertical-align:top"><strong>Session reviewer</strong></td>
-          <td style="padding:.4rem">Monorepo coding agent<br/>
-            <span class="muted">label now: <strong>__SESSION_AGENT_LABEL__</strong></span></td>
-          <td style="padding:.4rem">Read <span class="mono">conversation_id</span>, ledger, code paths.
-            Full findings tables + <strong>suggested fixes</strong>.
-            Mode: <span class="mono">CONJECTURE_FINDINGS_REVIEWER=session</span> (default).
-            Display name: <span class="mono">CONJECTURE_SESSION_AGENT_LABEL</span>
-            (default <em>session coding agent</em>).</td>
-        </tr>
-        <tr>
-          <td style="padding:.4rem; vertical-align:top"><strong>Fix backlog</strong></td>
-          <td style="padding:.4rem">Human + session agent</td>
-          <td style="padding:.4rem"><span class="mono">product_bug</span> stays on
-            <strong>Verdict</strong> (backlog store). Same session seals contracts + ratchets.
-            Close with <span class="mono">close_with_patch</span> after command <strong>fix</strong>.</td>
-        </tr>
-      </tbody>
-    </table>
-    <p class="muted" style="margin:.65rem 0 .35rem; font-size:.85rem"><strong>Env map (portable — set in host shell / .env, never commit secrets)</strong></p>
-    <table class="muted" style="width:100%; border-collapse:collapse; font-size:.8rem; margin:.35rem 0">
-      <thead>
-        <tr style="text-align:left; border-bottom:1px solid #d4d4d8">
-          <th style="padding:.3rem .4rem">Concern</th>
-          <th style="padding:.3rem .4rem">Environment variables</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.35rem .4rem">Invent / author LLM</td>
-          <td style="padding:.35rem .4rem" class="mono">CONJECTURE_INVENT_LLM_*</td>
-        </tr>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.35rem .4rem">Findings mode</td>
-          <td style="padding:.35rem .4rem" class="mono">CONJECTURE_FINDINGS_REVIEWER=session|deterministic|openai</td>
-        </tr>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.35rem .4rem">Session agent display label</td>
-          <td style="padding:.35rem .4rem" class="mono">CONJECTURE_SESSION_AGENT_LABEL</td>
-        </tr>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.35rem .4rem">Host product account + API</td>
-          <td style="padding:.35rem .4rem" class="mono">CONJECTURE_HOST_EMAIL · _PASSWORD · _BASE_URL · _RUNNER</td>
-        </tr>
-        <tr style="border-bottom:1px solid #e4e4e7">
-          <td style="padding:.35rem .4rem">Host rate-limit knobs (Admin card)</td>
-          <td style="padding:.35rem .4rem" class="mono">CONJECTURE_HOST_LIMITS_PROVIDER · _LIMITS_JSON</td>
-        </tr>
-        <tr>
-          <td style="padding:.35rem .4rem">Candidates / backlog dirs</td>
-          <td style="padding:.35rem .4rem" class="mono">CONJECTURE_CANDIDATES_DIR · CONJECTURE_BACKLOG_DIR</td>
-        </tr>
-      </tbody>
-    </table>
-    <p class="muted" style="margin:.65rem 0 .35rem; font-size:.85rem"><strong>Why dedicate skills?</strong></p>
-    <ul class="muted" style="margin:0; font-size:.85rem">
-      <li><strong>Author</strong> invents coverage without writing product routing.</li>
-      <li><strong>Runner</strong> is deterministic Act — no fake “understanding.”</li>
-      <li><strong>Reviewer</strong> has monorepo context so “invariants passed but intent failed”
-        becomes <span class="mono">product_bug</span>, not silence.</li>
-      <li><strong>Verdict</strong> (backlog) prevents related product issues from being ignored.</li>
-    </ul>
-    <p class="muted" style="margin:.65rem 0 .35rem; font-size:.85rem"><strong>How the session agent is triggered</strong></p>
-    <p class="muted" style="margin:0; font-size:.85rem">
-      The console cannot auto-wake your IDE chat. After a run, items land in the host backlog dir.
-      In <strong>this</strong> monorepo coding session (label: <strong>__SESSION_AGENT_LABEL__</strong>):
-    </p>
-    <ol class="muted" style="margin:.35rem 0 0; padding-left:1.25rem; font-size:.85rem">
-      <li><strong>review conjecture backlog</strong> — develop findings, classify,
-        <span class="mono">product_bug</span> → open <span class="mono">backlog_fix</span>.</li>
-      <li><strong>fix</strong> — implement seals from <span class="mono">suggested_fixes</span>;
-        open items are <strong>closed</strong>; the <strong>patch is documented on the closed item</strong>
-        (summary, files, commits, tests).</li>
-    </ol>
-    <p class="muted" style="margin:.65rem 0 0; font-size:.85rem">
-      Protocol: <span class="mono">prompts/session_reviewer.md</span>
-      · host process doc (if any) under the product monorepo
-      · console tabs <strong>Candidates</strong> · <strong>Runner</strong> · <strong>Verdict</strong> · <strong>Admin</strong>.
-    </p>
-  </details>
-
   <div class="card">
-    <strong>Contributor first code</strong>
-    <pre id="snippet">from conjecture_behaviour_runner import (
-    ConjectureScript, DialogueTurn, InvariantCheckSpec, CognitionPin,
-    run_script, LlmMode,
-)
-from conjecture_behaviour_runner.path_faithful import MiniAppAdapter, MiniChatApp
-
-script = ConjectureScript(
-    script_id="demo",
-    description="continue keeps owner and pin",
-    conversation_id="conv_1",
-    turns=[
-        DialogueTurn(
-            user_text="cost out the onboarding workflow",
-            pin=CognitionPin(task_intent="new_task", read_kind="cost_out"),
-            invariants=[
-                InvariantCheckSpec(kind="exclusive_owner", expected="cost_out"),
-                InvariantCheckSpec(kind="pin_present", expected="workflow_id"),
-            ],
-        ),
-        DialogueTurn(
-            user_text="make the volume 10k",
-            pin=CognitionPin(task_intent="continue"),
-            invariants=[
-                InvariantCheckSpec(kind="exclusive_owner", expected="cost_out"),
-                InvariantCheckSpec(kind="pin_equals",
-                              expected={"key": "workflow_id", "value": "wf_1"}),
-            ],
-        ),
-    ],
-)
-result = run_script(script, adapter=MiniAppAdapter(MiniChatApp()), llm_mode=LlmMode.STUB)
-assert result.passed</pre>
+    <strong>Where things are</strong>
+    <table style="margin-top:.4rem;font-size:13px">
+      <tr><td><strong>Posture</strong></td><td>The current standing, computed. Nothing here is authored.</td></tr>
+      <tr><td><strong>Context</strong></td><td>The system being assessed: its profile, map, product surfaces, stack and engineering constitution, the knowledge it adopts, and proposals waiting for a decision.</td></tr>
+      <tr><td><strong>Knowledge</strong></td><td>The ontology, the body of knowledge (principles, laws, failure modes, anti-patterns, controls, checks) and the packs that compose it.</td></tr>
+      <tr><td><strong>Assurance</strong></td><td>How each kind of assurance is checked: architecture audit, security, behavioural verification and journeys.</td></tr>
+      <tr><td><strong>Evidence</strong></td><td>What has been observed: run records and incidents.</td></tr>
+      <tr><td><strong>Findings</strong></td><td>Findings, verdicts, assurance gaps and remediation.</td></tr>
+      <tr><td><strong>Coverage</strong></td><td>What is established, what is not, and the residual risk.</td></tr>
+      <tr><td><strong>Settings</strong></td><td>Projects, registry sources, integrations, agent access (MCP) and the console's configuration.</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <strong>Common tasks</strong>
+    <ul style="font-size:13px;margin:.4rem 0 0;padding-left:1.1rem">
+      <li><strong>Change what the project declares</strong> (surfaces, stack, agents, adopted packs): edit <span class="mono">conjecture.yaml</span>, then <em>Settings → Registry sources → Sync from Git</em>. Sync re-reads the files into the console's database; it never writes a file.</li>
+      <li><strong>Decide on a proposal</strong>: <em>Context → Proposals</em>. Agents propose and observe; a person accepts or rejects.</li>
+      <li><strong>Connect an agent</strong>: <em>Settings → Agent access (MCP)</em>. Conjecture's discovery agent and a project's coding agent use the same tools.</li>
+      <li><strong>See why something applies</strong>: open an entry in <em>Knowledge</em>; its applicability names the declaration, observation or inference it rests on.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <strong>Command line</strong>
+<pre class="mono" style="font-size:.78rem">conjecture ui                         # this console, http://127.0.0.1:8765
+conjecture mcp                        # the MCP server, over stdin/stdout
+conjecture agent &lt;operation&gt; --name value   # the same operations, as JSON
+conjecture ontology check             # the ontology is consistent
+conjecture path-faithful --prove-bugs # the runner's self-test: planted bugs must fail</pre>
+    <p class="muted" style="font-size:12px;margin:.4rem 0 0">Reference: <span class="mono">README.md</span>, <span class="mono">docs/README.md</span> (the documentation in eight parts), <span class="mono">docs/ontology.md</span>, <span class="mono">docs/SPEC.md</span> (behavioural verification).</p>
   </div>
   </section>
 </main>
@@ -3966,8 +3593,7 @@ document.querySelectorAll('#appNav button[data-view]').forEach(btn => {
     else if (v === 'content') location.hash = '#/content';
     else if (v === 'journeys') location.hash = '#/journeys';
     else if (v === 'admin' || v === 'cleanup') location.hash = '#/admin';
-    else if (v === 'demo') location.hash = '#/demo';
-    else if (v === 'help') location.hash = '#/help';
+      else if (v === 'help') location.hash = '#/help';
     else if (v === 'program-authority') location.hash = '#/program/cognitive_authority';
     else if (v === 'program-laundry') location.hash = '#/program/code_poison_laundry';
     else if (v === 'program-antipattern') location.hash = '#/program/construction_antipattern';
@@ -4108,7 +3734,7 @@ function renderAdminStatus(d) {
   const limHint = document.getElementById('adminLimitsHint');
   if (limTitle) {
     limTitle.textContent = limCtrl.title || limFlat.title
-      || 'Host product abuse controls (why empty shells / 429s)';
+      || 'Rate limits on the system under test';
   }
   if (limLead) {
     limLead.textContent = limCtrl.lead || limFlat.lead
@@ -4207,103 +3833,6 @@ async function loadAdminStatus() {
   }
 }
 
-async function api(path) {
-  const r = await fetch(path, { method: 'POST' });
-  if (!r.ok) throw new Error(await r.text());
-  return r.json();
-}
-function badge(el, ok) {
-  el.textContent = ok ? 'PASS' : 'FAIL';
-  el.className = 'badge ' + (ok ? 'pass' : 'fail');
-}
-function renderPlanned(story) {
-  document.getElementById('storyTitle').textContent = story.title || 'Story';
-  document.getElementById('storyWhy').textContent = story.why || '';
-  document.getElementById('storyPlot').innerHTML = '<strong>The story:</strong> ' + (story.plot || '');
-  document.getElementById('storyGreen').innerHTML = '<strong>Green means:</strong> ' + (story.what_green_means || '');
-  const box = document.getElementById('plannedTurns');
-  box.innerHTML = (story.turns || []).map(t => `
-    <div class="turn">
-      <div class="mono">t${t.index}</div>
-      <div>${t.story || ''}</div>
-      <div class="muted">User: “${t.user_says || ''}”</div>
-      <ul>${(t.must_hold || []).map(m => `<li>${m}</li>`).join('')}</ul>
-    </div>`).join('');
-}
-function renderResult(data) {
-  const card = document.getElementById('resultCard');
-  card.style.display = 'block';
-  badge(document.getElementById('resultBadge'), !!data.passed);
-  document.getElementById('resultMeta').textContent =
-    (data.script_id || '') + (data.bug ? ' · bug=' + data.bug : '');
-  const turns = data.turns || [];
-  document.getElementById('resultTurns').innerHTML = turns.map(t => `
-    <div class="turn ${t.passed ? 'ok' : 'bad'}">
-      <div class="row">
-        <span class="mono">turn ${t.index}</span>
-        <span class="badge ${t.passed ? 'pass' : 'fail'}">${t.passed ? 'PASS' : 'FAIL'}</span>
-      </div>
-      <div>${t.story || ''}</div>
-      <div class="muted">User: “${t.user_text || ''}”</div>
-      <div class="grid2" style="margin-top:.5rem">
-        <div>
-          <div class="muted"><strong>Must hold</strong></div>
-          <ul>${(t.must_hold || []).map(m => `<li>${m}</li>`).join('') || '<li>—</li>'}</ul>
-        </div>
-        <div>
-          <div class="muted"><strong>Measured</strong></div>
-          <div class="mono">owner=${t.exclusive_owner ?? '—'} · kind=${t.active_kind ?? '—'}</div>
-          <div class="mono">pins=${JSON.stringify(t.pins || {})}</div>
-          ${(t.failures || []).map(f => `<div style="color:#b91c1c">${f}</div>`).join('')}
-        </div>
-      </div>
-    </div>`).join('');
-}
-function renderProve(data) {
-  document.getElementById('proveCard').style.display = 'block';
-  badge(document.getElementById('proveBadge'), !!data.helpful);
-  const items = [
-    ['clean_passes', 'Healthy PASS'],
-    ['owner_steal_caught', 'Owner steal → FAIL'],
-    ['drop_pin_caught', 'Drop pin → FAIL'],
-    ['illegal_restart_caught', 'Illegal restart → FAIL'],
-  ];
-  document.getElementById('proveGrid').innerHTML = items.map(([k, label]) => `
-    <div class="turn ${data[k] ? 'ok' : 'bad'}">
-      <div class="muted">${label}</div>
-      <span class="badge ${data[k] ? 'pass' : 'fail'}">${data[k] ? 'yes' : 'no'}</span>
-    </div>`).join('');
-  if (data.details && data.details.clean) renderResult(data.details.clean);
-}
-async function loadStory() {
-  const r = await fetch('/api/story');
-  renderPlanned(await r.json());
-}
-document.getElementById('btnHealthy').onclick = async () => {
-  const st = document.getElementById('status');
-  const b1 = document.getElementById('btnHealthy');
-  const b2 = document.getElementById('btnProve');
-  b1.disabled = b2.disabled = true; st.textContent = 'running…';
-  try {
-    const data = await api('/api/run-healthy');
-    renderResult(data);
-    document.getElementById('proveCard').style.display = 'none';
-    st.textContent = data.passed ? 'healthy PASS' : 'healthy FAIL';
-  } catch (e) { st.textContent = String(e); }
-  finally { b1.disabled = b2.disabled = false; }
-};
-document.getElementById('btnProve').onclick = async () => {
-  const st = document.getElementById('status');
-  const b1 = document.getElementById('btnHealthy');
-  const b2 = document.getElementById('btnProve');
-  b1.disabled = b2.disabled = true; st.textContent = 'proving…';
-  try {
-    const data = await api('/api/prove-bugs');
-    renderProve(data);
-    st.textContent = data.helpful ? 'prove-bugs helpful' : 'prove-bugs unexpected';
-  } catch (e) { st.textContent = String(e); }
-  finally { b1.disabled = b2.disabled = false; }
-};
 function sealBadge(s) {
   if (s === 'open') return 'open';
   if (s === 'partial') return 'partial';
@@ -4321,7 +3850,7 @@ function escapeHtml(s) {
 function parseHash() {
   // #/system-map | #/laws[/<registry_id>] | #/seek[?registry=]
   // #/program/<category_id>
-  // #/candidates | #/run | #/verdict|#/backlog | #/admin | #/demo | #/help
+  // #/candidates | #/run | #/verdict|#/backlog | #/admin | #/help
   // #/candidate/<id>[/trajectory|scenario|script|evidence]
   // #/cleanup → admin (alias)
   const h = (location.hash || '').replace(/^#/, '');
@@ -4399,7 +3928,7 @@ function parseHash() {
     'home', 'architecture-audit', 'audit', 'security',
     'laws', 'seek', 'candidates', 'run', 'runner',
     'techniques', 'how-we-run', 'proof',
-    'backlog', 'verdict', 'content', 'journeys', 'admin', 'cleanup', 'demo', 'help',
+    'backlog', 'verdict', 'content', 'journeys', 'admin', 'cleanup', 'help',
     'program-laundry', 'program-antipattern', 'program-voice',
     'program-purity', 'program-memory', 'program-surface', 'program-authority',
     'map', 'approach',
@@ -5438,7 +4967,6 @@ function routeFromHash() {
   if (view === 'content') loadContentReports();
   if (view === 'journeys') loadJourneys();
   if (view === 'admin') loadAdminStatus();
-  if (view === 'demo') loadStory();
   if (view === 'laws') {
     loadLaws(lawId || null);
     if (lawId) showLawDetail(lawId);
@@ -5560,7 +5088,6 @@ loadHostRunnerStatus();
 // Warm chrome from snapshot (non-blocking)
 loadQualitySnapshot({}).catch(() => {});
 routeFromHash();
-if ((parseHash().view || 'posture') === 'demo') loadStory();
 </script>
 </body>
 </html>
@@ -5760,11 +5287,6 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                         "entries": entries,
                     },
                 )
-                return
-            if path == "/api/story":
-                from conjecture_behaviour_runner.path_faithful import sole_continue_story
-
-                _json_response(self, 200, sole_continue_story())
                 return
             if path == "/api/host-runner":
                 from conjecture_behaviour_runner.candidate_run import host_runner_status
@@ -6028,6 +5550,11 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     return
                 _json_response(self, 200, {"available": True, "project": proj.project, **reconcile(proj)})
                 return
+            if path == "/api/project-file":
+                from conjecture_behaviour_runner import project_file
+
+                _json_response(self, 200, project_file.read())
+                return
             if path == "/api/registry":
                 from conjecture_behaviour_runner.registry_api import registry
 
@@ -6192,6 +5719,21 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                                           str(body.get("note") or ""))
                     _json_response(self, 200 if out.get("ok") else 400, out)
                     return
+                if path in ("/api/project-file/check", "/api/project-file/save"):
+                    from conjecture_behaviour_runner import project_file
+
+                    body = _read_json_body(self)
+                    text = str(body.get("text") or "")
+                    if path.endswith("/check"):
+                        _json_response(self, 200, project_file.check(text))
+                        return
+                    out = project_file.save(text, str(body.get("base_digest") or ""))
+                    if out.get("ok"):
+                        from conjecture_behaviour_runner.registry_api import sync
+
+                        out["sync"] = sync()
+                    _json_response(self, 200 if out.get("ok") else (409 if out.get("conflict") else 400), out)
+                    return
                 if path == "/api/registry/sync":
                     from conjecture_behaviour_runner.registry_api import sync
 
@@ -6289,20 +5831,6 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                         _json_response(self, code, payload)
                     except Exception as exc:  # noqa: BLE001
                         _json_response(self, 500, {"ok": False, "error": str(exc)})
-                    return
-                if path == "/api/run-healthy":
-                    from conjecture_behaviour_runner.path_faithful import (
-                        run_path_faithful_demo,
-                    )
-
-                    _json_response(self, 200, run_path_faithful_demo(bug=None))
-                    return
-                if path == "/api/prove-bugs":
-                    from conjecture_behaviour_runner.path_faithful import (
-                        prove_planted_bugs,
-                    )
-
-                    _json_response(self, 200, prove_planted_bugs())
                     return
                 if path.startswith("/api/backlog/") and path.rstrip("/").endswith(
                     "/update"
@@ -6680,7 +6208,7 @@ def serve_ui(
         flush=True,
     )
     print(
-        "  Proof tools: Coverage battery · Author · Runner · Verdict | Ops: Demo · Admin · Help",
+        "  Proof tools: Coverage battery · Author · Runner · Verdict | Ops: Admin · Help",
         flush=True,
     )
     print("  APIs: /api/quality-snapshot · /api/law-seek · /api/laws", flush=True)

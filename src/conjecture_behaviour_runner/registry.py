@@ -876,9 +876,12 @@ def _system_agents(raw: Any, registry: Any, surfaces: list[str], problems: list[
     return out
 
 
-def load_project(path: Optional[Path] = None) -> Project:
+def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Project:
     """Read ``conjecture.yaml`` and every source it names. Never raises on bad content: each
-    problem is listed in ``Project.problems`` so ``registry check`` can show all of them."""
+    problem is listed in ``Project.problems`` so ``registry check`` can show all of them.
+
+    ``text`` checks an edit before it is saved: the project file's content is taken from it, and
+    every path it names still resolves against the file's own folder."""
     f = Path(path) if path else find_project_file()
     if f is None:
         root = Path.cwd()
@@ -886,7 +889,7 @@ def load_project(path: Optional[Path] = None) -> Project:
                        problems=[f"no {PROJECT_FILE} found (run: conjecture registry init)"])
     root = f.parent
     try:
-        cfg, _ = _read(f)
+        cfg = _yaml().safe_load(text) if text is not None else _read(f)[0]
     except (OSError, ValueError) as e:
         return Project(root=root, file=f, project=root.name, system=root.name,
                        problems=[f"{f.name}: cannot read ({e.__class__.__name__})"])
