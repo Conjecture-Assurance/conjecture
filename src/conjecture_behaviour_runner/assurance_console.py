@@ -25,7 +25,7 @@ VIEWS = (
     "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "investigations", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
     "vocabulary", "projects", "system-map", "surface-map", "programs", "assurance-gaps", "anti-patterns",
     "controls", "verification", "project-file", "journey-setup", "plan", "risks", "failure-modes",
-    "campaigns", "verdicts", "knowledge-readiness", "mechanisms", "test-assets", "providers", "evidence-records", "evidence-artifacts", "evidence-quality",
+    "campaigns", "system-under-assurance", "verdicts", "knowledge-readiness", "mechanisms", "test-assets", "providers", "evidence-records", "evidence-artifacts", "evidence-quality",
 )
 
 
@@ -72,7 +72,7 @@ SECTIONS_HTML = "\n".join([
           "turn, and — for agents — responsibility, autonomy, supervision, access and behaviour. "
           "Governance conformance compares four forms: required, configured, enforced, observed.",
           "asDomain-governance"),
-    _page("bok-laws", "Principles and laws",
+    _page("bok-laws", "Principles, laws, invariants and constraints",
           "<strong>The foundational principles and the normative conditions of a correct system.</strong> "
           "Principles are doctrine; laws, invariants and contextual constraints are the binding conditions "
           "that operationalize them. Failure modes are not shown here: each has its own home under Risks and "
@@ -129,11 +129,16 @@ SECTIONS_HTML = "\n".join([
           "<strong>Every adjudication a person recorded:</strong> what was decided about a finding, a "
           "failure mode or a rule, by whom, on what evidence. A verdict is a record, not a computation.",
           "asVerdicts"),
-    _page("campaigns", "Campaigns",
-          "<strong>One recorded run of the plan.</strong> A campaign fixes what is in the assessment and "
-          "what is left out, assesses it, and keeps the posture it yielded; running again with a "
-          "different selection is a new campaign, compared with the last.",
+    _page("campaigns", "Assurance campaigns",
+          "<strong>Define, execute and compare assurance undertakings against the system.</strong> Each "
+          "campaign has its own scope, knowledge selection, policy, checks and acceptance. Its plan is "
+          "versioned and confirmed by a person; each execution of the confirmed plan is recorded with "
+          "the system, plan, policy and knowledge versions it ran against.",
           "asCampaignsView"),
+    _page("system-under-assurance", "System under assurance",
+          "<strong>The shared system reality every campaign is assessed against.</strong> Described once; "
+          "campaigns reference it and never redefine it, and each execution records the version it read.",
+          "asSuaView"),
     _page("mechanisms", "Mechanisms",
           "<strong>Configure and apply the mechanisms that execute your assurance plan.</strong> Each "
           "mechanism states its provider, what it can assess, whether it is ready, and where its "
@@ -488,7 +493,7 @@ const AS_ENTRY_TYPE = { architectural_pattern: 'Architectural pattern', engineer
 // Knowledge tabs, in the tabs' order. Every surface that filters or counts by type reads this, so a
 // type is named once and sits under the same heading everywhere.
 const AS_KNOWLEDGE_GROUPS = [
-  ['Principles & laws', ['principle', 'law', 'invariant', 'contextual_constraint', 'constitution']],
+  ['Principles, laws, invariants & constraints', ['principle', 'law', 'invariant', 'contextual_constraint', 'constitution']],
   ['Risks & failure modes', ['risk', 'failure_mode', 'failure_family', 'hazard', 'threat', 'vulnerability', 'exploit', 'accepted_behaviour']],
   ['Anti-patterns', ['anti_pattern']],
   ['Controls & mitigations', ['control', 'mitigation']],
@@ -545,6 +550,7 @@ window._asPatchNote = window._asPatchNote || null;
 // Deferred: it reads the registry cache declared further down this script.
 setTimeout(async function asLoadContextGuidance() {
   asProjectPicker();
+  asCampaignPicker();
   const reg = await asRegistry().catch(() => null);
   if (!reg || !reg.available) return;
   (reg.failure_modes || []).forEach(m => { window._asModeNames[m.key] = m.name; });
@@ -635,8 +641,11 @@ function asPosture() {
   return _asPostureRun;
 }
 async function asPostureRender() {
-  setTimeout(asCampaignLine, 0);
   const box = document.getElementById('asPosture');
+  const cps = await asCampaigns(), cid = asSelectedCampaign(cps.campaigns || []);
+  if (!cid) return asNeedsCampaign(box, 'Posture is the standing a campaign yields, so it is empty until one is selected.');
+  asReading(box, 'Reading the campaign\u2019s standing\u2026');
+  setTimeout(asCampaignLine, 0);
   const [snap, reg] = await Promise.all([asSnapshot().catch(() => null), asRegistry().catch(() => null)]);
   const ev = await asRuleEvidence().catch(() => ({ run: null, failed: [] }));
   let sec = null;
@@ -864,7 +873,7 @@ async function asRisks() {
     + escapeHtml(lib.registries.map(r => r.title || r.name).join(' · ')) + '</strong><span class="muted" style="font-size:12px" data-testid="risks-counts">' + lib.risks.length + ' risks · '
     + Object.keys(fw).length + ' frameworks · ' + refs + ' references' + (lib.adopted ? '' : ' · installed, not adopted by this project') + '</span></div>'
     + (reg.provenance ? '<div class="muted" style="font-size:12px;margin-top:.2rem">' + escapeHtml(reg.provenance) + '</div>' : '')
-    + '<input id="asRkQ" type="search" placeholder="Search risks…" value="' + escapeHtml(st.q) + '" style="width:100%;margin-top:.6rem;padding:.5rem .7rem;font-size:13px;border:1px solid #e4e4e7;border-radius:.6rem">'
+    + '<input class="as-field" id="asRkQ" type="search" placeholder="Search risks…" value="' + escapeHtml(st.q) + '" style="margin-top:.6rem">'
     + '<div class="row" style="gap:.3rem;flex-wrap:wrap;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Primary domain</span>' + btn('asRkD', '', 'All', !st.dom)
     + Object.entries(AS_DIMS).map(([k, d]) => btn('asRkD', k, d.label, st.dom === k)).join('') + '</div>'
     + '<div class="row" style="gap:.3rem;flex-wrap:wrap;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Severity</span>' + btn('asRkL', '', 'All', !st.level)
@@ -914,7 +923,7 @@ async function asFailureModes() {
   (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { label[c.key] = c.label; });
   const fams = Array.from(new Set(modes.map(m => m.family).filter(Boolean))).sort((a, b) => String(label[a] || a).localeCompare(String(label[b] || b)));
   const btn = (val, text, on) => '<button type="button" class="secondary asFmD" data-testid="asFmD-' + (val || 'all') + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + text + '</button>';
-  box.innerHTML = '<div class="card"><input id="asFmQ" type="search" placeholder="Search failure modes…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.5rem .7rem;font-size:13px;border:1px solid #e4e4e7;border-radius:.6rem">'
+  box.innerHTML = '<div class="card"><input class="as-field" id="asFmQ" type="search" placeholder="Search failure modes…" value="' + escapeHtml(st.q) + '" >'
     + '<div class="row" style="gap:.3rem;flex-wrap:wrap;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Primary domain</span>' + btn('', 'All', !st.dom)
     + Object.entries(AS_DIMS).map(([k, d]) => btn(k, d.label, st.dom === k)).join('') + '</div>'
     + '<select id="asFmF" data-testid="failure-modes-family" style="margin-top:.45rem;padding:.35rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px"><option value="">Every family</option>'
@@ -1066,7 +1075,7 @@ const asRow = (on, icon, title, sub, dot, tid, data) => '<button type="button" d
 async function asMechanisms() {
   const box = document.getElementById('asMechanisms');
   const st = window._asMech || (window._asMech = { q: '', sel: 'architecture-audit' });
-  if (!box.querySelector('#asMechQ')) box.innerHTML = '<div class="card"><input id="asMechQ" data-testid="mechanisms-search" type="search" placeholder="Search mechanisms and providers" style="width:100%;padding:.5rem .8rem;font-size:13px;border:1px solid #e4e4e7;border-radius:999px">'
+  if (!box.querySelector('#asMechQ')) box.innerHTML = '<div class="card"><input class="as-field" id="asMechQ" data-testid="mechanisms-search" type="search" placeholder="Search mechanisms and providers" >'
     + '<div style="border-top:1px solid #e4e4e7;margin-top:.8rem;padding-top:.8rem">' + asMasterDetailShell('mechanisms', 4) + '</div></div>';
   const s = await asAssuranceSources();
   const all = asMechanismList(s);
@@ -1270,7 +1279,7 @@ function asAuditWorkspace(data) {
         + sec('Assessment concepts', cs.length ? cs.map(c => { const r = res[c.id] || {}; return '<div style="font-size:13px;padding:.12rem 0;display:flex;justify-content:space-between;gap:.6rem"><span>' + escapeHtml(c.title || c.id) + '</span><span class="muted" style="font-size:12px;white-space:nowrap">'
           + (r.grade ? '<span style="color:' + (AS_GRADE_TONE[r.grade] || '#71717a') + '">' + cap(r.grade) + '</span> · ' + asFmtN(r.passed_count) + ' / ' + asFmtN(r.criteria_count) + ' criteria' : 'not assessed') + '</span></div>'; }).join('') : '<div class="muted" style="font-size:13px">No concept assesses this parameter yet.</div>')
         + sec('Related engineering knowledge', '<div class="muted" style="font-size:13px">Foundation principles, applicable laws and project-specific doctrine.</div>'
-          + ['bok-laws', 'Principles and laws', 'engineering-context', 'Engineering context'].reduce((a, x, i, arr) => i % 2 ? a : a + '<a href="#/' + x + '" style="display:flex;justify-content:space-between;text-decoration:none;color:#202124;font-size:13px;padding:.28rem 0">' + arr[i + 1] + '<span class="muted">›</span></a>', ''))
+          + ['bok-laws', 'Principles, laws, invariants and constraints', 'engineering-context', 'Engineering context'].reduce((a, x, i, arr) => i % 2 ? a : a + '<a href="#/' + x + '" style="display:flex;justify-content:space-between;text-decoration:none;color:#202124;font-size:13px;padding:.28rem 0">' + arr[i + 1] + '<span class="muted">›</span></a>', ''))
         + sec('Assessment limitations', limits.length ? '<ul data-testid="audit-param-limits" style="margin:.1rem 0;padding-left:1.1rem;font-size:13px">' + limits.slice(0, 8).map(x => '<li>' + x + '</li>').join('') + '</ul>' : '<div class="muted" style="font-size:13px" data-testid="audit-param-limits">None recorded in the latest run.</div>')
         + '<details data-testid="audit-param-criteria" style="border-top:1px solid #e4e4e7;padding:.6rem 0 .2rem"><summary style="cursor:pointer;font-size:13px">Inspect criteria</summary>'
         + cs.map(c => (((res[c.id] || {}).criteria) || []).map(k => '<div style="font-size:12px;padding:.2rem 0"><span style="color:' + (k.passed ? '#16a34a">✓' : '#dc2626">✗') + '</span> <span class="mono">' + escapeHtml(k.id) + '</span> <span class="muted">' + escapeHtml(k.evidence || k.detail || '') + '</span></div>').join('')).join('') + '</details>'
@@ -1283,83 +1292,285 @@ function asAuditWorkspace(data) {
   };
   window.asAuditCriteriaDraw();
 }
-/* Assurance campaigns: a campaign fixes the selection, assesses it and keeps the posture it yielded.
-   Each is a record; re-running with a different selection is a new one, compared with the last. */
+/* Assurance campaigns: independent undertakings against one system under assurance. A campaign has
+   its own scope, knowledge selection, policy, checks and acceptance, in a plan a person confirms;
+   each execution of the confirmed plan is recorded and compared with the one before. The campaign
+   chosen here is the one the Plan and Posture read. */
 const asCampaigns = () => fetch('/api/campaigns').then(r => r.json()).catch(() => ({ available: false, campaigns: [] }));
+const asCampaignData = id => fetch('/api/campaigns/' + encodeURIComponent(id || 'project')).then(r => r.json()).catch(() => ({ ok: false }));
+// The campaign is chosen, never assumed: with none chosen, Posture and the Plan say so and stay empty.
+function asSelectedCampaign(list) {
+  let id = window._asCampaign != null ? window._asCampaign : (localStorage.getItem('conjecture.campaign') || '');
+  if (list && id && !list.some(c => c.id === id)) id = '';
+  window._asCampaign = id; return id;
+}
+// A spinner in a panel while it reads: selecting a campaign re-reads its plan and evidence, which
+// takes a moment, and a blank panel reads as broken.
+function asReading(box, what) {
+  if (!box) return;
+  if (!document.getElementById('asSpinStyle')) document.head.insertAdjacentHTML('beforeend', '<style id="asSpinStyle">@keyframes asSpin{to{transform:rotate(360deg)}}.as-spin{display:inline-block;width:12px;height:12px;border:2px solid #e4e4e7;border-top-color:#2563eb;border-radius:50%;animation:asSpin .8s linear infinite;vertical-align:-2px}</style>');
+  box.innerHTML = '<div class="card muted" data-testid="as-reading" style="font-size:13px;display:flex;align-items:center;gap:.5rem"><span class="as-spin"></span>' + escapeHtml(what) + '</div>';
+}
+function asSelectCampaign(id, then) {
+  window._asCampaign = id; localStorage.setItem('conjecture.campaign', id);
+  asCampaignPicker();
+  if (then) then();
+}
+async function asCampaignPicker() {
+  const sel = document.getElementById('asCampaignSel');
+  if (!sel) return;
+  const d = await asCampaigns(), list = d.campaigns || [], id = asSelectedCampaign(list);
+  sel.innerHTML = '<option value="">No campaign selected</option>' + list.map(c => '<option value="' + escapeHtml(c.id) + '"' + (c.id === id ? ' selected' : '') + '>' + escapeHtml(c.name) + '</option>').join('');
+  sel.onchange = () => { asSelectCampaign(sel.value); window.assuranceShow(window._appView || 'posture'); };
+}
+// Shown where a page needs a campaign and none is selected.
+function asNeedsCampaign(box, what) {
+  box.innerHTML = '<div class="card" data-testid="needs-campaign"><div style="font-size:15px;font-weight:600">No campaign selected</div>'
+    + '<p class="muted" style="font-size:13px;margin:.3rem 0 .6rem">' + what + ' Select a campaign in the sidebar, or create one: a campaign sets the scope, knowledge, policy and checks, and its confirmed plan is what ' + 'the evidence is read through.</p>'
+    + '<a href="#/campaigns" data-testid="needs-campaign-go" style="font-size:13px;color:#202124;text-decoration:none">Assurance campaigns <span class="muted">›</span></a></div>';
+}
+const AS_RIGOR = { strict: 'Strict', standard: 'Standard', routine: 'Routine' };
+const AS_TRIGGER = { manual: 'On demand', before_release: 'Before release', on_change: 'On change', nightly: 'Nightly', weekly: 'Weekly' };
+function asCampaignSub(c) {
+  return [AS_RIGOR[(c.policy || {}).rigor] || 'Policy not set', AS_TRIGGER[(c.schedule || {}).trigger] || 'On demand'].join(' · ');
+}
+function asCampaignStatus(c) {
+  if (c.status === 'retired') return asChip('retired', '#52525b', '#f4f4f5');
+  if (c.plan_confirmed) return asChip('plan v' + c.plan_version + ' confirmed', '#047857', '#ecfdf5');
+  if (c.plan_changed_since_confirmed) return asChip('plan changed · v' + c.plan_version + ' not confirmed', '#b45309', '#fffbeb');
+  return asChip('draft', '#52525b', '#f4f4f5');
+}
+// The campaign Posture reads: named on the Posture page.
 function asCampaignLine(tries) {
   asCampaigns().then(d => {
     const el = document.getElementById('asPostureCampaign');
-    // Posture draws after its own reads; wait for the line to exist, briefly.
     if (!el) { if ((tries || 0) < 40) setTimeout(() => asCampaignLine((tries || 0) + 1), 250); return; }
-    const c = (d.campaigns || [])[0];
-    el.innerHTML = c ? 'Latest campaign: <a href="#/campaigns" style="color:inherit">' + escapeHtml(c.name) + '</a>, recorded ' + escapeHtml(asWhen(c.recorded_at)) + ' · this page computes the live standing'
-      : 'No campaign recorded: this is the live standing. <a href="#/campaigns" style="color:inherit">Record a campaign</a>';
+    const list = d.campaigns || [], id = asSelectedCampaign(list), c = list.find(x => x.id === id);
+    if (!c) { el.innerHTML = 'No campaign is defined: this is the live standing of the project’s own plan. <a href="#/campaigns" style="color:inherit">Define a campaign</a>'; return; }
+    const e = c.latest_execution;
+    el.innerHTML = 'Campaign: <a href="#/campaigns" style="color:inherit">' + escapeHtml(c.name) + '</a> · ' + escapeHtml(asCampaignSub(c))
+      + (e ? ' · last executed ' + escapeHtml(asWhen(e.started_at)) + ' on plan v' + e.plan_version : ' · not executed yet');
+    asCampaignStanding(c);
   });
 }
-const AS_SRC_LABEL = { foundation: 'Foundation', pack: 'Packs', project: "Project's own" };
-function asCampaignDetail(c) {
-  const sel = c.selection || {}, po = c.posture || {}, cmp = c.compared;
-  const sec = (t, b) => '<div style="border-top:1px solid #e4e4e7;padding:.7rem 0 .2rem"><div style="font-size:14px;font-weight:600;margin-bottom:.3rem">' + t + '</div>' + b + '</div>';
-  const kv = (k, v) => '<div style="display:flex;justify-content:space-between;font-size:13px;padding:.1rem 0"><span class="muted">' + escapeHtml(k) + '</span><span>' + escapeHtml(String(v)) + '</span></div>';
-  let h = '<div class="muted" style="font-size:11px;letter-spacing:.05em;text-transform:uppercase">Assurance campaign</div><div style="font-size:17px;font-weight:700;margin-top:.3rem" data-testid="campaign-name">' + escapeHtml(c.name) + '</div>'
-    + '<div class="muted" style="font-size:13px">' + escapeHtml(asWhen(c.recorded_at)) + (c.project_file_digest ? ' · project file ' + escapeHtml(c.project_file_digest) : '') + '</div>'
-    + (c.note ? '<div style="font-size:13px;margin-top:.4rem">' + escapeHtml(c.note) + '</div>' : '');
-  h += c.confirmed ? '<div data-testid="campaign-confirmed" style="margin-top:.5rem;font-size:13px">' + asChip('baseline', '#1d4ed8', '#eff6ff') + ' confirmed by ' + escapeHtml(c.confirmed.by) + ' on ' + escapeHtml(asWhen(c.confirmed.at)) + '</div>'
-    : '<div style="margin-top:.5rem;display:flex;gap:.4rem;align-items:center"><input id="asCpBy" data-testid="campaign-confirm-by" placeholder="Your name" style="padding:.3rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
-      + '<button type="button" class="secondary" data-testid="campaign-confirm" onclick="asCampaignConfirm(\'' + c.id + '\')">Confirm as baseline</button><span id="asCpConfMsg" style="font-size:12px"></span></div>';
-  const pol = c.policy || {};
-  h += sec('Policy it ran under', Object.keys(pol).length ? Object.entries(pol).map(([k, v]) => kv(asHumanize(k), v === true ? 'yes' : v === false ? 'no' : v)).join('') : '<div class="muted" style="font-size:13px">Not recorded with this campaign.</div>');
-  h += sec('Selection', Object.entries(sel.by_source || {}).map(([k, n]) => kv(AS_SRC_LABEL[k] || k, n + ' entries')).join('') + kv('Constitution rules', sel.constitution_rules || 0)
-    + kv('Left out', (sel.left_out || []).length) + ((sel.left_out || []).length ? '<ul style="margin:.2rem 0;padding-left:1.1rem;font-size:12px">' + sel.left_out.map(x => '<li>' + escapeHtml(x.name || x.key) + ' <span class="muted">· ' + escapeHtml(x.reason || 'no reason') + '</span></li>').join('') + '</ul>' : ''));
-  const ap = po.applicability || {}, ck = po.checks || {};
-  h += '<div data-testid="campaign-posture">' + sec('Posture it yielded', Object.entries(ap).map(([k, n]) => kv(asHumanize(k), n)).join('')
-    + kv('Checks', po.checks_total || 0) + Object.entries(ck).map(([k, n]) => kv('  ' + asHumanize(k), n)).join('')
-    + kv('Risks with evidence on record', (po.risks_on_record || 0) + ' of ' + (po.risks_total || 0)) + kv('Open findings', po.open_findings || 0)) + '</div>';
-  if (cmp) {
-    const lines = [];
-    if (cmp.entries_added.length) lines.push(cmp.entries_added.length + ' entries added');
-    if (cmp.entries_removed.length) lines.push(cmp.entries_removed.length + ' entries removed');
-    cmp.newly_left_out.forEach(x => lines.push('Left out: ' + (x.name || x.key) + ' (' + (x.reason || 'no reason') + ')'));
-    cmp.included_again.forEach(x => lines.push('Included again: ' + (x.name || x.key)));
-    Object.entries(cmp.posture || {}).forEach(([k, v]) => { if ('before' in v) lines.push(asHumanize(k) + ': ' + v.before + ' → ' + v.after); else Object.entries(v).forEach(([kk, vv]) => lines.push(asHumanize(k) + ', ' + asHumanize(kk) + ': ' + vv.before + ' → ' + vv.after)); });
-    h += '<div data-testid="campaign-compared">' + sec('Against ' + escapeHtml(cmp.against_name || 'the previous campaign'), lines.length ? '<ul style="margin:.1rem 0;padding-left:1.1rem;font-size:13px">' + lines.map(l => '<li>' + escapeHtml(l) + '</li>').join('') + '</ul>' : '<div class="muted" style="font-size:13px">No change in selection or posture.</div>') + '</div>';
-  } else h += sec('Against the previous campaign', '<div class="muted" style="font-size:13px">The first campaign recorded: nothing to compare.</div>');
-  return h;
+// The selected campaign's standing, at the top of Posture: its obligations under its own plan now,
+// and what its latest execution concluded. The sections below read the same evidence system-wide.
+async function asCampaignStanding(c) {
+  const box = document.getElementById('asPosture');
+  if (!box || document.getElementById('asCampaignStanding')) return;
+  const d = await asCampaignData(c.id);
+  if (!d.ok) return;
+  const ob = d.obligations || {}, e = c.latest_execution, pct = (n, dd) => dd ? Math.round(100 * n / dd) + '%' : '—';
+  const fig = (label, v, sub) => '<div><div class="muted" style="font-size:12px">' + label + '</div><div style="font-size:24px;font-weight:700;line-height:1.3">' + v + '</div><div class="muted" style="font-size:12px">' + sub + '</div></div>';
+  box.insertAdjacentHTML('afterbegin', '<div class="card" id="asCampaignStanding" data-testid="posture-campaign-standing"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap"><strong style="font-size:15px">' + escapeHtml(c.name) + '</strong>' + asCampaignStatus(c) + '</div>'
+    + '<div class="muted" style="font-size:12px;margin:.15rem 0 .5rem">The standing this campaign yields under its plan, computed now from the evidence on record. The sections below read the same evidence across the whole system.</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.5rem">'
+    + fig('Included obligations', ob.included, ob.in_scope + ' in scope · ' + ((ob.left_out_by_campaign || []).length + (ob.left_out_by_project || []).length) + ' left out')
+    + fig('Verification coverage', pct(ob.covered, ob.included), ob.covered + ' bound by a check it uses')
+    + fig('Established', pct(ob.established, ob.included), ob.established + ' by a passing check')
+    + fig('Latest execution', e ? ((e.posture || {}).established_pct != null ? e.posture.established_pct + '%' : '—') : '—', e ? asWhen(e.started_at) + ' · plan v' + e.plan_version + (e.posture && e.posture.acceptance ? ' · acceptance ' + e.posture.acceptance.replace('_', ' ') : '') : 'not executed yet')
+    + '</div></div>');
+}
+function asSparkHistory(ex) {
+  const pts = ex.slice().reverse().filter(e => (e.posture || {}).established_pct != null);
+  if (pts.length < 2) return '<div class="muted" style="font-size:12px">' + (pts.length ? 'One execution: the history starts with the next.' : 'No execution yet.') + '</div>';
+  const W = 520, H = 150, pad = 26, x = i => pad + i * (W - 2 * pad) / (pts.length - 1), y = v => H - pad - (v / 100) * (H - 2 * pad);
+  const line = (key, col) => '<polyline fill="none" stroke="' + col + '" stroke-width="2" points="' + pts.map((e, i) => x(i) + ',' + y((e.posture || {})[key] || 0)).join(' ') + '"/>'
+    + pts.map((e, i) => '<circle cx="' + x(i) + '" cy="' + y((e.posture || {})[key] || 0) + '" r="3" fill="' + col + '"/>').join('');
+  const grid = [0, 25, 50, 75, 100].map(v => '<line x1="' + pad + '" x2="' + (W - pad) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#f4f4f5"/><text x="2" y="' + (y(v) + 3) + '" font-size="9" fill="#71717a">' + v + '%</text>').join('');
+  return '<svg data-testid="campaign-history-chart" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;max-width:' + W + 'px">' + grid + line('coverage_pct', '#16a34a') + line('established_pct', '#2563eb') + '</svg>'
+    + '<div class="muted" style="font-size:12px"><span style="color:#2563eb">●</span> Established obligations · <span style="color:#16a34a">●</span> Verification coverage</div>';
+}
+function asCampaignDetail(d) {
+  const c = d.campaign, ob = d.obligations || {}, ex = d.executions || [], pol = c.policy || {};
+  const row = (k, v) => '<div style="padding:.35rem 0"><div class="muted" style="font-size:12px">' + k + '</div><div style="font-size:13px;font-weight:600">' + v + '</div></div>';
+  const go = (label, href, sub) => '<a href="' + href + '" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;color:#202124;padding:.45rem 0;border-top:1px solid #f4f4f5"><span style="font-size:13px">' + label + (sub ? ' <span class="muted" style="font-size:12px">· ' + sub + '</span>' : '') + '</span><span class="muted">›</span></a>';
+  const pct = (n, dd) => dd ? Math.round(100 * n / dd) + '%' : '—';
+  const req = [pol.accept_inferred === false || !pol.accept_inferred ? 'Explicit outcomes' : 'Inferred passes accepted', pol.independent_evidence ? 'Independent evidence' : '', pol.live_model_evaluation ? 'Live model evaluation' : '',
+    pol.max_evidence_age_days ? 'Evidence at most ' + pol.max_evidence_age_days + ' days old' : '', ...(c.evidence_requirements || [])].filter(Boolean);
+  let h = '<div class="muted" style="font-size:11px;letter-spacing:.05em;text-transform:uppercase">Campaign</div>'
+    + '<div style="font-size:17px;font-weight:700;margin-top:.2rem" data-testid="campaign-name">' + escapeHtml(c.name) + '</div>'
+    + '<div style="margin-top:.2rem" data-testid="campaign-status">' + asCampaignStatus(c) + '</div>'
+    + (c.purpose ? '<div style="font-size:13px;margin-top:.4rem">' + escapeHtml(c.purpose) + '</div>' : '')
+    + ((c.objectives || []).length ? '<ul style="font-size:12px;margin:.3rem 0;padding-left:1.1rem">' + c.objectives.map(o => '<li>' + escapeHtml(o) + '</li>').join('') + '</ul>' : '')
+    + ((c.problems || []).length ? '<div style="font-size:12px;color:#92400e;margin-top:.3rem">' + c.problems.map(escapeHtml).join('; ') + '</div>' : '')
+    + '<div style="border-top:1px solid #e4e4e7;margin-top:.6rem;padding-top:.2rem">'
+    + row('System', escapeHtml(asProjectLabel(window._asReg || {}) || 'This project'))
+    + row('Scope', escapeHtml((c.scope || {}).description || 'Every applicable obligation') + ((c.scope || {}).domains ? ' · domains: ' + c.scope.domains.map(escapeHtml).join(', ') : '') + ((c.scope || {}).lenses ? ' · lenses: ' + c.scope.lenses.map(escapeHtml).join(', ') : ''))
+    + row('Assurance policy', escapeHtml(AS_RIGOR[pol.rigor] || 'Not set'))
+    + row('Execution schedule', escapeHtml(AS_TRIGGER[(c.schedule || {}).trigger] || 'On demand'))
+    + row('Evidence requirements', escapeHtml(req.join(' · ') || 'As each check states'))
+    + row('Acceptance criteria', (c.acceptance || {}).established_min_pct != null ? 'At least ' + c.acceptance.established_min_pct + '% of included obligations established' + (c.acceptance.no_failing_checks ? ', and no failing check' : '') : '<span class="muted" style="font-weight:400">None stated</span>')
+    + '</div>';
+  const exc = (c.knowledge || {}).exclude || [];
+  h += '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-plan"><div style="font-size:14px;font-weight:600">Assurance plan</div>'
+    + go('Knowledge selection', '#/adopted-knowledge', exc.length ? exc.length + ' left out by this campaign' : 'the project’s selection')
+    + go('Applicability reconciliation', '#/applicability', ob.applicable + ' applicable · ' + ob.undetermined + ' undetermined')
+    + go('Assurance obligations', '#/plan', ob.included + ' included of ' + ob.in_scope + ' in scope')
+    + go('Verification bindings', '#/risk-assessment', ob.checks + ' checks, ' + (ob.own_verification || 0) + ' entries with their own tests · ' + ob.covered + ' obligations bound')
+    + go('Evidence criteria', '#/evidence-quality', req.length ? req.length + ' stated' : 'as each check states')
+    + go('Acceptance criteria', '#/plan', (c.acceptance || {}).established_min_pct != null ? 'stated' : 'none stated')
+    + '<div style="padding:.45rem 0;border-top:1px solid #f4f4f5;font-size:13px" data-testid="campaign-plan-version">Plan version ' + c.plan_version
+    + (c.plan_confirmed ? ', confirmed by ' + escapeHtml(c.plan_confirmed.by) + ' on ' + escapeHtml(asWhen(c.plan_confirmed.at))
+      : ' is not confirmed' + (c.plan_changed_since_confirmed ? ': the plan changed after the last confirmed version' : '') + '. <span style="display:inline-flex;gap:.4rem;align-items:center"><input id="asCpBy" data-testid="campaign-confirm-by" placeholder="Your name" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px"><button type="button" class="secondary" data-testid="campaign-confirm" onclick="asCampaignConfirm(\'' + c.id + '\')">Confirm plan</button></span>')
+    + '<span id="asCpMsg" data-testid="campaign-message" style="font-size:12px;margin-left:.4rem"></span></div></div>';
+  // Now, under this campaign's policy.
+  h += '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-now"><div style="font-size:14px;font-weight:600">Under its plan now <span class="muted" style="font-size:12px;font-weight:400">computed from the evidence on record</span></div>'
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.4rem;margin-top:.3rem">'
+    + [['Included obligations', ob.included], ['Verification coverage', pct(ob.covered, ob.included)], ['Established', pct(ob.established, ob.included)], ['Failing checks', (ob.failing_checks || []).length]]
+      .map(x => '<div><div class="muted" style="font-size:12px">' + x[0] + '</div><div style="font-size:20px;font-weight:700">' + x[1] + '</div></div>').join('') + '</div></div>';
+  // Executions and their history.
+  h += '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-executions"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:14px;font-weight:600">Executions</div>'
+    + '<button type="button" data-testid="campaign-execute" onclick="asCampaignExecute(\'' + c.id + '\')" ' + (c.plan_confirmed ? '' : 'disabled data-tooltip="Confirm the plan first: an execution always names the plan a person confirmed."') + ' style="padding:.35rem .9rem;border-radius:999px;border:1px solid #202124;background:' + (c.plan_confirmed ? '#202124;color:#fff' : '#f4f4f5;color:#a1a1aa') + ';font-size:12px">Execute campaign</button></div>'
+    + '<div class="muted" style="font-size:12px;margin:.2rem 0 .4rem">An execution reads the evidence on record through the confirmed plan; it does not run the mechanisms that produce that evidence.</div>';
+  if (!ex.length) h += '<div class="muted" style="font-size:13px" data-testid="campaign-no-executions">No execution recorded yet.</div>';
+  else {
+    const a = ex[0], b = ex[1], cmp = a.compared;
+    h += '<div style="font-size:13px;font-weight:600;margin:.3rem 0">' + escapeHtml(c.name) + ' — campaign history</div>';
+    if (b) {
+      const da = (a.posture || {}).established_pct, db = (b.posture || {}).established_pct, dr = da != null && db != null ? da - db : null;
+      h += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem" data-testid="campaign-drift">'
+        + [[asWhen(b.started_at), db != null ? db + '%' : '—', 'Established obligations'], [asWhen(a.started_at), da != null ? da + '%' : '—', 'Established obligations'],
+           ['Drift', dr == null ? '—' : (dr > 0 ? '+' : '') + dr + 'pp', dr == null ? '' : dr < 0 ? 'Assurance degradation' : dr > 0 ? 'Assurance improvement' : 'Unchanged']]
+          .map((x, i) => '<div><div class="muted" style="font-size:12px">' + escapeHtml(x[0]) + '</div><div style="font-size:22px;font-weight:700' + (i === 2 && dr < 0 ? ';color:#b91c1c' : '') + '">' + x[1] + '</div><div class="muted" style="font-size:12px">' + x[2] + '</div></div>').join('') + '</div>';
+    }
+    h += asSparkHistory(ex);
+    if (cmp) {
+      const n = xs => (xs || []).length;
+      h += '<div data-testid="campaign-compared" style="margin-top:.5rem"><div style="font-size:13px;font-weight:600">Changes between executions</div><table style="width:100%;font-size:13px;border-collapse:collapse">'
+        + [['Newly failing checks', n(cmp.newly_failing_checks)], ['Obligations no longer established', n(cmp.no_longer_established)], ['Newly established obligations', n(cmp.newly_established)],
+           ['Evidence no longer sufficiently fresh', n(cmp.newly_stale_checks)], ['Verification coverage', n(cmp.coverage_gained) || n(cmp.coverage_lost) ? '+' + n(cmp.coverage_gained) + ' / −' + n(cmp.coverage_lost) : 'Unchanged'],
+           ['Plan', cmp.plan_changed ? 'changed between them' : 'same version'], ['System', cmp.system_changed ? 'a different commit' : 'same commit']]
+          .map(x => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.25rem 0">' + x[0] + '</td><td align="right">' + x[1] + '</td></tr>').join('') + '</table></div>';
+    }
+    h += '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.5rem" data-testid="campaign-execution-list"><tr class="muted"><th align="left">Executed</th><th align="left">Plan</th><th align="left">System</th><th align="right">Established</th><th align="right">Acceptance</th></tr>'
+      + ex.map(e => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(asWhen(e.started_at)) + '</td><td>v' + e.plan_version + '</td><td class="mono">' + escapeHtml(((e.system || {}).commit || '—').slice(0, 9)) + '</td><td align="right">'
+        + ((e.posture || {}).established_pct != null ? e.posture.established_pct + '%' : '—') + '</td><td align="right">' + escapeHtml(((e.posture || {}).acceptance || 'not stated').replace('_', ' ')) + '</td></tr>').join('') + '</table>';
+  }
+  return h + '</div>';
 }
 async function asCampaignConfirm(id) {
   const by = (document.getElementById('asCpBy') || {}).value || '';
-  const r = await fetch('/api/campaigns/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, by }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
-  if (!r.ok) { const m = document.getElementById('asCpConfMsg'); if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not confirmed.') + '</span>'; return; }
+  const r = await fetch('/api/campaigns/confirm-plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, by }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+  if (!r.ok) { const m = document.getElementById('asCpMsg'); if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not confirmed.') + '</span>'; return; }
   asCampaignsView();
+}
+async function asCampaignExecute(id) {
+  const m = document.getElementById('asCpMsg'); if (m) m.textContent = 'Executing…';
+  const r = await fetch('/api/campaigns/execute', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+  if (!r.ok) { if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not executed.') + '</span>'; return; }
+  asCampaignsView();
+}
+async function asCampaignNew() {
+  const name = (document.getElementById('asCpNewName') || {}).value || '';
+  const rigor = (document.getElementById('asCpNewRigor') || {}).value || 'standard', trigger = (document.getElementById('asCpNewTrigger') || {}).value || 'manual';
+  const r = await fetch('/api/campaigns/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, policy: { rigor }, schedule: { trigger } }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+  const m = document.getElementById('asCpNewMsg');
+  if (!r.ok) { if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not created.') + '</span>'; return; }
+  asSelectCampaign(r.campaign.id); window._asCpNew = false; asCampaignsView();
 }
 async function asCampaignsView() {
   const box = document.getElementById('asCampaignsView');
-  const st = window._asCp || (window._asCp = { sel: '' });
   const d = await asCampaigns(), rows = d.campaigns || [];
   if (!d.available) return asNoData(box, 'No conjecture.yaml found.');
-  if (!rows.some(c => c.id === st.sel)) st.sel = rows.length ? rows[0].id : '';
-  const c = rows.find(x => x.id === st.sel);
-  box.innerHTML = '<div class="card" data-testid="campaign-run"><div style="font-size:14px;font-weight:600">Record a campaign</div>'
-    + '<div class="muted" style="font-size:12px;margin:.2rem 0 .5rem">Fixes the selection as the project file states it now (what is in, what is left out and why), assesses it with the evidence on record, and keeps the posture it yields. To run again with more or less included, change the selection under Knowledge selection first.</div>'
-    + '<div style="display:flex;gap:.5rem;flex-wrap:wrap"><input id="asCpName" data-testid="campaign-name-input" placeholder="Name (optional)" style="flex:1;min-width:12rem;padding:.4rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
-    + '<input id="asCpNote" placeholder="Why this campaign (optional)" style="flex:2;min-width:16rem;padding:.4rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
-    + '<button type="button" id="asCpRun" data-testid="campaign-record" style="padding:.4rem .9rem;border-radius:999px;border:1px solid #202124;background:#202124;color:#fff;font-size:13px;cursor:pointer">Run and record</button></div>'
-    + '<div id="asCpMsg" data-testid="campaign-message" style="font-size:12px;margin-top:.4rem"></div></div>'
-    + '<div class="card">' + (rows.length ? asMasterDetailShell('campaigns', 4) : '<p class="muted" data-testid="campaigns-none" style="font-size:13px;margin:0">No campaign recorded yet.</p>') + '</div>';
-  if (rows.length) {
-    document.getElementById('campaignsList').innerHTML = rows.map(x => asRow(x.id === st.sel, 'check', x.name, '<span class="muted" style="display:block;font-size:12px">' + escapeHtml(asWhen(x.recorded_at)) + '</span><span style="display:block;font-size:12px">'
-      + (x.selection || {}).included + ' in · ' + ((x.selection || {}).left_out || []).length + ' left out</span>', null, 'campaign-row', x.id)).join('');
-    document.querySelectorAll('#campaignsList .asMdRow').forEach(b => { b.onclick = () => { st.sel = b.getAttribute('data-k'); asCampaignsView(); }; });
-    document.getElementById('campaignsDetail').innerHTML = c ? asCampaignDetail(c) : '';
-  }
-  document.getElementById('asCpRun').onclick = async () => {
-    const msg = document.getElementById('asCpMsg'); msg.textContent = 'Assessing…';
-    const r = await fetch('/api/campaigns/run', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: document.getElementById('asCpName').value, note: document.getElementById('asCpNote').value }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
-    if (!r.ok) { msg.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not recorded.') + '</span>'; return; }
-    st.sel = r.campaign.id; asCampaignsView();
-  };
+  window._asReg = window._asReg || await asRegistry().catch(() => ({}));
+  const sel = asSelectedCampaign(rows);
+  const opt = (o, l) => Object.entries(o).map(([k, v]) => '<option value="' + k + '">' + escapeHtml(v) + '</option>').join('');
+  let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:16px;font-weight:700">Assurance campaigns</div><div class="muted" style="font-size:12px">Define, execute and compare assurance undertakings against ' + escapeHtml(asProjectLabel(window._asReg) || 'this system') + '.</div></div>'
+    + '<button type="button" class="secondary" data-testid="campaign-new" onclick="window._asCpNew=!window._asCpNew;asCampaignsView()">+ New campaign</button></div>'
+    + (window._asCpNew ? '<div data-testid="campaign-new-form" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem"><input id="asCpNewName" data-testid="campaign-new-name" placeholder="Campaign name" style="flex:1;min-width:12rem;padding:.35rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
+      + '<select id="asCpNewRigor" style="font-size:13px">' + opt(AS_RIGOR) + '</select><select id="asCpNewTrigger" style="font-size:13px">' + opt(AS_TRIGGER) + '</select>'
+      + '<button type="button" data-testid="campaign-create" onclick="asCampaignNew()" style="padding:.35rem .9rem;border-radius:999px;border:1px solid #202124;background:#202124;color:#fff;font-size:13px">Create draft</button><span id="asCpNewMsg" style="font-size:12px"></span></div>' : '')
+    + (rows.length ? '<div style="margin-top:.6rem">' + asMasterDetailShell('campaigns', 4) + '</div>' : '<p class="muted" data-testid="campaigns-none" style="font-size:13px;margin:.6rem 0 0">No campaign is defined yet. A campaign is one assurance undertaking against this system: create one, set its plan, confirm it, then execute it.</p>')
+    + '</div>';
+  box.innerHTML = h;
+  if (!rows.length) return;
+  document.getElementById('campaignsList').innerHTML = rows.map(x => asRow(x.id === sel, 'check', x.name, '<span class="muted" style="display:block;font-size:12px">' + escapeHtml(asCampaignSub(x)) + '</span><span style="display:block;margin-top:.15rem">' + asCampaignStatus(x) + '</span>', null, 'campaign-row', x.id)).join('');
+  document.querySelectorAll('#campaignsList .asMdRow').forEach(b => { b.onclick = () => asSelectCampaign(b.getAttribute('data-k'), asCampaignsView); });
+  const det = document.getElementById('campaignsDetail');
+  asReading(det, 'Reading the campaign\u2026');
+  const cd = await asCampaignData(sel);
+  det.innerHTML = cd.ok ? asCampaignDetail(cd) : '<div class="muted">' + escapeHtml(cd.error || 'The campaign could not be read.') + '</div>';
 }
+// What each determination of a system type is called, and its colour (green: shown by evidence;
+// blue: declared; amber: in tension; grey: ruled out or unknown).
+const AS_TYPE_DET = {
+  established: ['Established', '#047857', '#ecfdf5'], observed_unnamed: ['Observed, not named', '#b45309', '#fffbeb'],
+  declared: ['Declared', '#1d4ed8', '#eff6ff'], implied: ['Implied by capabilities', '#b45309', '#fffbeb'],
+  contradicted: ['Contradicted', '#b91c1c', '#fef2f2'], named_only: ['Named only', '#52525b', '#f4f4f5'],
+  not_this_type: ['Not this type', '#52525b', '#f4f4f5'], undetermined: ['Undetermined', '#52525b', '#f4f4f5'] };
+const AS_OBSERVER = { project_agent: 'the project’s coding agent', conjecture_agent: 'Conjecture’s discovery agent', person: 'a person' };
+// The agentic system type: determined by code from each type's defining capabilities, as declared in
+// conjecture.yaml and as observed by discovery. The project's own list of types is one input.
+function asSuaTypes(dv) {
+  const types = (dv && dv.system_types) || [], defs = (dv && dv.type_determinations) || {};
+  if (!types.length) return '<div class="card" data-testid="sua-system-type"><strong>Agentic system type</strong><p class="muted" style="font-size:13px">Discovery could not be read, so the type is not determined.</p></div>';
+  const capState = d => (d.observed ? 'observed ' + d.observed + (d.observed_by && d.observed_by.kind ? ' by ' + (AS_OBSERVER[d.observed_by.kind] || d.observed_by.kind) : '')
+    : d.declared === true ? 'declared present, not observed' : d.declared === false ? 'declared absent, not observed' : 'neither declared nor observed');
+  const row = t => { const c = AS_TYPE_DET[t.determination] || [t.determination, '#52525b', '#f4f4f5'];
+    return '<div data-testid="sua-type-' + t.type + '" style="padding:.55rem 0;border-top:1px solid #f4f4f5"><div class="row" style="justify-content:space-between;gap:.6rem"><span style="font-size:14px;font-weight:600">' + escapeHtml(t.label) + '</span>' + asChip(c[0], c[1], c[2]) + '</div>'
+      + '<div class="muted" style="font-size:12px">' + escapeHtml(defs[t.determination] || '') + '.</div>'
+      + '<div style="font-size:12px;margin-top:.2rem">' + (t.defining.length ? t.defining.map(d => escapeHtml(d.label || d.capability) + ': <span class="muted">' + escapeHtml(capState(d)) + '</span>').join(' · ') : '<span class="muted">No defining capability in the taxonomy.</span>')
+      + (t.named ? ' · <span class="muted">named in conjecture.yaml</span>' : '') + '</div></div>'; };
+  const minor = t => !t.named && ['not_this_type', 'undetermined'].includes(t.determination);
+  const shown = types.filter(t => !minor(t)), rest = types.filter(minor);
+  const observed = (dv.accepted || 0) > 0;
+  return '<div class="card" data-testid="sua-system-type"><strong style="font-size:15px">Agentic system type</strong>'
+    + '<p class="muted" style="font-size:12px;margin:.2rem 0 .3rem">Determined by code from each type’s defining capabilities: what conjecture.yaml declares, and what accepted discovery observations show. An observation outranks a declaration; the types the project names are one input, not the answer.</p>'
+    + shown.map(row).join('')
+    + (rest.length ? '<div class="muted" data-testid="sua-type-rest" style="font-size:12px;border-top:1px solid #f4f4f5;padding-top:.45rem">' + rest.map(t => escapeHtml(t.label) + ' (' + (AS_TYPE_DET[t.determination] || [t.determination])[0].toLowerCase() + ')').join(' · ') + '</div>' : '')
+    + '<p data-testid="sua-type-evidence" style="font-size:12px;margin:.5rem 0 0">' + (observed
+      ? 'Observations accepted: ' + dv.accepted + ', by ' + (dv.observers || []).map(o => AS_OBSERVER[o] || o).join(', ') + '.' + (dv.independent ? '' : ' None is independent of the project: Conjecture’s discovery agent has not observed this system.')
+      : 'No observation has been accepted, so every type here rests on the declaration alone. Conjecture’s discovery agent has not observed this system.')
+    + (dv.pending ? ' ' + dv.pending + ' observation' + (dv.pending === 1 ? '' : 's') + ' wait for a person’s decision.' : '') + ' <a href="#/system-context?tab=capabilities" style="color:#52525b;text-decoration:none">›</a></p></div>';
+}
+// What the system brought in: everything ingested from the project, kept apart from the foundation
+// Conjecture brings to every assessment.
+function asSuaIntake(reg, dv, stk, pk) {
+  const prof = reg.profile || {}, caps = prof.capabilities || {}, sc = reg.scope || {}, ag = reg.agents || {};
+  const own = [...(reg.failure_modes || []), ...(reg.knowledge || [])].filter(m => m.provenance !== 'foundation' && !String(m.provenance || '').startsWith('pack:')).length;
+  const found = [...(reg.failure_modes || []), ...(reg.knowledge || [])].filter(m => m.provenance === 'foundation').length;
+  const CTX = { agent_instructions: 'Agent instructions', constitution: 'Engineering constitution', guidance: 'Engineering guidance', practices: 'Engineering practices', remediation: 'Remediation discipline', governance: 'Engineering governance' };
+  const line = (what, from, detail, tid) => '<tr data-testid="' + tid + '" style="border-top:1px solid #f4f4f5"><td style="padding:.35rem .3rem;font-weight:600">' + what + '</td><td class="muted" style="padding:.35rem .3rem"><code>' + escapeHtml(from) + '</code></td><td style="padding:.35rem .3rem">' + detail + '</td></tr>';
+  const rows = [line('System profile', 'conjecture.yaml', (prof.types || []).length + ' named types · ' + Object.keys(caps).length + ' declared capabilities' + (prof.access ? ' · ' + escapeHtml(asHumanizeKey(prof.access)) + ' access' : '') + (prof.architecture ? ' · ' + escapeHtml(asHumanizeKey(prof.architecture)) : ''), 'sua-in-profile'),
+    line('Scope and surfaces', 'conjecture.yaml', sc.declared ? (sc.surfaces || []).length + ' declared surfaces' : '<span class="muted">not declared</span>', 'sua-in-scope'),
+    line('Agents and tools', ag.declared && ag.registry ? ag.registry.path : 'conjecture.yaml', ag.declared ? (ag.list || []).length + ' agents read from the project’s agent registry' : '<span class="muted">not declared</span>', 'sua-in-agents')];
+  (reg.sources || []).filter(s => s.kind === 'registry').forEach((s, i) => rows.push(line('Project knowledge', s.ref, s.entries + ' entries', 'sua-in-registry-' + i)));
+  (reg.sources || []).filter(s => String(s.kind).startsWith('engineering_context:')).forEach(s => { const k = s.kind.split(':')[1];
+    rows.push(line(CTX[k] || asHumanizeKey(k), s.ref, s.present ? (k === 'constitution' ? (reg.constitution || []).length + ' rules' : 'read as engineering context') : '<span class="muted">declared, file missing</span>', 'sua-in-ctx-' + k)); });
+  if (stk && stk.reading) rows.push(line('Technology stack', '', '<span class="muted"><span class="as-spin"></span> reading the stack\u2026</span>', 'sua-in-stack'));
+  else if (stk && stk.declared) rows.push(line('Technology stack', stk.path || '', stk.present ? stk.components + ' components' + (stk.generated_by ? ', generated by ' + escapeHtml(stk.generated_by) : '') : '<span class="muted">declared, file missing</span>', 'sua-in-stack'));
+  rows.push(line('Discovery observations', '.conjecture/proposals', dv && dv.available ? (dv.accepted || 0) + ' accepted · ' + (dv.pending || 0) + ' pending' : '<span class="muted">not read</span>', 'sua-in-discovery'));
+  const adopted = (pk && pk.adopted) || [];
+  rows.push(line('Adopted packs', 'conjecture.yaml', adopted.length ? adopted.map(escapeHtml).join(', ') : '<span class="muted">none adopted</span>', 'sua-in-packs'));
+  return '<div class="card" data-testid="sua-intake"><strong style="font-size:15px">What this system brought in</strong>'
+    + '<p class="muted" style="font-size:12px;margin:.2rem 0 .3rem">Everything Conjecture read from this project: declared in conjecture.yaml, ingested from the files it names, or observed by discovery. ' + own + ' knowledge entries are the project’s own.</p>'
+    + '<table style="width:100%;font-size:13px;border-collapse:collapse">' + rows.join('') + '</table>'
+    + '<p class="muted" data-testid="sua-in-foundation" style="font-size:12px;margin:.5rem 0 0">Not brought in: Conjecture’s foundation, ' + found + ' entries, is part of every assessment and is shown under Knowledge.</p></div>';
+}
+// System under assurance: described once, referenced by every campaign.
+async function asSuaView() {
+  const box = document.getElementById('asSuaView');
+  const pq = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
+  asReading(box, 'Reading the system\u2019s declaration and observations\u2026');
+  // The stack scan is slow; the page is drawn without it and the row filled in when it arrives.
+  const stkP = fetch('/api/stack' + pq).then(r => r.json()).catch(() => null);
+  const [reg, dv, pk] = await Promise.all([asRegistry(), fetch('/api/discovery' + pq).then(r => r.json()).catch(() => null),
+    fetch('/api/packs').then(r => r.json()).catch(() => null)]);
+  let stk = { reading: true };
+  const item = (icon, label, sub, href, tid) => '<a href="' + href + '" data-testid="' + tid + '" style="display:flex;justify-content:space-between;align-items:center;gap:.8rem;text-decoration:none;color:#202124;padding:.8rem 0;border-top:1px solid #f4f4f5"><span style="display:flex;gap:.7rem;align-items:flex-start">' + asIcon(icon) + '<span><span style="display:block;font-size:14px;font-weight:600">' + label + '</span><span class="muted" style="display:block;font-size:12px">' + sub + '</span></span></span><span class="muted">›</span></a>';
+  box.innerHTML = '<div class="card" data-testid="sua-overview">'
+    + item('clipboard', 'System profile', 'System characteristics, capabilities, boundaries and operating conditions.', '#/system-context', 'sua-profile')
+    + item('network', 'System map', 'Architecture, components, agents, interfaces, dependencies and product surfaces.', '#/system-map', 'sua-map')
+    + item('book', 'Engineering context', 'Project constitution, engineering principles, architectural decisions, constraints and practices.', '#/engineering-context', 'sua-engineering')
+    + '<p class="muted" style="font-size:12px;margin:.6rem 0 0">Every campaign is assessed against this one description. A campaign never redefines the system; each of its executions records the system version and engineering context it read.</p></div>'
+    + (reg && reg.available ? asSuaTypes(dv) + '<div id="asSuaIntake">' + asSuaIntake(reg, dv, stk, pk) + '</div>' : '');
+  if (!reg || !reg.available) return;
+  stk = await stkP;
+  const at = document.getElementById('asSuaIntake');
+  if (at) at.innerHTML = asSuaIntake(reg, dv, stk, pk);
+}
+const AS_SRC_LABEL = { foundation: 'Foundation', pack: 'Packs', project: "Project's own" };
 /* The whole knowledge base, every entry by source, with what is in and what is left out. */
 function asWholeKnowledge(reg, pk) {
   const notAdopted = ((pk || {}).installed || []).filter(i => !((pk || {}).adopted || []).includes(i.name));
@@ -1374,7 +1585,7 @@ function asWholeKnowledge(reg, pk) {
   return '<div class="card" data-testid="whole-knowledge"><strong>The whole knowledge base</strong> <span class="muted" style="font-size:12px">' + entries.length + ' entries · ' + entries.filter(e => e.out != null).length + ' left out</span>'
     + '<table style="width:100%;font-size:13px;margin:.4rem 0;border-collapse:collapse" data-testid="whole-knowledge-sources">'
     + ['foundation', 'pack', 'project'].map(s => '<tr style="border-top:1px solid #f4f4f5"><td>' + AS_SRC_LABEL[s] + '</td><td>' + n(s, false) + ' in</td><td class="muted">' + (s === 'project' ? 'always in: the project defines it' : n(s, true) + ' left out' + (s === 'pack' && notAdopted.length ? ' · ' + notAdopted.length + ' installed, not adopted (' + notAdopted.reduce((a, i) => a + Number(i.failure_modes || 0), 0) + ' failure modes not in this assessment)' : '')) + '</td></tr>').join('') + '</table>'
-    + '<input id="asWkQ" type="search" placeholder="Search every entry…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.4rem .6rem;font-size:13px;border:1px solid #e4e4e7;border-radius:.5rem">'
+    + '<input class="as-field" id="asWkQ" type="search" placeholder="Search every entry…" value="' + escapeHtml(st.q) + '" >'
     + '<div style="display:flex;gap:.3rem;flex-wrap:wrap;margin:.4rem 0;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asWkS', '', 'All', !st.src) + ['foundation', 'pack', 'project'].map(s => btn('asWkS', s, AS_SRC_LABEL[s], st.src === s)).join('')
     + '<span class="muted" style="font-size:11px;margin-left:.6rem">State</span>' + btn('asWkT', '', 'All', !st.state) + btn('asWkT', 'in', 'In', st.state === 'in') + btn('asWkT', 'out', 'Left out', st.state === 'out') + '</div>'
     + '<div class="muted" style="font-size:12px" data-testid="whole-knowledge-count">' + rows.length + ' of ' + entries.length + '</div>'
@@ -1455,59 +1666,54 @@ function asRiskDetail(r, fw, rec, checks) {
       : '<div class="muted" style="font-size:12px">' + (rec ? 'No declared check bears on this risk.' : 'This project does not assess this risk.') + '</div>')
     + (rec && rec.open_findings ? '<div style="font-size:12px;margin-top:.25rem">' + rec.open_findings + ' open findings</div>' : '') + '</div>';
 }
-/* The assurance plan. Every figure is computed from Context, Knowledge, the declared checks and the
+/* The assurance plan. Every figure is computed from the system under assurance, Knowledge, the declared checks and the
    evidence on record; the plan's own parts that are not recorded yet say so. Exclusion from the plan
    never reads as not applicable: an applicable obligation left out is counted as outside the plan. */
 async function asPlan() {
   const box = document.getElementById('asPlan');
+  const cps = await asCampaigns(), list = cps.campaigns || [], cid = asSelectedCampaign(list);
+  if (!cid) return asNeedsCampaign(box, 'The plan belongs to a campaign: its scope, knowledge selection, policy, checks and acceptance.');
+  asReading(box, 'Reading the campaign\u2019s plan and the evidence it judges\u2026');
   const q = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
-  const [reg, asm, pk] = await Promise.all([asRegistry().catch(() => null), fetch('/api/assessment' + q).then(r => r.json()).catch(() => null),
-    fetch('/api/packs').then(r => r.json()).catch(() => ({}))]);
+  const [reg, cd, pk, asm] = await Promise.all([asRegistry().catch(() => null), asCampaignData(cid),
+    fetch('/api/packs').then(r => r.json()).catch(() => ({})), fetch('/api/assessment' + q).then(r => r.json()).catch(() => null)]);
   if (!reg || !reg.available) return asNoData(box, (reg && reg.hint) || 'No conjecture.yaml found.');
-  const entries = [...(reg.failure_modes || []), ...(reg.knowledge || [])];
-  const state = m => m.applicability_state || 'undetermined';
-  const applicable = entries.filter(m => ['applicable', 'conditionally_applicable'].includes(state(m)));
-  const undetermined = entries.filter(m => state(m) === 'undetermined');
-  const excluded = new Set((reg.exclusions || []).map(x => x.key));
-  const outside = applicable.filter(m => excluded.has(m.key)), included = applicable.filter(m => !excluded.has(m.key));
-  const checks = (asm && asm.available && asm.checks) || [];
-  // An obligation is sufficiently evidenced when a check that binds it is established by its evidence.
-  const established = new Set(); checks.filter(c => c.state === 'passing').forEach(c => [...(c.exercises || []), ...(c.detects || [])].forEach(k => established.add(typeof k === 'string' ? k : (k && (k.id || k.key)))));
-  const sufficient = included.filter(m => established.has(m.key));
+  if (!cd.ok) return asNoData(box, cd.error || 'The campaign could not be read.');
+  const c = cd.campaign, ob = cd.obligations || {}, po = cd.policy || {}, pol = c.policy || {};
   const pct = (n, d) => d ? Math.round(100 * n / d) + '%' : '—';
   const fig = (label, n, sub, tid) => '<div data-testid="' + tid + '" style="padding:.5rem .2rem"><div class="muted" style="font-size:12px">' + label + '</div><div style="font-size:24px;font-weight:700;line-height:1.3">' + n + '</div><div class="muted" style="font-size:12px">' + sub + '</div></div>';
-  let h = '<div class="card" data-testid="plan-coverage">' + asCardHead('Assurance plan coverage', 'computed', 'Applicable obligations come from Context and Knowledge. Included is what the confirmed plan keeps; sufficient evidence means a check that binds the obligation is established by its evidence.')
+  const leftOut = (ob.left_out_by_campaign || []).length + (ob.left_out_by_project || []).length;
+  let h = '<div class="card" data-testid="plan-campaign"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap"><div><div class="muted" style="font-size:11px;letter-spacing:.05em;text-transform:uppercase">Campaign</div><strong style="font-size:16px">' + escapeHtml(c.name) + '</strong> <span class="muted" style="font-size:12px">' + escapeHtml(asCampaignSub(c)) + '</span></div>' + asCampaignStatus(c) + '</div>'
+    + (c.purpose ? '<div style="font-size:13px;margin-top:.3rem">' + escapeHtml(c.purpose) + '</div>' : '') + '</div>';
+  h += '<div class="card" data-testid="plan-coverage">' + asCardHead('Assurance plan coverage', 'computed', 'Applicable obligations come from the system under assurance and the knowledge selected. Included is what this campaign keeps within its scope; established means a check the campaign uses binds the obligation and passes on its evidence, judged under the campaign’s policy.')
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.4rem">'
-    + fig('Applicable obligations', applicable.length, undetermined.length + ' undetermined', 'plan-applicable')
-    + fig('Included in plan', included.length, outside.length + ' outside the confirmed plan', 'plan-included')
-    + fig('Sufficient evidence', sufficient.length, 'established by a bound check', 'plan-sufficient')
-    + fig('Plan completion', pct(sufficient.length, included.length), 'sufficient of included', 'plan-completion')
-    + fig('Applicable obligations established', pct(sufficient.length, applicable.length), 'sufficient of applicable', 'plan-established')
+    + fig('Applicable obligations', ob.applicable, ob.undetermined + ' undetermined', 'plan-applicable')
+    + fig('Included in plan', ob.included, leftOut + ' left out, each with its reason', 'plan-included')
+    + fig('Verification coverage', pct(ob.covered, ob.included), ob.covered + ' bound by a check', 'plan-coverage-pct')
+    + fig('Sufficient evidence', ob.established, 'established by a bound check', 'plan-sufficient')
+    + fig('Plan completion', pct(ob.established, ob.included), 'established of included', 'plan-completion')
     + '</div></div>';
-  // The six parts of the plan, each with what is recorded for it.
-  const cps = await asCampaigns(), base = (cps.campaigns || []).find(c => c.id === cps.baseline) || null;
-  const adopted = (pk.adopted || []).length, prof = reg.profile || {};
-  const caps = Object.keys(prof.capabilities || {}).length;
-  const ages = checks.map(c => c.max_age_days).filter(x => x);
+  const checks = (asm && asm.available && asm.checks) || [];
+  const adopted = (pk.adopted || []).length, prof = reg.profile || {}, caps = Object.keys(prof.capabilities || {}).length;
+  const said = ['inferred passes ' + (po.accept_inferred ? 'accepted' : 'not accepted')];
+  if ('independent_evidence' in po) said.push('evidence ' + (po.independent_evidence ? 'must be' : 'need not be') + ' independent');
+  if ('live_model_evaluation' in po) said.push('live-model evaluation ' + (po.live_model_evaluation ? 'required' : 'not required'));
+  if (po.max_evidence_age_days) said.push('evidence at most ' + po.max_evidence_age_days + ' days old unless a check says otherwise');
+  const missing = ['independent_evidence', 'live_model_evaluation', 'max_evidence_age_days'].filter(k => !(k in po));
+  const acc = c.acceptance || {};
   const parts = [
-    ['System context', '#/system-context', caps || (prof.types || []).length ? 'Declared: ' + (prof.types || []).length + ' system types, ' + caps + ' capabilities' : 'No system profile is declared', !!caps],
-    ['Knowledge selection', '#/adopted-knowledge', 'Foundation' + (adopted ? ' and ' + adopted + ' adopted packs' : ', no pack adopted') + (excluded.size ? '; ' + excluded.size + ' entries left out, each with its reason' : ''), true],
-    ['Applicability', '#/applicability', applicable.length + ' applicable · ' + undetermined.length + ' undetermined · ' + entries.filter(m => state(m) === 'not_applicable').length + ' not applicable', true],
-    ['Assurance policy', '#/project-file', (() => { const po = (asm && asm.policy) || {}, said = [];
-      said.push('inferred passes ' + (po.accept_inferred ? 'accepted' : 'not accepted'));
-      if ('independent_evidence' in po) said.push('evidence ' + (po.independent_evidence ? 'must be' : 'need not be') + ' independent');
-      if ('live_model_evaluation' in po) said.push('live-model evaluation ' + (po.live_model_evaluation ? 'required' : 'not required'));
-      said.push(po.max_evidence_age_days ? 'evidence at most ' + po.max_evidence_age_days + ' days old unless a check says otherwise' : (ages.length ? 'evidence may be ' + (Math.min(...ages) === Math.max(...ages) ? Math.min(...ages) : Math.min(...ages) + ' to ' + Math.max(...ages)) + ' days old, as each check states' : 'no evidence age set'));
-      const missing = ['independent_evidence', 'live_model_evaluation', 'max_evidence_age_days'].filter(k => !(k in po));
-      return said.join('; ').replace(/^./, c => c.toUpperCase()) + (missing.length ? '. Not stated in the project file: ' + missing.map(k => asHumanize(k).toLowerCase()).join(', ') : ''); })(),
-      !!(asm && asm.policy && 'independent_evidence' in asm.policy && 'live_model_evaluation' in asm.policy && asm.policy.max_evidence_age_days)],
-    ['Planned checks', '#/risk-assessment', checks.length + ' checks declared across ' + new Set(checks.map(c => c.lens)).size + ' lenses', !!checks.length],
-    ['Confirmed baseline', '#/campaigns', base ? escapeHtml(base.name) + ', confirmed by ' + escapeHtml(base.confirmed.by) + ' on ' + escapeHtml(asWhen(base.confirmed.at)) + ': ' + (base.selection || {}).included + ' entries in, ' + ((base.selection || {}).left_out || []).length + ' left out'
-      : 'Not confirmed. No campaign is confirmed as the baseline, so the dashboard reads against every applicable obligation. Record a campaign and confirm it under Campaigns', !!base],
+    ['System under assurance', '#/system-under-assurance', caps || (prof.types || []).length ? 'Declared: ' + (prof.types || []).length + ' system types, ' + caps + ' capabilities' : 'No system profile is declared', !!caps],
+    ['Scope', '#/campaigns', ((c.scope || {}).description || 'Every applicable obligation') + ' · ' + ob.in_scope + ' obligations in scope', true],
+    ['Knowledge selection', '#/adopted-knowledge', 'Foundation' + (adopted ? ' and ' + adopted + ' adopted packs' : ', no pack adopted') + (leftOut ? '; ' + leftOut + ' entries left out, each with its reason' : ''), true],
+    ['Applicability', '#/applicability', ob.applicable + ' applicable · ' + ob.undetermined + ' undetermined · ' + ob.not_applicable + ' not applicable', true],
+    ['Assurance policy', '#/campaigns', (AS_RIGOR[pol.rigor] ? AS_RIGOR[pol.rigor] + ': ' : '') + said.join('; ') + (missing.length ? '. Not stated by this campaign or the project: ' + missing.map(k => asHumanize(k).toLowerCase()).join(', ') : ''), !missing.length],
+    ['Verification bindings', '#/risk-assessment', ob.checks + ' of ' + checks.length + ' declared checks used · ' + ob.covered + ' obligations bound', !!ob.checks],
+    ['Acceptance criteria', '#/campaigns', acc.established_min_pct != null ? 'At least ' + acc.established_min_pct + '% established' + (acc.no_failing_checks ? ', no failing check' : '') : 'None stated', acc.established_min_pct != null],
+    ['Confirmed plan version', '#/campaigns', c.plan_confirmed ? 'Version ' + c.plan_version + ', confirmed by ' + c.plan_confirmed.by + ' on ' + asWhen(c.plan_confirmed.at) : 'Version ' + c.plan_version + ' is not confirmed' + (c.plan_changed_since_confirmed ? ': the plan changed after the last confirmed version' : ''), !!c.plan_confirmed],
   ];
   h += '<div class="card" data-testid="plan-parts">' + asCardHead('What the plan sets out', parts.filter(x => x[3]).length + ' of ' + parts.length + ' recorded', '')
     + parts.map(x => '<div data-testid="plan-part" style="display:flex;justify-content:space-between;align-items:flex-start;gap:.8rem;padding:.5rem 0;border-top:1px solid #f4f4f5"><div><strong style="font-size:13px">'
-      + (x[1] ? '<a href="' + x[1] + '" style="color:inherit;text-decoration:none">' + escapeHtml(x[0]) + ' →</a>' : escapeHtml(x[0])) + '</strong><div class="muted" style="font-size:12px">' + escapeHtml(x[2]) + '</div></div>'
+      + '<a href="' + x[1] + '" style="color:inherit;text-decoration:none">' + escapeHtml(x[0]) + ' <span class="muted">›</span></a></strong><div class="muted" style="font-size:12px">' + escapeHtml(x[2]) + '</div></div>'
       + '<span style="flex:none">' + (x[3] ? asChip('Recorded', '#047857', '#ecfdf5') : asChip('Incomplete', '#52525b', '#f4f4f5')) + '</span></div>').join('') + '</div>';
   box.innerHTML = h;
 }
@@ -1654,7 +1860,7 @@ async function asEntryDetail(box, reg, m) {
     + '</table><div data-testid="entry-relations" style="margin-top:.4rem"><strong style="font-size:13px">Relations</strong>' + asRelationBlock(o, reg, m) + '</div></div>';
 }
 
-/* ---- Knowledge → Principles & laws: normative knowledge only. Failure modes live under Risks. ---- */
+/* ---- Knowledge → Principles, laws, invariants & constraints: normative knowledge only. Failure modes live under Risks. ---- */
 const AS_NORMATIVE = [['principle', 'Principles', 'Foundational engineering doctrine that guides construction, operation or assurance'],
   ['law', 'Laws', 'A normative rule governing permissible construction or behaviour within a declared scope'],
   ['invariant', 'Invariants', 'A property or condition that must remain true within a declared scope, including state, relationships, transitions, trajectories and truth claims'],
@@ -1869,6 +2075,15 @@ async function asRelease() {
 }
 // Small stroke icons (inline SVG: emoji fonts are not on every machine).
 const AS_SVG = {
+  radio: '<circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>',
+  cycle: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/>',
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/>',
+  factory: '<path d="M3 21V10l6 4v-4l6 4V5h6v16z"/><path d="M7 17h2M12 17h2M17 17h2"/>',
+  car: '<path d="M5 16l1.5-5a2 2 0 0 1 2-1.5h7a2 2 0 0 1 2 1.5L19 16"/><rect x="3" y="16" width="18" height="3" rx="1"/><circle cx="7" cy="19.5" r="1.2"/><circle cx="17" cy="19.5" r="1.2"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M8 12h2l1-2 2 4 1-2h2"/>',
+  clipboard: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 11h6M9 15h4"/>',
+  network: '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-6 5M12 12l6 5"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>',
   chat: '<path d="M4 5h11v8H8l-4 3z"/><path d="M15 9h5v8l-3-2h-6v-2"/>',
   code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',
   bot: '<rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 4v4M9 13h.01M15 13h.01"/>',
@@ -1970,34 +2185,70 @@ function asIntegrations() {
 
 // The library is navigable by type of agentic system. A type is a context; a pack
 // supplies its knowledge. A type with no pack yet shows its scope and says no knowledge is loaded.
+// Icons and order only: the taxonomy (knowledge/taxonomy.yaml) owns each archetype's label,
+// definition and characteristic concerns. The labels here are a fallback before it is read.
 const AS_SYSTEM_TYPES = [
-  { key: 'conversational_stateful', label: 'Conversational systems', icon: 'chat', concerns: ['Turn ownership', 'Intent continuity', 'Memory hydration', 'Conversation state integrity'] },
-  { key: 'coding_agents', label: 'Coding agents', icon: 'code', concerns: ['Unintended code mutation', 'Architectural degradation', 'Test manipulation', 'Unauthorised scope expansion'] },
-  { key: 'autonomous_task', label: 'Autonomous task agents', icon: 'bot', concerns: ['Goal drift', 'Runaway execution', 'False completion', 'Unbounded resource consumption'] },
-  { key: 'agentic_workflows', label: 'Agentic workflows', icon: 'flow', concerns: ['Invalid state transitions', 'Duplicate side effects', 'Approval bypass', 'Partial transaction failure'] },
-  { key: 'multi_agent', label: 'Multi-agent coordination', icon: 'net', concerns: ['Delegation escalation', 'Conflicting commitments', 'Coordination deadlocks', 'Uncontrolled agent proliferation'] },
-  { key: 'computer_use', label: 'Computer-use agents', icon: 'screen', concerns: ['Incorrect interface interpretation', 'Unintended actions', 'Session loss', 'Sensitive information exposure'] },
+  { key: 'conversational_stateful', label: 'Conversational systems', icon: 'chat', concerns: [] },
+  { key: 'research_synthesis', label: 'Research, synthesis and sensemaking agents', icon: 'brain', concerns: [] },
+  { key: 'coding_agents', label: 'Coding agents', icon: 'code', concerns: [] },
+  { key: 'autonomous_task', label: 'Autonomous task agents', icon: 'bot', concerns: [] },
+  { key: 'ambient_event_driven', label: 'Ambient and event-driven agents', icon: 'radio', concerns: [] },
+  { key: 'agentic_workflows', label: 'Agentic workflows', icon: 'flow', concerns: [] },
+  { key: 'multi_agent', label: 'Multi-agent systems', icon: 'net', concerns: [] },
+  { key: 'computer_use', label: 'Computer-use agents', icon: 'screen', concerns: [] },
+  { key: 'physical_embodied', label: 'Physical and embodied agents', icon: 'bot', concerns: [] },
+  { key: 'realtime_control', label: 'Real-time control agents', icon: 'timer', concerns: [] },
+  { key: 'supervisory_protection', label: 'Supervisory and protection agents', icon: 'shield', concerns: [] },
+  { key: 'self_evolving', label: 'Self-evolving agents', icon: 'cycle', concerns: [] },
 ];
+// Twelve archetypes under eight lenses, and the adaptive capabilities that cut across them: read
+// from the taxonomy. A lens groups archetypes for discovery; it does not classify a system. One list
+// is the browse control: a row filters the knowledge below, so a second grid of the same twelve
+// would only repeat it.
 function asSystemTypeCards(reg, st, items) {
+  const tx = (reg && reg.taxonomy) || {}, dims = tx.archetype_dimensions || {}, types = tx.system_types || {};
+  const adaptive = Object.entries(tx.capabilities || {}).filter(([, c]) => c.family === 'adaptive');
   // Types overlap: an entry counts under every type that has all the capabilities it requires.
-  // The counts come from the same entries, and the same rule, as the list below the cards: a card
-  // that counted failure modes only said "0 specific" above a list of specific laws and invariants.
+  // The counts come from the same entries, and the same rule, as the list below.
   const pool = items || (reg.failure_modes || []).map(m => ({ types: m.system_types, spec: m.specific_to }));
   const byCtx = {}; pool.forEach(m => (m.types || []).forEach(c => { byCtx[c] = (byCtx[c] || 0) + 1; }));
-  // Fitting a type only says the type does not rule a mode out; a mode is specific to the type when
-  // it needs one of the type's defining capabilities (taxonomy). The fit count alone
-  // read as "multi-agent failure modes" when none needed delegation.
+  // Fitting a type only says the type does not rule an entry out; an entry is specific to the type
+  // when it needs one of the type's defining capabilities.
   const bySpec = {}; pool.forEach(m => (m.spec || []).forEach(c => { bySpec[c] = (bySpec[c] || 0) + 1; }));
-  const defining = k => ((((reg.taxonomy || {}).system_types || {})[k] || {}).defining_capabilities) || [];
+  const icon = k => ((AS_SYSTEM_TYPES.find(t => t.key === k) || {}).icon) || 'net';
+  // Every archetype appears once: under its lens, or (if the taxonomy places it under none) at the end.
+  const placed = new Set(Object.values(dims).flatMap(d => d.archetypes || []));
+  const groups = [...Object.entries(dims).map(([k, d]) => [k, d.label, d.archetypes || []]),
+    ...(AS_SYSTEM_TYPES.some(t => !placed.has(t.key)) ? [['other', 'Other', AS_SYSTEM_TYPES.map(t => t.key).filter(k => !placed.has(k))]] : [])];
+  const row = key => {
+    const t = types[key] || {}, label = t.label || ((AS_SYSTEM_TYPES.find(x => x.key === key) || {}).label) || key;
+    const n = byCtx[key] || 0, on = st.ctx === key, def = t.defining_capabilities || [];
+    return '<div data-testid="systype-row-' + key + '" style="padding:.45rem .6rem;border-radius:.5rem;' + (on ? 'background:#eff6ff;box-shadow:inset 0 0 0 1px #2563eb' : '') + '">'
+      + '<button type="button" class="asLibCtx" data-testid="systype-' + key + '" data-c="' + key + '" style="all:unset;cursor:' + (n ? 'pointer' : 'default') + ';display:flex;justify-content:space-between;align-items:center;gap:.6rem;width:100%">'
+      + '<span style="font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:.4rem">' + asIcon(icon(key)) + escapeHtml(label) + '</span>'
+      + '<span style="white-space:nowrap">' + (t.status === 'proposed' ? asChip('proposed', '#b45309', '#fffbeb') + ' ' : '')
+      + (!def.length ? asChip('no defining capability', '#52525b', '#f4f4f5') + ' ' : asChip((bySpec[key] || 0) + ' specific', (bySpec[key] ? '#047857' : '#52525b'), (bySpec[key] ? '#ecfdf5' : '#f4f4f5')) + ' ')
+      + (n ? asChip(n + ' fit', '#3f3f46', '#f4f4f5') : asChip('none fit', '#52525b', '#f4f4f5')) + '</span></button>'
+      + ((t.concerns || []).length ? '<div class="muted" style="font-size:12px;margin:.15rem 0 0 1.6rem">' + escapeHtml(t.concerns.slice(0, 4).join(' · ')) + '</div>' : '')
+      + (t.definition ? '<details data-testid="systype-def-' + key + '" style="margin:.2rem 0 0 1.6rem"><summary style="cursor:pointer;font-size:12px;color:#52525b">Definition</summary>'
+        + '<p style="font-size:13px;margin:.35rem 0">' + escapeHtml(t.definition) + '</p>'
+        + '<div class="muted" style="font-size:12px">Characteristic assurance concerns, indicative and not obligations: ' + escapeHtml((t.concerns || []).join(', ')) + '.</div>'
+        + (def.length ? '<div class="muted" style="font-size:12px;margin-top:.2rem">Defining capabilities: ' + escapeHtml(def.map(c => ((tx.capabilities || {})[c] || {}).label || c).join(' or ')) + '.</div>' : '')
+        + '</details>' : '')
+      + '</div>';
+  };
+  const n = (v, l) => '<div><div style="font-size:22px;font-weight:700">' + v + '</div><div class="muted" style="font-size:12px">' + l + '</div></div>';
   return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><strong>Browse by type of agentic system</strong> <span class="muted" style="font-size:12px">types overlap; applicability is decided by capability</span>'
-    + (st.ctx ? '<a href="#/library" id="asLibCtxClear" style="font-size:12px">Show every type</a>' : '') + '</div><div style="margin-top:.6rem">'
-    + asCards(AS_SYSTEM_TYPES.map(t => {
-      const n = byCtx[t.key] || 0, on = st.ctx === t.key, mine = (((reg.profile || {}).types) || []).includes(t.key);
-      return '<button type="button" class="asLibCtx" data-testid="systype-' + t.key + '" data-c="' + t.key + '" style="all:unset;cursor:' + (n ? 'pointer' : 'default') + ';display:block;border:1px solid ' + (on ? '#2563eb' : '#e4e4e7') + ';border-radius:.7rem;padding:.7rem .85rem;background:#fff">'
-        + '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f4f4f5;padding-bottom:.4rem;margin-bottom:.4rem"><span style="font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:.4rem">' + asIcon(t.icon) + escapeHtml(t.label) + '</span>'
-        + '<span>' + (mine ? asChip('this system', '#1d4ed8', '#eff6ff') + ' ' : '') + (!defining(t.key).length ? asChip('no defining capability', '#52525b', '#f4f4f5') + ' ' : asChip((bySpec[t.key] || 0) + ' specific', (bySpec[t.key] ? '#047857' : '#52525b'), (bySpec[t.key] ? '#ecfdf5' : '#f4f4f5')) + ' ') + (n ? asChip(n + ' fit', '#3f3f46', '#f4f4f5') : asChip('none fit', '#52525b', '#f4f4f5')) + '</span></div>'
-        + t.concerns.map(c => '<div style="font-size:13px;padding:.1rem 0">' + escapeHtml(c) + '</div>').join('') + '</button>';
-    }), 17) + '</div></div>';
+    + (st.ctx ? '<a href="#/library" id="asLibCtxClear" style="font-size:12px">Show every type</a>' : '') + '</div>'
+    + '<div data-testid="archetype-lenses" style="margin-top:.6rem"><div style="display:flex;gap:2.5rem;padding-bottom:.6rem;border-bottom:1px solid #f4f4f5">' + n(Object.keys(types).length || AS_SYSTEM_TYPES.length, 'Architectural archetypes') + n(Object.keys(dims).length, 'Archetype dimensions') + n(adaptive.length, 'Adaptive capability types') + '</div>'
+    + groups.map(([k, label, keys]) => '<div data-testid="archlens-' + k + '" style="padding:.5rem 0;border-bottom:1px solid #f4f4f5"><div class="muted" style="font-size:12px;margin-bottom:.15rem">' + escapeHtml(label) + '</div>' + keys.map(row).join('') + '</div>').join('')
+    + (adaptive.length ? '<div data-testid="adaptive-capabilities" style="border:1px solid #e4e4e7;border-radius:.6rem;padding:.6rem .75rem;margin-top:.6rem"><div style="font-size:13px;font-weight:600">Cross-cutting adaptive capabilities</div><div class="muted" style="font-size:12px">Applicable across every archetype; distinct, possibly overlapping, and not a maturity ladder</div><div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem">'
+      + adaptive.map(([, c]) => '<span style="font-size:12px;background:#f4f4f5;border-radius:.3rem;padding:.1rem .4rem">' + escapeHtml(c.label) + '</span>').join('') + '</div>'
+      + '<details style="margin-top:.35rem"><summary style="cursor:pointer;font-size:12px;color:#52525b">Definitions</summary><ul style="font-size:12px;margin:.3rem 0 0;padding-left:1.1rem">' + adaptive.map(([, c]) => '<li><strong>' + escapeHtml(c.label) + ':</strong> ' + escapeHtml(c.definition || '') + '</li>').join('') + '</ul></details></div>' : '')
+    + '</div>'
+    + ((tx.classification_rules || []).length ? '<details data-testid="systype-rules" style="margin-top:.6rem"><summary style="cursor:pointer;font-size:12px;color:#52525b">How archetypes are used</summary><ol style="font-size:13px;margin:.4rem 0 0;padding-left:1.2rem">'
+      + tx.classification_rules.map(r => '<li style="padding:.1rem 0">' + escapeHtml(r) + '</li>').join('') + '</ol></details>' : '')
+    + '</div>';
 }
 const AS_PACKS = [
   ['Conversational and stateful agentic systems', 'built', 'Conversational authority · continuity · memory · delivery · semantic control · structural integrity'],
@@ -2008,8 +2259,22 @@ const AS_PACKS = [
   ['Computer-use systems', 'proposed', 'Interface misreading · unintended actions · session loss · sensitive data exposure'],
   ['Agent governance and authority', 'proposed', 'Responsibility · authority · autonomy · supervision · access · operating boundaries'],
 ];
+// Extended packs, proposed. Contextual packs follow the archetypes; domain packs specialise them
+// later. A pack references canonical entries, never duplicates them.
+const AS_PACKS_EXTENDED = [
+  ['Research, synthesis and epistemic integrity', 'brain', 'Source authority, corroboration, temporal validity, material omission and synthesis fidelity', 'contextual'],
+  ['Ambient and event-driven systems', 'radio', 'Trigger authenticity, initiation authority, duplicate events, unattended execution and silent failure', 'contextual'],
+  ['Distributed and cross-boundary agency', 'net', 'Counterparty identity and authority, contract compatibility, responsibility transfer and commitment consistency', 'contextual'],
+  ['Embodied and cyber-physical systems', 'bot', 'Physical state, motion, energy, actuation and spatial integrity', 'contextual'],
+  ['Real-time and control systems', 'timer', 'Deadlines, control cycles, scheduling, watchdogs and fail-safe behaviour', 'contextual'],
+  ['Supervision and independent protection', 'shield', 'Intervention, independence, escalation and supervisory effectiveness', 'contextual'],
+  ['Adaptive and self-modifying systems', 'cycle', 'Objective preservation, binding constraints, evaluation integrity, improvement provenance and rollback', 'contextual'],
+  ['Industrial process systems', 'factory', 'Process state, setpoints, interlocks and operational envelopes', 'domain'],
+  ['Autonomous mobility', 'car', 'Perception, navigation, trajectory integrity and authority handover', 'domain'],
+  ['Clinical and medical agents', 'heart', 'Patient context, clinical constraints, escalation and consequential recommendations', 'domain'],
+];
 // The capabilities are the taxonomy's, read from the registry: no second list here.
-const asCapList = reg => Object.entries(((reg && reg.taxonomy) || {}).capabilities || {}).map(([key, c]) => ({ key, label: c.label || asHumanize(key), risks: c.risks || '' }));
+const asCapList = reg => Object.entries(((reg && reg.taxonomy) || {}).capabilities || {}).map(([key, c]) => ({ key, label: c.label || asHumanize(key), risks: c.risks || '', domain: c.domain || '', proposed: c.status === 'proposed' }));
 AS_STATUS.proposed = AS_STATUS.roadmap;
 function asCards(items, cols) {
   return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(' + (cols || 14) + 'rem,1fr));gap:.6rem">' + items.join('') + '</div>';
@@ -2180,6 +2445,9 @@ async function asPacks() {
     return '<div style="display:flex;gap:.7rem;align-items:flex-start;border-top:1px solid #f4f4f5;padding:.75rem 0">' + asIcon(AS_PACK_ICON[idx]) + '<div><div style="font-size:14px;font-weight:600">' + escapeHtml(p[0]) + '</div>'
       + '<div class="muted" style="font-size:12px">Potential assurance pack · ' + escapeHtml(p[2]) + '</div></div></div>';
   }).join('');
+  h += '<div class="card" data-testid="packs-extended" style="padding:.6rem 1rem"><strong style="font-size:15px">Extended knowledge packs</strong>' + AS_PACKS_EXTENDED.map(([t, ic, d, kind]) =>
+    '<div style="display:flex;gap:.7rem;align-items:flex-start;border-top:1px solid #f4f4f5;padding:.75rem 0;margin-top:.4rem">' + asIcon(ic) + '<div style="flex:1"><div class="row" style="justify-content:space-between"><span style="font-size:14px;font-weight:600">' + escapeHtml(t) + '</span><span class="muted" style="font-size:12px">' + (kind === 'domain' ? 'Proposed · domain, specialises the above' : 'Proposed') + '</span></div>'
+    + '<div class="muted" style="font-size:12px">' + escapeHtml(d) + '</div></div></div>').join('') + '</div>';
   // Packs installed beyond the catalogue above: listed with what they hold, entry by entry, so a project
   // can choose what to take into its assurance objective. Adopting is a line in conjecture.yaml; leaving an
   // entry out is an exclude with its reason.
@@ -2317,12 +2585,12 @@ function asCtxCapabilities(dv, rows, reg) {
   const on = dv && dv.available, by = {}; ((on && dv.capabilities) || []).forEach(c => { by[c.capability] = c; });
   const yes = v => v === true ? '<span style="color:#047857">Yes</span>' : v === false ? '<span class="muted">No</span>' : '<span style="color:#b45309">Not declared</span>';
   const obs = v => v === 'present' ? asChip('present', '#047857', '#ecfdf5') : v === 'absent' ? asChip('absent', '#52525b', '#f4f4f5') : v === 'uncertain' ? asChip('uncertain', '#b45309', '#fffbeb') : '<span class="muted">—</span>';
-  const anyObs = Object.keys(by).length > 0;
+  const anyObs = Object.keys(by).length > 0, tc = ((reg && reg.taxonomy) || {}).capabilities || {};
   return '<div class="card" data-testid="capability-inventory">' + asCardHead('Agentic capabilities', '', 'Applicability follows capability: an entry applies when every capability it needs is declared present.')
     + '<div class="muted" data-testid="capability-meaning" style="font-size:12px;margin:-.2rem 0 .4rem">What the system can do as an agentic system: keep state across turns, act on other systems, delegate, retrieve, run unattended. These are not product surfaces (the places a person uses the product). They are declared under <span class="mono">profile.capabilities</span> in conjecture.yaml, and each one switches on the knowledge that needs it: an entry that needs a capability the system does not have is not applicable.' + (anyObs ? '' : ' No independent observation yet.') + '</div>'
     + '<table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="muted" style="font-size:12px"><th align="left" style="padding:.4rem">Capability</th><th align="left">Declared</th><th align="left">Switches on</th><th align="left">Observed</th><th align="right">Reconciliation</th></tr>'
     + rows.map(c => { const d = by[c[3]] || {}, rc = AS_RECON[d.state];
-      return '<tr style="border-top:1px solid #f4f4f5"' + (c[3] ? ' data-testid="cap-' + c[3] + '"' : '') + '><td style="padding:.5rem .4rem">' + escapeHtml(c[0]) + '</td><td>' + yes(c[2]) + '</td><td data-testid="cap-switches-' + escapeHtml(c[3] || '') + '">' + (() => { const n = needs(c[3]); return n.length ? '<details><summary style="cursor:pointer">' + n.length + (n.length === 1 ? ' entry' : ' entries') + '</summary><div style="font-size:12px">' + n.map(x => '<div><a href="#/laws/' + encodeURIComponent(x.key) + '">' + escapeHtml(x.name || x.key) + '</a> <span class="muted">· ' + escapeHtml(AS_ENTRY_TYPE[x.type] || x.type || 'Failure mode') + '</span></div>').join('') + '</div></details>' : '<span class="muted">none yet</span>'; })() + '</td><td>' + obs(d.observed)
+      return '<tr style="border-top:1px solid #f4f4f5"' + (c[3] ? ' data-testid="cap-' + c[3] + '"' : '') + '><td style="padding:.5rem .4rem">' + escapeHtml(c[0]) + (tc[c[3]] && tc[c[3]].status === 'proposed' ? ' ' + asChip('proposed', '#b45309', '#fffbeb') : '') + (tc[c[3]] && tc[c[3]].domain ? '<span class="muted" style="display:block;font-size:12px">' + escapeHtml(asHumanizeKey(tc[c[3]].domain)) + '</span>' : '') + '</td><td>' + yes(c[2]) + '</td><td data-testid="cap-switches-' + escapeHtml(c[3] || '') + '">' + (() => { const n = needs(c[3]); return n.length ? '<details><summary style="cursor:pointer">' + n.length + (n.length === 1 ? ' entry' : ' entries') + '</summary><div style="font-size:12px">' + n.map(x => '<div><a href="#/laws/' + encodeURIComponent(x.key) + '">' + escapeHtml(x.name || x.key) + '</a> <span class="muted">· ' + escapeHtml(AS_ENTRY_TYPE[x.type] || x.type || 'Failure mode') + '</span></div>').join('') + '</div></details>' : '<span class="muted">none yet</span>'; })() + '</td><td>' + obs(d.observed)
         + ((d.evidence || []).length ? asTip('Evidence: ' + d.evidence.map(e => e.path + (e.lines ? ':' + e.lines : '')).join(', ')) : '') + '</td><td align="right">' + (rc ? asChip(rc[0], rc[1], rc[2]) : '<span class="muted">Not observed</span>') + '</td></tr>'; }).join('') + '</table></div>'
     + '<div class="card">' + asCardHead('Assurance concerns', '', 'What each capability puts at stake: the failure families that become applicable when it is present.')
     + rows.map(c => '<details style="border-top:1px solid #f4f4f5;padding:.5rem 0"><summary style="cursor:pointer;font-size:13px;font-weight:600">' + escapeHtml(c[0]) + '</summary><div class="muted" style="font-size:12px;padding:.25rem 0 0 1rem">' + escapeHtml(c[1]) + '</div></details>').join('') + '</div>';
@@ -2437,6 +2705,8 @@ async function asContext() {
 
 let _asReg = null;
 async function asRegistry(force) {
+  // A fresh registry read invalidates the classifications the law detail kept.
+  if (!_asReg || force) window._lawCls = {};
   if (!_asReg || force) _asReg = await fetch('/api/registry' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => ({ available: false }));
   return _asReg;
 }
@@ -2593,7 +2863,7 @@ async function asJourneySetup() {
   h += '<div class="card"><strong>How an agent writes one</strong><ol style="font-size:13px;margin:.4rem 0 0;padding-left:1.2rem">'
     + '<li>The agent reads <span class="mono">journey_contract</span> and follows the <span class="mono">conjecture-author-journey</span> skill.</li>'
     + '<li>It checks its draft with <span class="mono">validate_journey</span>, then files it with <span class="mono">propose_journey</span>, which refuses a journey that does not check.</li>'
-    + '<li>You accept or reject it in Context → Proposals. An accepted journey is written into the journeys folder when the console may write there.</li>'
+    + '<li>You accept or reject it in System Under Assurance → Proposals. An accepted journey is written into the journeys folder when the console may write there.</li>'
     + '<li>You run it from the command line with its budget. To read a run, the agent follows <span class="mono">conjecture-read-journey-run</span>.</li></ol>'
     + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">Any agent connected through Settings → Agent access (MCP) can do this.</p></div>';
   h += '<div class="card"><strong>Rules a journey is checked against</strong><ul style="font-size:12px;margin:.3rem 0 0;padding-left:1.1rem">' + (c.rules || []).map(r => '<li>' + escapeHtml(r) + '</li>').join('') + '</ul></div>';
@@ -2707,16 +2977,19 @@ async function asModesByType() {
   const box = document.getElementById('asModesByType'), reg = await asRegistry();
   if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
   const tx = reg.taxonomy || { capabilities: {}, system_types: {} }, caps = tx.capabilities || {}, modes = reg.failure_modes || [];
-  const mine = ((reg.profile || {}).types) || [], fam = {}; (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { fam[c.key] = c.label; });
+  const fam = {}; (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { fam[c.key] = c.label; });
   const capLabel = k => (caps[k] || {}).label || k.replace(/_/g, ' ');
   const here = modes.filter(m => m.applies_to_system === true).length, unknown = modes.filter(m => m.applies_to_system == null).length;
-  let h = '<div class="card" data-testid="modes-by-type"><strong>Your system</strong> <span class="muted" style="font-size:12px">from the capabilities in its profile</span><div style="font-size:13px;margin-top:.3rem">'
-    + here + ' of ' + modes.length + ' failure modes apply' + (unknown ? ' · ' + unknown + ' undecided because a capability they need is not declared' : '') + '.</div></div>';
+  // Reusable knowledge only: which type this system is, and on what evidence, is determined under
+  // System Under Assurance, not claimed here.
+  let h = '<div class="card" data-testid="modes-by-type"><strong>Failure modes by system type</strong><div class="muted" style="font-size:13px;margin-top:.3rem">'
+    + 'Which kinds of agentic system each failure mode can occur in. Which type this system is, and the evidence for it, is on System Under Assurance <a href="#/system-under-assurance" data-testid="modes-by-type-sua" style="color:#52525b;text-decoration:none">›</a> '
+    + '(' + here + ' of ' + modes.length + ' failure modes apply to it' + (unknown ? ', ' + unknown + ' undecided' : '') + ').</div></div>';
   h += Object.entries(tx.system_types || {}).map(([k, t]) => {
     const ms = modes.filter(m => (m.system_types || []).includes(k)), open = _asTypeOpen === k;
     const byFam = {}; ms.forEach(m => { const f = fam[m.family] || m.family || 'Unassigned'; (byFam[f] = byFam[f] || []).push(m); });
     return '<div class="card"><button type="button" class="asTypeRow" data-t="' + k + '" style="all:unset;cursor:pointer;display:flex;justify-content:space-between;width:100%;align-items:center">'
-      + '<span><strong style="font-size:14px">' + escapeHtml(t.label || k) + '</strong> ' + (mine.includes(k) ? asChip('this system', '#1d4ed8', '#eff6ff') : '') + '</span>'
+      + '<span><strong style="font-size:14px">' + escapeHtml(t.label || k) + '</strong></span>'
       + '<span>' + asChip(ms.length + ' of ' + modes.length + ' apply', ms.length ? '#047857' : '#52525b', ms.length ? '#ecfdf5' : '#f4f4f5') + ' <span class="muted">' + (open ? '▾' : '▸') + '</span></span></button>'
       + '<div class="muted" style="font-size:12px;margin-top:.3rem">Typically: ' + (t.capabilities || []).map(capLabel).map(escapeHtml).join(' · ') + '</div>'
       + (open ? Object.entries(byFam).sort((a, b) => b[1].length - a[1].length).map(([f, list]) => '<div style="margin-top:.6rem"><div class="muted" style="font-size:12px">' + escapeHtml(f) + ' · ' + list.length + '</div>'
@@ -3056,7 +3329,8 @@ async function asMcp() {
 const AS_SECTIONS = [
   { key: 'posture', label: 'Posture', icon: '▦', lead: 'The current assurance standing, computed from knowledge, evidence, findings and coverage. Nothing here is authored.', tabs: [
     { label: 'Posture', views: [['posture', 'Posture']] }] },
-  { key: 'context', label: 'Context', icon: '☷', lead: 'Define what is being assessed and under which engineering doctrine.', tabs: [
+  { key: 'context', label: 'System Under Assurance', icon: '☷', lead: 'Define the system being assessed, its architecture, capabilities, boundaries, operating conditions and engineering doctrine.', tabs: [
+    { label: 'Overview', views: [['system-under-assurance', 'System under assurance']] },
     { label: 'System profile', views: [['system-context', 'Profile and capabilities']] },
     { label: 'System map', views: [['system-map', 'System map']] },
     { label: 'Engineering context', views: [['engineering-context', 'Active constitution'], ['constitution-principles', 'Principles'], ['constitution-constraints', 'Constraints'], ['constitution-remediation', 'Remediation protocol'], ['constitution-verification', 'Verification'], ['constitution-history', 'Version history']] },
@@ -3066,7 +3340,7 @@ const AS_SECTIONS = [
     { label: 'Layers', group: 'Body of knowledge', views: [['knowledge-layers', 'Knowledge layers']] },
     { label: 'Relationships & readiness', views: [['knowledge-readiness', 'Relationships and readiness']] },
     { label: 'Knowledge explorer', views: [['library', 'Knowledge explorer']] },
-    { label: 'Principles & laws', views: [['bok-laws', 'Principles and laws']] },
+    { label: 'Principles, laws, invariants & constraints', views: [['bok-laws', 'Principles, laws, invariants and constraints']] },
     { label: 'Risks & failure modes', views: [['risks', 'Risks'], ['families', 'Families'], ['failure-modes', 'Failure modes'], ['modes-by-type', 'By system type'], ['laws', 'Failure mode table'], ['programs', 'By program']] },
     { label: 'Anti-patterns', views: [['anti-patterns', 'Construction anti-patterns']] },
     { label: 'Controls & mitigations', views: [['controls', 'Controls'], ['mitigations', 'Checks per failure mode']] },
@@ -3075,7 +3349,7 @@ const AS_SECTIONS = [
     { label: 'Packs', group: 'Knowledge composition', views: [['packs', 'Assurance packs']] }] },
   // What must be established: the knowledge selected, the obligations that apply, the policy evidence
   // is judged by, and the baseline the dashboard reads against.
-  { key: 'plan', label: 'Assurance Plan', icon: '▧', lead: 'What must be established: the knowledge selected, the obligations that apply, the policy evidence is judged by, and the confirmed baseline the dashboard reads against.', tabs: [
+  { key: 'plan', label: 'Assurance Plan', icon: '▧', lead: 'What must be established, under which campaign and policy. A campaign is one assurance undertaking against the system: its scope, knowledge, policy, checks and acceptance, in a plan a person confirms, executed as often as it needs.', tabs: [
     { label: 'Overview', views: [['plan', 'Assurance plan']] },
     { label: 'Campaigns', views: [['campaigns', 'Campaigns']] },
     { label: 'Knowledge selection', views: [['adopted-knowledge', 'Adopted knowledge']] },
@@ -3113,7 +3387,8 @@ const AS_SECTIONS = [
     { label: 'Configuration', views: [['admin', 'Configuration']] }] },
   { key: 'help', label: 'Help', icon: '?', lead: 'How to use the console.', footer: true, tabs: [{ label: 'Help', views: [['help', 'Help']] }, { label: 'About', views: [['about', 'About Conjecture']] }] },
 ];
-const asTip = t => ' <span class="info-dot" data-tooltip="' + escapeHtml(t) + '">i</span>';
+// A description is shown, not hidden behind an icon: every page reads without hovering.
+const asTip = t => '<span class="muted as-desc" style="display:block;font-size:12px;font-weight:400;line-height:1.45;margin-top:.15rem">' + escapeHtml(t) + '</span>';
 const AS_DOMAIN_VIEWS = { 'domain-cognition': 'cognition', 'domain-knowledge': 'knowledge', 'domain-operations': 'operations', 'domain-governance': 'governance' };
 // A program is a named group of failure modes, so a program's page sits with the failure modes.
 const AS_PROGRAM_VIEWS = ['program-authority', 'program-memory', 'program-voice', 'program-laundry', 'program-antipattern'];
@@ -3157,7 +3432,7 @@ function asRenderSection(view) {
     const pg = document.querySelector('#view-' + view + ' > .card:first-child');
     if (pg) { pg.style.display = 'none'; lead = [...pg.querySelectorAll('.view-lead')].map(l => l.textContent.trim()).filter(Boolean).join(' '); }
   }
-  if (lead) h += '<div data-testid="section-page-lead" class="muted" style="font-size:12px;margin-top:.45rem">About this page' + asTip(lead) + '</div>';
+  if (lead) h += '<div data-testid="section-page-lead" class="muted" style="font-size:13px;line-height:1.5;margin-top:.55rem;max-width:62rem">' + escapeHtml(lead) + '</div>';
   bar.innerHTML = h + '</div>';
 }
 // Projects: initialize a new project or register an existing one, through the same service as the
@@ -3315,7 +3590,7 @@ async function asLibrary() {
   // How much is the project's own and how much comes from the library, on the filter itself.
   const nOwn = items.filter(i => srcKind(i.prov) === 'own').length, nFound = items.filter(i => srcKind(i.prov) === 'foundation').length;
   const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + escapeHtml(label) + '</button>';
-  box.innerHTML = asSystemTypeCards(reg, st, items) + '<div class="card"><input id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" style="width:100%;padding:.55rem .7rem;font-size:14px;border:1px solid #e4e4e7;border-radius:.6rem">'
+  box.innerHTML = asSystemTypeCards(reg, st, items) + '<div class="card"><input class="as-field" id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" >'
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Knowledge type</span>' + btn('asLibT', '', 'All types', !st.type) + '</div>'
     + '<div data-testid="lib-type-groups" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.35rem .9rem;margin-top:.35rem">'
     + AS_KNOWLEDGE_GROUPS.concat([['Not in the ontology', types.filter(t => !(t in ontoDef))]])
@@ -3326,7 +3601,7 @@ async function asLibrary() {
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All · ' + items.length, !st.src) + (nFound ? btn('asLibS', 'foundation', 'Foundation · Conjecture · ' + nFound, st.src === 'foundation') : '') + (hasLib || st.src === 'library' ? btn('asLibS', 'library', 'Packs · ' + (items.length - nOwn - nFound), st.src === 'library') : '') + btn('asLibS', 'own', 'Target system · ' + (reg.project || 'this project') + ' · ' + nOwn, st.src === 'own') + (hasLib ? '' : '<span class="muted" data-testid="asLibS-none" style="font-size:12px">no pack adopted: everything outside the foundation is the target system’s own</span>') + '</div>'
     + (st.ctx ? '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">' + escapeHtml((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx) + '</span>' + btn('asLibF', '', 'Everything that fits', !st.spec) + btn('asLibF', 'spec', 'Specific to this type', st.spec) + '</div>' : '')
     // An axis the entries do not record is not offered as an empty filter; it is named here instead.
-    + '<p class="muted" data-testid="lib-axes" style="font-size:12px;margin:.45rem 0 0">Filters here: knowledge type, primary domain, provenance and system type (the cards above). Discovery lens, boundary kind, observation scope and risk are not recorded on entries, so they are not offered.</p></div>'
+    + '<p class="muted" data-testid="lib-axes" style="font-size:12px;margin:.45rem 0 0">Filters here: knowledge type, primary domain, provenance and system type (the list above). Discovery lens, boundary kind, observation scope and risk are not recorded on entries, so they are not offered.</p></div>'
     + '<div class="card" id="asLibRes" data-testid="lib-results"></div>';
   const render = () => {
     const q = st.q.trim().toLowerCase();
@@ -3335,14 +3610,16 @@ async function asLibrary() {
       document.getElementById('asLibRes').innerHTML = '<div style="font-size:13px">This project adopts no library pack, so every entry here is its own. <a href="#/packs">See the packs</a> it could adopt.</div>';
       return;
     }
-    if (!rows.length && st.spec && st.ctx) {
+    // The specific-to-type explanation holds only when that filter alone emptied the list; with a
+    // knowledge-type, domain, source or search filter on, the general message names every filter.
+    if (!rows.length && st.spec && st.ctx && !(st.q.trim() || st.type || st.dom || st.src)) {
       const dc = defining(st.ctx);
       document.getElementById('asLibRes').innerHTML = '<div style="font-size:13px">' + (dc.length ? 'No failure mode here needs ' + escapeHtml(dc.map(asHumanize).join(' or ').toLowerCase()) + ', the capability that makes a system this type. The ones that fit only do not rule it out.' : 'This type has no defining capability of its own, so nothing is specific to it.') + '</div>';
       return;
     }
     if (!rows.length) {
       const on = [st.q.trim() && 'search "' + st.q.trim() + '"', st.type && 'type ' + asTypeLabel(st.type), st.dom && 'domain ' + ((AS_DIMS[st.dom] || {}).label || st.dom),
-        st.src && 'source ' + st.src, st.ctx && 'system type ' + ((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx)].filter(Boolean);
+        st.src && 'source ' + st.src, st.ctx && 'system type ' + ((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx) + (st.spec ? ' (specific to it)' : '')].filter(Boolean);
       document.getElementById('asLibRes').innerHTML = '<div style="font-size:13px" data-testid="lib-empty">No entry matches ' + escapeHtml(on.join(' and ')) + '. <button type="button" class="secondary" id="asLibClearAll">Clear filters</button></div>';
       document.getElementById('asLibClearAll').onclick = () => { Object.assign(st, { q: '', type: '', dom: '', ctx: '', src: '', spec: false }); asLibrary(); };
       return;
@@ -3389,7 +3666,7 @@ async function asApplicability() {
   const entries = [...(reg.failure_modes || []).map(m => Object.assign({ _kind: 'Failure mode' }, m)), ...(reg.knowledge || []).map(k => Object.assign({ _kind: AS_ENTRY_TYPE[k.type] || k.type || 'Entry' }, k))];
   const prov = {}; entries.forEach(m => { prov[m.provenance] = (prov[m.provenance] || 0) + 1; });
   // Determined from Context (the profile) and Knowledge (packs and registry); reached from both, authored in neither.
-  let h = '<p class="muted" data-testid="applicability-derived" style="font-size:12px;margin:0 0 .5rem">Determined from the system profile under Context and the knowledge under Knowledge. Nothing here is authored; change those to change it.</p>'
+  let h = '<p class="muted" data-testid="applicability-derived" style="font-size:12px;margin:0 0 .5rem">Determined from the system profile under System Under Assurance and the knowledge under Knowledge. Nothing here is authored; change those to change it.</p>'
     + '<div class="card"><strong>Knowledge available</strong> <span class="muted" style="font-size:12px">adopted or the project\'s own. Available is not applicable</span><table style="width:100%;font-size:13px;margin-top:.4rem;border-collapse:collapse">'
     + Object.entries(prov).map(([k, v]) => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(k === 'local' ? 'Your own registry' : 'Pack ' + String(k).replace('pack:', '')) + '</td><td>' + v + ' entries</td></tr>').join('')
     + '</table><p class="muted" style="font-size:12px;margin:.4rem 0 0">Packs installed: ' + ((pk.installed || []).map(i => escapeHtml(i.title)).join(', ') || 'none') + '; adopted: ' + ((pk.adopted || []).map(escapeHtml).join(', ') || 'none') + '. <a href="#/adopted-knowledge">Adopted knowledge</a></p></div>';
@@ -3547,7 +3824,7 @@ async function asInvestigations() {
   const filters = [['all', 'All', recs.length], ['needs_review', 'Needs review', n(r => r.it && r.it.status === 'needs_review')], ['backlog_fix', 'Fix open', n(r => r.it && r.it.status === 'backlog_fix')],
     ['closed', 'Closed', n(r => r.it && r.it.status === 'closed')], ['security', 'Security pending', sec.length]];
   box.innerHTML = '<div data-testid="investigations" style="display:grid;grid-template-columns:minmax(16rem,22rem) 1fr;gap:.75rem;align-items:start">'
-    + '<div class="card" style="margin:0;position:sticky;top:.5rem"><input id="asInvQ" data-testid="inv-search" placeholder="Search records" value="' + escapeHtml(S.q) + '" style="width:100%;box-sizing:border-box;margin-bottom:.45rem">'
+    + '<div class="card" style="margin:0;position:sticky;top:.5rem"><input class="as-field" type="search" id="asInvQ" data-testid="inv-search" placeholder="Search records" value="' + escapeHtml(S.q) + '" style="margin-bottom:.45rem">'
     + '<div style="display:flex;flex-wrap:wrap;gap:.25rem;margin-bottom:.45rem">' + filters.map(f => '<button type="button" data-testid="inv-filter-' + f[0] + '" data-inv-filter="' + f[0] + '" class="' + (S.filter === f[0] ? '' : 'secondary') + '" style="font-size:12px;padding:.15rem .5rem">' + f[1] + ' · ' + f[2] + '</button>').join('') + '</div>'
     + '<div id="asInvList" data-testid="inv-list" style="max-height:70vh;overflow:auto"></div></div>'
     + '<div class="card" style="margin:0" id="asInvDetail" data-testid="inv-detail"></div></div>';
@@ -4073,6 +4350,7 @@ window.assuranceShow = function (v) {
   if (v === 'risks') return asRisks();
   if (v === 'failure-modes') return asFailureModes();
   if (v === 'campaigns') return asCampaignsView();
+  if (v === 'system-under-assurance') return asSuaView();
   if (v === 'verdicts') return asVerdicts();
   if (v === 'knowledge-readiness') return asKnowledgeReadiness();
   if (v === 'mechanisms') return asMechanisms();
@@ -4127,9 +4405,9 @@ _NAV_ICONS = {
 }
 _NAV = (
     ("", (("posture", "posture", "Posture", "Conformance, coverage, residual exposure and release readiness"),)),
-    ("Define", (("context", "system-context", "Context", "What are we assuring?"),
+    ("Define", (("context", "system-under-assurance", "System Under Assurance", "What are we assuring?"),
                 ("knowledge", "library", "Knowledge", "What engineering knowledge is available?"),
-                ("plan", "plan", "Assurance Plan", "What must we establish?"))),
+                ("plan", "plan", "Assurance Plan", "What must we establish, under which campaign?"))),
     ("Execute", (("assurance", "mechanisms", "Assurance Mechanisms", "How do we establish it?"),)),
     ("Assess", (("evidence", "evidence-records", "Evidence", "What did we observe?"),
                 ("findings", "backlog", "Findings", "What did we discover and conclude?"),
@@ -4148,6 +4426,8 @@ NAV_HTML = """
       <div class="side-group" style="gap:.3rem">
         <div id="asProjectHead" style="display:flex;justify-content:space-between;align-items:baseline;padding:0 .55rem"><label class="muted" for="asProject" style="font-size:11px">Project</label></div>
         <select id="asProject" data-testid="project-picker" style="box-sizing:border-box;width:calc(100% - .6rem);min-width:0;max-width:calc(100% - .6rem);margin:0 .3rem;padding:.35rem .5rem;border:1px solid #3f3f46;border-radius:.5rem;font-size:13px;background:#27272a;color:#e4e4e7;text-overflow:ellipsis;overflow:hidden;white-space:nowrap"><option>Loading…</option></select>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;padding:.35rem .55rem 0"><label class="muted" for="asCampaignSel" style="font-size:11px">Campaign</label><a href="#/campaigns" class="muted" style="font-size:11px;text-decoration:none">+ New</a></div>
+        <select id="asCampaignSel" data-testid="campaign-picker" style="box-sizing:border-box;width:calc(100% - .6rem);min-width:0;max-width:calc(100% - .6rem);margin:0 .3rem;padding:.35rem .5rem;border:1px solid #3f3f46;border-radius:.5rem;font-size:13px;background:#27272a;color:#e4e4e7"><option value="">No campaign selected</option></select>
       </div>
 """ + "".join(
     '      <div class="side-group">' + (f'<div class="side-label">{g}</div>' if g else "")

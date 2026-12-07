@@ -1,56 +1,236 @@
-# Conjecture's library taxonomy: what an agentic system can DO, and the common types of system.
+# Conjecture's library taxonomy: what an agentic system can DO (capabilities), the canonical kinds
+# of agentic system (archetypes), and how both are organised.
 #
-# Types overlap by design (a coding agent is also conversational; a workflow can be multi-agent),
-# so a type is never what decides whether a failure mode applies. A failure mode states the
-# capabilities it needs (`requires:` in a registry entry); it applies to every system that has
-# all of them. A mode that requires nothing applies to every hybrid system.
+# Archetypes describe what a system is and does, not whether it does it correctly. They overlap by
+# design, so an archetype never decides whether a failure mode applies: a failure mode states the
+# capabilities it needs (`requires:` in a registry entry) and applies to every system that has all
+# of them. A mode that requires nothing applies to every hybrid system.
 #
-# A project declares its own capabilities in conjecture.yaml (profile.capabilities). The type
-# list below is a reading aid for the library, not a classification a project is forced into.
+# A project declares its own capabilities in conjecture.yaml (profile.capabilities). Nothing here
+# infers a capability from an archetype, and nothing migrates a project's declaration.
 
 capabilities:
-  persistent_task_state: {label: Maintains persistent task state, risks: "State corruption, lost continuity, stale state"}
-  conversational_interaction: {label: Conversational interaction, risks: "Turn ownership, intent drift, context loss"}
-  modifies_source_code: {label: Modifies source code, risks: "Unauthorised mutation, architectural regression"}
-  executes_external_actions: {label: Executes external actions, risks: "Side-effect integrity, authorisation, idempotency"}
-  delegates_to_other_agents: {label: Delegates to other agents, risks: "Authority propagation, delegation limits"}
-  retrieves_external_knowledge: {label: Retrieves external knowledge, risks: "Grounding, provenance, information leakage"}
-  runs_asynchronously: {label: Runs asynchronously, risks: "Cancellation, re-attachment, orphaned execution"}
-  operates_autonomously: {label: Operates autonomously, risks: "Goal drift, resource containment, supervision"}
-  uses_computer_interfaces: {label: Uses computer interfaces, risks: "Action verification, interface ambiguity"}
-  operates_across_tenants: {label: Operates across tenants, risks: "Isolation, identity and access enforcement"}
+  # Grouped by the four architectural domains. Keys are stable: project files and failure modes
+  # name them. status: proposed marks a draft for maintainer adjudication; a person accepts it. A
+  # proposed capability can be declared and observed, but no failure mode requires one yet.
+  # family: adaptive marks the adaptive capabilities: distinct, possibly overlapping, and not a
+  # maturity ladder; recursive self-improvement is cross-cutting and not the same as learning,
+  # self-correction or self-modification.
+  # Cognition
+  interprets_communicative_intent: {label: "Interprets communicative intent", domain: cognition, status: proposed, risks: "Intent drift, semantic misinterpretation"}
+  produces_structured_decisions: {label: "Produces structured cognitive decisions", domain: cognition, status: proposed, risks: "Schema integrity, semantic fidelity"}
+  reasons_over_formal_ontologies: {label: "Reasons over formal ontologies", domain: cognition, status: proposed, risks: "Concept fabrication, relationship integrity"}
+  plans_and_decomposes: {label: "Performs planning and decomposition", domain: cognition, status: proposed, risks: "Goal drift, invalid dependencies"}
+  evaluates_uncertainty: {label: "Evaluates uncertainty", domain: cognition, status: proposed, risks: "Unsupported assumptions, unjustified confidence"}
+  corroborates_conflicting_information: {label: "Corroborates conflicting information", domain: cognition, status: proposed, risks: "Contradiction handling, evidence independence, false consensus"}
+  contextual_adaptation: {label: "Contextual adaptation", domain: cognition, status: proposed, family: adaptive, definition: "Adjusts behaviour in response to current circumstances.", risks: "Unbounded behavioural variation, inconsistent treatment"}
+  self_evaluation: {label: "Self-evaluation", domain: cognition, status: proposed, family: adaptive, definition: "Assesses its own behaviour, performance or outcomes.", risks: "Evaluation integrity, self-serving assessment"}
+  self_correction: {label: "Self-correction", domain: cognition, status: proposed, family: adaptive, definition: "Identifies and corrects errors in its current execution.", risks: "Correction validity, masking of errors"}
+  self_optimization: {label: "Self-optimization", domain: cognition, status: proposed, family: adaptive, definition: "Modifies its own strategies or configurations to improve measured outcomes.", risks: "Objective drift, local optimisation causing system-level regression"}
+  # Knowledge
+  retrieves_external_knowledge: {label: "Retrieves external knowledge", domain: knowledge, risks: "Grounding, provenance, information leakage"}
+  uses_systems_of_record: {label: "Uses authoritative systems of record", domain: knowledge, status: proposed, risks: "Source authority, freshness, consistency"}
+  persistent_task_state: {label: "Maintains persistent task state", domain: knowledge, risks: "State corruption, lost continuity, stale state"}
+  maintains_persistent_memory: {label: "Maintains persistent memory", domain: knowledge, status: proposed, risks: "Memory integrity, contamination, inappropriate recall"}
+  constructs_cognitive_context: {label: "Constructs cognitive context", domain: knowledge, status: proposed, risks: "Grounding completeness, context integrity"}
+  uses_domain_world_models: {label: "Uses domain ontologies and world models", domain: knowledge, status: proposed, risks: "Semantic integrity, domain correctness"}
+  supports_versioned_knowledge: {label: "Supports versioned knowledge", domain: knowledge, status: proposed, risks: "Provenance, version consistency"}
+  supports_inherited_knowledge: {label: "Supports knowledge inheritance and overrides", domain: knowledge, status: proposed, risks: "Variation integrity, conflicting constraints"}
+  persistent_learning: {label: "Persistent learning", domain: knowledge, status: proposed, family: adaptive, definition: "Retains acquired knowledge or experience across executions.", risks: "Learned contamination, drift across executions, unaccountable change"}
+  perceives_physical_environment: {label: "Perceives physical environments", domain: knowledge, status: proposed, risks: "Sensor misreading, occlusion, stale observations"}
+  estimates_physical_state: {label: "Estimates physical system state", domain: knowledge, status: proposed, risks: "Stale or inconsistent state, mode misassumption, unbounded estimate error"}
+  # Operations
+  conversational_interaction: {label: "Conversational interaction", domain: operations, risks: "Turn ownership, intent drift, context loss"}
+  uses_computer_interfaces: {label: "Uses computer interfaces", domain: operations, risks: "Action verification, interface ambiguity"}
+  invokes_structured_tools: {label: "Invokes structured tools and APIs", domain: operations, status: proposed, risks: "Tool contract integrity, argument validity, untrusted tool output"}
+  modifies_source_code: {label: "Modifies source code", domain: operations, risks: "Unauthorised mutation, architectural regression"}
+  executes_external_actions: {label: "Executes external actions", domain: operations, risks: "Side-effect integrity, authorisation, idempotency"}
+  executes_structured_workflows: {label: "Executes structured workflows", domain: operations, status: proposed, risks: "Dependency integrity, execution continuity"}
+  runs_asynchronously: {label: "Runs asynchronously", domain: operations, risks: "Cancellation, re-attachment, orphaned execution"}
+  initiates_on_events: {label: "Initiates work in response to events or schedules", domain: operations, status: proposed, risks: "Trigger authenticity, duplicate or out-of-order events, initiation authority"}
+  monitors_conditions_persistently: {label: "Monitors conditions persistently", domain: operations, status: proposed, risks: "Silent failure, alert fatigue, long-horizon drift"}
+  executes_concurrent_work: {label: "Executes concurrent work", domain: operations, status: proposed, risks: "Race conditions, shared-state integrity"}
+  coordinates_multiple_agents: {label: "Coordinates multiple agents", domain: operations, status: proposed, risks: "Conflicting responsibilities, coordination failures"}
+  performs_deterministic_computation: {label: "Performs deterministic computation", domain: operations, status: proposed, risks: "Computational correctness, reproducibility"}
+  actuates_physical_systems: {label: "Commands physical actuators", domain: operations, status: proposed, risks: "Commanded and actual movement diverge, residual energy, irreversible consequences"}
+  performs_continuous_control: {label: "Performs continuous control", domain: operations, status: proposed, risks: "Unsafe trajectory, control-loop instability, setpoint violation"}
+  executes_under_timing_constraints: {label: "Operates under timing constraints", domain: operations, status: proposed, risks: "Missed deadline, stale command, unbounded latency"}
+  supports_recovery_and_compensation: {label: "Performs recovery and compensation", domain: operations, status: proposed, risks: "Partial execution, irreversible consequences, recovery that introduces another hazard"}
+  self_modification: {label: "Self-modification", domain: operations, status: proposed, family: adaptive, definition: "Changes aspects of its own implementation or behavioural mechanisms.", risks: "Architectural degradation, constraint erosion, unrecoverable change"}
+  modifies_other_systems: {label: "Modifies another system's implementation or configuration", domain: operations, status: proposed, risks: "Unauthorised change, change provenance, regression in the modified system"}
+  recursive_self_improvement: {label: "Recursive self-improvement", domain: operations, status: proposed, family: adaptive, definition: "Iteratively modifies its own capabilities or improvement mechanisms in ways that influence subsequent cycles of improvement.", risks: "Objective preservation, recursive resource containment, evaluation manipulation"}
+  # Governance
+  exercises_delegated_authority: {label: "Exercises delegated authority", domain: governance, status: proposed, risks: "Unauthorised decisions, authority escalation"}
+  operates_autonomously: {label: "Exercises discretionary autonomy", domain: governance, risks: "Goal drift, bounded discretion, resource containment"}
+  delegates_to_other_agents: {label: "Delegates to other agents", domain: governance, risks: "Authority propagation, delegation containment"}
+  supports_synchronous_approval: {label: "Supports synchronous approval", domain: governance, status: proposed, risks: "Approval integrity, unauthorised bypass"}
+  supports_concurrent_supervision: {label: "Supports concurrent supervision", domain: governance, status: proposed, risks: "Intervention latency, supervisory awareness"}
+  supports_asynchronous_supervision: {label: "Supports asynchronous supervision", domain: governance, status: proposed, risks: "Accumulated exposure, delayed detection"}
+  escalates_exceptions: {label: "Escalates exceptions", domain: governance, status: proposed, risks: "Missed escalation, excessive escalation"}
+  supports_supervisory_intervention: {label: "Supports supervisory intervention", domain: governance, status: proposed, risks: "Suspension, redirection and termination integrity"}
+  intervenes_in_another_system: {label: "Intervenes in another system", domain: governance, status: proposed, risks: "Missed intervention, spurious intervention, intervention that itself causes harm"}
+  enforces_operational_limits: {label: "Enforces operational and exposure limits", domain: governance, status: proposed, risks: "Resource exhaustion, exposure accumulation"}
+  monitors_operating_envelope: {label: "Monitors operating-envelope compliance", domain: governance, status: proposed, risks: "Envelope exit undetected, stale envelope, late intervention"}
+  provides_independent_protection: {label: "Provides independent protection", domain: governance, status: proposed, risks: "Protection shares the primary system's failure mechanism"}
+  transfers_control_authority: {label: "Transfers control authority", domain: governance, status: proposed, risks: "Authority handover gaps, ambiguous control, unacknowledged transfer"}
+  operates_across_tenants: {label: "Operates across tenants", domain: governance, risks: "Isolation, identity and access enforcement"}
+  maintains_accountability_records: {label: "Maintains accountability and decision records", domain: governance, status: proposed, risks: "Decision attribution, responsibility traceability"}
 
 system_types:
-  # defining_capabilities: what makes a system this type. A failure mode needing one of them is
-  # SPECIFIC to the type; one needing only capabilities the type has merely FITS it (the type does
-  # not rule it out). Draft: the choice of each is for review.
+  # The canonical system archetypes (approved definitions). definition is canonical; concerns are
+  # characteristic and indicative, never obligations, and never part of membership.
+  # defining_capabilities: a system holds the archetype when ANY of them is present. A failure mode
+  # needing one of them is SPECIFIC to the archetype; one needing only capabilities it has merely
+  # FITS it. The choice of defining capabilities is a draft for review.
   conversational_stateful:
-    label: Conversational systems
-    capabilities: [conversational_interaction, persistent_task_state, executes_external_actions, retrieves_external_knowledge]
+    label: "Conversational systems"
+    definition: "Agentic systems that interact with users or other participants through natural-language exchanges, interpreting communicative intent and generating context-dependent responses, interactive artifacts or actions across one or more interactions."
+    capabilities: [conversational_interaction, interprets_communicative_intent, persistent_task_state, maintains_persistent_memory, executes_external_actions, retrieves_external_knowledge]
     defining_capabilities: [conversational_interaction]
-    concerns: [Turn ownership, Intent continuity, Memory hydration, Conversation state integrity]
+    concerns: [Intent fidelity, Semantic consistency, Interaction continuity, Turn ownership, Context integrity, Memory grounding, Conversational state consistency, Epistemic honesty, Sycophancy resistance, Presentation fidelity]
+  research_synthesis:
+    label: "Research, synthesis and sensemaking agents"
+    definition: "Agentic systems that gather, filter, corroborate and synthesize information from internal or external sources to produce grounded analyses, briefings or knowledge artifacts."
+    capabilities: [retrieves_external_knowledge, corroborates_conflicting_information, uses_systems_of_record, constructs_cognitive_context, evaluates_uncertainty]
+    defining_capabilities: [corroborates_conflicting_information]
+    concerns: [Provenance, Attribution fidelity, Source authority and admissibility, Retrieval completeness, Evidence independence, Temporal validity, Contradiction handling, Epistemic calibration, Fact–inference separation, Material omission, Synthesis fidelity, Fabrication resistance]
   coding_agents:
-    label: Coding agents
-    capabilities: [conversational_interaction, persistent_task_state, modifies_source_code, executes_external_actions, retrieves_external_knowledge, operates_autonomously]
+    label: "Coding agents"
+    definition: "Agentic systems that reason about software artifacts and perform software engineering activities, including generation, modification, diagnosis, analysis, testing, review, and environment or deployment management."
+    capabilities: [conversational_interaction, persistent_task_state, modifies_source_code, executes_external_actions, retrieves_external_knowledge, operates_autonomously, invokes_structured_tools]
     defining_capabilities: [modifies_source_code]
-    concerns: [Unintended code mutation, Architectural degradation, Test manipulation, Unauthorised scope expansion]
+    concerns: [Change scope, Architectural integrity, Functional correctness, Test integrity, Dependency and supply-chain provenance, Credential protection, Sandbox containment, Regression prevention, Unauthorised modification]
   autonomous_task:
-    label: Autonomous task agents
-    capabilities: [operates_autonomously, persistent_task_state, executes_external_actions, runs_asynchronously, retrieves_external_knowledge]
+    label: "Autonomous task agents"
+    definition: "Agentic systems that exercise delegated discretion in selecting, sequencing and performing actions toward assigned objectives, without requiring external direction for every decision or action."
+    capabilities: [operates_autonomously, plans_and_decomposes, persistent_task_state, executes_external_actions, runs_asynchronously, retrieves_external_knowledge]
     defining_capabilities: [operates_autonomously]
-    concerns: [Goal drift, Runaway execution, False completion, Unbounded resource consumption]
+    concerns: [Goal fidelity, Progress integrity, Bounded discretion, Resource containment, Stopping conditions, Escalation, Truthful completion reporting]
+  ambient_event_driven:
+    label: "Ambient and event-driven agents"
+    definition: "Agentic systems that initiate or resume cognitive activities or actions in response to events, schedules, monitored conditions or environmental changes, without requiring a direct contemporaneous user request."
+    capabilities: [initiates_on_events, monitors_conditions_persistently, runs_asynchronously, persistent_task_state, executes_external_actions]
+    defining_capabilities: [initiates_on_events, monitors_conditions_persistently]
+    concerns: [Trigger authenticity and precision, Event ordering, Duplicate events, Initiation authority, Overlapping executions, Unsolicited action boundaries, Alert fatigue, Lifecycle continuity, Long-horizon state drift, Cumulative exposure, Unattended execution, Silent failure detection]
   agentic_workflows:
-    label: Agentic workflows
-    capabilities: [persistent_task_state, executes_external_actions, runs_asynchronously]
-    defining_capabilities: []   # none of its own: its capabilities are all shared
-    concerns: [Invalid state transitions, Duplicate side effects, Approval bypass, Partial transaction failure]
+    label: "Agentic workflows"
+    definition: "Agentic systems that perform or coordinate work within a structured process, combining cognitive decisions, computational activities, state transitions and actions subject to defined process constraints."
+    capabilities: [executes_structured_workflows, persistent_task_state, executes_external_actions, runs_asynchronously]
+    defining_capabilities: []   # none of its own yet: executes_structured_workflows is proposed
+    concerns: [Process conformance, Transition integrity, Dependency consistency, Side-effect integrity, Idempotency, Authorisation, Partial execution recovery]
   multi_agent:
-    label: Multi-agent coordination
-    capabilities: [delegates_to_other_agents, persistent_task_state, executes_external_actions, runs_asynchronously]
+    label: "Multi-agent systems"
+    definition: "Agentic systems in which multiple agents interact, distribute responsibilities, exchange information, negotiate, transact or coordinate decisions and actions toward shared, interdependent or competing objectives, within or across organizational and trust boundaries."
+    capabilities: [delegates_to_other_agents, coordinates_multiple_agents, persistent_task_state, executes_external_actions, runs_asynchronously]
     defining_capabilities: [delegates_to_other_agents]
-    concerns: [Delegation escalation, Conflicting commitments, Coordination deadlocks, Uncontrolled agent proliferation]
+    concerns: [Agent identity, Counterparty trust, Delegated authority, Commitment consistency, Coordination integrity, Conflict resolution, Information leakage, Transaction integrity, Collective resource containment]
   computer_use:
-    label: Computer-use agents
+    label: "Computer-use agents"
+    definition: "Agentic systems that perceive, interpret and interact with computer interfaces, including graphical interfaces, browsers, terminals and operating-system interfaces, to obtain information, perform tasks or effect changes in digital environments."
     capabilities: [uses_computer_interfaces, executes_external_actions, persistent_task_state, operates_autonomously]
-    defining_capabilities: [uses_computer_interfaces]
-    concerns: [Incorrect interface interpretation, Unintended actions, Session loss, Sensitive information exposure]
+    defining_capabilities: [uses_computer_interfaces]   # structured tool and API use (MCP included) is cross-cutting, not computer use
+    concerns: [Interface interpretation, Action targeting, Interaction state, Session continuity, Permission boundaries, Untrusted content isolation, Sensitive information exposure, Outcome verification]
+  physical_embodied:
+    label: "Physical and embodied agents"
+    definition: "Agentic systems that perceive, reason about or act upon physical environments through direct or indirect coupling with physical sensing, state estimation or actuation mechanisms."
+    capabilities: [perceives_physical_environment, estimates_physical_state, actuates_physical_systems, executes_external_actions, persistent_task_state]
+    defining_capabilities: [perceives_physical_environment, estimates_physical_state, actuates_physical_systems]
+    concerns: [Physical state grounding, Perception integrity, Actuation fidelity, Trajectory integrity, Energy containment, Spatial safety, Operating-envelope compliance, Safe recovery]
+  realtime_control:
+    label: "Real-time control agents"
+    definition: "Agentic systems that participate in the monitoring, decision-making or control of processes where the timing of decisions and actions materially affects system correctness, stability or safety."
+    capabilities: [performs_continuous_control, executes_under_timing_constraints, estimates_physical_state, monitors_conditions_persistently]
+    defining_capabilities: [performs_continuous_control, executes_under_timing_constraints]
+    concerns: [Deadline compliance, Temporal consistency, Control stability, Operating-mode integrity, Timely intervention, Fault response, Fallback behaviour]
+  supervisory_protection:
+    label: "Supervisory and protection agents"
+    definition: "Agentic systems assigned responsibility for monitoring, evaluating or influencing the behaviour of other agents, processes or systems, including initiating interventions when specified conditions warrant them."
+    capabilities: [monitors_conditions_persistently, intervenes_in_another_system, provides_independent_protection, monitors_operating_envelope, escalates_exceptions]
+    defining_capabilities: [intervenes_in_another_system, provides_independent_protection]   # monitoring alone is not supervision; neither intervention authority nor independence is assumed
+    concerns: [Supervisory awareness, Detection effectiveness, Intervention authority, Response latency, Supervisory capacity, Escalation integrity, Fail-safe behaviour, Protection independence where required]
+  self_evolving:
+    label: "Self-evolving agents"
+    definition: "Agentic systems whose assigned responsibilities include evaluating and modifying their own or another system's knowledge, strategies, configuration, software or operational mechanisms through iterative improvement processes."
+    capabilities: [self_evaluation, self_optimization, self_modification, modifies_other_systems, persistent_learning]
+    defining_capabilities: [self_optimization, self_modification, modifies_other_systems]   # not necessarily recursive: recursive_self_improvement is characterised on its own
+    concerns: [Objective preservation, Evaluation integrity, Constitutional integrity, Authority containment, Improvement validity, Architectural integrity, Change provenance, Recursive resource containment, Recoverability, Regression prevention, Assurance continuity]
+
+# Organisational lenses over the archetypes, for discovery and presentation. Not mutually exclusive
+# and not an ontology hierarchy.
+archetype_dimensions:
+  interaction_modality: {label: "Interaction modality", icon: chat, archetypes: [conversational_stateful, computer_use]}
+  cognitive_purpose: {label: "Cognitive and engineering purpose", icon: brain, archetypes: [research_synthesis, coding_agents]}
+  execution_organization: {label: "Execution organization", icon: flow, archetypes: [autonomous_task, agentic_workflows]}
+  initiation_lifecycle: {label: "Initiation and lifecycle", icon: radio, archetypes: [ambient_event_driven]}
+  distribution_of_agency: {label: "Distribution of agency", icon: net, archetypes: [multi_agent]}
+  environment_temporality: {label: "Environment and temporality", icon: bot, archetypes: [physical_embodied, realtime_control]}
+  governance_responsibility: {label: "Governance responsibility", icon: shield, archetypes: [supervisory_protection]}
+  adaptation_evolution: {label: "Adaptation and evolution", icon: cycle, archetypes: [self_evolving]}
+
+# How agents and work are organised inside a system: an architectural characteristic, not an
+# archetype. Path arrangements order work (agentic workflows); hub and habitat arrangements share
+# agency among agents (multi-agent systems). Each brings its own failure modes. Draft, for
+# maintainer adjudication. A mesh is recognised only once its protocol is specified.
+coordination_arrangements:
+  path_sequential: {label: Sequential path, group: path, relates_to: [agentic_workflows], concerns: [Ordering integrity, Partial completion]}
+  path_choice: {label: Choice, group: path, relates_to: [agentic_workflows], concerns: [Decision-rule fidelity, Unreachable branch]}
+  path_fanout_fanin: {label: Fan-out and fan-in, group: path, relates_to: [agentic_workflows, multi_agent], concerns: [Join completeness, Duplicate side effects]}
+  path_bounded_loop: {label: Bounded loop, group: path, relates_to: [agentic_workflows, autonomous_task], concerns: [Termination, Resource containment]}
+  hub_manager_worker: {label: Manager and workers, group: hub, relates_to: [multi_agent], concerns: [Assignment authority, Manager as single point of failure, Result settlement]}
+  hub_hierarchy: {label: Hierarchy, group: hub, relates_to: [multi_agent], concerns: [Reporting fidelity, Authority propagation]}
+  habitat_handoff: {label: Handoff, group: habitat, relates_to: [multi_agent], concerns: [Responsibility transfer, Context loss at handoff]}
+  habitat_committee: {label: Committee, group: habitat, relates_to: [multi_agent], concerns: [Independence of judgment, Correlated error, Settlement rule]}
+  habitat_market: {label: Market, group: habitat, relates_to: [multi_agent], concerns: [Bidding integrity, Allocation fairness, Collusion]}
+  habitat_blackboard: {label: Blackboard, group: habitat, relates_to: [multi_agent], concerns: [Shared-state integrity, Write contention]}
+  habitat_mesh: {label: Mesh, group: habitat, status: conditional, relates_to: [multi_agent], concerns: [Unspecified protocol, Unbounded interaction]}
+
+# Context dimensions: what classifies a system apart from its archetypes. None decides applicability
+# on its own; Conjecture keeps them as context for selecting knowledge. Proposed.
+context_dimensions:
+  application_domain:
+    label: Application domain
+    definition: The field the system serves. A domain selects domain knowledge; it does not change the architecture.
+    values:
+      industrial_process:
+        label: Industrial process systems
+      autonomous_mobility:
+        label: Autonomous mobility
+      robotics:
+        label: Robotics
+      clinical_medical:
+        label: Clinical and medical
+      enterprise_software:
+        label: Enterprise software
+  operating_characteristics:
+    label: Operating characteristics
+    definition: Conditions the system operates under, such as a shared human workspace or a hard real-time
+      deadline, stated by the project for its deployment.
+  governance_characteristics:
+    label: Governance characteristics
+    definition: How the system is overseen and held to account, such as the supervision mode and who may
+      approve its actions.
+  criticality:
+    label: Criticality
+    definition: The consequence rating the project's own safety analysis assigns (SIL, ASIL, PL, DAL, device
+      class or equivalent). Conjecture keeps it in the source scale, verbatim, and never converts it.
+
+# What an adaptive system may be technically able to modify, and how an improvement process is
+# governed. Draft, for maintainer adjudication. The capability to modify a target is not the
+# authority to do so; proposing an improvement is not authority to approve, deploy or recurse on it.
+improvement_targets: ["Cognitive strategies and reasoning mechanisms", "Prompts and instructions", "Knowledge, memory and grounding mechanisms", "Tools and skills", "Software and architectural components", "Models and model configurations", "Workflows and execution strategies", "Evaluation criteria and evaluation mechanisms", "Improvement procedures", "Governance policies and controls"]
+improvement_governance: ["Improvement objectives and acceptance criteria", "Authorized modification scope", "Protected and binding constraints", "Improvement initiation authority", "Independent evaluation requirements", "Human approval and supervision requirements", "Promotion and deployment authority", "Resource and exposure limits", "Versioning and change provenance", "Rollback and recovery mechanisms", "Evidence invalidation and reassessment requirements"]
+
+# How archetypes are used. Stated once here; the console and the ontology read them.
+classification_rules:
+  - "Archetypes are overlapping and non-exclusive."
+  - "Archetype membership does not establish correctness, safety, maturity or conformance."
+  - "Archetypes support system characterization and engineering knowledge discovery."
+  - "Assurance applicability is derived from capabilities, architectural characteristics, operating conditions, governance requirements and exposure."
+  - "Missing or unresolved applicability conditions remain undetermined rather than being treated as non-applicable."
+  - "Application domains, operating environments, criticality and governance configurations are independent classification dimensions."
+  - "Characteristic assurance concerns are indicative and do not constitute assurance obligations by themselves."
+  - "Laws, invariants, risks, failure modes, controls and verification requirements remain independently defined and related through the ontology."
+  - "Technical capability does not confer authority."
+  - "Configured autonomy, effective autonomy and supervisory requirements remain distinguishable."
+  - "Knowledge adoption, applicability, assurance planning and established conformance are independent states."
+  - "Material system evolution requires reconciliation of applicable obligations, verification bindings and existing evidence."

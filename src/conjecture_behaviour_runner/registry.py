@@ -1402,8 +1402,38 @@ def taxonomy() -> dict[str, Any]:
     """The library taxonomy (knowledge/taxonomy.yaml): capabilities and the common system types."""
     if not _TAXONOMY:
         doc = _yaml().safe_load((Path(__file__).parent / "knowledge" / "taxonomy.yaml").read_text(encoding="utf-8"))
-        _TAXONOMY.update(capabilities=doc.get("capabilities") or {}, system_types=doc.get("system_types") or {})
+        _TAXONOMY.update(capabilities=doc.get("capabilities") or {}, system_types=doc.get("system_types") or {},
+                         archetype_dimensions=doc.get("archetype_dimensions") or {},
+                         context_dimensions=doc.get("context_dimensions") or {},
+                         coordination_arrangements=doc.get("coordination_arrangements") or {},
+                         improvement_targets=doc.get("improvement_targets") or [],
+                         improvement_governance=doc.get("improvement_governance") or [],
+                         classification_rules=doc.get("classification_rules") or [])
     return _TAXONOMY
+
+
+# The four architectural domains a capability belongs to.
+CAPABILITY_DOMAINS = ("cognition", "knowledge", "operations", "governance")
+
+
+def system_archetypes() -> list[str]:
+    """The canonical system archetypes, in the taxonomy's order."""
+    return list(taxonomy()["system_types"])
+
+
+def archetype_dimensions() -> list[str]:
+    """The organisational lenses over the archetypes, for discovery and presentation."""
+    return list(taxonomy()["archetype_dimensions"])
+
+
+def context_dimensions() -> list[str]:
+    """The dimensions that classify a system apart from its archetypes."""
+    return list(taxonomy()["context_dimensions"])
+
+
+def coordination_arrangements() -> list[str]:
+    """How agents and work are organised inside a system (draft)."""
+    return list(taxonomy()["coordination_arrangements"])
 
 
 def applicability(requires: list[str], profile: Optional[dict[str, Any]] = None,

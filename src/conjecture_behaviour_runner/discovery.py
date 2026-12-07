@@ -275,6 +275,55 @@ def _state(declared: Any, observed: Optional[str]) -> str:
     return "agrees" if declared == (observed == "present") else "discrepancy"
 
 
+# What the evidence says about one system type, from its defining capabilities. Observation outranks
+# declaration: a person accepted it from the implementation, while the declaration is a claim.
+TYPE_DETERMINATIONS: dict[str, str] = {
+    "established": "named by the project, and an accepted observation shows its defining capabilities",
+    "observed_unnamed": "an accepted observation shows its defining capabilities; the project does not name it",
+    "declared": "named by the project, and its defining capabilities are declared present; not yet observed",
+    "implied": "its defining capabilities are declared present; the project does not name it",
+    "contradicted": "named by the project, but its defining capabilities are declared or observed absent",
+    "named_only": "named by the project; it has no defining capability, so nothing can confirm or rule it out",
+    "not_this_type": "its defining capabilities are declared or observed absent",
+    "undetermined": "its defining capabilities are neither declared nor observed",
+}
+
+
+def _any_of(values: list[Optional[bool]]) -> Optional[bool]:
+    """A type holds when ANY of its defining capabilities is present (a physical agent perceives OR
+    acts), and is ruled out when every one is absent; otherwise unknown (also when it has none)."""
+    if any(v is True for v in values):
+        return True
+    return False if values and all(v is False for v in values) else None
+
+
+def system_types(proj, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each system type in the taxonomy, determined for this system from its defining capabilities:
+    what the project declares, what accepted observations show and who made them. Code decides; the
+    project's own list of types is one input, never the answer."""
+    from conjecture_behaviour_runner.registry import taxonomy
+    by_cap = {r["capability"]: r for r in rows}
+    named = set(proj.profile.get("types") or [])
+    out = []
+    for key, t in taxonomy()["system_types"].items():
+        defining = [by_cap.get(c) or {"capability": c, "label": c, "declared": None, "observed": None, "observed_by": None}
+                    for c in (t.get("defining_capabilities") or [])]
+        decl = _any_of([d["declared"] if isinstance(d["declared"], bool) else None for d in defining])
+        obs = _any_of([{"present": True, "absent": False}.get(d["observed"]) for d in defining])
+        is_named = key in named
+        if obs is not None:
+            state = ("established" if is_named else "observed_unnamed") if obs else ("contradicted" if is_named else "not_this_type")
+        elif decl is not None:
+            state = ("declared" if is_named else "implied") if decl else ("contradicted" if is_named else "not_this_type")
+        else:
+            state = "named_only" if is_named and not defining else "undetermined"
+        observers = sorted({((d.get("observed_by") or {}).get("kind") or "project_agent") for d in defining if d.get("observed")})
+        out.append({"type": key, "label": t.get("label") or key, "named": is_named, "determination": state,
+                    "by_declaration": decl, "by_observation": obs, "observers": observers,
+                    "defining": [{k: d.get(k) for k in ("capability", "label", "declared", "observed", "observed_by")} for d in defining]})
+    return out
+
+
 def reconcile(proj) -> dict[str, Any]:
     """The declaration against the observations a person accepted: agreements, discrepancies, what is
     undeclared and what is not yet observed, for capabilities and surfaces; and what is pending."""
@@ -297,7 +346,8 @@ def reconcile(proj) -> dict[str, Any]:
                   for x in surf if not x["payload"].get("declared_surface")]
     observers = sorted({((x.get("payload") or {}).get("observed_by") or {}).get("kind") or "project_agent"
                         for x in records if x.get("status") == "accepted"})
-    return {"capabilities": rows, "surfaces": surfaces, "undeclared_surfaces": undeclared,
+    return {"capabilities": rows, "system_types": system_types(proj, rows), "type_determinations": TYPE_DETERMINATIONS,
+            "surfaces": surfaces, "undeclared_surfaces": undeclared,
             "gaps": [{"subject_type": x["payload"].get("subject_type"), "subject": x["payload"].get("subject"),
                       "question": x["payload"].get("question"), "would_settle": x["payload"].get("would_settle"),
                       "status": x.get("status"), "proposal": x["id"]}

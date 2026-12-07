@@ -464,6 +464,14 @@ def _html_page() -> bytes:
     a.map-cta.secondary:hover { background: #f4f4f5; }
     :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
     input, select, textarea { font-size: 12px; border-radius: .45rem; }
+    /* One field style for every search and text box: the house field (zinc border, rounded, 13px,
+       blue focus ring), not each box's own inline variant. */
+    .as-field { display: block; width: 100%; box-sizing: border-box; padding: .5rem .75rem; font-size: 13px;
+            line-height: 1.4; color: var(--ink); background: #fff; border: 1px solid #e4e4e7; border-radius: .5rem;
+            outline: none; transition: border-color .12s, box-shadow .12s; }
+    .as-field::placeholder { color: #a1a1aa; }
+    .as-field:hover { border-color: #d4d4d8; }
+    .as-field:focus, .as-field:focus-visible { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.15); outline: none; }
     .badge { font-size: 11px; }
     table { font-size: 12px; }
     /* Lists of results read as one list of compact rows, not a stack of cards. */
@@ -501,7 +509,6 @@ def _html_page() -> bytes:
       <div>
         <div class="side-name">Conjecture</div>
         <div class="side-sub">Agentic Engineering Assurance
-          <span class="info-dot" data-tooltip="Organised by the architectural reference model (Cognition, Knowledge, Operations, Governance), the assurance disciplines and the continuous-assurance lifecycle. Every page is a lens over the same evidence.">i</span>
         </div>
       </div>
     </div>
@@ -2666,10 +2673,16 @@ function showLawDetail(rid) {
   html += '<div class="patch-banner" style="margin-top:.75rem">'
     + '<strong>When mitigating</strong>, engineering guidance from the active engineering context: '
     + '<span>' + escapeHtml(note) + '</span> <a class="deep-link" href="#/constitution-remediation">Remediation protocol</a></div>';
-  document.getElementById('lawDetailBody').innerHTML = html;
-  // The entry's classification and who decided each part of it (draft until a person does).
-  if (typeof window.asClassification === 'function') window.asClassification(rid).then(c => {
-    if (c && window._lawFocusId === rid) document.getElementById('lawDetailBody').insertAdjacentHTML('afterbegin', c);
+  // The entry's classification and who decided each part of it (draft until a person does). The
+  // table re-renders this card when its data arrives; a classification already read is kept in
+  // place rather than removed and fetched again, so the card does not lose it for a moment.
+  window._lawCls = window._lawCls || {};
+  document.getElementById('lawDetailBody').innerHTML = (window._lawCls[rid] || '') + html;
+  if (!window._lawCls[rid] && typeof window.asClassification === 'function') window.asClassification(rid).then(c => {
+    if (!c) return;
+    window._lawCls[rid] = c;
+    const body = document.getElementById('lawDetailBody');
+    if (window._lawFocusId === rid && body && !body.querySelector('[data-testid="entry-classification"]')) body.insertAdjacentHTML('afterbegin', c);
   }).catch(() => {});
 }
 async function loadSeek(filterReg) {
@@ -5532,19 +5545,38 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 _json_response(self, 200, {"adopted": adopted, "problems": problems, "risks": risks,
                                            "registries": [{k: r.get(k) for k in ("name", "title", "description", "provenance", "frameworks")} for r in regs]})
                 return
-            if path == "/api/campaigns":
-                # The recorded campaigns of this console's project, newest first, each compared with
-                # the one before it.
+            if path == "/api/campaigns" or path.startswith("/api/campaigns/"):
+                # The project's campaigns; with an id, one campaign: its definition and plan state,
+                # its obligations now (under its own policy) and its executions, each compared with
+                # the one before. Without an id at /api/campaigns/project, the project's own plan.
                 from conjecture_behaviour_runner import campaigns as _cp
+                from conjecture_behaviour_runner.assessment import assess_project
                 from conjecture_behaviour_runner.registry import load_project
+                from conjecture_behaviour_runner.registry_api import registry as _registry
 
                 home = load_project()
-                rows = _cp.list_campaigns(home.file)
-                for i, c in enumerate(rows):
-                    c["compared"] = _cp.compare(rows[i + 1], c) if i + 1 < len(rows) else None
-                base = _cp.baseline(home.file)
-                _json_response(self, 200, {"available": home.file is not None, "project": home.project, "campaigns": rows,
-                                           "baseline": base["id"] if base else None})
+                cid = path[len("/api/campaigns/"):] if path.startswith("/api/campaigns/") else ""
+                if not cid:
+                    _json_response(self, 200, {"available": home.file is not None, "project": home.project,
+                                               "campaigns": _cp.list_campaigns(home.file),
+                                               "rigor": list(_cp.RIGOR), "triggers": list(_cp.TRIGGERS)})
+                    return
+                reg = _registry(None)
+                if cid == "project":
+                    a = _cp.campaign_assessment(home, None, lambda p: assess_project(p, home=True))
+                    _json_response(self, 200, {"ok": True, "obligations": _cp.obligations(reg, a)})
+                    return
+                c = _cp.load(home.file, cid)
+                if c is None:
+                    _json_response(self, 404, {"ok": False, "error": "No campaign has that id."})
+                    return
+                ex = _cp.executions(home.file, cid)
+                for k, e in enumerate(ex):
+                    e["compared"] = _cp.compare(ex[k + 1], e) if k + 1 < len(ex) else None
+                a = _cp.campaign_assessment(home, c, lambda p: assess_project(p, home=True))
+                _json_response(self, 200, {"ok": True, "campaign": {**c, **_cp.plan_state(c), "problems": _cp.check_definition(c)},
+                                           "obligations": _cp.obligations(reg, a, c), "policy": a.get("policy"),
+                                           "executions": ex})
                 return
             if path == "/api/assessment":
                 # Declared checks against what is on record, and the adopted risks they bear on.
@@ -5784,22 +5816,9 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
 
                     _json_response(self, 200, journey_agent.validate(str(_read_json_body(self).get("text") or "")))
                     return
-                if path == "/api/campaigns/confirm":
-                    # A person confirms one recorded campaign as the baseline, with their name on it.
-                    from conjecture_behaviour_runner import campaigns as _cp
-                    from conjecture_behaviour_runner.registry import load_project
-
-                    body = _read_json_body(self)
-                    home = load_project()
-                    if home.file is None:
-                        _json_response(self, 404, {"ok": False, "error": "No conjecture.yaml was found for this console."})
-                        return
-                    r = _cp.confirm(home.file, str(body.get("id") or ""), str(body.get("by") or ""))
-                    _json_response(self, 200 if r.get("ok") else 400, r)
-                    return
-                if path == "/api/campaigns/run":
-                    # Record one campaign: the selection as the project file states it now, assessed with
-                    # the evidence on record. Nothing is changed but the new record.
+                if path in ("/api/campaigns/create", "/api/campaigns/save", "/api/campaigns/confirm-plan", "/api/campaigns/execute"):
+                    # Campaigns are files beside the project file: a definition per campaign, its
+                    # confirmed plan versions, and one record per execution. Nothing else is written.
                     import os as _os
 
                     from conjecture_behaviour_runner import campaigns as _cp
@@ -5813,11 +5832,24 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                         _json_response(self, 404, {"ok": False, "error": "No conjecture.yaml was found for this console."})
                         return
                     if not _os.access(home.file.parent, _os.W_OK):
-                        _json_response(self, 403, {"ok": False, "error": "This console may not write beside the project file, so it cannot record a campaign."})
+                        _json_response(self, 403, {"ok": False, "error": "This console may not write beside the project file, so it cannot change a campaign."})
                         return
-                    rec = _cp.record(home.file, _registry(None), assess_project(home, home=True),
-                                     name=str(body.get("name") or "")[:80], note=str(body.get("note") or "")[:500])
-                    _json_response(self, 200, {"ok": True, "campaign": rec})
+                    cid = str(body.get("id") or "")
+                    if path == "/api/campaigns/create":
+                        r = _cp.create(home.file, body)
+                    elif path == "/api/campaigns/save":
+                        c = _cp.load(home.file, cid)
+                        if c is None:
+                            r = {"ok": False, "error": "No campaign has that id."}
+                        else:
+                            editable = ("name", "purpose", "objectives", "status", "scope", "knowledge", "policy", "verification",
+                                        "evidence_requirements", "acceptance", "schedule")
+                            r = _cp.save(home.file, {**c, **{k: body[k] for k in editable if k in body}})
+                    elif path == "/api/campaigns/confirm-plan":
+                        r = _cp.confirm_plan(home.file, cid, str(body.get("by") or ""))
+                    else:
+                        r = _cp.execute(home.file, cid, home, _registry(None), lambda p: assess_project(p, home=True))
+                    _json_response(self, 200 if r.get("ok") else 400, r)
                     return
                 if path == "/api/project-file/foundation-exclusion":
                     # Leave a foundation entry out of assurance, or take it back in: the edit is made to

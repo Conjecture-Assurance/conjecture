@@ -45,7 +45,8 @@ concepts:
     status: built
     where: registry.py
     symbol: applicability
-    definition: Something the system can do that makes a class of failure possible — keeps state across turns, executes external actions, delegates to other agents. Capabilities, not the system's type, decide which failure modes apply.
+    domain: capability_domain
+    definition: Something the system can do that makes a class of failure possible — keeps state across turns, executes external actions, delegates to other agents. Capabilities, not the system's type, decide which failure modes apply. Each belongs to one architectural domain (cognition, knowledge, operations, governance).
     boundaries:
       - {term: system_type, says: "A system type is a common bundle of capabilities used to browse; two systems of one type can differ in a capability, and the capability decides."}
     relations: [{type: is_a, to: characteristic}]
@@ -97,8 +98,53 @@ concepts:
     band: system
     status: built
     where: knowledge/taxonomy.yaml
-    definition: A recognisable kind of agentic system (conversational and stateful, coding agent, autonomous task agent, agentic workflow, multi-agent, computer-use) — an overlapping grouping of capabilities, for finding what usually applies.
+    domain: system_archetype
+    definition: A system archetype — a canonical architectural kind of agentic system, defined by what it does and characterised by indicative assurance concerns. Archetypes overlap and are non-exclusive; a system may exhibit several at once. They support characterising a system and discovering the engineering knowledge relevant to it.
+    boundary: Membership establishes nothing about correctness, safety, maturity or conformance, and does not decide applicability, which is derived from capabilities, architectural characteristics, operating conditions, governance requirements and exposure. Its characteristic concerns are not assurance obligations. Not an application domain, operating environment, criticality or governance configuration, which are context dimensions; not a coordination arrangement, which organises a system inside one.
     relations: [{type: has, to: capability}]
+  - key: archetype_dimension
+    band: system
+    status: built
+    where: knowledge/taxonomy.yaml
+    domain: archetype_dimension
+    definition: An organisational lens over the system archetypes — interaction modality, cognitive and engineering purpose, execution organisation, initiation and lifecycle, distribution of agency, environment and temporality, governance responsibility, adaptation and evolution — used to discover and present them.
+    boundary: Not a hierarchy and not mutually exclusive; it groups archetypes, it does not classify a system. Not a context dimension.
+    relations: [{type: about, to: system_type}]
+  - key: context_dimension
+    band: system
+    status: proposed
+    domain: context_dimension
+    definition: A dimension that classifies a system independently of its archetypes — the application domain it serves, its operating environment, its governance configuration and its criticality as the project's own safety analysis rates it.
+    boundary: Not an archetype; a robot, a vehicle or a process plant is an application domain. A context dimension selects context and knowledge; on its own it never decides applicability. Criticality is kept in its source scale and never converted.
+    relations: [{type: about, to: system}]
+  - key: coordination_arrangement
+    band: system
+    status: proposed
+    domain: coordination_arrangement
+    definition: How agents and work are organised inside a system — a path that orders work (sequential, choice, fan-out and fan-in, bounded loop), a hub that centres it (manager and workers, hierarchy) or a habitat that shares it (handoff, committee, market, blackboard; a mesh once its protocol is specified).
+    boundary: An architectural characteristic of agentic workflows and multi-agent systems, not an archetype. Each arrangement brings its own failure modes; naming one does not establish that it is implemented as declared.
+    relations: [{type: about, to: system_type}, {type: part_of, to: system}]
+  - key: adaptive_capability
+    band: system
+    status: proposed
+    definition: A capability by which a system changes its own behaviour — contextual adaptation, persistent learning, self-evaluation, self-correction, self-optimisation, self-modification and recursive self-improvement. Distinct and possibly overlapping; not a maturity ladder.
+    boundary: Recursive self-improvement is cross-cutting and is not learning, self-correction or self-modification. The technical capability to modify a target is not the authority to do so, and proposing an improvement is not authority to approve, deploy or recurse on it.
+    relations: [{type: is_a, to: capability}]
+  - key: improvement_governance
+    band: system
+    status: proposed
+    definition: How an improvement process is governed — objectives and acceptance criteria, authorised modification scope, protected constraints, initiation authority, independent evaluation, human approval, promotion authority, resource limits, change provenance, rollback, and the evidence a change invalidates.
+    boundary: A self-evolving system never inherits an established assurance position from its predecessor; a material change requires obligations, verification bindings and evidence to be reconciled again.
+    relations: [{type: about, to: adaptive_capability}, {type: about, to: system}]
+  - key: type_determination
+    band: system
+    status: built
+    where: discovery.py
+    symbol: system_types
+    domain: type_determination
+    definition: What the evidence says about one archetype for this system, determined by code from the archetype's defining capabilities as declared and as observed by accepted discovery observations; an observation outranks a declaration, and who observed is recorded.
+    boundary: The archetypes a project names are one input, not the answer. A determination is a characterisation, not an assurance claim.
+    relations: [{type: about, to: system_type}, {type: about, to: system}]
   - key: boundary
     band: system
     status: declared
@@ -1313,3 +1359,9 @@ domains:
   knowledge_scope: {source: "registry.SCOPES", values: [foundational, capability_specific, architecture_specific, implementation_specific]}
   placement: {source: "registry.PLACEMENTS", values: [draft, accepted]}
   family_status: {source: "registry.FAMILY_STATUSES", values: [proposed, established]}
+  system_archetype: {source: "registry.system_archetypes()", values: [conversational_stateful, research_synthesis, coding_agents, autonomous_task, ambient_event_driven, agentic_workflows, multi_agent, computer_use, physical_embodied, realtime_control, supervisory_protection, self_evolving]}
+  archetype_dimension: {source: "registry.archetype_dimensions()", values: [interaction_modality, cognitive_purpose, execution_organization, initiation_lifecycle, distribution_of_agency, environment_temporality, governance_responsibility, adaptation_evolution]}
+  context_dimension: {source: "registry.context_dimensions()", values: [application_domain, operating_characteristics, governance_characteristics, criticality]}
+  coordination_arrangement: {source: "registry.coordination_arrangements()", values: [path_sequential, path_choice, path_fanout_fanin, path_bounded_loop, hub_manager_worker, hub_hierarchy, habitat_handoff, habitat_committee, habitat_market, habitat_blackboard, habitat_mesh]}
+  capability_domain: {source: "registry.CAPABILITY_DOMAINS", values: [cognition, knowledge, operations, governance]}
+  type_determination: {source: "discovery.TYPE_DETERMINATIONS", values: [established, observed_unnamed, declared, implied, contradicted, named_only, not_this_type, undetermined]}

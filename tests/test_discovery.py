@@ -133,3 +133,24 @@ def test_the_contract_is_what_the_observer_reads_first(repo: str) -> None:
     assert set(c["you_may_report"]) == {"observed_capability", "observed_surface", "observation_gap"}
     assert c["scope"]["surfaces"][0]["name"] == "Chat"
     assert "observe_capability" in c["tools"]
+
+
+def test_the_system_type_is_determined_from_evidence_not_from_the_list_the_project_names(repo: str) -> None:
+    f = Path(repo)
+    f.write_text(f.read_text().replace("profile:\n", "profile:\n  types: [conversational_stateful, agentic_workflows, multi_agent]\n"))
+
+    def det() -> dict[str, str]:
+        return {t["type"]: t["determination"] for t in discovery.reconcile(load_project(f))["system_types"]}
+    d = det()
+    # Named and its defining capability declared present; named with no defining capability; named
+    # with its defining capability undeclared; ruled out by a declared absence.
+    assert d["conversational_stateful"] == "declared" and d["agentic_workflows"] == "named_only"
+    assert d["multi_agent"] == "undetermined" and d["coding_agents"] == "not_this_type"
+    # An accepted observation outranks the declaration, in both directions, and says who observed.
+    agent_api.decide_proposal(_cap(repo)["id"], "accepted", project=repo)
+    absent = _cap(repo, capability="conversational_interaction", state="absent", evidence=[{"path": "app/chat/turn.py"}])
+    agent_api.decide_proposal(absent["id"], "accepted", project=repo)
+    rows = {t["type"]: t for t in discovery.reconcile(load_project(f))["system_types"]}
+    assert rows["coding_agents"]["determination"] == "observed_unnamed" and rows["coding_agents"]["observers"] == ["project_agent"]
+    assert rows["conversational_stateful"]["determination"] == "contradicted"
+    assert set(discovery.TYPE_DETERMINATIONS) >= {r["determination"] for r in rows.values()}

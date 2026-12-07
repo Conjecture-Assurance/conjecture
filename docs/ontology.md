@@ -37,10 +37,11 @@ The system's technology stack — runtimes and images, frameworks, model SDKs, d
 
 ### capability · _built_
 
-Something the system can do that makes a class of failure possible — keeps state across turns, executes external actions, delegates to other agents. Capabilities, not the system's type, decide which failure modes apply.
+Something the system can do that makes a class of failure possible — keeps state across turns, executes external actions, delegates to other agents. Capabilities, not the system's type, decide which failure modes apply. Each belongs to one architectural domain (cognition, knowledge, operations, governance).
 
 - is a kind of **characteristic**
 - _Not system type:_ A system type is a common bundle of capabilities used to browse; two systems of one type can differ in a capability, and the capability decides.
+- Values: `cognition`, `knowledge`, `operations`, `governance`
 
 ### characteristic · _proposed_
 
@@ -83,9 +84,53 @@ The assessed system's architecture drawn on the reference frame — initiation s
 
 ### system type · _built_
 
-A recognisable kind of agentic system (conversational and stateful, coding agent, autonomous task agent, agentic workflow, multi-agent, computer-use) — an overlapping grouping of capabilities, for finding what usually applies.
+A system archetype — a canonical architectural kind of agentic system, defined by what it does and characterised by indicative assurance concerns. Archetypes overlap and are non-exclusive; a system may exhibit several at once. They support characterising a system and discovering the engineering knowledge relevant to it.
 
 - has **capability**
+- Values: `conversational_stateful`, `research_synthesis`, `coding_agents`, `autonomous_task`, `ambient_event_driven`, `agentic_workflows`, `multi_agent`, `computer_use`, `physical_embodied`, `realtime_control`, `supervisory_protection`, `self_evolving`
+
+### archetype dimension · _built_
+
+An organisational lens over the system archetypes — interaction modality, cognitive and engineering purpose, execution organisation, initiation and lifecycle, distribution of agency, environment and temporality, governance responsibility, adaptation and evolution — used to discover and present them.
+
+- is about **system type**
+- Values: `interaction_modality`, `cognitive_purpose`, `execution_organization`, `initiation_lifecycle`, `distribution_of_agency`, `environment_temporality`, `governance_responsibility`, `adaptation_evolution`
+
+### context dimension · _proposed_
+
+A dimension that classifies a system independently of its archetypes — the application domain it serves, its operating environment, its governance configuration and its criticality as the project's own safety analysis rates it.
+
+- is about **system**
+- Values: `application_domain`, `operating_characteristics`, `governance_characteristics`, `criticality`
+
+### coordination arrangement · _proposed_
+
+How agents and work are organised inside a system — a path that orders work (sequential, choice, fan-out and fan-in, bounded loop), a hub that centres it (manager and workers, hierarchy) or a habitat that shares it (handoff, committee, market, blackboard; a mesh once its protocol is specified).
+
+- is about **system type**
+- is part of **system**
+- Values: `path_sequential`, `path_choice`, `path_fanout_fanin`, `path_bounded_loop`, `hub_manager_worker`, `hub_hierarchy`, `habitat_handoff`, `habitat_committee`, `habitat_market`, `habitat_blackboard`, `habitat_mesh`
+
+### adaptive capability · _proposed_
+
+A capability by which a system changes its own behaviour — contextual adaptation, persistent learning, self-evaluation, self-correction, self-optimisation, self-modification and recursive self-improvement. Distinct and possibly overlapping; not a maturity ladder.
+
+- is a kind of **capability**
+
+### improvement governance · _proposed_
+
+How an improvement process is governed — objectives and acceptance criteria, authorised modification scope, protected constraints, initiation authority, independent evaluation, human approval, promotion authority, resource limits, change provenance, rollback, and the evidence a change invalidates.
+
+- is about **adaptive capability**
+- is about **system**
+
+### type determination · _built_
+
+What the evidence says about one archetype for this system, determined by code from the archetype's defining capabilities as declared and as observed by accepted discovery observations; an observation outranks a declaration, and who observed is recorded.
+
+- is about **system type**
+- is about **system**
+- Values: `established`, `observed_unnamed`, `declared`, `implied`, `contradicted`, `named_only`, `not_this_type`, `undetermined`
 
 ### boundary · _declared_
 
