@@ -133,6 +133,7 @@ DEFAULT_CONTEXT_PARTS = [
     {"key": "remediation", "label": "Remediation discipline", "description": "How defects are diagnosed, corrected and structurally mitigated", "rule_section": "remediation"},
     {"key": "verification", "label": "Verification requirements", "description": "Acceptance criteria, regression protection, evidence and release requirements", "rule_section": "verification"},
 ]
+FOUNDATION_FILE = Path(__file__).parent / "knowledge" / "foundation.yaml"
 CONTEXT_KINDS = tuple(p["key"] for p in DEFAULT_CONTEXT_PARTS) + ("other",)
 
 
@@ -283,6 +284,36 @@ def _load_modes(proj: Project, path: Path, provenance: str, kind: str, ref: str)
         proj.modes.append(_mode(proj, ref, key, e, provenance, checks))
         loaded += 1
     proj.sources.append({"kind": kind, "ref": ref, "digest": digest, "entries": loaded})
+
+
+def pack_composition(doc: Any) -> dict[str, list[str]]:
+    """What a pack references beyond the entries it defines: canonical entries by id (``includes``),
+    catalog checks and skills. A reference never copies; the entry keeps its one identity."""
+    doc = doc if isinstance(doc, dict) else {}
+    def ids(key: str) -> list[str]:
+        return [str(x.get("id") if isinstance(x, dict) else x) for x in doc.get(key) or [] if x]
+    return {"includes": ids("includes"), "checks": ids("checks"), "skills": ids("skills")}
+
+
+def _compose_packs(proj: Project, composed: list[tuple[str, str, Path]]) -> None:
+    """Each entry records the adopted packs it belongs to: the pack that defines it, and every pack
+    that references it by id. Two packs naming one entry give one entry with two memberships, so
+    adopting both never duplicates it or counts it twice. A reference to an entry no loaded source
+    defines is a problem, not a silent gap."""
+    entries = {m["key"]: m for m in proj.modes}
+    for m in proj.modes:
+        m["packs"] = [m["provenance"]] if m["provenance"].startswith("pack:") else []
+    for ref, provenance, path in composed:
+        try:
+            doc, _ = _read(path)
+        except (OSError, ValueError):
+            continue
+        for key in pack_composition(doc)["includes"]:
+            m = entries.get(key)
+            if m is None:
+                proj.problems.append(f"pack {ref}: includes {key!r}, which no loaded source defines")
+            elif provenance not in m["packs"]:
+                m["packs"].append(provenance)
 
 
 def _exclude(proj: Project, ref: str, provenance: str, items: list[Any]) -> None:
@@ -479,10 +510,10 @@ def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior:
 # What a reader sees of an entry and a category, the same whether it came from the files or the store.
 ENTRY_FIELDS = ("key", "type", "name", "definition", "domain", "related_domains", "family", "context", "provenance",
                 "overrides", "override_reason", "specialises", "attached", "source", "verified_by", "requires",
-                "scope", "scope_basis", "properties", "placement", "relations", "related_from")
+                "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs")
 # Fields kept on the entry beyond its own columns, in the store's metadata.
 ENTRY_META_FIELDS = ("related_domains", "override_reason", "specialises", "attached", "verified_by", "requires",
-                     "scope", "scope_basis", "properties", "placement", "relations", "related_from")
+                     "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs")
 CATEGORY_FIELDS = ("kind", "key", "label", "parent", "provenance", "description")
 # A family's own knowledge, kept on its category (empty for a domain).
 FAMILY_FIELDS = ("declared", "definition", "status", "scope", "properties", "placement", "includes", "excludes",
@@ -587,6 +618,8 @@ def _categories(proj: Project, declared: Any) -> None:
 
 def _resolve_relations(proj: Project) -> None:
     """Each relation's target must exist; then every relation is served from both ends."""
+    from conjecture_behaviour_runner.ontology import ontology
+    allowed = [r for r in ontology().get("knowledge_relations") or [] if not r.get("via")]
     entries = {m["key"]: m for m in [*proj.modes, *proj.knowledge]}
     families = {c["key"]: c for c in proj.categories if c["kind"] == "family"}
     for f in families.values():
@@ -596,6 +629,12 @@ def _resolve_relations(proj: Project) -> None:
         for r in m["relations"]:
             if r["to"] not in entries and r["to"] not in families:
                 proj.problems.append(f"{m['source']}: {m['key']} relation {r['type']} names {r['to']!r}, which is not an entry or a family here")
+                continue
+            to_type = entries[r["to"]]["type"] if r["to"] in entries else "failure_family"
+            if allowed and not any(m["type"] in row["from"] and r["type"] == row["type"] and to_type in row["to"]
+                                   for row in allowed):
+                proj.problems.append(f"{m['source']}: {m['key']} {r['type']} {r['to']}: the ontology allows no "
+                                     f"{r['type']} relation from a {m['type']} to a {to_type}")
         for r in out:
             target = entries.get(r["to"]) or families.get(r["to"])
             if target is not None:
@@ -915,6 +954,10 @@ def load_project(path: Optional[Path] = None) -> Project:
         for k, v in (sf.get("characteristics") or {}).items():
             if v is True and (prof.get("capabilities") or {}).get(k) is False:
                 proj.problems.append(f"scope.surfaces {sf['name']}: declares {k} present, but profile.capabilities declares it absent")
+    # Foundation knowledge first: every project holds it, and a pack that names one of its entries
+    # references that entry rather than defining a second copy.
+    _load_modes(proj, FOUNDATION_FILE, "foundation", "foundation", "conjecture:knowledge/foundation.yaml")
+    composed: list[tuple[str, str, Path]] = []
     for item in cfg.get("packs") or []:
         ref = str(item.get("path") or item.get("name") or "") if isinstance(item, dict) else str(item)
         p = _pack_path(ref, root)
@@ -923,6 +966,7 @@ def load_project(path: Optional[Path] = None) -> Project:
             continue
         provenance = f"pack:{Path(ref).stem if '/' in ref else ref}"
         _load_modes(proj, p, provenance, "pack", ref)
+        composed.append((ref, provenance, p))
         _exclude(proj, ref, provenance, (item.get("exclude") if isinstance(item, dict) else None) or [])
     for r in cfg.get("registries") or []:
         ref = r.get("path") if isinstance(r, dict) else str(r)
@@ -937,6 +981,7 @@ def load_project(path: Optional[Path] = None) -> Project:
             proj.problems.append(f"{m['source']}: {m['key']} specialises {m['specialises']!r}, which is not an entry here")
         elif m.get("specialises") == m["key"]:
             proj.problems.append(f"{m['source']}: {m['key']} specialises itself; a specialisation takes its own id")
+    _compose_packs(proj, composed)
     # A failure mode is one kind of entry; the others are knowledge of their own and never counted as failures.
     proj.knowledge = [m for m in proj.modes if m["type"] != "failure_mode"]
     proj.modes = [m for m in proj.modes if m["type"] == "failure_mode"]
@@ -1070,9 +1115,16 @@ def available_packs() -> list[dict[str, Any]]:
             except (OSError, ValueError):
                 continue
             doc = doc if isinstance(doc, dict) else {}
+            defined: dict[str, int] = {}
+            for e in _entries(doc):
+                if isinstance(e, dict):
+                    t = str(e.get("type") or "failure_mode")
+                    defined[t] = defined.get(t, 0) + 1
             out.append({"name": name, "title": doc.get("title") or name.replace("_", " "),
+                        "description": doc.get("description"), "defined": defined,
+                        "composition": pack_composition(doc), "requires_packs": [str(x) for x in doc.get("requires_packs") or []],
                         "version": doc.get("version"), "context": doc.get("context"),
-                        "failure_modes": len(_entries(doc)), "digest": digest,
+                        "failure_modes": defined.get("failure_mode", 0), "digest": digest,
                         "keys": sorted(str(e.get("id") or e.get("key") or "") for e in _entries(doc) if isinstance(e, dict)),
                         "installed_with": "conjecture" if base == bases[-1] else "CONJECTURE_PACKS_DIR"})
     return out

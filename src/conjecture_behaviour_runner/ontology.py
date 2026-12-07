@@ -113,6 +113,15 @@ def problems(root: Optional[Path] = None) -> list[str]:
                 out.append(f"{k}: built, but {c['symbol']!r} no longer appears in {c['where']}")
         if c.get("status") == "proposed" and c.get("where"):
             out.append(f"{k}: proposed concepts name no location until they are built")
+    from .registry import ENTRY_TYPES
+    nameable = set(ENTRY_TYPES) | known
+    for i, row in enumerate(o.get("knowledge_relations") or []):
+        if row.get("type") not in types:
+            out.append(f"knowledge_relations {i}: relation type {row.get('type')!r} is not one of the declared relation types")
+        for side in ("from", "to"):
+            for t in row.get(side) or []:
+                if t not in nameable:
+                    out.append(f"knowledge_relations {i}: {side} names {t!r}, which is neither an entry type nor a concept")
     steps = [a.get("concept") for a in o.get("argument") or []]
     edges = {frozenset((c["key"], r.get("to"))) for c in concepts() for r in c.get("relations") or []}
     for a, b in zip(steps, steps[1:]):
@@ -149,10 +158,11 @@ def markdown() -> str:
     o = ontology()
     types = o.get("relation_types") or {}
     label = lambda k: k.replace("_", " ")  # noqa: E731
-    lines = ["# Conjecture's vocabulary", "",
+    lines = ["# The Conjecture Ontology of Agentic System Assurance", "",
              "_Generated from `src/conjecture_behaviour_runner/knowledge/ontology.yaml` by "
              "`conjecture ontology write`. Edit the YAML, not this file._", "",
-             "The concepts of agentic engineering assurance, how they relate, and the boundary that separates each "
+             "The semantic foundation of Conjecture: the concepts of agentic system assurance, how they relate, "
+             "their value domains and rules, and the boundary that separates each "
              "from the word it is most often confused with. **built**: exists in Conjecture's code. **declared**: a "
              "project declares it in its own files. **proposed**: named by the design, not built yet.", "",
              "## The assurance argument", "",
@@ -178,6 +188,15 @@ def markdown() -> str:
     lines += ["## Relation types", ""]
     for k, t in types.items():
         lines.append(f"- **{t.get('says', label(k))}** (`{k}`) — {t.get('definition', '')}")
+    rows = o.get("knowledge_relations") or []
+    if rows:
+        lines += ["", "## Relationships between kinds of knowledge", "",
+                  "Which relation may join which kinds of entry. A relation an entry declares must match a row; "
+                  "rows carried by a field say which.", "",
+                  "| From | Reads as | To | Relation type | Carried by |", "|---|---|---|---|---|"]
+        for r in rows:
+            lines.append(f"| {', '.join(label(x) for x in r['from'])} | {r['reads_as']} | {', '.join(label(x) for x in r['to'])} "
+                         f"| `{r['type']}` | {('`' + r['via'] + '`') if r.get('via') else 'relations'} |")
     words = o.get("everyday_words") or []
     if words:
         lines += ["", f"Everyday words this vocabulary does not adopt as concepts: {', '.join(words)}. "

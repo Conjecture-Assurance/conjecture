@@ -339,7 +339,9 @@ concepts:
     definition: A versioned collection for one kind of system that references — never copies — knowledge definitions (applicable principles, failure modes, anti-patterns, threats and vulnerabilities, control patterns, reference incidents, verification techniques) with its applicability rules, dependencies and provenance, and the executable skills and assessors that act on them. Shipped without anyone's test results or incident evidence. A collection, not a kind of knowledge; a project activates packs and adds its own registry beside them.
   - key: ontology
     band: knowledge
-    status: proposed
+    status: built
+    where: ontology.py
+    symbol: ontology
     definition: The formal semantic model of a domain — its concepts, the relations between them, its value domains and its rules. This vocabulary is Conjecture's; a knowledge pack is expressed through one or more ontologies, and an external taxonomy is mapped into one, never merged.
     relations: [{type: has, to: knowledge_entry}]
     boundaries:
@@ -1212,6 +1214,26 @@ argument:
   - {concept: evidence, asks: "What was observed, and at which commit?"}
   - {concept: gate, asks: "Does the evidence meet the release criteria?"}
   - {concept: gate_decision, asks: "Met, not met, insufficient, or undecidable?"}
+
+# The typed relationships between kinds of knowledge entry: which relation may join which types.
+# Each row uses a relation type above; reads_as is how the relation reads between those two types.
+# An entry's declared relations must match a row (registry: a relation no row allows is a problem).
+# Rows with via are carried by a field of the entry or of another artefact, not by a relations list.
+knowledge_relations:
+  - {from: [law, invariant, contextual_constraint], type: rests_on, to: [principle], reads_as: operationalizes}
+  - {from: [law, invariant, contextual_constraint], type: guards, to: [failure_mode, failure_family], reads_as: is violated by}
+  - {from: [anti_pattern], type: makes_likely, to: [failure_mode, failure_family], reads_as: produces}
+  - {from: [control], type: prevents, to: [failure_mode, failure_family], reads_as: prevents}
+  - {from: [control], type: detects, to: [failure_mode, failure_family], reads_as: detects}
+  - {from: [control], type: addresses, to: [threat, hazard, vulnerability], reads_as: mitigates}
+  - {from: [verification_requirement, negative_verification_scenario], type: detects, to: [failure_mode, failure_family], reads_as: detects}
+  - {from: [exploit], type: exploits, to: [vulnerability], reads_as: exploits}
+  - {from: [failure_mode], type: classified_by, to: [failure_family], reads_as: belongs to, via: failure_family}
+  - {from: [contextual_constraint], type: specialises, to: [law], reads_as: specialises, via: specialises}
+  - {from: [verification_requirement], type: verified_by, to: [check], reads_as: is evaluated by, via: verified_by}
+  - {from: [verification_requirement], type: has, to: [assurance_property], reads_as: establishes, via: properties}
+  - {from: [pack], type: names, to: [knowledge_entry], reads_as: includes, via: includes}
+  - {from: [skill], type: serves, to: [method_stage], reads_as: supports, via: stage}
 
 # Everyday words a boundary may name that this vocabulary deliberately does not adopt as concepts; the
 # boundary says what Conjecture calls the thing instead.

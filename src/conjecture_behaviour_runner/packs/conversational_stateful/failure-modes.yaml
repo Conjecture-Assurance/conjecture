@@ -11,6 +11,22 @@ pack: conversational_stateful
 title: Conversational and stateful agentic systems
 version: 1
 context: conversational_stateful
+description: Conversational authority, continuity, memory, delivery, semantic control and structural integrity.
+includes:
+- cognitive_responsibility
+- progressive_authority_hardening
+- separation_of_grounding
+- state_over_narrative_verification
+checks:
+- one_owner_per_turn
+- task_continuity_after_detours
+- deferred_work_keeps_its_task
+- executed_result_reported_faithfully
+- identifiers_verified
+- turn_time_bounded
+- model_hops_bounded
+skills:
+- conjecture-check-before-change
 categories:
   domains:
   - key: cognition

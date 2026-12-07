@@ -1,8 +1,8 @@
-# Conjecture's vocabulary
+# The Conjecture Ontology of Agentic System Assurance
 
 _Generated from `src/conjecture_behaviour_runner/knowledge/ontology.yaml` by `conjecture ontology write`. Edit the YAML, not this file._
 
-The concepts of agentic engineering assurance, how they relate, and the boundary that separates each from the word it is most often confused with. **built**: exists in Conjecture's code. **declared**: a project declares it in its own files. **proposed**: named by the design, not built yet.
+The semantic foundation of Conjecture: the concepts of agentic system assurance, how they relate, their value domains and rules, and the boundary that separates each from the word it is most often confused with. **built**: exists in Conjecture's code. **declared**: a project declares it in its own files. **proposed**: named by the design, not built yet.
 
 ## The assurance argument
 
@@ -410,7 +410,7 @@ A mechanism in a particular system that prevents, detects or contains failure �
 A versioned collection for one kind of system that references — never copies — knowledge definitions (applicable principles, failure modes, anti-patterns, threats and vulnerabilities, control patterns, reference incidents, verification techniques) with its applicability rules, dependencies and provenance, and the executable skills and assessors that act on them. Shipped without anyone's test results or incident evidence. A collection, not a kind of knowledge; a project activates packs and adds its own registry beside them.
 
 
-### ontology · _proposed_
+### ontology · _built_
 
 The formal semantic model of a domain — its concepts, the relations between them, its value domains and its rules. This vocabulary is Conjecture's; a knowledge pack is expressed through one or more ontologies, and an external taxonomy is mapped into one, never merged.
 
@@ -1226,5 +1226,26 @@ The way a request reached Conjecture — the command line, the MCP server, the c
 - **detects** (`detects`) — Reveals that the target is occurring or has occurred.
 - **specialises** (`specialises`) — Is one architecture's or one system's narrower form of the target, which is the more general definition; both stay valid and separately identified, and provenance is kept. It may change type: a public law specialised as one system's invariant.
 - **adopts** (`adopts`) — Takes the target, a library entry, into a project's own doctrine. A library entry never adopts a project's rule.
+
+## Relationships between kinds of knowledge
+
+Which relation may join which kinds of entry. A relation an entry declares must match a row; rows carried by a field say which.
+
+| From | Reads as | To | Relation type | Carried by |
+|---|---|---|---|---|
+| law, invariant, contextual constraint | operationalizes | principle | `rests_on` | relations |
+| law, invariant, contextual constraint | is violated by | failure mode, failure family | `guards` | relations |
+| anti pattern | produces | failure mode, failure family | `makes_likely` | relations |
+| control | prevents | failure mode, failure family | `prevents` | relations |
+| control | detects | failure mode, failure family | `detects` | relations |
+| control | mitigates | threat, hazard, vulnerability | `addresses` | relations |
+| verification requirement, negative verification scenario | detects | failure mode, failure family | `detects` | relations |
+| exploit | exploits | vulnerability | `exploits` | relations |
+| failure mode | belongs to | failure family | `classified_by` | `failure_family` |
+| contextual constraint | specialises | law | `specialises` | `specialises` |
+| verification requirement | is evaluated by | check | `verified_by` | `verified_by` |
+| verification requirement | establishes | assurance property | `has` | `properties` |
+| pack | includes | knowledge entry | `names` | `includes` |
+| skill | supports | method stage | `serves` | `stage` |
 
 Everyday words this vocabulary does not adopt as concepts: bug, regression, testing. A boundary above says what Conjecture calls the thing instead.

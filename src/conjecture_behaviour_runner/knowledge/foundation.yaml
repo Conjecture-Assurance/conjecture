@@ -1,0 +1,51 @@
+# Foundation knowledge: entries every project holds whatever it adopts. Each has one canonical id;
+# a pack that names one references it here and never copies it. Loaded with provenance
+# "foundation", before any pack.
+#
+# The ten principles were the console's own statement of doctrine; they move here unchanged so they
+# are entries with identities that relations can name. Their primary domain is not stated: they are
+# cross-cutting.
+entries:
+  - id: hybrid_architectural_integrity
+    type: principle
+    name: Hybrid architectural integrity
+    definition: Probabilistic and deterministic components operate under coherent system laws.
+  - id: cognitive_responsibility
+    type: principle
+    name: Cognitive responsibility
+    definition: Each cognitive component has a defined intellectual responsibility.
+  - id: progressive_authority_hardening
+    type: principle
+    name: Progressive authority hardening
+    definition: Probabilistic interpretations pass validation and authorisation before authoritative commitment.
+  - id: separation_of_grounding
+    type: principle
+    name: Separation of grounding
+    definition: World knowledge and present operational state need distinct authority models.
+  - id: state_over_narrative_verification
+    type: principle
+    name: State-over-narrative verification
+    definition: Plausible conversational output is not proof of correct system state.
+  - id: structural_remediation
+    type: principle
+    name: Structural remediation
+    definition: Repair the architectural cause, not the observed symptom.
+  - id: knowledge_directed_assurance
+    type: principle
+    name: Knowledge-directed assurance
+    definition: >-
+      Assurance is directed by principles, invariants, failure modes, hazards, threats, vulnerabilities
+      and observed incidents, applied to the system's own architecture and operation.
+      Failure-mode-directed assurance is one specialisation of it.
+  - id: evidence_based_adjudication
+    type: principle
+    name: Evidence-based adjudication
+    definition: Findings are interpreted before remediation.
+  - id: honest_sealing
+    type: principle
+    name: Honest sealing
+    definition: Assurance claims never exceed the supporting evidence.
+  - id: continuous_hardening
+    type: principle
+    name: Continuous hardening
+    definition: Incidents strengthen the architecture and its assurance coverage over time.

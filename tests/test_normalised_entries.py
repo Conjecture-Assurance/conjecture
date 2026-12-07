@@ -101,7 +101,7 @@ def test_a_contextual_constraint_is_its_own_kind_not_a_law(tmp_path):
     (tmp_path / "conjecture.yaml").write_text("project: x\nregistries: [{path: r.yaml}]\n", encoding="utf-8")
     p = load_project(tmp_path / "conjecture.yaml")
     assert p.problems == []
-    assert {k["key"]: k["type"] for k in p.knowledge} == {"must_hold": "law", "here_only": "contextual_constraint"}
+    assert {k["key"]: k["type"] for k in p.knowledge if k["provenance"] != "foundation"} == {"must_hold": "law", "here_only": "contextual_constraint"}
     law = next(k for k in p.knowledge if k["key"] == "must_hold")
     assert law["related_from"] == [{"type": "specialises", "from": "here_only"}]
 
