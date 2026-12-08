@@ -43,6 +43,28 @@ def _campaign_target(slug: str) -> tuple[Any, Optional[Path], bool]:
     return proj, records_dir(slug), False
 
 
+def _proposal_project(slug: str) -> tuple[bool, Optional[str]]:
+    """The project file whose proposals a request is about: ``(True, None)`` for the console's own
+    project, ``(True, path)`` for another project the console knows, ``(False, None)`` for a project it
+    does not know. Never the home project in place of an unknown one: its proposals would be decided
+    as if they were that project's."""
+    from conjecture_behaviour_runner.project_init import known_projects
+    from conjecture_behaviour_runner.registry import load_project
+
+    if not slug:
+        return True, None
+    home = load_project()
+    kp = known_projects()
+    if slug not in kp:
+        return (True, None) if slug == home.project else (False, None)
+    f = Path(kp[slug])
+    if not f.is_file():
+        return False, None
+    if home.file is not None and f.resolve() == Path(home.file).resolve():
+        return True, None
+    return True, str(f)
+
+
 def _json_response(handler: BaseHTTPRequestHandler, code: int, payload: Any) -> None:
     body = json.dumps(payload).encode("utf-8")
     handler.send_response(code)
@@ -5552,7 +5574,12 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             if path == "/api/proposals":
                 from conjecture_behaviour_runner.agent_api import op_list_proposals
 
-                _json_response(self, 200, op_list_proposals())
+                slug = unquote((qs.get("project") or [""])[0])
+                known, pf = _proposal_project(slug)
+                if not known:
+                    _json_response(self, 404, {"items": [], "error": f"No project {slug!r} is known to this console."})
+                    return
+                _json_response(self, 200, op_list_proposals(project=pf))
                 return
             if path == "/api/packs":
                 from conjecture_behaviour_runner.registry_api import packs
@@ -5853,8 +5880,10 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     from conjecture_behaviour_runner.apply import apply_proposal
 
                     body = _read_json_body(self)
-                    out = apply_proposal(str(body.get("id") or ""), dry_run=bool(body.get("dry_run")),
-                                         digest=str(body.get("digest") or ""))
+                    known, pf = _proposal_project(str(body.get("project") or ""))
+                    out = (apply_proposal(str(body.get("id") or ""), dry_run=bool(body.get("dry_run")),
+                                          digest=str(body.get("digest") or ""), project=pf)
+                           if known else {"ok": False, "error": f"No project {body.get('project')!r} is known to this console."})
                     _json_response(self, 200 if out.get("ok") else 400, out)
                     return
                 if path in ("/api/skills/install/preview", "/api/skills/install"):
@@ -5872,8 +5901,10 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     from conjecture_behaviour_runner.agent_api import decide_proposal
 
                     body = _read_json_body(self)
-                    out = decide_proposal(str(body.get("id") or ""), str(body.get("decision") or ""),
-                                          str(body.get("note") or ""))
+                    known, pf = _proposal_project(str(body.get("project") or ""))
+                    out = (decide_proposal(str(body.get("id") or ""), str(body.get("decision") or ""),
+                                           str(body.get("note") or ""), project=pf)
+                           if known else {"ok": False, "error": f"No project {body.get('project')!r} is known to this console."})
                     _json_response(self, 200 if out.get("ok") else 400, out)
                     return
                 if path == "/api/journey-check":

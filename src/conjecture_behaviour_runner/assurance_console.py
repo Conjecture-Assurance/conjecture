@@ -3347,7 +3347,8 @@ function asDraftsAwaiting(reg) {
 }
 async function asProposals() {
   const box = document.getElementById('asProposals');
-  const r = await fetch('/api/proposals').then(x => x.json()).catch(() => ({ items: [] }));
+  // The selected project's proposals: each project files its own, beside its project file.
+  const r = await fetch('/api/proposals' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(x => x.json()).catch(() => ({ items: [] }));
   const items = (r.items || []).slice().reverse(), open = items.filter(p => p.status === 'proposed');
   const f = window._asInboxFilter || 'waiting';
   const shown = items.filter(p => f === 'all' || (f === 'waiting' ? p.status === 'proposed' : p.status !== 'proposed'));
@@ -3383,12 +3384,12 @@ async function asProposals() {
   box.querySelectorAll('[data-prop-decide]').forEach(b => b.onclick = async () => {
     b.disabled = true;
     await fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: b.dataset.propId, decision: b.dataset.propDecide }) }).then(x => x.json()).catch(() => null);
+      body: JSON.stringify({ id: b.dataset.propId, decision: b.dataset.propDecide, project: window._asProject || '' }) }).then(x => x.json()).catch(() => null);
     asProposals();
   });
   // Applying an accepted proposal: the CLI's service. The preview names the one file and shows the
   // diff; Apply carries that preview's digest, so what is written is what was read.
-  const send = body => fetch('/api/proposals/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const send = body => fetch('/api/proposals/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, project: window._asProject || '' }) })
     .then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
   box.querySelectorAll('[data-prop-preview]').forEach(b => b.onclick = async () => {
     const id = b.dataset.propPreview, out = box.querySelector('[data-prop-diff="' + id + '"]');
@@ -3852,7 +3853,7 @@ async function asProjects() {
     if (init && st.proposal && pl.proposal) h += '<div data-testid="pj-proposal" style="margin-top:.7rem;font-size:12px"><div><strong>Proposed by ' + escapeHtml(pl.proposal.author || 'agent') + '</strong> <span class="muted">' + escapeHtml(pl.proposal.proposed_at || '') + '</span></div>'
       + (pl.proposal.rationale ? '<div style="margin-top:.2rem">' + escapeHtml(pl.proposal.rationale) + '</div>' : '')
       + ((pl.proposal.evidence || []).length ? '<div class="muted" style="margin-top:.2rem">Evidence: ' + pl.proposal.evidence.map(e => '<span class="mono">' + escapeHtml(e) + '</span>').join(', ') + '</div>' : '')
-      + '<button type="button" data-testid="pj-use-starter" onclick="window._asPj.proposal=null;asProjectsSend(false)" style="margin-top:.4rem;font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.2rem .7rem;cursor:pointer">Use the starter file instead</button></div>';
+      + '<button type="button" data-testid="pj-use-starter" onclick="window._asPj.proposal=null;window._asPj.starterFor=window._asPj[\'pj-dir\'];asProjectsSend(false)" style="margin-top:.4rem;font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.2rem .7rem;cursor:pointer">Use the starter file instead</button></div>';
     h += '</div>';
   }
   h += '</div>';
@@ -3896,7 +3897,16 @@ window.asProjectsSend = async function (authorize) {
   if (authorize && st.proposal && !(st['pj-accepted-by'] || '').trim()) { st.result = { ok: false, problems: ['Type your name in Accepted by: accepting a proposal records who accepted it.'] }; asProjects(); return; }
   const out = await fetch('/api/projects/' + (authorize ? 'create' : 'preview'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(e => ({ ok: false, problems: [String(e)] }));
   if (authorize) { st.result = out; st.plan = out.ok ? null : st.plan; if (out.ok) { _asReg = null; asProjectPicker(); } }
-  else { st.plan = out; st.result = null; }
+  else {
+    st.plan = out; st.result = null;
+    // A coding agent's proposal for this repository is what is reviewed, not the starter: the starter
+    // leaves the system undescribed, so writing it past a waiting proposal starts an empty project.
+    // The person can still choose the starter (Use the starter file instead); accepting stays theirs.
+    const pend = out.pending_proposals || [];
+    if (st.mode === 'init' && !st.proposal && pend.length && st.starterFor !== st['pj-dir']) {
+      st.proposal = pend[pend.length - 1].id; return window.asProjectsSend(false);
+    }
+  }
   asProjects();
 };
 // A status card in the panel while the console works: each step, a spinner on the current one, the

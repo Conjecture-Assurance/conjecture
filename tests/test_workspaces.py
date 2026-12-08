@@ -134,3 +134,34 @@ def test_skills_install_from_a_preview_and_never_overwrite(tmp_path, monkeypatch
     again = plan_install(str(repo))
     assert again["writes"] == 0 and {f["state"] for f in again["files"]} == {"kept"}
     assert first.read_text() == "edited by hand"
+
+
+def test_the_review_inbox_reads_and_decides_the_selected_projects_proposals(tmp_path, monkeypatch):
+    """A proposal filed for another known project is listed, decided and applied for that project,
+    never looked for in the console's own; a project the console does not know is refused."""
+    from conjecture_behaviour_runner import project_init, ui_server
+
+    home = _repo(tmp_path / "home")
+    (home / ".conjecture").mkdir()
+    (home / ".conjecture" / "conjecture.yaml").write_text("project: home\nsystem: home\n", encoding="utf-8")
+    other = _repo(tmp_path / "other")
+    (other / "conjecture.yaml").write_text("project: other\nsystem: other\n", encoding="utf-8")
+    monkeypatch.chdir(home)
+    project_init._remember("other", other / "conjecture.yaml")
+    filed = agent_api.op_propose("project_file", {"content": "project: other\nsystem: Other system\n"},
+                                 rationale="describe it", evidence=["README.md"], author="agent",
+                                 project=str(other / "conjecture.yaml"))
+    pid = filed["id"]
+
+    known, pf = ui_server._proposal_project("other")
+    assert known and pf == str(other / "conjecture.yaml")
+    assert [p["id"] for p in agent_api.op_list_proposals(project=pf)["items"]] == [pid]
+    assert agent_api.op_list_proposals()["items"] == []  # not the home project's
+    assert ui_server._proposal_project("nobody") == (False, None)
+    assert ui_server._proposal_project("") == (True, None)
+
+    assert agent_api.decide_proposal(pid, "accepted", project=pf)["ok"]
+    preview = apply_proposal(pid, dry_run=True, project=pf)
+    assert preview["ok"] and "Other system" in preview["diff"]
+    assert apply_proposal(pid, digest=preview["digest"], project=pf)["ok"]
+    assert "Other system" in (other / "conjecture.yaml").read_text(encoding="utf-8")
