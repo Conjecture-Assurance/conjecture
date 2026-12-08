@@ -1766,13 +1766,10 @@ async function asSuaView() {
   const [reg, dv, pk] = await Promise.all([asRegistry(), fetch('/api/discovery' + pq).then(r => r.json()).catch(() => null),
     fetch('/api/packs').then(r => r.json()).catch(() => null)]);
   let stk = { reading: true };
-  const item = (icon, label, sub, href, tid) => '<a href="' + href + '" data-testid="' + tid + '" style="display:flex;justify-content:space-between;align-items:center;gap:.8rem;text-decoration:none;color:#202124;padding:.8rem 0;border-top:1px solid #f4f4f5"><span style="display:flex;gap:.7rem;align-items:flex-start">' + asIcon(icon) + '<span><span style="display:block;font-size:14px;font-weight:600">' + label + '</span><span class="muted" style="display:block;font-size:12px">' + sub + '</span></span></span><span class="muted">›</span></a>';
-  box.innerHTML = '<div class="card" data-testid="sua-overview">'
-    + item('clipboard', 'System profile', 'System characteristics, capabilities, boundaries and operating conditions.', '#/system-context', 'sua-profile')
-    + item('network', 'System map', 'Architecture, components, agents, interfaces, dependencies and product surfaces.', '#/system-map', 'sua-map')
-    + item('book', 'Engineering context', 'Project constitution, engineering principles, architectural decisions, constraints and practices.', '#/engineering-context', 'sua-engineering')
-    + '<p class="muted" style="font-size:12px;margin:.6rem 0 0">Every campaign is assessed against this one description. A campaign never redefines the system; each of its executions records the system version and engineering context it read.</p></div>'
-    + (reg && reg.available ? asSuaTypes(dv) + '<div id="asSuaIntake">' + asSuaIntake(reg, dv, stk, pk) + '</div>' : '');
+  // The profile, map and engineering context are the tabs beside this one, so they are not repeated
+  // here as links; the agentic system type lives on the profile, beside the capabilities it rests on.
+  box.innerHTML = reg && reg.available ? '<div id="asSuaIntake">' + asSuaIntake(reg, dv, stk, pk) + '</div>'
+    : '<div class="card muted" data-testid="sua-overview">' + escapeHtml((reg && reg.hint) || 'No conjecture.yaml found.') + '</div>';
   if (!reg || !reg.available) return;
   stk = await stkP;
   const at = document.getElementById('asSuaIntake');
@@ -2955,7 +2952,7 @@ async function asContext() {
       + metric(rows.length, 'Agentic capabilities') + metric(sc.surfaces.length, 'Declared surfaces') + '</div>'
     + '<div style="display:flex;gap:1.4rem;border-bottom:1px solid #e4e4e7;margin-bottom:1rem">' + AS_CTX_TABS.map(([k, l]) => '<button data-ctx-tab="' + k + '" data-testid="ctx-tab-' + k + '" onclick="asCtxShow(\'' + k + '\')" style="background:none;border:0;border-bottom:2px solid ' + (k === tab ? '#18181b' : 'transparent') + ';padding:.45rem 0;font-size:13px;cursor:pointer;color:' + (k === tab ? '#18181b' : '#52525b') + ';font-weight:' + (k === tab ? '600' : '400') + '">' + l + '</button>').join('') + '</div>';
   document.getElementById('asContext').innerHTML = head
-    + asCtxPanel('overview', asCtxOverview(reg, sc, dv, rows, ag, accessLabel)) + asCtxPanel('agents', asCtxAgents(ag) + asCtxFormations(reg, ag)) + asCtxPanel('surfaces', asCtxSurfaces(sc, ag, snap)) + asCtxPanel('stack', asCtxStack(stk)) + asCtxPanel('capabilities', asCtxCapabilities(dv, rows, reg))
+    + asCtxPanel('overview', asSuaTypes(dv) + asCtxOverview(reg, sc, dv, rows, ag, accessLabel)) + asCtxPanel('agents', asCtxAgents(ag) + asCtxFormations(reg, ag)) + asCtxPanel('surfaces', asCtxSurfaces(sc, ag, snap)) + asCtxPanel('stack', asCtxStack(stk)) + asCtxPanel('capabilities', asCtxCapabilities(dv, rows, reg))
     + asCtxPanel('boundaries', asCtxBoundaries(prof, reg)) + asCtxPanel('access', asCtxAccess(prof))
     + '<div class="muted" style="font-size:12px;border-top:1px solid #e4e4e7;margin-top:1rem;padding-top:.6rem">Declared context · conjecture.yaml' + (dv && dv.accepted ? '' : ' · Independent discovery pending') + '</div>';
 }
