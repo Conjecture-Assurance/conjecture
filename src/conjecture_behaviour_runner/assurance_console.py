@@ -2038,41 +2038,58 @@ async function asMitigations() {
 async function asRunRecords() {
   const box = document.getElementById('asRunRecords');
   const runs = await fetch('/api/catalog/regression-runs').then(r => r.json()).catch(() => ({ items: [] }));
-  const runRow = r => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(r.mode || '?') + '</td><td>' + escapeHtml(r.source || '') + '</td><td class="mono" style="font-size:.74rem">'
-    + escapeHtml((r.ran_at || '').replace('T', ' ').slice(0, 16)) + '</td><td>' + (r.tests_run ?? '—') + '</td><td>'
-    + ((r.failures || 0) + (r.errors || 0) ? '<span style="color:#b91c1c">' + ((r.failures || 0) + (r.errors || 0)) + '</span>' : (r.complete === false ? '<span class="muted">incomplete</span>' : '0'))
-    + '</td><td>' + (r.mode === 'full' && r.baseline != null ? r.baseline : '—') + '</td><td class="mono" style="font-size:.74rem">' + escapeHtml(r.commit || '') + '</td></tr>';
-  let h = '<div class="card" data-testid="run-records"><strong>Run records</strong>';
-  if (!(runs.items || []).length) h += '<p class="muted" style="font-size:.8rem">No run recorded yet. Every push records its scoped run here; nightly full runs are pulled from CI.</p>';
-  else h += '<table style="width:100%;font-size:.8rem;border-collapse:collapse;margin-top:.4rem"><tr class="muted"><th align="left">Mode</th><th align="left">Where</th><th align="left">When</th><th align="left">Tests</th><th align="left">Failed</th><th align="left">Baseline</th><th align="left">Commit</th></tr>'
-    + runs.items.slice(0, 30).map(runRow).join('') + '</table>';
+  // Run records and the inventory read in the house style: a card head, a figure strip, a pill
+  // search and filter pills, 12–13px type and chips for states.
+  const items = (runs.items || []).slice().sort((a, b) => String(b.ran_at || '').localeCompare(String(a.ran_at || '')));
+  const td = 'padding:.4rem .5rem .4rem 0;vertical-align:top';
+  const failed = r => (r.failures || 0) + (r.errors || 0);
+  const runRow = r => '<tr style="border-top:1px solid #f4f4f5"><td style="' + td + '">' + asChip(r.mode || '?', r.mode === 'full' ? '#202124' : '#52525b', '#f4f4f5') + '</td>'
+    + '<td style="' + td + '">' + escapeHtml(r.source || '') + '</td>'
+    + '<td style="' + td + ';white-space:nowrap">' + escapeHtml(asWhen(r.ran_at)) + '</td>'
+    + '<td style="' + td + ';text-align:right">' + (r.tests_run != null ? asNum(r.tests_run) : '—') + '</td>'
+    + '<td style="' + td + ';text-align:right">' + (failed(r) ? '<strong style="color:#b91c1c">' + asNum(failed(r)) + '</strong>' : (r.complete === false ? '<span class="muted">incomplete</span>' : '<span class="muted">0</span>')) + '</td>'
+    + '<td style="' + td + ';text-align:right" class="muted">' + (r.mode === 'full' && r.baseline != null ? r.baseline : '—') + '</td>'
+    + '<td style="' + td + '" class="mono muted">' + escapeHtml(r.commit || '') + '</td></tr>';
+  let h = '<div class="card" data-testid="run-records">' + asCardHead('Latest runs', items.length ? asNum(items.length) + ' on record' + (items.length > 30 ? ' · latest 30 shown' : '') : '', '');
+  if (!items.length) h += '<p class="muted" style="font-size:13px;margin:0">No run recorded yet. Every push records its scoped run here; nightly full runs are pulled from CI.</p>';
+  else h += '<table style="width:100%;font-size:12px;border-collapse:collapse"><tr class="muted" style="text-align:left"><th style="font-weight:500;padding:.2rem 0">Mode</th><th style="font-weight:500">Where</th><th style="font-weight:500">When</th><th style="font-weight:500;text-align:right;padding-right:.5rem">Tests</th><th style="font-weight:500;text-align:right;padding-right:.5rem">Failed</th><th style="font-weight:500;text-align:right;padding-right:.5rem">Baseline</th><th style="font-weight:500">Commit</th></tr>'
+    + items.slice(0, 30).map(runRow).join('') + '</table>';
   box.innerHTML = h + '</div>';
 }
 async function asRegressions() {
   const box = document.getElementById('asRegressions');
-  const inv = await fetch('/api/catalog/regressions').then(r => r.json());
-  let h = '';
-  if (!inv.available) { box.innerHTML = h + '<div class="card"><p class="muted">' + escapeHtml(inv.hint || inv.error || 'No inventory.') + '</p></div>'; return; }
-  const items = inv.items || [];
-  h += '<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:.5rem"><strong>Inventory</strong><span class="muted" style="font-size:.78rem">'
-    + inv.files.toLocaleString() + ' files · ' + inv.tests.toLocaleString() + ' tests · ' + (inv.always_scoped || []).length + ' always on in scoped runs · '
-    + items.filter(i => (i.failure_modes || []).length).length + ' name a failure mode · generated ' + escapeHtml((inv.generated_at || '').slice(0, 16).replace('T', ' ')) + '</span></div>'
-    + '<input id="asRegQ" placeholder="Filter by file, description or failure mode" style="width:100%;margin:.5rem 0" />'
-    + '<label style="font-size:.8rem"><input type="checkbox" id="asRegAlways"> always on in scoped runs</label> '
-    + '<label style="font-size:.8rem"><input type="checkbox" id="asRegModes"> names a failure mode</label><div id="asRegTable"></div></div>';
-  box.innerHTML = h;
+  const inv = await fetch('/api/catalog/regressions').then(r => r.json()).catch(e => ({ available: false, error: String(e) }));
+  if (!inv.available) return asNoData(box, inv.hint || inv.error || 'No inventory.');
+  const items = inv.items || [], st = window._asReg || (window._asReg = { q: '', f: '' });
+  const named = items.filter(i => (i.failure_modes || []).length).length, always = (inv.always_scoped || []).length;
+  const fig = (label, n, sub, tid) => '<div data-testid="' + tid + '" style="padding:.5rem .2rem"><div class="muted" style="font-size:12px">' + label + '</div><div style="font-size:24px;font-weight:700;line-height:1.3">' + asNum(n) + '</div><div class="muted" style="font-size:12px">' + sub + '</div></div>';
+  const pill = (v, label) => '<button type="button" class="secondary asRegF" data-testid="reg-filter-' + (v || 'all') + '" data-v="' + v + '" style="' + (st.f === v ? 'background:#202124;color:#fff' : '') + '">' + escapeHtml(label) + '</button>';
+  box.innerHTML = '<div class="card" data-testid="reg-inventory">' + asCardHead('Inventory', 'generated ' + escapeHtml(asWhen(inv.generated_at)), '')
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.4rem;margin-bottom:.4rem">'
+    + fig('Test files', inv.files, 'in the suite', 'reg-files') + fig('Tests', inv.tests, 'defined, not executions', 'reg-tests')
+    + fig('Always on', always, 'run in every scoped run', 'reg-always') + fig('Name a failure mode', named, 'files that say which mode they prove', 'reg-named') + '</div>'
+    + '<input class="as-field" id="asRegQ" type="search" placeholder="Filter by file, description or failure mode" value="' + escapeHtml(st.q) + '">'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Show</span>'
+    + pill('', 'All files') + pill('always', 'Always on in scoped runs · ' + asNum(always)) + pill('modes', 'Names a failure mode · ' + asNum(named)) + '</div>'
+    + '<div id="asRegTable" style="border-top:1px solid #e4e4e7;margin-top:.8rem;padding-top:.6rem"></div></div>';
   const draw = () => {
-    const q = (document.getElementById('asRegQ').value || '').toLowerCase();
-    const al = document.getElementById('asRegAlways').checked, fm = document.getElementById('asRegModes').checked;
-    const rows = items.filter(i => (!al || i.always_scoped) && (!fm || (i.failure_modes || []).length)
+    const q = st.q.toLowerCase();
+    const rows = items.filter(i => (st.f !== 'always' || i.always_scoped) && (st.f !== 'modes' || (i.failure_modes || []).length)
       && (!q || (i.file + ' ' + (i.description || '') + ' ' + (i.failure_modes || []).join(' ')).toLowerCase().includes(q)))
       .sort((a, b) => String(b.changed || '').localeCompare(String(a.changed || '')) || a.file.localeCompare(b.file));
-    document.getElementById('asRegTable').innerHTML = '<p class="muted" style="font-size:.75rem">' + rows.length + ' shown' + (rows.length > 300 ? ' (first 300)' : '') + '</p>'
-      + '<table style="width:100%;font-size:.78rem;border-collapse:collapse"><tr class="muted" style="text-align:left"><th>File</th><th>Tests</th><th data-testid="reg-col-changed">Last changed</th><th>Added</th><th>What it proves</th></tr>' + rows.slice(0, 300).map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td class="mono" style="font-size:.72rem;width:22rem">'
-        + escapeHtml(i.file) + (i.always_scoped ? ' ' + asChip('always on', '#1d4ed8', '#eff6ff') : '') + '</td><td>' + i.tests + '</td><td style="white-space:nowrap">' + escapeHtml(i.changed || '—') + '</td><td class="muted" style="white-space:nowrap">' + escapeHtml(i.added || 'not committed') + '</td><td>'
-        + escapeHtml(i.description || '') + ((i.failure_modes || []).length ? '<div>' + i.failure_modes.map(m => asChip(m, '#7c2d12', '#fff7ed')).join(' ') + '</div>' : '') + '</td></tr>').join('') + '</table>';
+    const td = 'padding:.45rem .6rem .45rem 0;vertical-align:top';
+    document.getElementById('asRegTable').innerHTML = '<div class="muted" style="font-size:12px;margin-bottom:.3rem">' + asNum(rows.length) + ' shown' + (rows.length > 300 ? ' · the 300 most recently changed' : '') + '</div>'
+      + (rows.length ? '<table style="width:100%;font-size:12px;border-collapse:collapse"><tr class="muted" style="text-align:left"><th style="font-weight:500;padding:.2rem 0">File</th><th style="font-weight:500;text-align:right;padding-right:.6rem">Tests</th><th data-testid="reg-col-changed" style="font-weight:500">Last changed</th><th style="font-weight:500">Added</th><th style="font-weight:500">What it proves</th></tr>'
+      + rows.slice(0, 300).map(i => '<tr data-testid="reg-row" style="border-top:1px solid #f4f4f5"><td style="' + td + ';width:22rem"><div class="mono" style="word-break:break-all">' + escapeHtml(i.file) + '</div>'
+        + (i.always_scoped ? '<div style="margin-top:.2rem">' + asChip('always on', '#1d4ed8', '#eff6ff') + '</div>' : '') + '</td>'
+        + '<td style="' + td + ';text-align:right">' + asNum(i.tests) + '</td><td style="' + td + ';white-space:nowrap">' + escapeHtml(i.changed || '—') + '</td>'
+        + '<td style="' + td + ';white-space:nowrap" class="muted">' + escapeHtml(i.added || 'not committed') + '</td>'
+        + '<td style="' + td + '"><div style="font-size:13px">' + escapeHtml(i.description || '') + '</div>'
+        + ((i.failure_modes || []).length ? '<div style="display:flex;flex-wrap:wrap;gap:.25rem;margin-top:.25rem">' + i.failure_modes.map(m => asChip(m, '#7c2d12', '#fff7ed')).join('') + '</div>' : '') + '</td></tr>').join('') + '</table>'
+      : '<p class="muted" style="font-size:13px;margin:0">No file matches this filter.</p>');
   };
-  ['asRegQ', 'asRegAlways', 'asRegModes'].forEach(id => { document.getElementById(id).oninput = draw; document.getElementById(id).onchange = draw; });
+  const q = document.getElementById('asRegQ'); q.oninput = () => { st.q = q.value; draw(); };
+  box.querySelectorAll('.asRegF').forEach(b => { b.onclick = () => { st.f = b.getAttribute('data-v'); asRegressions(); }; });
   draw();
 }
 async function asFixtures() {
