@@ -3355,7 +3355,9 @@ async function asMcp() {
    knowledge and programs into these, never new sidebar entries. Every view id and route is kept. */
 const AS_SECTIONS = [
   { key: 'posture', label: 'Posture', icon: '▦', lead: 'The current assurance standing, computed from knowledge, evidence, findings and coverage. Nothing here is authored.', tabs: [
-    { label: 'Posture', views: [['posture', 'Posture']] }] },
+    { label: 'Posture', views: [['posture', 'Posture']] },
+    // Readiness is a standing of the whole system, read from the measures; it is not a measure itself.
+    { label: 'Release readiness', views: [['release-readiness', 'Release readiness']] }] },
   { key: 'context', label: 'System Under Assurance', icon: '☷', lead: 'Define the system being assessed, its architecture, capabilities, boundaries, operating conditions and engineering doctrine.', tabs: [
     { label: 'Overview', views: [['system-under-assurance', 'System under assurance']] },
     { label: 'System profile', views: [['system-context', 'Profile and capabilities']] },
@@ -3394,17 +3396,21 @@ const AS_SECTIONS = [
     { label: 'Execution records', views: [['evidence-records', 'Execution records']] },
     { label: 'Artifacts', views: [['evidence-artifacts', 'Artifacts'], ['run-records', 'Regression run records']] },
     { label: 'Incidents', views: [['incidents', 'Incidents']] },
-    { label: 'Evidence quality', views: [['evidence-quality', 'Evidence quality']] }] },
+    { label: 'Evidence quality', views: [['evidence-quality', 'Evidence quality']] },
+    // Whether a seal claim is honest is a property of the evidence behind it.
+    { label: 'Seal integrity', views: [['program-purity', 'Seal integrity']] }] },
   { key: 'findings', label: 'Findings', icon: '⌕', lead: 'Investigate, adjudicate and structurally resolve weaknesses.', tabs: [
     { label: 'Overview', views: [['findings-stages', 'Overview']] },
     { label: 'Candidates', views: [['proposals', 'Candidates for review']] },
     { label: 'Investigations', views: [['investigations', 'Investigations']] }, { label: 'Verdicts', views: [['verdicts', 'Verdicts']] }, { label: 'Assurance gaps', views: [['assurance-gaps', 'Assurance gaps']] },
-    { label: 'Remediation', views: [['remediation', 'Remediation']] }] },
+    { label: 'Remediation', views: [['remediation', 'Remediation']] },
+    // What stays exposed after the findings are treated.
+    { label: 'Residual exposure', views: [['residual-risk', 'Residual exposure']] }] },
   { key: 'coverage', label: 'Coverage', icon: '▤', lead: 'Understand what is proven, unproven and exposed.', tabs: [
+    // One tab per measure that has a view of its own; every other measure is named, with its reason, on Measures.
     { label: 'Measures', views: [['coverage-measures', 'Coverage measures']] },
-    { label: 'Assurance ladder', views: [['ladder', 'Assurance ladder']] }, { label: 'Product surfaces', views: [['surface-map', 'Surface map']] },
-    { label: 'Coverage matrix', views: [['program-surface', 'Coverage verification']] }, { label: 'Seal integrity', views: [['program-purity', 'Seal integrity']] },
-    { label: 'Residual exposure', views: [['residual-risk', 'Residual exposure']] }, { label: 'Release readiness', views: [['release-readiness', 'Release readiness']] }] },
+    { label: 'Verification coverage', views: [['program-surface', 'Coverage verification']] },
+    { label: 'Product surfaces', views: [['surface-map', 'Surface map']] }, { label: 'Assurance ladder', views: [['ladder', 'Assurance ladder']] }] },
   { key: 'settings', label: 'Settings', icon: '⚙', lead: 'Where this project\'s knowledge comes from, the tools that contribute evidence, and the console.', footer: true, tabs: [
     { label: 'Projects', views: [['projects', 'Projects']] },
     { label: 'Project file', views: [['project-file', 'Project file']] },
@@ -3760,21 +3766,28 @@ async function asCoverageMeasures() {
   const determined = entries.filter(m => ['applicable', 'not_applicable', 'conditionally_applicable'].includes(m.applicability_state)).length;
   const fcm = asFmCoverage(snap), app = fcm.cells, proven = fcm.any;
   const verdicts = (vd && vd.items) || [];
+  const surfaces = ((reg.scope || {}).surfaces) || [];
+  const risky = (reg.risk_registries || []).length;
+  // Each measure names where it is read: a tab of its own, or, when nothing measures it yet, no link
+  // at all and the reason (a link to a page that does not measure it read as if it did).
   const M = [
     ['applicability', 'Applicability coverage', 'Has the applicable knowledge been identified?', 'knowledge entries available to this system',
-      entries.length ? asPctOf(determined, entries.length, 'entries') + ' determined; ' + (entries.length - determined) + ' undetermined' : null, 'No knowledge is available yet.', '#/applicability'],
-    ['verification', 'Verification coverage', 'Have the obligations been subjected to verification?', 'places a failure mode applies (failure mode × surface, over the derived surfaces) until obligations exist',
-      app ? asPctOf(proven, app, 'applicable cells') + ' with sealed or partial proof' : null, 'No assurance snapshot yet.', '#/program-surface'],
-    ['evidence', 'Evidence sufficiency', 'Are the obligations supported by adequate evidence?', 'assurance obligations', null, 'Not measured: obligations and the rule that decides when evidence is adequate are not built.', '#/ladder'],
-    ['conformance', 'Conformance', 'Have the obligations been established as satisfied?', 'assurance obligations', null, 'Not measured: no obligation is recorded, and ' + verdicts.length + ' verdicts are recorded. Coverage is never shown as conformance.', '#/backlog'],
-    ['surface-coverage', 'Product surface coverage', 'Have the declared capabilities been subjected to assurance?', 'the declared product surface', null, 'Not measured: no product surface is declared yet.', '#/system-map'],
-    ['surface-completeness', 'Product surface completeness', 'Has everything that needs assuring been declared?', 'the actual surface, established by independent discovery', null, 'Unknown: there is no declaration and no discovery to reconcile it against. Reported as unknown or estimated with its basis, never as a percentage.', '#/system-map'],
-    ['risk', 'Risk coverage', 'Are the identified risks treated?', 'identified risks', null, 'Not measured: risks are not recorded.', '#/residual-risk'],
-    ['scenario', 'Scenario coverage', 'Do the scenarios exercise what they must?', 'the scenarios required', null, 'Not measured: required scenarios are not declared, so there is no denominator.', '#/fixtures'],
+      entries.length ? asPctOf(determined, entries.length, 'entries') + ' determined; ' + (entries.length - determined) + ' undetermined' : null, 'No knowledge is available yet.', '#/applicability', 'Assurance Plan \u203a Applicability'],
+    ['verification', 'Verification coverage', 'Have the obligations been subjected to verification?', 'places a failure mode applies (failure mode \u00d7 surface, over the derived surfaces) until obligations exist',
+      app ? asPctOf(proven, app, 'applicable cells') + ' with sealed or partial proof' : null, 'No assurance snapshot yet.', '#/program-surface', 'Coverage \u203a Verification coverage'],
+    ['evidence', 'Evidence sufficiency', 'Are the obligations supported by adequate evidence?', 'assurance obligations', null, 'Not measured: obligations and the rule that decides when evidence is adequate are not built.', '', ''],
+    ['conformance', 'Conformance', 'Have the obligations been established as satisfied?', 'assurance obligations', null, 'Not measured: no obligation is recorded, and ' + verdicts.length + ' verdicts are recorded. Coverage is never shown as conformance.', '', ''],
+    ['surface-coverage', 'Product surface coverage', 'Have the declared capabilities been subjected to assurance?', 'the declared product surface', null,
+      surfaces.length ? 'Not measured as one figure: ' + surfaces.length + ' product surfaces are declared, and what is proven on each is read per surface.' : 'Not measured: no product surface is declared yet.', surfaces.length ? '#/surface-map' : '', surfaces.length ? 'Coverage \u203a Product surfaces' : ''],
+    ['surface-completeness', 'Product surface completeness', 'Has everything that needs assuring been declared?', 'the actual surface, established by independent discovery', null, 'Unknown: there is no discovery of the actual surface to reconcile the declaration against. Reported as unknown or estimated with its basis, never as a percentage.', '', ''],
+    ['risk', 'Risk coverage', 'Are the identified risks treated?', 'identified risks', null,
+      risky ? 'Not measured: the project adopts ' + risky + ' risk ' + (risky === 1 ? 'register' : 'registers') + ', but whether each risk is treated is not recorded yet.' : 'Not measured: the project adopts no risk register.', risky ? '#/risk-assessment' : '', risky ? 'Assurance Plan \u203a Risk-informed checks' : ''],
+    ['scenario', 'Scenario coverage', 'Do the scenarios exercise what they must?', 'the scenarios required', null, 'Not measured: required scenarios are not declared, so there is no denominator.', '', ''],
   ];
-  box.innerHTML = '<div class="card" data-testid="coverage-measures"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr class="muted"><th align="left">Measure</th><th align="left">Question</th><th align="left">Denominator</th><th align="left">Value</th></tr>'
-    + M.map(m => '<tr data-testid="measure-' + m[0] + '" style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.4rem .5rem .4rem 0"><a href="' + m[6] + '" style="color:inherit;font-weight:600">' + escapeHtml(m[1]) + '</a></td><td class="muted">' + escapeHtml(m[2]) + '</td><td class="muted">' + escapeHtml(m[3]) + '</td><td>'
-      + (m[4] ? escapeHtml(m[4]) : '<span class="muted">' + escapeHtml(m[5]) + '</span>') + '</td></tr>').join('') + '</table>'
+  box.innerHTML = '<div class="card" data-testid="coverage-measures"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr class="muted"><th align="left">Measure</th><th align="left">Question</th><th align="left">Denominator</th><th align="left">Value</th><th align="left">Read in</th></tr>'
+    + M.map(m => '<tr data-testid="measure-' + m[0] + '" style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.4rem .5rem .4rem 0;font-weight:600">' + escapeHtml(m[1]) + '</td><td class="muted">' + escapeHtml(m[2]) + '</td><td class="muted">' + escapeHtml(m[3]) + '</td><td>'
+      + (m[4] ? escapeHtml(m[4]) : '<span class="muted">' + escapeHtml(m[5]) + '</span>') + '</td>'
+      + '<td data-testid="measure-where-' + m[0] + '" style="white-space:nowrap">' + (m[6] ? '<a href="' + m[6] + '" style="color:#202124;text-decoration:none">' + escapeHtml(m[7]) + ' <span class="muted">\u203a</span></a>' : '<span class="muted">not measured yet</span>') + '</td></tr>').join('') + '</table>'
     + '<p class="muted" style="font-size:12px;margin:.45rem 0 0">Eight measures. Their definitions are provisional until they are reconciled; until then no figure here combines two of them.</p></div>';
 }
 /* ---- Findings: an investigation workspace over the canonical records. Overview (lifecycle and
