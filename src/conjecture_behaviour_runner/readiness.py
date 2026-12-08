@@ -123,7 +123,7 @@ def status(project: Optional[str] = None, campaigns_store: Optional[Path] = None
         cmd = (f"pytest --junitxml=report.xml, then: conjecture evidence record --project {proj.project} "
                "--junit report.xml --mode full --root <repository>")
         items.append(_item("evidence", "Test evidence recorded", run is not None, "person",
-                           (f"A full run is recorded ({str(run.get('recorded_at') or run.get('at') or '')[:16]}, "
+                           (f"A full run is recorded ({str(run.get('ran_at') or '')[:16]}, "
                             f"{run.get('tests_run')} tests, {run.get('failures', 0)} failures).") if run
                            else ("No check is bound to a test yet." if not tested else
                                  f"{len(tested)} checks are bound to tests, but no full test run is recorded, so each reads as not run."),
