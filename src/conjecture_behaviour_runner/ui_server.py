@@ -5846,7 +5846,6 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
 
                     from conjecture_behaviour_runner import campaigns as _cp
                     from conjecture_behaviour_runner.assessment import assess_project
-                    from conjecture_behaviour_runner.registry import load_project
                     from conjecture_behaviour_runner.registry_api import registry as _registry
 
                     body = _read_json_body(self)

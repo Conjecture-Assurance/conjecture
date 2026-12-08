@@ -17,7 +17,7 @@ import threading
 import traceback
 from collections import deque
 from datetime import datetime, timezone
-from typing import Any, Mapping, Optional
+from typing import Any, Mapping
 
 _LEVELS = {"DEBUG": 10, "INFO": 20, "WARNING": 30, "ERROR": 40}
 _lock = threading.Lock()

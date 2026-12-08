@@ -1,7 +1,6 @@
 """Portable transport proof: HttpJsonAdapter over real loopback HTTP."""
 from __future__ import annotations
 
-import json
 import subprocess
 import sys
 import time

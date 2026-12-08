@@ -40,7 +40,7 @@ import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping, Optional
+from typing import Any, Mapping
 
 # Classification set (code-owned enum — agent fills, code validates)
 CLASSIFICATIONS = frozenset({
@@ -694,7 +694,7 @@ def _write_handoff(bdir: Path) -> None:
         "# Conjecture review handoff (session agent)",
         "",
         f"Invent/author LLM may stay OpenAI/Claude. **Findings reviewer = {label}.**",
-        f"(Set `CONJECTURE_SESSION_AGENT_LABEL` to brand; default is session coding agent.)",
+        "(Set `CONJECTURE_SESSION_AGENT_LABEL` to brand; default is session coding agent.)",
         "",
         "## Commands",
         "",

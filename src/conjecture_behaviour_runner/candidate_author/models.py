@@ -6,7 +6,7 @@ Engine emits CandidatePath → Conjecture Scenario YAML (precursor to Script).
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Any, Literal, Mapping, Optional, Sequence
+from typing import Any, Literal, Mapping, Sequence
 
 Priority = Literal["high", "medium", "low"]
 SealStatus = Literal["open", "partial", "sealed", "regression_check"]

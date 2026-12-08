@@ -29,7 +29,7 @@ Host still supplies vocabulary; engine never imports product agents.
 """
 from __future__ import annotations
 
-from typing import Optional, Sequence
+from typing import Optional
 
 from conjecture_behaviour_runner.candidate_author.models import (
     CandidatePath,

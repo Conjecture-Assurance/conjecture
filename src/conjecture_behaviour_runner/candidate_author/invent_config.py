@@ -40,7 +40,7 @@ import urllib.request
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable
 
 
 def _env_int(name: str, default: int, *, lo: int = 1, hi: int = 64) -> int:

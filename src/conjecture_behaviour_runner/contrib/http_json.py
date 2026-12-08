@@ -25,7 +25,7 @@ from urllib.parse import urlparse
 
 from conjecture_behaviour_runner.invariants import BaseControlPlaneAdapter
 from conjecture_behaviour_runner.protocol import TurnObservation
-from conjecture_behaviour_runner.script import InvariantCheckSpec, LedgerEffect
+from conjecture_behaviour_runner.script import LedgerEffect
 
 
 def _dig(data: Any, path: str) -> Any:

@@ -12,8 +12,8 @@ Code owns stage keys and labels; UIs only render the payload.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
-from typing import Iterable, Literal, Optional, Sequence
+from dataclasses import dataclass
+from typing import Literal, Optional, Sequence
 
 StageState = Literal["complete", "current", "upcoming"]
 
