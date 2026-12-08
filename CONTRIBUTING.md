@@ -156,6 +156,18 @@ or `conjecture ui`).
 | Agents working on or adopting Conjecture; host adapter checklist | [AGENTS.md](AGENTS.md) |
 | The runner's spec and claim | [docs/SPEC.md](docs/SPEC.md) (**optional for a first PR**) |
 
+## Who adds what
+
+| Knowledge | Who adds it | Where |
+|-----------|-------------|-------|
+| **Foundation**: the ontology, foundation principles, laws and invariants, the check catalog, the risk registries and the packs Conjecture ships | The Conjecture maintainer only | The package's `knowledge/`, `packs/` and `risks/` |
+| **A project's own knowledge**: its failure modes, laws, invariants, constraints, programs, surfaces and the tests that evidence each check | The project | Its `conjecture.yaml` and the registry files it names |
+
+A project never edits foundation. It may leave a foundation entry out, with a reason
+(`foundation: exclude:`); the entry stays listed with that reason. A foundation change proposed by
+anyone else, a person or an agent, is a proposal: it lands as a draft, and only the maintainer's
+acceptance makes it foundation. Accepted entries record that they were accepted.
+
 ## How a change lands
 
 1. Branch from `main` (`git switch -c <short-topic>`).
