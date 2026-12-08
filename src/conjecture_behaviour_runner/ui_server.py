@@ -5562,7 +5562,10 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             if path == "/api/projects":
                 from conjecture_behaviour_runner import project_init as pi
 
-                _json_response(self, 200, {"roots": [str(r) for r in pi.workspace_roots()], "known": pi.known_projects()})
+                from conjecture_behaviour_runner.workspaces import describe as _ws
+
+                _json_response(self, 200, {"roots": [str(r) for r in pi.workspace_roots()], "workspaces": _ws(),
+                                           "known": pi.known_projects()})
                 return
             if path == "/api/risk-library":
                 # Every risk record in full (threat, examples, mitigations, references, sources) with
@@ -5842,6 +5845,27 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                                             proposal=proposal, decided_by=str(body.get("decided_by") or ""))
                     else:
                         out = pi.register(d, str(body.get("digest") or ""), door="console")
+                    _json_response(self, 200, out)
+                    return
+                if path == "/api/proposals/apply":
+                    # Apply an accepted proposal: the CLI's service. A preview (dry_run) names the file
+                    # and shows the diff; the apply must carry that preview's digest.
+                    from conjecture_behaviour_runner.apply import apply_proposal
+
+                    body = _read_json_body(self)
+                    out = apply_proposal(str(body.get("id") or ""), dry_run=bool(body.get("dry_run")),
+                                         digest=str(body.get("digest") or ""))
+                    _json_response(self, 200 if out.get("ok") else 400, out)
+                    return
+                if path in ("/api/skills/install/preview", "/api/skills/install"):
+                    # Install the shipped skills for a coding agent: the CLI's service, previewed first.
+                    from conjecture_behaviour_runner import skills as _sk
+
+                    body = _read_json_body(self)
+                    d = str(body.get("directory") or "")
+                    names = [str(n) for n in body.get("names") or []] or None
+                    out = (_sk.plan_install(d, names) if path.endswith("preview")
+                           else _sk.install(d, names, digest=str(body.get("digest") or ""), door="console"))
                     _json_response(self, 200, out)
                     return
                 if path == "/api/proposals/decide":

@@ -253,6 +253,15 @@ conjecture registry check    # validates every file the project names; exits 1 o
 CONJECTURE_UI_HOST=127.0.0.1 conjecture ui --port 8765
 ```
 
+**Workspaces.** Conjecture writes into a repository only inside a declared workspace, the same way
+natively, in a container and in CI. `CONJECTURE_WORKSPACE_ROOTS` lists them (separated by `:`), each
+`PATH` or `PATH=writable|readable|protected`; unset, your home directory is the one workspace,
+writable. In a *writable* workspace the console and the CLI may initialize a project, apply an
+accepted proposal and install the skills, each previewed with the files it writes and authorized by
+its digest; a *readable* one is registered and read, never written; a *protected* one is never
+written. Whatever is declared, Conjecture never writes through a symbolic link, outside the
+repository, into `.git`, or into the code it is running. A writable filesystem is not permission.
+
 `conjecture.yaml` is the project file, and Git owns it. Keep it at the root of your repository
 or in its `.conjecture/` folder; every path it names resolves from the repository root either
 way. Conjecture finds it from the working folder upward, or where `CONJECTURE_PROJECT` names it (a

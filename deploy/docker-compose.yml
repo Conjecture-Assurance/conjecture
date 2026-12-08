@@ -34,6 +34,10 @@ services:
     environment:
       CONJECTURE_DATABASE_URL: postgresql+psycopg2://conjecture:${CONJECTURE_DB_PASSWORD:-conjecture}@db:5432/conjecture
       CONJECTURE_PROJECT: /project
+      # What Conjecture may do in the mounted repository: read it and register it. To let the console
+      # initialize projects and apply accepted changes there, mount it writable and say =writable;
+      # each write is still previewed and authorized, and nothing is committed.
+      CONJECTURE_WORKSPACE_ROOTS: /project=readable
     volumes:
       - ${PROJECT_DIR:-.}:/project:ro
       # - ${PROJECT_DIR:-.}/.conjecture:/project/.conjecture

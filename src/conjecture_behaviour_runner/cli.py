@@ -393,18 +393,20 @@ def _cmd_skill(args: argparse.Namespace) -> int:
             return 2
         print(Path(s["path"]).read_text(encoding="utf-8"))
         return 0
-    names = [args.name] if args.name else sorted(shipped)
-    for n in names:
-        if n not in shipped:
-            print(f"no shipped skill {n!r}", file=sys.stderr)
-            return 2
-        dest = Path(args.dir) / ".claude" / "skills" / n / "SKILL.md"
-        if dest.exists():
-            print(f"exists, not overwritten: {dest}")
-            continue
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(Path(shipped[n]["path"]).read_text(encoding="utf-8"), encoding="utf-8")
-        print(f"wrote {dest}")
+    # The console's Settings → Agent access → Skills calls the same service. Running the command is
+    # the authorization, so the preview's own digest is passed straight back.
+    from .skills import install, plan_install
+    names = [args.name] if args.name else None
+    plan = plan_install(str(Path(args.dir).resolve()), names)
+    out = install(str(Path(args.dir).resolve()), names, digest=plan.get("digest", ""), door="cli") if plan["ok"] else plan
+    if not out["ok"]:
+        for p in out.get("problems") or []:
+            print(p, file=sys.stderr)
+        return 2
+    for f in out["kept"]:
+        print(f"exists, not overwritten: {Path(out['repository']) / f}")
+    for f in out["written"]:
+        print(f"wrote {Path(out['repository']) / f}")
     print("Register the tools too: claude mcp add conjecture -- conjecture mcp")
     return 0
 

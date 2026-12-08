@@ -41,6 +41,10 @@ def _isolated_stores(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("CONJECTURE_CONTENT_REPORTS_DIR", str(root / "content-reports"))
     monkeypatch.delenv("CONJECTURE_PROJECT", raising=False)
     monkeypatch.delenv("CONJECTURE_DATABASE_URL", raising=False)
+    # Tests write their repositories under pytest's temporary folder, outside the home directory a
+    # native install declares by default: that folder is the run's one workspace, writable. A test
+    # about workspaces sets its own.
+    monkeypatch.setenv("CONJECTURE_WORKSPACE_ROOTS", str(tmp_path_factory.getbasetemp()))
     (root / "cwd").mkdir()
     monkeypatch.chdir(root / "cwd")
     yield

@@ -153,7 +153,11 @@ def test_apply_refuses_an_edit_that_breaks_the_project(tmp_path):
     before = (tmp_path / "rules.yaml").read_text()
     out = apply_proposal(_accepted(p, "guards", {"rule": "keep_pins", "failure_modes": ["no_such_mode"]}), project=p)
     assert out["ok"] is False and out["problems"] and (tmp_path / "rules.yaml").read_text() == before
-    assert apply_proposal(_accepted(p, "project_file", {"content": "project: x"}), project=p)["ok"] is False
+    # A revised project file is applied as a whole-file diff a person previews; one that leaves the
+    # project unreadable is refused and the file kept.
+    pf_before = (tmp_path / "conjecture.yaml").read_text()
+    assert apply_proposal(_accepted(p, "project_file", {"content": "project: [unclosed"}), project=p)["ok"] is False
+    assert (tmp_path / "conjecture.yaml").read_text() == pf_before
 
 
 def test_the_console_inspector_uses_the_real_handler_and_never_writes(tmp_path):

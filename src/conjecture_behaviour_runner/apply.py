@@ -109,6 +109,16 @@ def _yaml_scalar(v: Any) -> str:
 
 def _edit(proj, kind: str, pl: dict[str, Any]) -> tuple[Optional[Path], Optional[str], Optional[str]]:
     """(file, new_text, refusal)."""
+    if kind == "project_file":
+        # A revised project file replaces the whole file: the diff shows every line it changes, and an
+        # edit that leaves the project with a new problem is undone (``apply_proposal``). A project with
+        # no file yet takes a proposed one by being initialized from it, not here.
+        content = str(pl.get("content") or "")
+        if proj.file is None:
+            return None, None, "this repository has no project yet: initialize it from the proposal (Settings → Projects)"
+        if not content.strip():
+            return proj.file, None, "the proposal holds no project file"
+        return proj.file, content, None
     if kind == "guards":
         f = _constitution(proj)
         modes = [str(x) for x in pl.get("failure_modes") or []]
@@ -175,7 +185,12 @@ def _edit(proj, kind: str, pl: dict[str, Any]) -> tuple[Optional[Path], Optional
     return None, None, f"a {kind} proposal is applied by hand: it changes what the project is"
 
 
-def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = None) -> dict[str, Any]:
+def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = None,
+                   digest: str = "") -> dict[str, Any]:
+    """Apply an accepted proposal to the one file it changes. ``dry_run`` writes nothing and returns
+    the file, the diff and its digest; a ``digest`` given at apply must be that preview's (the console
+    always gives one, so a person applies exactly the diff they read). The file must be writable under
+    ``workspaces.check_write``. Never commits."""
     from conjecture_behaviour_runner.agent_api import _proposal_dir
     from conjecture_behaviour_runner.registry import load_project
     if not re.fullmatch(r"prop_[A-Za-z0-9_]+", id or ""):
@@ -197,12 +212,24 @@ def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = N
     if old.endswith("\n") and not new.endswith("\n"):
         new += "\n"
     diff = "".join(difflib.unified_diff(old.splitlines(True), new.splitlines(True), fromfile=f"a/{rel}", tofile=f"b/{rel}"))
+    import hashlib
+
+    from conjecture_behaviour_runner.workspaces import check_write, write_replace
+    dg = hashlib.sha256((rel + "\0" + diff).encode("utf-8")).hexdigest()
+    _, refused = check_write(proj.root, rel) if f.is_relative_to(proj.root) else (None, f"{f}: outside the project's repository")
     if dry_run:
-        return {"ok": True, "dry_run": True, "file": rel, "diff": diff}
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(new, encoding="utf-8")
-    after = load_project(Path(project) if project else None)
-    introduced = [p for p in after.problems if p not in before]
+        return {"ok": True, "dry_run": True, "file": rel, "creates": not existed, "diff": diff, "digest": dg,
+                "writable": refused is None, **({"problems": [refused]} if refused else {})}
+    if refused:
+        return {"ok": False, "error": refused, "file": rel}
+    if digest and digest != dg:
+        return {"ok": False, "error": "the file or the proposal changed since the preview: preview again", "file": rel}
+    write_replace(proj.root, rel, new)
+    try:
+        after = load_project(Path(project) if project else None)
+        introduced = [p for p in after.problems if p not in before]
+    except Exception as e:  # an edit the project cannot even be read with is undone like any other
+        introduced = [f"{rel}: the project cannot be read after this edit ({e.__class__.__name__}: {str(e).splitlines()[0][:160]})"]
     if rec.get("kind") == "skill":
         from conjecture_behaviour_runner.skills import _parse
         introduced += _parse(f, "local")["problems"]

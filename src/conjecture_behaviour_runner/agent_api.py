@@ -16,7 +16,6 @@ Everything is read from the project's own files on this machine. Nothing is sent
 from __future__ import annotations
 
 import json
-import os
 import re
 import time
 from pathlib import Path
@@ -465,16 +464,17 @@ def _write_accepted_journey(pl: dict[str, Any]) -> dict[str, Any]:
     rel = str(pl.get("path") or "")
     if root is None:
         return {"ok": True, "written": False, "note": "No journeys folder is configured; add the file by hand: " + rel}
+    from conjecture_behaviour_runner.workspaces import check_write, write_new
     target = (root / rel).resolve()
     if root.resolve() not in target.parents:
         return {"ok": False, "error": "The journey's path leaves the journeys folder."}
     if target.exists():
         return {"ok": False, "error": f"{rel} already exists; propose it under another name or edit that file."}
-    if not os.access(root, os.W_OK):
+    _, refused = check_write(root, rel)
+    if refused:
         return {"ok": True, "written": False, "path": rel,
-                "note": "The journeys folder is read-only for this console; the accepted journey is in the proposal for you to add as " + rel}
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(str(pl["content"]), encoding="utf-8")
+                "note": f"Not written ({refused}); the accepted journey is in the proposal for you to add as {rel}"}
+    write_new(root, rel, str(pl["content"]))
     return {"ok": True, "written": True, "path": rel}
 
 

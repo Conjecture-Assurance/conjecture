@@ -76,7 +76,7 @@ def test_an_existing_starter_registry_is_kept_and_said_so(ws: Path) -> None:
 
 
 @pytest.mark.parametrize("where, says", [
-    ("outside", "outside the workspace roots"),
+    ("outside", "not in a workspace"),
     ("notrepo", "is not in a repository"),
     ("missing", "is not a directory"),
 ])
@@ -91,7 +91,7 @@ def test_the_target_must_be_a_repository_inside_the_workspace(ws: Path, tmp_path
 def test_a_symlink_cannot_carry_the_target_outside_the_workspace(ws: Path, tmp_path: Path) -> None:
     (tmp_path / "elsewhere" / ".git").mkdir(parents=True)
     (ws / "link").symlink_to(tmp_path / "elsewhere")
-    assert "outside the workspace roots" in pi.plan_init(str(ws / "link"))["problems"][0]
+    assert "not in a workspace" in pi.plan_init(str(ws / "link"))["problems"][0]
 
 
 def test_the_configuration_is_validated_before_writing(ws: Path) -> None:

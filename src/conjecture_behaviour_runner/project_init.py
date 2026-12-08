@@ -41,22 +41,20 @@ KNOWN_PROJECTS = "projects.json"
 
 
 def workspace_roots() -> list[Path]:
-    raw = os.environ.get("CONJECTURE_WORKSPACE_ROOTS")
-    parts = [p for p in (raw.split(os.pathsep) if raw else [str(Path.home())]) if p.strip()]
-    return [Path(p).expanduser().resolve() for p in parts]
+    """The workspace directories (their access is ``workspaces.access_of``)."""
+    from .workspaces import workspaces
+    return [w.root for w in workspaces()[0]]
 
 
 def _target(directory: str) -> tuple[Optional[Path], list[str]]:
     """The repository the caller selected, or why it cannot be used."""
     if not str(directory or "").strip():
         return None, ["select a repository"]
+    from .workspaces import where_is
+    problems = where_is(directory)
+    if problems:
+        return None, problems
     target = Path(directory).expanduser().resolve()
-    roots = workspace_roots()
-    if not any(target == r or r in target.parents for r in roots):
-        return None, [f"{target} is outside the workspace roots ({', '.join(map(str, roots))}); "
-                      "set CONJECTURE_WORKSPACE_ROOTS to allow it"]
-    if not target.is_dir():
-        return None, [f"{target} is not a directory"]
     # A project may sit at a repository's root or in a folder of it (a package in a monorepo).
     if not any((d / ".git").exists() for d in (target, *target.parents)):
         return None, [f"{target} is not in a repository (no .git here or above it)"]
@@ -181,7 +179,19 @@ def plan_init(directory: str, project: str = "", system: str = "",
               scope: Optional[dict[str, Any]] = None,
               capabilities: Optional[dict[str, Any]] = None, proposal: str = "") -> dict[str, Any]:
     """What initializing ``directory`` would write, and the digest that authorizes it. Writes nothing.
-    With ``proposal``, the file is the one a coding agent proposed, not the starter."""
+    With ``proposal``, the file is the one a coding agent proposed, not the starter. Each file is
+    checked against the workspace (``workspaces.check_write``): a readable or protected workspace,
+    a link or a read-only filesystem is said here, before anything is authorized."""
+    from .workspaces import check_write
+    plan = _plan_init(directory, project, system, scope, capabilities, proposal)
+    refused = [why for f in plan.get("files") or [] for _, why in [check_write(plan["repository"], f["path"])] if why]
+    if refused:
+        plan = {**plan, "ok": False, "problems": list(plan.get("problems") or []) + refused, "writable": False}
+    return plan
+
+
+def _plan_init(directory: str, project: str, system: str, scope: Optional[dict[str, Any]],
+               capabilities: Optional[dict[str, Any]], proposal: str) -> dict[str, Any]:
     target, problems = _target(directory)
     if target is None:
         return {"ok": False, "problems": problems}
@@ -276,11 +286,9 @@ def initialize(directory: str, digest: str, project: str = "", system: str = "",
         return out
     target = Path(plan["repository"])
     written = []
+    from .workspaces import write_new
     for f in plan["files"]:
-        dest = target / f["path"]
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        with dest.open("x", encoding="utf-8") as fh:  # "x": fails rather than overwrite, even in a race
-            fh.write(f["content"])
+        write_new(target, f["path"], f["content"])  # checked again at the write; never overwrites
         written.append(f["path"])
     if proposal:
         pf, rec, _ = _proposal_file(target, proposal)
@@ -400,6 +408,11 @@ def rename(project: str, to: str, digest: str, *, door: str) -> dict[str, Any]:
         _audit("project_rename", {"project": project, "to": to, "refused": out["problems"]}, False, started, door)
         return out
     f = Path(plan["file"])
+    from .workspaces import check_write
+    if check_write(f.parent, f.name)[1]:
+        out = {**plan, "ok": False, "problems": [check_write(f.parent, f.name)[1]]}
+        _audit("project_rename", {"project": project, "to": to, "refused": out["problems"]}, False, started, door)
+        return out
     f.write_text(_PROJECT_LINE.sub(f"project: {plan['to']}", f.read_text(encoding="utf-8"), count=1), encoding="utf-8")
     from .store.db import database_url
     renamed_row = False

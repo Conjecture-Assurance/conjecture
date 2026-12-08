@@ -3366,8 +3366,10 @@ async function asProposals() {
       + (p.status === 'proposed' ? '<button type="button" class="secondary" data-prop-decide="rejected" data-prop-id="' + escapeHtml(p.id) + '">Reject</button><button type="button" data-prop-decide="accepted" data-prop-id="' + escapeHtml(p.id) + '">Accept</button>' : '')
       + (canReopen ? '<button type="button" class="secondary" data-prop-decide="reopened" data-prop-id="' + escapeHtml(p.id) + '" data-testid="proposal-reopen">Reopen</button>' : '') + '</div></div>'
       + (p.status === 'accepted' ? '<div class="muted" style="font-size:12px;margin-top:.3rem">' + (p.kind === 'verdict' ? 'Recorded on the verdict ledger, which is append-only: a later verdict supersedes it.'
-          : ['project_file', 'host', 'release_criteria'].includes(p.kind) ? 'Accepted. Nothing is written for this kind: copy it into the file by hand and commit it through review. Until then it has no effect, and it can be reopened.'
-          : 'Accepted. Apply it with <code>conjecture proposals apply ' + escapeHtml(p.id) + '</code>, then review and commit the diff. Until it is applied it can be reopened.') + '</div>' : '')
+          : ['host', 'release_criteria'].includes(p.kind) ? 'Accepted. Nothing is written for this kind: it is a person\u2019s standard, so copy it into the file by hand and commit it through review. Until then it has no effect, and it can be reopened.'
+          : 'Accepted. Preview the change to see the file it writes and the diff, then apply it. Nothing is committed; until it is applied it can be reopened. '
+            + '<button type="button" class="secondary" data-prop-preview="' + escapeHtml(p.id) + '" data-testid="proposal-preview" style="margin-top:.3rem">Preview the change</button>'
+            + '<div data-prop-diff="' + escapeHtml(p.id) + '"></div>') + '</div>' : '')
       + (p.status === 'applied' ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Applied to ' + escapeHtml(p.applied_to || '') + '. To undo it, revert that change in the repository.</div>' : '')
       + (p.rationale ? '<p style="font-size:13px;margin:.5rem 0 .3rem">' + escapeHtml(p.rationale) + '</p>' : '')
       + ((p.evidence || []).length ? '<div class="muted" style="font-size:12px">Rests on: ' + p.evidence.map(e => '<span class="mono">' + escapeHtml(e) + '</span>').join(', ') + '</div>' : '')
@@ -3383,6 +3385,27 @@ async function asProposals() {
     await fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: b.dataset.propId, decision: b.dataset.propDecide }) }).then(x => x.json()).catch(() => null);
     asProposals();
+  });
+  // Applying an accepted proposal: the CLI's service. The preview names the one file and shows the
+  // diff; Apply carries that preview's digest, so what is written is what was read.
+  const send = body => fetch('/api/proposals/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
+  box.querySelectorAll('[data-prop-preview]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.propPreview, out = box.querySelector('[data-prop-diff="' + id + '"]');
+    b.disabled = true; out.innerHTML = '<div class="muted" style="font-size:12px;margin-top:.3rem"><span class="as-spin"></span> Preparing the change\u2026</div>';
+    const d = await send({ id: id, dry_run: true }); b.disabled = false;
+    if (!d.ok) { out.innerHTML = '<div style="font-size:12px;margin-top:.3rem">Cannot apply: ' + escapeHtml(d.error || '') + (d.problems ? ' ' + escapeHtml(d.problems.join(' ')) : '') + '</div>'; return; }
+    out.innerHTML = '<div style="font-size:12px;margin-top:.4rem">' + (d.creates ? 'Creates ' : 'Changes ') + '<span class="mono">' + escapeHtml(d.file) + '</span></div>'
+      + '<pre class="mono" data-testid="proposal-diff" style="font-size:.72rem;color:#27272a;opacity:1;background:#fafafa;border:1px solid #e4e4e7;border-radius:.5rem;padding:.5rem;max-height:20rem;overflow:auto;margin:.3rem 0 0;white-space:pre-wrap">' + escapeHtml(d.diff || '(no change)') + '</pre>'
+      + (d.writable ? '<button type="button" data-prop-apply="' + escapeHtml(id) + '" data-digest="' + escapeHtml(d.digest) + '" data-testid="proposal-apply" style="margin-top:.4rem">Apply to ' + escapeHtml(d.file) + '</button>'
+        : '<div style="font-size:12px;margin-top:.3rem">Not applied here: ' + escapeHtml((d.problems || []).join(' ')) + '</div>');
+    const ap = out.querySelector('[data-prop-apply]');
+    if (ap) ap.onclick = async () => {
+      ap.disabled = true;
+      const r = await send({ id: id, digest: ap.dataset.digest });
+      if (!r.ok) { out.insertAdjacentHTML('beforeend', '<div style="font-size:12px;margin-top:.3rem">Nothing was written: ' + escapeHtml(r.error || '') + (r.problems ? ' ' + escapeHtml(r.problems.join(' ')) : '') + '</div>'); ap.disabled = false; return; }
+      _asReg = null; asProposals();
+    };
   });
 }
 
@@ -3470,7 +3493,8 @@ async function asSkills() {
   const found = (m.skills || []).filter(s => s.foundation);
   let h = '<div class="card" data-testid="method-skills"><strong>' + m.covered + ' of ' + m.total + ' stages have a skill of their own</strong>'
     + ' <span class="muted" style="font-size:12px">· ' + (m.skills || []).length + ' skills</span>'
-    + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Install them for a coding agent with <span class="mono">conjecture skill install</span> (it writes <span class="mono">.claude/skills/</span> and never overwrites); the agent then offers them as commands. What each stage is for is on <a href="#/method">Knowledge → Method</a>. Your project\'s own skills live in <span class="mono">' + escapeHtml(m.project_skills_dir || 'assurance/skills') + '</span>; new ones arrive as proposals.</p></div>';
+    + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">What each stage is for is on <a href="#/method">Knowledge → Method</a>. Your project\'s own skills live in <span class="mono">' + escapeHtml(m.project_skills_dir || 'assurance/skills') + '</span>; new ones arrive as proposals.</p></div>'
+    + await asSkillInstallCard();
   if (found.length) h += '<div class="card"><strong>Used in every stage</strong>' + found.map(s => asSkillRow(s)).join('') + '</div>';
   h += m.stages.map((st, i) => {
     const own = (st.skills || []).filter(s => !s.foundation);
@@ -3505,6 +3529,34 @@ async function asMethod() {
   }).join('');
   box.innerHTML = h;
 }
+/* Installing the shipped skills for a coding agent: the CLI's service (conjecture skill install), previewed. */
+async function asSkillInstallCard() {
+  const st = window._asSkInst || (window._asSkInst = { dir: '', plan: null, result: null });
+  if (!st.dir) {
+    const info = await fetch('/api/projects').then(r => r.json()).catch(() => ({ known: {} }));
+    const f = (info.known || {})[window._asProject || (window._asReg || {}).project || ''] || '';
+    st.dir = f.replace(/\/conjecture\.ya?ml$/, '').replace(/\/\.conjecture$/, '');
+  }
+  const pl = st.plan;
+  return '<div class="card" data-testid="skill-install"><strong>Install them for a coding agent</strong>'
+    + asTip('Writes each skill to .claude/skills/ in the repository, where a coding agent opened there offers it as a command. A skill file already there is kept, never overwritten. Nothing is committed.')
+    + '<div style="display:flex;gap:.5rem;align-items:center;max-width:44rem;margin-top:.4rem"><input id="asSkDir" data-testid="skill-install-dir" placeholder="/path/to/repository" value="' + escapeHtml(st.dir) + '" style="flex:1;min-width:0;padding:.4rem .55rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
+    + '<button type="button" class="secondary" data-testid="skill-install-preview" onclick="asSkillInstall(false)">Preview</button></div>'
+    + (pl ? '<div data-testid="skill-install-plan" style="font-size:12px;margin-top:.5rem">' + ((pl.files || []).length ? pl.files.map(f => '<div><span class="mono">' + escapeHtml(f.path) + '</span> <span class="muted">' + (f.state === 'new' ? 'new' : 'already there, kept') + '</span></div>').join('') : '')
+      + ((pl.problems || []).length ? '<div style="margin-top:.3rem">Cannot install here: ' + escapeHtml(pl.problems.join(' ')) + '</div>' : '')
+      + (pl.ok && pl.writes ? '<button type="button" data-testid="skill-install-go" onclick="asSkillInstall(true)" style="margin-top:.4rem">Install ' + pl.writes + ' skill' + (pl.writes === 1 ? '' : 's') + '</button>' : pl.ok ? '<div class="muted" style="margin-top:.3rem">Every skill is already installed there.</div>' : '') + '</div>' : '')
+    + (st.result ? '<div data-testid="skill-install-result" style="font-size:12px;margin-top:.5rem;padding:.5rem .7rem;border-radius:.5rem;background:#f4f4f5">' + (st.result.ok ? 'Installed ' + (st.result.written || []).length + ' into ' + escapeHtml(st.result.repository) + '. ' + escapeHtml(st.result.next || '') : 'Nothing was written. ' + escapeHtml((st.result.problems || []).join(' '))) + '</div>' : '')
+    + '<div class="muted" style="font-size:12px;margin-top:.5rem">The tools are registered in the agent itself, once per machine: <span class="mono">claude mcp add conjecture -- conjecture mcp</span> (see Tools (MCP)).</div></div>';
+}
+window.asSkillInstall = async function (go) {
+  const st = window._asSkInst, el = document.getElementById('asSkDir');
+  st.dir = el ? el.value.trim() : st.dir;
+  const body = { directory: st.dir, digest: go && st.plan ? st.plan.digest : '' };
+  const out = await fetch('/api/skills/install' + (go ? '' : '/preview'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(r => r.json()).catch(e => ({ ok: false, problems: [String(e)] }));
+  if (go) { st.result = out; st.plan = null; } else { st.plan = out; st.result = null; }
+  asSkills();
+};
 function asSkillRow(s) {
   return '<div style="border-top:1px solid #f4f4f5;margin-top:.5rem;padding-top:.5rem"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><span class="mono" style="font-size:13px"><strong>' + escapeHtml(s.name) + '</strong></span> '
     + asChip(s.provenance === 'local' ? 'your project' : 'ships with Conjecture', '#202124', '#f4f4f5') + (s.version ? ' <span class="muted" style="font-size:12px">v' + escapeHtml(s.version) + '</span>' : '')
@@ -3746,7 +3798,14 @@ async function asProjects() {
   h += '<label for="pj-dir" style="display:block;font-size:12px;margin-top:.55rem"><span style="font-weight:600">Repository</span> <span class="muted" style="font-weight:400">· required</span>'
     + asTip('The directory of a Git repository inside the workspace: ' + ((info.roots || []).join(', ') || 'none configured') + '. Set CONJECTURE_WORKSPACE_ROOTS to allow others.') + '</label>'
     + '<div style="display:flex;gap:.5rem;align-items:center;max-width:44rem;margin-top:.2rem"><input id="pj-dir" data-testid="pj-dir" placeholder="/path/to/repository" value="' + escapeHtml(st['pj-dir'] || '') + '" style="flex:1;min-width:0;padding:.4rem .55rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">' + previewBtn + '</div>';
-  h += '<div class="muted" data-testid="projects-roots" style="font-size:12px;margin-top:.2rem">Workspace: ' + ((info.roots || []).map(r => '<span class="mono">' + escapeHtml(r) + '</span>').join(', ') || 'none') + '</div>';
+  // Each workspace says what may be done there: initialize (writable), register only (readable), or
+  // nothing (protected). Filesystem permission is shown apart: it is necessary, never sufficient.
+  const WS = { writable: ['initialize or register', '#166534', '#f0fdf4'], readable: ['register only', '#1e40af', '#eff6ff'], protected: ['protected', '#92400e', '#fffbeb'] };
+  h += '<div data-testid="projects-roots" style="font-size:12px;margin-top:.35rem"><span class="muted">Workspaces</span>'
+    + ((info.workspaces || []).map(w => w.problem ? '<div style="margin-top:.15rem">' + escapeHtml(w.problem) + '</div>'
+      : '<div style="margin-top:.15rem"><span class="mono">' + escapeHtml(w.path) + '</span> ' + asChip((WS[w.access] || [w.access])[0], (WS[w.access] || [0, '#52525b'])[1], (WS[w.access] || [0, 0, '#f4f4f5'])[2])
+        + (!w.present ? ' <span class="muted">not reachable from this console</span>' : w.access === 'writable' && !w.filesystem_writable ? ' <span class="muted">the filesystem is read-only here</span>' : '') + '</div>').join('')
+      || '<div class="muted">none</div>') + '</div>';
   // Reviewing an agent's proposed file: the file carries the project, the system and the capabilities,
   // so the starter's form steps aside and the proposal is what is reviewed.
   if (init && !st.proposal) {

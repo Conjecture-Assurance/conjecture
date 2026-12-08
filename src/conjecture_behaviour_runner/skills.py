@@ -114,3 +114,66 @@ def _rel(d: Optional[Path], project: Optional[str]) -> str:
     from conjecture_behaviour_runner.registry import load_project
     root = load_project(Path(project) if project else None).root
     return str(d.relative_to(root)) if d.is_relative_to(root) else str(d)
+
+
+# ---- Installing the shipped skills for a coding agent: one service for the CLI and the console ----
+
+INSTALL_DIR = ".claude/skills"
+
+
+def plan_install(directory: str, names: Optional[list[str]] = None) -> dict[str, Any]:
+    """What installing the shipped skills into ``directory`` would write: each file, whether it is new
+    or already there (kept, never overwritten), and the digest that authorizes it. Writes nothing."""
+    import hashlib
+
+    from .workspaces import check_write, where_is
+    problems = where_is(directory)
+    if problems:
+        return {"ok": False, "problems": problems, "files": []}
+    root = Path(directory).expanduser().resolve()
+    shipped = {s["name"]: s for s in list_skills() if s["provenance"] == "conjecture"}
+    want = list(names or sorted(shipped))
+    unknown = [n for n in want if n not in shipped]
+    if unknown:
+        return {"ok": False, "problems": [f"no shipped skill {n!r}" for n in unknown], "files": []}
+    files, refused = [], []
+    for n in want:
+        rel = f"{INSTALL_DIR}/{n}/SKILL.md"
+        exists = (root / rel).exists()
+        if not exists:
+            _, why = check_write(root, rel)
+            if why:
+                refused.append(why)
+        files.append({"path": rel, "skill": n, "state": "kept" if exists else "new",
+                      "content": Path(shipped[n]["path"]).read_text(encoding="utf-8")})
+    new = [f for f in files if f["state"] == "new"]
+    digest = hashlib.sha256("".join(f["path"] + "\0" + f["content"] for f in new).encode("utf-8")).hexdigest()
+    return {"ok": not refused, "repository": str(root), "files": files, "problems": refused, "digest": digest,
+            "writes": len(new), "note": "Existing skill files are kept, never overwritten. Nothing is committed."}
+
+
+def install(directory: str, names: Optional[list[str]] = None, *, digest: str, door: str) -> dict[str, Any]:
+    """Write the new skill files of ``plan_install``, only with its digest. Never overwrites."""
+    import time
+
+    from .ledger import record_operation
+    from .workspaces import write_new
+    started = time.monotonic()
+    plan = plan_install(directory, names)
+    if plan["ok"] and (not digest or digest != plan["digest"]):
+        plan = {**plan, "ok": False, "problems": ["the skills changed since the preview, or none was authorized: preview again"]}
+    written = []
+    if plan["ok"]:
+        for f in plan["files"]:
+            if f["state"] == "new":
+                write_new(plan["repository"], f["path"], f["content"])
+                written.append(f["path"])
+    record_operation("skill_install", {"repository": plan.get("repository") or directory, "written": written,
+                                       **({"refused": plan["problems"]} if not plan["ok"] else {})},
+                     plan["ok"], int((time.monotonic() - started) * 1000), door=door)
+    if not plan["ok"]:
+        return {k: v for k, v in plan.items() if k != "files"}
+    return {"ok": True, "repository": plan["repository"], "written": written,
+            "kept": [f["path"] for f in plan["files"] if f["state"] == "kept"],
+            "next": "A coding agent opened in this repository now offers them as commands (/conjecture-…). "
+                    "Nothing was committed."}
