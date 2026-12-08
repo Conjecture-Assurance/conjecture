@@ -1459,6 +1459,7 @@ function asCampaignDetail(d) {
     + row('Acceptance criteria', (c.acceptance || {}).established_min_pct != null ? 'At least ' + c.acceptance.established_min_pct + '% of included obligations established' + (c.acceptance.no_failing_checks ? ', and no failing check' : '') : '<span class="muted" style="font-weight:400">None stated</span>')
     + '</div>';
   const exc = (c.knowledge || {}).exclude || [];
+  h += asCampaignEditForm(c);
   h += '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-plan"><div style="font-size:14px;font-weight:600">Assurance plan</div>'
     + go('Knowledge selection', '#/adopted-knowledge', exc.length ? exc.length + ' left out by this campaign' : 'the project’s selection')
     + go('Applicability reconciliation', '#/applicability', ob.applicable + ' applicable · ' + ob.undetermined + ' undetermined')
@@ -1505,6 +1506,67 @@ function asCampaignDetail(d) {
   }
   return h + '</div>';
 }
+// Editing a campaign: its definition is a draft in this form until Save. A change to the plan's
+// content makes a new plan version, which a person confirms before it executes.
+function asCampaignEditForm(c) {
+  const pol = c.policy || {}, acc = c.acceptance || {}, exc = (c.knowledge || {}).exclude || [];
+  window._asCpExc = exc.map(x => ({ id: x.id, reason: x.reason }));
+  const fld = 'padding:.35rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px;background:#fff';
+  const lab = (t, inner) => '<label style="display:flex;flex-direction:column;gap:.2rem;font-size:12px"><span class="muted">' + t + '</span>' + inner + '</label>';
+  const sel = (id, opts, v) => '<select id="' + id + '" data-testid="' + id + '" style="' + fld + '">' + opts.map(o => '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>').join('') + '</select>';
+  const chk = (id, t, on) => '<label style="display:flex;gap:.4rem;align-items:center;font-size:13px"><input type="checkbox" id="' + id + '" data-testid="' + id + '"' + (on ? ' checked' : '') + '>' + t + '</label>';
+  return '<details data-testid="campaign-edit" style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem"><summary style="cursor:pointer;font-size:14px;font-weight:600">Edit campaign <span class="muted" style="font-size:12px;font-weight:400">purpose, policy, acceptance, what it leaves out</span></summary>'
+    + '<div style="display:grid;gap:.6rem;margin-top:.5rem">'
+    + lab('Purpose', '<textarea id="cpe-purpose" data-testid="cpe-purpose" rows="2" style="' + fld + ';resize:vertical">' + escapeHtml(c.purpose || '') + '</textarea>')
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.6rem">'
+    + lab('Status', sel('cpe-status', [['draft', 'Draft'], ['active', 'Active'], ['retired', 'Retired']], c.status || 'draft'))
+    + lab('Assurance policy', sel('cpe-rigor', Object.entries(AS_RIGOR), pol.rigor || 'standard'))
+    + lab('Execution schedule', sel('cpe-trigger', Object.entries(AS_TRIGGER), (c.schedule || {}).trigger || 'manual')) + '</div>'
+    + '<div><div class="muted" style="font-size:12px;margin-bottom:.25rem">Evidence</div><div style="display:flex;flex-wrap:wrap;gap:.4rem 1.2rem">'
+    + chk('cpe-inferred', 'Accept passes inferred from a run that lists only failures', !!pol.accept_inferred)
+    + chk('cpe-independent', 'Evidence must be independent', !!pol.independent_evidence)
+    + chk('cpe-live', 'Live model evaluation required', !!pol.live_model_evaluation) + '</div>'
+    + '<div style="margin-top:.4rem">' + lab('Evidence at most this many days old (blank: as each check states)', '<input id="cpe-age" data-testid="cpe-age" type="number" min="1" value="' + (pol.max_evidence_age_days || '') + '" style="' + fld + ';max-width:8rem">') + '</div></div>'
+    + '<div><div class="muted" style="font-size:12px;margin-bottom:.25rem">Acceptance</div><div style="display:flex;flex-wrap:wrap;gap:.6rem 1.2rem;align-items:flex-end">'
+    + lab('Share of included obligations established, at least (%)', '<input id="cpe-min" data-testid="cpe-min" type="number" min="0" max="100" value="' + (acc.established_min_pct ?? '') + '" style="' + fld + ';max-width:8rem">')
+    + chk('cpe-nofail', 'No failing check', !!acc.no_failing_checks) + '</div></div>'
+    + '<div><div class="muted" style="font-size:12px;margin-bottom:.25rem">Knowledge this campaign leaves out, each with its reason</div><div id="cpe-exc" data-testid="cpe-exc"></div>'
+    + '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.3rem"><input id="cpe-exc-id" data-testid="cpe-exc-id" placeholder="Entry id" style="' + fld + ';flex:0 1 12rem"><input id="cpe-exc-reason" data-testid="cpe-exc-reason" placeholder="Why it is left out" style="' + fld + ';flex:1 1 16rem">'
+    + '<button type="button" class="secondary" data-testid="cpe-exc-add" onclick="asCampaignExcAdd()">Leave out</button></div></div>'
+    + '<div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap"><button type="button" data-testid="cpe-save" onclick="asCampaignSave(\'' + c.id + '\')" style="padding:.4rem 1rem;border-radius:999px;border:1px solid #202124;background:#202124;color:#fff;font-size:13px">Save</button>'
+    + '<span class="muted" style="font-size:12px">A change to the plan makes a new version, which a person confirms before it executes.</span><span id="cpe-msg" data-testid="cpe-msg" style="font-size:12px"></span></div>'
+    + '</div></details>';
+}
+function asCampaignExcDraw() {
+  const box = document.getElementById('cpe-exc'); if (!box) return;
+  const xs = window._asCpExc || [];
+  box.innerHTML = xs.length ? xs.map((x, i) => '<div data-testid="cpe-exc-row" style="display:flex;justify-content:space-between;gap:.6rem;font-size:13px;padding:.25rem 0;border-top:1px solid #f4f4f5"><span><span class="mono">' + escapeHtml(x.id) + '</span> <span class="muted">· ' + escapeHtml(x.reason) + '</span></span><button type="button" class="secondary" data-testid="cpe-exc-remove" onclick="asCampaignExcRemove(' + i + ')">Take back in</button></div>').join('')
+    : '<div class="muted" style="font-size:12px">Nothing left out by this campaign.</div>';
+}
+function asCampaignExcAdd() {
+  const id = (document.getElementById('cpe-exc-id').value || '').trim(), reason = (document.getElementById('cpe-exc-reason').value || '').trim(), m = document.getElementById('cpe-msg');
+  if (!id || !reason) { m.innerHTML = '<span style="color:#92400e">Name the entry and say why it is left out.</span>'; return; }
+  if ((window._asCpExc || []).some(x => x.id === id)) { m.innerHTML = '<span style="color:#92400e">That entry is already left out.</span>'; return; }
+  (window._asCpExc = window._asCpExc || []).push({ id, reason }); m.textContent = '';
+  document.getElementById('cpe-exc-id').value = ''; document.getElementById('cpe-exc-reason').value = ''; asCampaignExcDraw();
+}
+function asCampaignExcRemove(i) { (window._asCpExc || []).splice(i, 1); asCampaignExcDraw(); }
+async function asCampaignSave(id) {
+  const v = k => document.getElementById(k), m = v('cpe-msg');
+  const num = k => { const t = (v(k).value || '').trim(); return t === '' ? null : Number(t); };
+  const age = num('cpe-age'), min = num('cpe-min');
+  const c = ((window._asCpDetail || {}).campaign) || {};
+  const policy = { ...(c.policy || {}), rigor: v('cpe-rigor').value, accept_inferred: v('cpe-inferred').checked, independent_evidence: v('cpe-independent').checked, live_model_evaluation: v('cpe-live').checked };
+  if (age == null) delete policy.max_evidence_age_days; else policy.max_evidence_age_days = age;
+  const acceptance = { ...(c.acceptance || {}), no_failing_checks: v('cpe-nofail').checked };
+  if (min == null) delete acceptance.established_min_pct; else acceptance.established_min_pct = min;
+  const body = { id, purpose: v('cpe-purpose').value.trim(), status: v('cpe-status').value, policy, acceptance,
+    schedule: { ...(c.schedule || {}), trigger: v('cpe-trigger').value }, knowledge: { ...(c.knowledge || {}), exclude: window._asCpExc || [] } };
+  m.textContent = 'Saving…';
+  const r = await fetch('/api/campaigns/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+  if (!r.ok) { m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not saved.') + '</span>'; return; }
+  asCampaignsView();
+}
 async function asCampaignConfirm(id) {
   const by = (document.getElementById('asCpBy') || {}).value || '';
   const r = await fetch('/api/campaigns/confirm-plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, by }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
@@ -1546,7 +1608,9 @@ async function asCampaignsView() {
   const det = document.getElementById('campaignsDetail');
   asReading(det, 'Reading the campaign\u2026');
   const cd = await asCampaignData(sel);
+  window._asCpDetail = cd.ok ? cd : null;
   det.innerHTML = cd.ok ? asCampaignDetail(cd) : '<div class="muted">' + escapeHtml(cd.error || 'The campaign could not be read.') + '</div>';
+  asCampaignExcDraw();
 }
 // What each determination of a system type is called, and its colour (green: shown by evidence;
 // blue: declared; amber: in tension; grey: ruled out or unknown).
