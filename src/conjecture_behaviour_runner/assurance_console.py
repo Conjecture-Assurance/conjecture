@@ -1485,7 +1485,13 @@ function asCampaignLine(tries) {
     const e = c.latest_execution;
     el.innerHTML = 'Campaign: <a href="#/campaigns" style="color:inherit">' + escapeHtml(c.name) + '</a> · ' + escapeHtml(asCampaignSub(c))
       + (e ? ' · last executed ' + escapeHtml(asWhen(e.started_at)) + ' on plan v' + e.plan_version : ' · not executed yet')
-      + (window._asPostureScope ? '<div data-testid="posture-scope">Every figure below counts the ' + window._asPostureScope.modes + ' entries this campaign includes and the ' + window._asPostureScope.checks + ' declared checks it uses; what it leaves out is not counted.</div>' : '');
+      + (window._asPostureScope ? '<div data-testid="posture-scope">Every figure below counts the ' + window._asPostureScope.modes + ' entries this campaign includes and the ' + window._asPostureScope.checks + ' declared checks it uses; what it leaves out is not counted.</div>' : '')
+        // No check bound: every figure is 0 because nothing can prove anything yet, not because the
+        // system failed. Say that first, and where binding is done.
+        + (window._asPostureScope && !window._asPostureScope.checks ? '<div data-testid="posture-no-checks" style="margin-top:.5rem;padding:.55rem .75rem;border:1px solid #e4e4e7;border-radius:.6rem;font-size:13px;color:#202124">'
+          + '<strong>No check is bound yet, so nothing can be covered or established.</strong> The 0% figures mean no evidence, not failures. '
+          + 'Bind the recommended checks to the project\u2019s own tests, scans or reviews: <a href="#/risk-assessment" style="color:inherit">Risk-informed assessment</a> lists the checks that apply and which are bound, '
+          + 'or ask your coding agent to propose the bindings (the <span class="mono">conjecture-adopt</span> skill, baseline step). Then execute the campaign again.</div>' : '');
     asCampaignStanding(c);
   });
 }
@@ -3358,19 +3364,25 @@ async function asProposals() {
     + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Agents propose through the <span class="mono">propose</span> tool and the discovery tools. Deciding is a person\'s: agents have no accept tool.</p>'
     + '<p class="muted" data-testid="review-who-and-what" style="font-size:12px;margin:.25rem 0 0"><strong>Who decides:</strong> the Conjecture maintainer. There is one review today, not one per customer; the console has no sign-in, so whoever opens it acts as the maintainer and a decision is recorded as made by a person. <strong>What accepting writes:</strong> the decision, on the proposal. A verdict is then added to the verdict ledger and a journey to the journeys folder; every other kind changes nothing until its file is edited and committed. Nothing here writes knowledge into the registry directly.</p></div>';
   if (!shown.length) h += '<div class="card"><p class="muted" style="margin:0">' + (items.length ? 'Nothing here under this filter.' : 'No proposals yet. Point a coding agent at this repository with the Conjecture skills or MCP server.') + '</p></div>';
+  // A proposal that writes a file is decided on its diff: Preview, then Accept and apply in one step.
+  // Verdicts, journeys, host and release criteria are accepted as they are.
+  const writes = p => !['verdict', 'journey', 'host', 'release_criteria'].includes(p.kind);
   h += shown.map(p => { const st = AS_PROPOSAL_STATE[p.status] || [p.status, '#52525b', '#f4f4f5'], tg = AS_PROPOSAL_TARGET[p.kind];
     const canReopen = (p.status === 'accepted' && p.kind !== 'verdict') || p.status === 'rejected';
     return '<div class="card" data-testid="proposal-' + escapeHtml(p.id) + '"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + escapeHtml(AS_PROPOSAL_KIND[p.kind] || p.kind) + '</strong> ' + asChip(st[0], st[1], st[2])
       + '<div class="muted" style="font-size:12px">' + escapeHtml(p.author || 'agent') + ' · ' + escapeHtml((p.proposed_at || '').replace('T', ' ').slice(0, 16))
       + (tg ? ' · changes <a href="#/' + tg[0] + '" data-testid="proposal-target">' + escapeHtml(tg[1]) + '</a>' : '') + '</div></div>'
       + '<div class="row" style="gap:.4rem;align-items:center">'
-      + (p.status === 'proposed' ? '<button type="button" class="secondary" data-prop-decide="rejected" data-prop-id="' + escapeHtml(p.id) + '">Reject</button><button type="button" data-prop-decide="accepted" data-prop-id="' + escapeHtml(p.id) + '">Accept</button>' : '')
+      + (p.status === 'proposed' ? '<button type="button" class="secondary" data-prop-decide="rejected" data-prop-id="' + escapeHtml(p.id) + '">Reject</button>'
+          + (writes(p) ? '<button type="button" data-prop-preview="' + escapeHtml(p.id) + '" data-prop-waiting="1" data-testid="proposal-preview">Preview the change</button>'
+            : '<button type="button" data-prop-decide="accepted" data-prop-id="' + escapeHtml(p.id) + '">Accept</button>') : '')
       + (canReopen ? '<button type="button" class="secondary" data-prop-decide="reopened" data-prop-id="' + escapeHtml(p.id) + '" data-testid="proposal-reopen">Reopen</button>' : '') + '</div></div>'
       + (p.status === 'accepted' ? '<div class="muted" style="font-size:12px;margin-top:.3rem">' + (p.kind === 'verdict' ? 'Recorded on the verdict ledger, which is append-only: a later verdict supersedes it.'
           : ['host', 'release_criteria'].includes(p.kind) ? 'Accepted. Nothing is written for this kind: it is a person\u2019s standard, so copy it into the file by hand and commit it through review. Until then it has no effect, and it can be reopened.'
           : 'Accepted. Preview the change to see the file it writes and the diff, then apply it. Nothing is committed; until it is applied it can be reopened. '
             + '<button type="button" class="secondary" data-prop-preview="' + escapeHtml(p.id) + '" data-testid="proposal-preview" style="margin-top:.3rem">Preview the change</button>'
             + '<div data-prop-diff="' + escapeHtml(p.id) + '"></div>') + '</div>' : '')
+      + (p.status === 'proposed' && writes(p) ? '<div data-prop-diff="' + escapeHtml(p.id) + '"></div>' : '')
       + (p.status === 'applied' ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Applied to ' + escapeHtml(p.applied_to || '') + '. To undo it, revert that change in the repository.</div>' : '')
       + (p.rationale ? '<p style="font-size:13px;margin:.5rem 0 .3rem">' + escapeHtml(p.rationale) + '</p>' : '')
       + ((p.evidence || []).length ? '<div class="muted" style="font-size:12px">Rests on: ' + p.evidence.map(e => '<span class="mono">' + escapeHtml(e) + '</span>').join(', ') + '</div>' : '')
@@ -3392,17 +3404,29 @@ async function asProposals() {
   const send = body => fetch('/api/proposals/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, project: window._asProject || '' }) })
     .then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
   box.querySelectorAll('[data-prop-preview]').forEach(b => b.onclick = async () => {
-    const id = b.dataset.propPreview, out = box.querySelector('[data-prop-diff="' + id + '"]');
+    const id = b.dataset.propPreview, waiting = !!b.dataset.propWaiting, out = box.querySelector('[data-prop-diff="' + id + '"]');
     b.disabled = true; out.innerHTML = '<div class="muted" style="font-size:12px;margin-top:.3rem"><span class="as-spin"></span> Preparing the change\u2026</div>';
     const d = await send({ id: id, dry_run: true }); b.disabled = false;
-    if (!d.ok) { out.innerHTML = '<div style="font-size:12px;margin-top:.3rem">Cannot apply: ' + escapeHtml(d.error || '') + (d.problems ? ' ' + escapeHtml(d.problems.join(' ')) : '') + '</div>'; return; }
+    if (!d.ok) { out.innerHTML = '<div style="font-size:12px;margin-top:.3rem">Cannot apply: ' + escapeHtml(d.error || '') + (d.problems ? ' ' + escapeHtml(d.problems.join(' ')) : '') + '</div>'
+      + (waiting ? '<button type="button" class="secondary" data-testid="proposal-accept-only" style="margin-top:.3rem">Accept without applying</button>' : '');
+      const ao = out.querySelector('[data-testid="proposal-accept-only"]');
+      if (ao) ao.onclick = async () => { ao.disabled = true; await fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: id, decision: 'accepted', project: window._asProject || '' }) }).catch(() => null); asProposals(); };
+      return; }
     out.innerHTML = '<div style="font-size:12px;margin-top:.4rem">' + (d.creates ? 'Creates ' : 'Changes ') + '<span class="mono">' + escapeHtml(d.file) + '</span></div>'
       + '<pre class="mono" data-testid="proposal-diff" style="font-size:.72rem;color:#27272a;opacity:1;background:#fafafa;border:1px solid #e4e4e7;border-radius:.5rem;padding:.5rem;max-height:20rem;overflow:auto;margin:.3rem 0 0;white-space:pre-wrap">' + escapeHtml(d.diff || '(no change)') + '</pre>'
-      + (d.writable ? '<button type="button" data-prop-apply="' + escapeHtml(id) + '" data-digest="' + escapeHtml(d.digest) + '" data-testid="proposal-apply" style="margin-top:.4rem">Apply to ' + escapeHtml(d.file) + '</button>'
+      + (d.writable ? '<button type="button" data-prop-apply="' + escapeHtml(id) + '" data-digest="' + escapeHtml(d.digest) + '" data-testid="proposal-apply" style="margin-top:.4rem">' + (waiting ? 'Accept and apply to ' : 'Apply to ') + escapeHtml(d.file) + '</button>'
         : '<div style="font-size:12px;margin-top:.3rem">Not applied here: ' + escapeHtml((d.problems || []).join(' ')) + '</div>');
     const ap = out.querySelector('[data-prop-apply]');
     if (ap) ap.onclick = async () => {
       ap.disabled = true;
+      // Accepting is the person's decision, made here on the diff they just read; the apply then
+      // writes exactly that diff (the digest), or nothing and the proposal stays accepted.
+      if (waiting) {
+        const dec = await fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: id, decision: 'accepted', project: window._asProject || '' }) }).then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
+        if (!dec.ok) { out.insertAdjacentHTML('beforeend', '<div style="font-size:12px;margin-top:.3rem">Not accepted: ' + escapeHtml(dec.error || '') + '</div>'); ap.disabled = false; return; }
+      }
       const r = await send({ id: id, digest: ap.dataset.digest });
       if (!r.ok) { out.insertAdjacentHTML('beforeend', '<div style="font-size:12px;margin-top:.3rem">Nothing was written: ' + escapeHtml(r.error || '') + (r.problems ? ' ' + escapeHtml(r.problems.join(' ')) : '') + '</div>'); ap.disabled = false; return; }
       _asReg = null; asProposals();
@@ -3845,6 +3869,7 @@ async function asProjects() {
       + '<strong>A coding agent proposed a project file for this repository.</strong>'
       + (pl.pending_proposals || []).map(x => '<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-top:.35rem"><span>' + escapeHtml(x.author || 'agent') + ' <span class="muted">' + escapeHtml(x.proposed_at || '') + '</span></span><button type="button" data-testid="pj-use-proposal" onclick="window._asPj.mode=\'init\';window._asPj.proposal=' + escapeHtml(JSON.stringify(x.id)) + ';asProjectsSend(false)" style="font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.2rem .7rem;cursor:pointer">Review this proposal</button></div>').join('') + '</div>';
     if ((pl.problems || []).length) h += '<div style="font-size:13px;font-weight:600">Cannot ' + (init ? 'initialize' : 'register') + ' yet</div><ul data-testid="pj-problems" style="margin:.3rem 0;font-size:12px">' + pl.problems.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>'
+      + (pl.existing && pl.waiting ? '<div data-testid="pj-waiting" style="font-size:12px;margin:.3rem 0">' + pl.waiting.count + ' proposal' + (pl.waiting.count === 1 ? '' : 's') + ' for <strong>' + escapeHtml(pl.waiting.project) + '</strong> wait' + (pl.waiting.count === 1 ? 's' : '') + ' for a decision. <a href="#/proposals" data-testid="pj-open-inbox" onclick="window._asProject=' + escapeHtml(JSON.stringify(pl.waiting.project)) + ';_asReg=null;asProjectPicker()">Review them in the inbox</a>, where each shows its change before you accept it.</div>' : '')
       + (pl.existing ? '<button type="button" data-testid="pj-switch-register" onclick="window._asPj.mode=\'register\';window._asPj.plan=null;asProjects()" style="font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.2rem .6rem;cursor:pointer">Register the existing project instead</button>' : '')
       + (pl.missing ? '<button type="button" data-testid="pj-switch-init" onclick="window._asPj.mode=\'init\';window._asPj.plan=null;asProjects()" style="font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.2rem .6rem;cursor:pointer">Initialize a new project instead</button>' : '');
     else h += '<div style="font-size:13px">' + (init ? 'Authorizing writes these files into <span class="mono">' + escapeHtml(pl.repository) + '</span>. Nothing is committed.' : 'Registering reads this file from <span class="mono">' + escapeHtml(pl.repository) + '</span>; nothing is written into the repository.') + '</div>';

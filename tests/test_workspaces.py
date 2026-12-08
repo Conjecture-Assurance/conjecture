@@ -160,6 +160,13 @@ def test_the_review_inbox_reads_and_decides_the_selected_projects_proposals(tmp_
     assert ui_server._proposal_project("nobody") == (False, None)
     assert ui_server._proposal_project("") == (True, None)
 
+    # Waiting for a decision, it can be previewed (the person decides on the diff) but not written.
+    waiting = apply_proposal(pid, dry_run=True, project=pf)
+    assert waiting["ok"] and "Other system" in waiting["diff"]
+    assert not apply_proposal(pid, digest=waiting["digest"], project=pf)["ok"]
+    # Initializing the repository again points to the inbox, where its waiting proposal is.
+    assert plan_init(str(other))["waiting"] == {"project": "other", "count": 1}
+
     assert agent_api.decide_proposal(pid, "accepted", project=pf)["ok"]
     preview = apply_proposal(pid, dry_run=True, project=pf)
     assert preview["ok"] and "Other system" in preview["diff"]

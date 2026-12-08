@@ -197,8 +197,19 @@ def _plan_init(directory: str, project: str, system: str, scope: Optional[dict[s
         return {"ok": False, "problems": problems}
     existing, why = project_file_in(target)
     if existing is not None or why:
-        return {"ok": False, "existing": True, "repository": str(target),
-                "problems": [why or f"{existing} already exists: register the existing project instead"]}
+        out = {"ok": False, "existing": True, "repository": str(target),
+               "problems": [why or f"{existing} already exists: register the existing project instead"]}
+        if existing is not None:
+            # Changes to a project that exists are reviewed in the inbox; say so here, where people look.
+            try:
+                from .agent_api import op_list_proposals
+                from .registry import load_project
+                n = op_list_proposals(status="proposed", project=str(existing))["count"]
+                if n:
+                    out["waiting"] = {"project": load_project(Path(existing)).project, "count": n}
+            except Exception:  # a pointer, never a reason the preview fails
+                pass
+        return out
     if proposal:
         return _plan_from_proposal(target, proposal)
     project = (project or target.name).strip().lower()

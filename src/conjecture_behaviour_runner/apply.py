@@ -187,7 +187,8 @@ def _edit(proj, kind: str, pl: dict[str, Any]) -> tuple[Optional[Path], Optional
 
 def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = None,
                    digest: str = "") -> dict[str, Any]:
-    """Apply an accepted proposal to the one file it changes. ``dry_run`` writes nothing and returns
+    """Apply an accepted proposal to the one file it changes. ``dry_run`` (also allowed while the
+    proposal waits for a decision) writes nothing and returns
     the file, the diff and its digest; a ``digest`` given at apply must be that preview's (the console
     always gives one, so a person applies exactly the diff they read). The file must be writable under
     ``workspaces.check_write``. Never commits."""
@@ -199,7 +200,9 @@ def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = N
     if not pf.is_file():
         return {"ok": False, "error": f"no proposal {id!r}"}
     rec = json.loads(pf.read_text(encoding="utf-8"))
-    if rec.get("status") != "accepted":
+    # A proposal waiting for a decision may be previewed, so the person decides on the diff itself;
+    # only an accepted one is written.
+    if rec.get("status") != "accepted" and not (dry_run and rec.get("status") == "proposed"):
         return {"ok": False, "error": f"only an accepted proposal is applied (this one is {rec.get('status')})"}
     proj = load_project(Path(project) if project else None)
     before = set(proj.problems)
