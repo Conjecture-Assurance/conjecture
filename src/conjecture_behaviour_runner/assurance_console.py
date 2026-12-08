@@ -22,7 +22,7 @@ VIEWS = (
     "release-readiness", "integrations", "risk-assessment", "about", "families", "packs", "system-context",
     "engineering-context", "constitution-principles", "constitution-constraints", "constitution-remediation",
     "constitution-verification", "constitution-history", "registry-sources",
-    "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "investigations", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
+    "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "investigations", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills", "method",
     "vocabulary", "projects", "system-map", "surface-map", "verification-coverage", "surface-coverage", "programs", "assurance-gaps", "anti-patterns",
     "controls", "verification", "project-file", "project-schema", "journey-setup", "plan", "risks", "failure-modes",
     "campaigns", "system-under-assurance", "verdicts", "knowledge-readiness", "mechanisms", "test-assets", "providers", "evidence-records", "evidence-artifacts", "evidence-quality",
@@ -307,12 +307,17 @@ SECTIONS_HTML = "\n".join([
           "criteria. None of it takes effect until you decide. Each proposal names the page it changes. "
           "An accepted proposal is applied to the named files and committed through review; a decision "
           "can be reopened until it is applied.", "asProposals"),
-    _page("skills", "Method and skills",
+    _page("method", "Method",
+          "<strong>How assurance is done, stage by stage.</strong> The assurance method has seven stages: "
+          "what each one is for, what it needs and what it produces. Each stage says whether it has a "
+          "skill of its own yet; a stage with none is a gap in the method. The skills themselves, and how "
+          "a coding agent installs them, are in Settings → Agent access.",
+          "asMethod"),
+    _page("skills", "Skills",
           "<strong>How a competent person uses Conjecture, written down so an agent can do it too.</strong> "
-          "The assurance method has seven stages. A skill is the procedure for doing a stage well, in the "
-          "SKILL.md format coding agents load. Skills are built over time from practice: when a piece of "
-          "work follows a procedure that works, an agent proposes it as a skill and a person decides. A "
-          "stage with no skill of its own is a gap in the method.",
+          "A skill is the procedure for doing one stage of the method well, in the SKILL.md format coding "
+          "agents load. Skills are built over time from practice: when a piece of work follows a procedure "
+          "that works, an agent proposes it as a skill and a person decides.",
           "asSkills"),
     _page("system-map", "System map",
           "<strong>The architecture of the system being assessed.</strong> The frame (initiation "
@@ -3324,7 +3329,7 @@ const AS_PROPOSAL_KIND = { observed_capability: 'Observed capability', observed_
 const AS_PROPOSAL_TARGET = { observed_capability: ['system-context?tab=capabilities', 'System context · Capabilities'], observed_surface: ['system-context', 'System context'],
   observation_gap: ['system-context', 'System context'], project_file: ['system-context', 'System context'], host: ['integrations', 'Integrations'],
   failure_mode: ['laws', 'Failure modes'], rule: ['engineering-context', 'Active constitution'], guards: ['engineering-context', 'Active constitution'],
-  verified_by: ['engineering-context', 'Active constitution'], verdict: ['investigations', 'Investigations'], skill: ['skills', 'Method and skills'],
+  verified_by: ['engineering-context', 'Active constitution'], verdict: ['investigations', 'Investigations'], skill: ['skills', 'Skills'],
   release_criteria: ['release-readiness', 'Release readiness'] };
 const AS_PROPOSAL_STATE = { proposed: ['waiting', '#1d4ed8', '#eff6ff'], accepted: ['accepted', '#166534', '#f0fdf4'], applied: ['applied', '#166534', '#f0fdf4'], rejected: ['rejected', '#991b1b', '#fef2f2'] };
 // Knowledge that is still a draft is waiting on the maintainer too, so it is listed in the same review.
@@ -3466,16 +3471,14 @@ async function asSkills() {
   const m = await fetch('/api/method').then(x => x.json()).catch(() => null);
   if (!m || !m.stages) { box.innerHTML = '<div class="card muted">The method could not be read.</div>'; return; }
   const found = (m.skills || []).filter(s => s.foundation);
-  let h = asMethodLoop(await asSnapshot().catch(() => null)) + '<div class="card" data-testid="method-skills"><strong>' + m.covered + ' of ' + m.total + ' stages have a skill of their own</strong>'
+  let h = '<div class="card" data-testid="method-skills"><strong>' + m.covered + ' of ' + m.total + ' stages have a skill of their own</strong>'
     + ' <span class="muted" style="font-size:12px">· ' + (m.skills || []).length + ' skills</span>'
-    + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Install them for a coding agent with <span class="mono">conjecture skill install</span>. Your project\'s own skills live in <span class="mono">' + escapeHtml(m.project_skills_dir || 'assurance/skills') + '</span>; new ones arrive as proposals.</p></div>';
+    + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Install them for a coding agent with <span class="mono">conjecture skill install</span> (it writes <span class="mono">.claude/skills/</span> and never overwrites); the agent then offers them as commands. What each stage is for is on <a href="#/method">Knowledge → Method</a>. Your project\'s own skills live in <span class="mono">' + escapeHtml(m.project_skills_dir || 'assurance/skills') + '</span>; new ones arrive as proposals.</p></div>';
   if (found.length) h += '<div class="card"><strong>Used in every stage</strong>' + found.map(s => asSkillRow(s)).join('') + '</div>';
   h += m.stages.map((st, i) => {
     const own = (st.skills || []).filter(s => !s.foundation);
     return '<div class="card"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + (i + 1) + ' · ' + escapeHtml(st.label) + '</strong> '
       + (st.gap ? asChip('no skill yet', '#92400e', '#fffbeb') : asChip(own.length + (own.length === 1 ? ' skill' : ' skills'), '#166534', '#f0fdf4')) + '</div></div>'
-      + '<p style="font-size:13px;margin:.3rem 0">' + escapeHtml(st.purpose) + '</p>'
-      + '<div class="muted" style="font-size:12px">Needs: ' + escapeHtml(st.needs) + '<br>Produces: ' + escapeHtml(st.produces) + '</div>'
       + own.map(s => asSkillRow(s)).join('')
       + (st.gap ? '<p class="muted" style="font-size:12px;margin:.4rem 0 0">Nobody has written down how to do this stage yet. The next time it is done well, propose the procedure as a skill.</p>' : '') + '</div>';
   }).join('');
@@ -3487,6 +3490,23 @@ async function asSkills() {
     out.innerHTML = '<pre class="mono" style="font-size:.74rem;color:#27272a;opacity:1;background:#fafafa;border:1px solid #e4e4e7;border-radius:.5rem;padding:.6rem;max-height:28rem;overflow:auto;white-space:pre-wrap;margin:.3rem 0 0">' + escapeHtml((sk && sk.body) || 'Not found') + '</pre>';
     out.style.display = 'block';
   });
+}
+/* ---- Knowledge → Method: the stages, what each needs and produces, and whether it has a skill ---- */
+async function asMethod() {
+  const box = document.getElementById('asMethod');
+  const m = await fetch('/api/method').then(x => x.json()).catch(() => null);
+  if (!m || !m.stages) { box.innerHTML = '<div class="card muted">The method could not be read.</div>'; return; }
+  let h = asMethodLoop(await asSnapshot().catch(() => null));
+  h += '<div class="card" data-testid="method-stages"><strong>' + m.total + ' stages</strong> <span class="muted" style="font-size:12px">· ' + m.covered + ' have a skill of their own · <a href="#/skills">the skills</a></span></div>';
+  h += m.stages.map((st, i) => {
+    const own = (st.skills || []).filter(s => !s.foundation);
+    return '<div class="card"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + (i + 1) + ' · ' + escapeHtml(st.label) + '</strong> '
+      + (st.gap ? asChip('no skill yet', '#92400e', '#fffbeb') : asChip(own.length + (own.length === 1 ? ' skill' : ' skills'), '#166534', '#f0fdf4')) + '</div></div>'
+      + '<p style="font-size:13px;margin:.3rem 0">' + escapeHtml(st.purpose) + '</p>'
+      + '<div class="muted" style="font-size:12px">Needs: ' + escapeHtml(st.needs) + '<br>Produces: ' + escapeHtml(st.produces) + '</div>'
+      + (own.length ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Skills: ' + own.map(s => '<a class="mono" href="#/skills">' + escapeHtml(s.name) + '</a>').join(', ') + '</div>' : '') + '</div>';
+  }).join('');
+  box.innerHTML = h;
 }
 function asSkillRow(s) {
   return '<div style="border-top:1px solid #f4f4f5;margin-top:.5rem;padding-top:.5rem"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><span class="mono" style="font-size:13px"><strong>' + escapeHtml(s.name) + '</strong></span> '
@@ -3608,7 +3628,7 @@ const AS_SECTIONS = [
     { label: 'Anti-patterns', views: [['anti-patterns', 'Construction anti-patterns']] },
     { label: 'Controls & mitigations', views: [['controls', 'Controls'], ['mitigations', 'Checks per failure mode']] },
     { label: 'Verification & checks', views: [['verification', 'Verification and checks']] },
-    { label: 'Methods & skills', views: [['skills', 'Method and skills'], ['techniques', 'Techniques']] },
+    { label: 'Method & techniques', views: [['method', 'Method'], ['techniques', 'Techniques']] },
     { label: 'Packs', group: 'Knowledge composition', views: [['packs', 'Assurance packs']] }] },
   // What must be established: the knowledge selected, the obligations that apply, the policy evidence
   // is judged by, and the baseline the dashboard reads against.
@@ -3651,7 +3671,7 @@ const AS_SECTIONS = [
     { label: 'Project file schema', views: [['project-schema', 'Project file schema']] },
     { label: 'Journeys', views: [['journey-setup', 'Journeys']] },
     { label: 'Registry sources', views: [['registry-sources', 'Registry sources']] }, { label: 'Integrations', views: [['integrations', 'Integrations']] },
-    { label: 'Agent access', views: [['agent-access', 'Agent access (MCP)']] },
+    { label: 'Agent access', views: [['agent-access', 'Tools (MCP)'], ['skills', 'Skills']] },
     { label: 'Configuration', views: [['admin', 'Configuration']] }] },
   { key: 'help', label: 'Help', icon: '?', lead: 'How to use the console.', footer: true, tabs: [{ label: 'Help', views: [['help', 'Help']] }, { label: 'About', views: [['about', 'About Conjecture']] }] },
 ];
@@ -4783,6 +4803,7 @@ function asShowPage(v) {
   if (v === 'proposals') return asProposals();
   if (v === 'agent-access') return asMcp();
   if (v === 'skills') return asSkills();
+  if (v === 'method') return asMethod();
   if (v === 'vocabulary') return asVocabulary();
   if (v === 'system-map') return asSystemMap();
 

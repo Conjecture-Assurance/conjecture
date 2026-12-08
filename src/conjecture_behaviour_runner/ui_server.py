@@ -3994,7 +3994,7 @@ function parseHash() {
     if (v === 'runner') v = 'run';      // Runner tab id remains "run"
     // The legacy System map is retired: its names open the pages that replaced it.
     if (v === 'home' || v === 'map') v = 'system-map';
-    if (v === 'approach') v = 'skills';
+    if (v === 'approach') v = 'method';
     if (v === 'how-we-run' || v === 'proof') v = 'techniques';
     if (v === 'audit') v = 'architecture-audit';
     return { view: v, id: null, tab: 'trajectory', params, mode: params.mode || null };
