@@ -42,8 +42,14 @@ def _registry(project: Optional[str] = None) -> dict[str, Any]:
     known = known_projects()
     d = _registry_one(project, known)
     if d.get("available"):
-        d["projects"] = sorted(set(d.get("projects") or []) | set(known))
         home = load_project()
+        # A project is offered only while the console can read its project file: the home project, or
+        # one initialized or registered here whose file is still there. A database row whose project
+        # file was deleted is left out rather than shown as a project with nothing behind it.
+        readable = {k for k, f in known.items() if Path(f).is_file()}
+        if home.file is not None:
+            readable.add(home.project)
+        d["projects"] = sorted(readable)
         d["home"] = home.project if home.file is not None else None
         # The database holds the declaration; what discovery established is read from the project.
         own = Path(known[d["project"]]) if d.get("project") in known else (home.file if home.project == d.get("project") else None)

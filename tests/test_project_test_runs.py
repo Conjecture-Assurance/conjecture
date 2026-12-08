@@ -97,3 +97,26 @@ def test_the_cli_records_a_run(state, capsys):
                  "--mode", "full", "--commit", "abc123"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["tests_run"] == 4 and out["failures"] == 1 and out["commit"] == "abc123"
+
+
+def _know(state, **projects) -> None:
+    (state / "home" / ".conjecture" / "projects.json").write_text(json.dumps(projects), encoding="utf-8")
+
+
+def test_an_unknown_project_is_never_given_the_home_projects_campaigns(state, monkeypatch):
+    from conjecture_behaviour_runner.ui_server import _campaign_target
+    monkeypatch.delenv("CONJECTURE_DATABASE_URL", raising=False)
+    _know(state, other=str(state / "other" / "conjecture.yaml"), gone=str(state / "gone" / "conjecture.yaml"))
+    assert _campaign_target("nobody") == (None, None, False)
+    assert _campaign_target("gone") == (None, None, False)     # registered, but its project file was deleted
+    proj, store, home = _campaign_target("other")
+    assert proj.project == "other" and store == run_records.records_dir("other") and home is False
+    proj, _, home = _campaign_target("")
+    assert proj.project == "home" and home is True
+
+
+def test_only_projects_whose_file_can_be_read_are_offered(state, monkeypatch):
+    from conjecture_behaviour_runner.registry_api import _registry
+    monkeypatch.delenv("CONJECTURE_DATABASE_URL", raising=False)
+    _know(state, other=str(state / "other" / "conjecture.yaml"), gone=str(state / "gone" / "conjecture.yaml"))
+    assert _registry()["projects"] == ["home", "other"]

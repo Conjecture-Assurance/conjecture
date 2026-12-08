@@ -21,18 +21,22 @@ from typing import Any, Optional
 from urllib.parse import parse_qs, unquote, urlparse
 
 
-def _campaign_target(slug: str) -> tuple[Any, Path, bool]:
+def _campaign_target(slug: str) -> tuple[Any, Optional[Path], bool]:
     """The project a campaign request is about, where its campaigns are kept, and whether it is the
     console's own project. The console's own project keeps them beside its project file; another
-    project it knows, in the folder the console keeps that project's records in."""
+    project it knows, in the folder the console keeps that project's records in. A project it does
+    not know (or whose project file is gone) is ``(None, None, False)``: never the home project, whose
+    campaigns would otherwise be shown, and changed, as if they were that project's."""
     from conjecture_behaviour_runner.project_init import known_projects
     from conjecture_behaviour_runner.registry import load_project
     from conjecture_behaviour_runner.run_records import records_dir
 
     home = load_project()
     kp = known_projects() if slug else {}
-    if not slug or slug not in kp:
+    if not slug or (slug == home.project and slug not in kp):
         return home, home.file or Path.cwd() / ".conjecture" / "conjecture.yaml", True
+    if slug not in kp or not Path(kp[slug]).is_file():
+        return None, None, False
     proj = load_project(Path(kp[slug]))
     if home.file is not None and proj.file == home.file:
         return home, home.file, True
@@ -5576,6 +5580,10 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
 
                 slug = unquote((qs.get("project") or [""])[0])
                 home, store, is_home = _campaign_target(slug)
+                if home is None:
+                    _json_response(self, 404, {"available": False, "project": slug, "campaigns": [],
+                                               "error": f"No project {slug!r} is known to this console."})
+                    return
                 cid = path[len("/api/campaigns/"):] if path.startswith("/api/campaigns/") else ""
                 if not cid:
                     _json_response(self, 200, {"available": home.file is not None, "project": home.project,
@@ -5851,7 +5859,7 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     body = _read_json_body(self)
                     slug = str(body.get("project") or "")
                     home, store, is_home = _campaign_target(slug)
-                    if home.file is None:
+                    if home is None or home.file is None:
                         _json_response(self, 404, {"ok": False, "error": "No conjecture.yaml was found for this project."})
                         return
                     writable = store.parent if is_home else store
