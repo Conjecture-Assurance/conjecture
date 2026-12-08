@@ -112,6 +112,24 @@ def status(project: Optional[str] = None, campaigns_store: Optional[Path] = None
                        "Find the test, scan or review that proves each recommended check and propose the binding; "
                        "report a check with no evidence as a gap.", "conjecture-adopt", "Findings → Review inbox"))
 
+    # Bound tests are judged on a recorded run. The console's own project reads its host's run
+    # catalog; another project hands its run over (conjecture evidence record).
+    from conjecture_behaviour_runner.run_records import latest_full
+    home_file = load_project().file
+    is_home = home_file is not None and Path(home_file).resolve() == proj.file.resolve()
+    tested = [c for c in declared if c.get("kind") == "test"]
+    if not is_home:
+        run = latest_full(proj.project) if tested else None
+        cmd = (f"pytest --junitxml=report.xml, then: conjecture evidence record --project {proj.project} "
+               "--junit report.xml --mode full --root <repository>")
+        items.append(_item("evidence", "Test evidence recorded", run is not None, "person",
+                           (f"A full run is recorded ({str(run.get('recorded_at') or run.get('at') or '')[:16]}, "
+                            f"{run.get('tests_run')} tests, {run.get('failures', 0)} failures).") if run
+                           else ("No check is bound to a test yet." if not tested else
+                                 f"{len(tested)} checks are bound to tests, but no full test run is recorded, so each reads as not run."),
+                           ("Bind checks to tests first." if not tested else
+                            f"Run the suite with JUnit output and record it (in CI, or by hand): {cmd}."), "", "Assurance campaigns"))
+
     from conjecture_behaviour_runner.discovery import reconcile
     dv = reconcile(proj)
     items.append(_item("discovered", "Discovery observed the system", dv.get("accepted", 0) > 0, "agent",

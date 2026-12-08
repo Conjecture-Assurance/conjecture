@@ -93,3 +93,15 @@ def test_a_console_without_git_says_it_cannot_tell_rather_than_dropping_the_step
     monkeypatch.setattr(readiness, "_git_state", lambda *_: None)
     out = status(str(root / "conjecture.yaml"))
     assert _items(out)["committed"]["state"] == "unknown" and out["unknown"] == 1 and not out["ready"]
+
+
+def test_a_check_bound_to_a_test_needs_a_recorded_run_before_it_can_be_established(tmp_path, monkeypatch):
+    home = _repo(tmp_path, _DESCRIBED.replace("demo", "home"))
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "conjecture.yaml").write_text(_DESCRIBED + "checks:\n- uses: stale_write_refused\n  test:\n  - tests/test_store.py\n",
+                                           encoding="utf-8")
+    monkeypatch.chdir(home)  # the console's own project is home; "demo" at other/ hands its runs over
+    it = _items(status(str(other / "conjecture.yaml")))
+    assert it["evidence"]["state"] == "missing" and "no full test run is recorded" in it["evidence"]["detail"]
+    assert "conjecture evidence record --project demo" in it["evidence"]["next"]
