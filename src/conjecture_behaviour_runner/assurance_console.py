@@ -1514,7 +1514,9 @@ function asCampaignEditForm(c) {
   const fld = 'padding:.35rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px;background:#fff';
   const lab = (t, inner) => '<label style="display:flex;flex-direction:column;gap:.2rem;font-size:12px"><span class="muted">' + t + '</span>' + inner + '</label>';
   const sel = (id, opts, v) => '<select id="' + id + '" data-testid="' + id + '" style="' + fld + '">' + opts.map(o => '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + escapeHtml(o[1]) + '</option>').join('') + '</select>';
-  const chk = (id, t, on) => '<label style="display:flex;gap:.4rem;align-items:center;font-size:13px"><input type="checkbox" id="' + id + '" data-testid="' + id + '"' + (on ? ' checked' : '') + '>' + t + '</label>';
+  // A yes-or-no the campaign may leave unstated: unstated inherits the project's policy, so it is a
+  // third answer, never shown or saved as no.
+  const tri = (id, t, v) => lab(t, sel(id, [['', 'Not stated'], ['yes', 'Yes'], ['no', 'No']], v === true ? 'yes' : v === false ? 'no' : ''));
   return '<details data-testid="campaign-edit" style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem"><summary style="cursor:pointer;font-size:14px;font-weight:600">Edit campaign <span class="muted" style="font-size:12px;font-weight:400">purpose, policy, acceptance, what it leaves out</span></summary>'
     + '<div style="display:grid;gap:.6rem;margin-top:.5rem">'
     + lab('Purpose', '<textarea id="cpe-purpose" data-testid="cpe-purpose" rows="2" style="' + fld + ';resize:vertical">' + escapeHtml(c.purpose || '') + '</textarea>')
@@ -1522,14 +1524,14 @@ function asCampaignEditForm(c) {
     + lab('Status', sel('cpe-status', [['draft', 'Draft'], ['active', 'Active'], ['retired', 'Retired']], c.status || 'draft'))
     + lab('Assurance policy', sel('cpe-rigor', Object.entries(AS_RIGOR), pol.rigor || 'standard'))
     + lab('Execution schedule', sel('cpe-trigger', Object.entries(AS_TRIGGER), (c.schedule || {}).trigger || 'manual')) + '</div>'
-    + '<div><div class="muted" style="font-size:12px;margin-bottom:.25rem">Evidence</div><div style="display:flex;flex-wrap:wrap;gap:.4rem 1.2rem">'
-    + chk('cpe-inferred', 'Accept passes inferred from a run that lists only failures', !!pol.accept_inferred)
-    + chk('cpe-independent', 'Evidence must be independent', !!pol.independent_evidence)
-    + chk('cpe-live', 'Live model evaluation required', !!pol.live_model_evaluation) + '</div>'
+    + '<div><div class="muted" style="font-size:12px;margin-bottom:.25rem">Evidence <span style="font-size:11px">· not stated takes the project\u2019s policy</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.6rem">'
+    + tri('cpe-inferred', 'Accept passes inferred from a run that lists only failures', pol.accept_inferred)
+    + tri('cpe-independent', 'Evidence must be independent', pol.independent_evidence)
+    + tri('cpe-live', 'Live model evaluation required', pol.live_model_evaluation) + '</div>'
     + '<div style="margin-top:.4rem">' + lab('Evidence at most this many days old (blank: as each check states)', '<input id="cpe-age" data-testid="cpe-age" type="number" min="1" value="' + (pol.max_evidence_age_days || '') + '" style="' + fld + ';max-width:8rem">') + '</div></div>'
     + '<div><div class="muted" style="font-size:12px;margin-bottom:.25rem">Acceptance</div><div style="display:flex;flex-wrap:wrap;gap:.6rem 1.2rem;align-items:flex-end">'
     + lab('Share of included obligations established, at least (%)', '<input id="cpe-min" data-testid="cpe-min" type="number" min="0" max="100" value="' + (acc.established_min_pct ?? '') + '" style="' + fld + ';max-width:8rem">')
-    + chk('cpe-nofail', 'No failing check', !!acc.no_failing_checks) + '</div></div>'
+    + tri('cpe-nofail', 'No failing check', acc.no_failing_checks) + '</div></div>'
     + '<div><div class="muted" style="font-size:12px;margin-bottom:.25rem">Knowledge this campaign leaves out, each with its reason</div><div id="cpe-exc" data-testid="cpe-exc"></div>'
     + '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.3rem"><input id="cpe-exc-id" data-testid="cpe-exc-id" placeholder="Entry id" style="' + fld + ';flex:0 1 12rem"><input id="cpe-exc-reason" data-testid="cpe-exc-reason" placeholder="Why it is left out" style="' + fld + ';flex:1 1 16rem">'
     + '<button type="button" class="secondary" data-testid="cpe-exc-add" onclick="asCampaignExcAdd()">Leave out</button></div></div>'
@@ -1556,9 +1558,13 @@ async function asCampaignSave(id) {
   const num = k => { const t = (v(k).value || '').trim(); return t === '' ? null : Number(t); };
   const age = num('cpe-age'), min = num('cpe-min');
   const c = ((window._asCpDetail || {}).campaign) || {};
-  const policy = { ...(c.policy || {}), rigor: v('cpe-rigor').value, accept_inferred: v('cpe-inferred').checked, independent_evidence: v('cpe-independent').checked, live_model_evaluation: v('cpe-live').checked };
+  // Not stated removes the key, so the campaign inherits; yes and no are stated.
+  const setTri = (o, key, id) => { const x = v(id).value; if (x === '') delete o[key]; else o[key] = x === 'yes'; };
+  const policy = { ...(c.policy || {}), rigor: v('cpe-rigor').value };
+  setTri(policy, 'accept_inferred', 'cpe-inferred'); setTri(policy, 'independent_evidence', 'cpe-independent'); setTri(policy, 'live_model_evaluation', 'cpe-live');
   if (age == null) delete policy.max_evidence_age_days; else policy.max_evidence_age_days = age;
-  const acceptance = { ...(c.acceptance || {}), no_failing_checks: v('cpe-nofail').checked };
+  const acceptance = { ...(c.acceptance || {}) };
+  setTri(acceptance, 'no_failing_checks', 'cpe-nofail');
   if (min == null) delete acceptance.established_min_pct; else acceptance.established_min_pct = min;
   const body = { id, purpose: v('cpe-purpose').value.trim(), status: v('cpe-status').value, policy, acceptance,
     schedule: { ...(c.schedule || {}), trigger: v('cpe-trigger').value }, knowledge: { ...(c.knowledge || {}), exclude: window._asCpExc || [] } };
