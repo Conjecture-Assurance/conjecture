@@ -304,8 +304,11 @@ def plan_register(directory: str) -> dict[str, Any]:
         return {"ok": False, "problems": problems}
     f, why = project_file_in(target)
     if f is None:
-        return {"ok": False, "repository": str(target), "missing": not why,
-                "problems": [why or f"{target / PROJECT_FILE} does not exist: initialize a new project instead"]}
+        pending = [{k: x[k] for k in ("id", "author", "proposed_at")} for x in pending_project_files(str(target))["items"]] if not why else []
+        return {"ok": False, "repository": str(target), "missing": not why, "pending_proposals": pending,
+                "problems": [why or (f"{target / PROJECT_FILE} does not exist yet; a project file was proposed for it: "
+                                     "review the proposal to accept it" if pending else
+                                     f"{target / PROJECT_FILE} does not exist: initialize a new project instead")]}
     p = load_project(f)
     digest = hashlib.sha256(f.read_bytes()).hexdigest()
     return {"ok": not p.problems, "repository": str(target), "project": p.project, "system": p.system,

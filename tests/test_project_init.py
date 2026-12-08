@@ -233,3 +233,24 @@ def test_a_proposed_project_file_that_does_not_load_clean_is_not_written(ws: Pat
     assert not plan["ok"] and any("persistent_state" in p for p in plan["problems"])
     assert not pi.initialize(str(repo), plan["digest"], proposal=pid, decided_by="Jane", door="cli")["ok"]
     assert not (repo / "conjecture.yaml").exists()
+
+
+def test_register_with_no_file_offers_a_pending_proposal(tmp_path, monkeypatch):
+    """Pointing register at a repository with no project file, where an agent proposed one, says so
+    and lists the proposal instead of only saying the file is missing."""
+    import json as _json
+
+    from conjecture_behaviour_runner import project_init as pi
+
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    d = repo / ".conjecture" / "proposals"
+    d.mkdir(parents=True)
+    (d / "prop_1_project_file_1.json").write_text(_json.dumps({
+        "id": "prop_1_project_file_1", "kind": "project_file", "status": "proposed", "author": "agent",
+        "proposed_at": "2026-12-08T00:00:00Z", "payload": {"content": "project: x\nsystem: X\n"}}), encoding="utf-8")
+    monkeypatch.setenv("CONJECTURE_WORKSPACE_ROOTS", str(tmp_path))
+    plan = pi.plan_register(str(repo))
+    assert not plan["ok"]
+    assert [p["id"] for p in plan["pending_proposals"]] == ["prop_1_project_file_1"]
+    assert "proposed" in plan["problems"][0]

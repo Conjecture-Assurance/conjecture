@@ -1120,14 +1120,35 @@ async function asMechanisms() {
   // test: <file>), and for scanners the ones the latest report shows. Conjecture runs none of them.
   const cks = (asm && asm.checks) || [], scanTools = Object.keys((s.scanDetail || {}).tools || {});
   all.forEach(m => {
+    const T = (bound, how, seen) => { m.tools = { bound, how, seen: seen || [] }; };
     if (m.key === 'security') {
       const bound = Array.from(new Set(cks.filter(c => c.kind === 'scan' && c.scan).map(c => c.scan)));
-      m.tools = { bound: bound.map(t => [t, cks.filter(c => c.scan === t).map(c => c.name)]), seen: scanTools,
-        how: 'A check binds a scanner by name (checks: scan: semgrep). The project runs it, in CI or through its coding agent, and files the report; Conjecture reads SARIF and its own scan report.' };
+      T(bound.map(t => [t, cks.filter(c => c.scan === t).map(c => c.name)]),
+        'A check binds a scanner by name (checks: scan: semgrep). The project runs it, in CI or through its coding agent, and files the report; Conjecture reads SARIF and its own scan report.', scanTools);
     } else if (m.key === 'regression') {
       const tc = cks.filter(c => c.kind === 'test'), files = Array.from(new Set(tc.flatMap(c => c.test)));
-      m.tools = { bound: tc.length ? [[files.length + ' test files', [tc.length + ' checks bind them']]] : [], seen: [],
-        how: 'A check binds test files (checks: test: path). The project runs its own test runner; Conjecture reads JUnit XML and its run records.' };
+      T(tc.length ? [[files.length + ' test files', [tc.length + ' checks bind them']]] : [],
+        'A check binds test files (checks: test: path). The project runs its own test runner; Conjecture reads JUnit XML and its run records.');
+    } else if (m.key === 'architecture-audit') {
+      const a = s.audit || {}, sm = a.summary || {}, rv = cks.filter(c => c.kind === 'review');
+      T((a.available ? [['architecture audit plug-in', [sm.registry_path || 'declared by the project']]] : []).concat(rv.length ? [[rv.length + ' review checks', rv.map(c => c.name).slice(0, 6)]] : []),
+        'The audit is a plug-in the project declares (host extensions in conjecture.yaml); a review check binds a person’s review (checks: review: ...). Conjecture runs the plug-in and records its grades.');
+    } else if (m.key === 'multi-turn') {
+      const h = s.host || {};
+      T(h.available ? [['host driver', [h.source || 'declared by the project']], ['Conjecture runner', ['invariants and run budget']]] : [['Conjecture runner', ['invariants and run budget']]],
+        'Conjecture runs the scenarios; the project supplies the driver that reaches its system (host: driver in conjecture.yaml).');
+    } else if (m.key === 'journeys') {
+      const j = s.journeys || {};
+      T([['project journey driver', ['journeys: driver in conjecture.yaml']]].concat(j.dir ? [[j.count + ' journeys', [j.dir.replace(/^\/repo\//, '')]]] : []),
+        'The project declares the journeys folder, the driver that runs them and the budget a run may spend (journeys: in conjecture.yaml); the console reads their results.');
+    } else if (m.key === 'evaluations') {
+      const ev = (s.evals || {}).items || [];
+      T([['DeepEval', ['grades answer quality when a run includes that stage']], ['code graders', ['retrieval and selection']]],
+        'The project’s evaluation suite runs and writes reports' + (ev.length ? ' (' + ev.length + ' read)' : '') + '; Conjecture reads them and, when asked, publishes a summary to MLflow.');
+    } else if (m.key === 'law-seek') {
+      const sk = s.seek || {};
+      T([['pytest', ['runs the battery’s checks']], ['assurance battery', [sk.artifact_dir ? sk.artifact_dir.replace(/^\/repo\//, '') : 'declared by the project']]],
+        'A battery the project declares; Conjecture runs it and reads its report.');
     }
   });
   const draw = () => {
@@ -3705,7 +3726,9 @@ async function asProjects() {
     + '</div>';
   h += inp('pj-dir', 'Repository', '/path/to/repository', 'The directory of a Git repository inside the workspace: ' + ((info.roots || []).join(', ') || 'none configured') + '. Set CONJECTURE_WORKSPACE_ROOTS to allow others.');
   h += '<div class="muted" data-testid="projects-roots" style="font-size:12px;margin-top:.2rem">Workspace: ' + ((info.roots || []).map(r => '<span class="mono">' + escapeHtml(r) + '</span>').join(', ') || 'none') + '</div>';
-  if (init) {
+  // Reviewing an agent's proposed file: the file carries the project, the system and the capabilities,
+  // so the starter's form steps aside and the proposal is what is reviewed.
+  if (init && !st.proposal) {
     h += inp('pj-name', 'Project', 'defaults to the repository\'s folder name', 'Lowercase letters, digits, - and _. It names the project in this console.')
       + inp('pj-system', 'System', 'the system under test, e.g. Customer assistant', 'What is being assured.')
       + inp('pj-include', 'Scope: paths that are the system', 'e.g. app/, services/chat (blank: the whole repository)', 'Relative to the repository root, separated by commas.')
@@ -3722,16 +3745,16 @@ async function asProjects() {
   const pl = st.plan;
   if (pl) {
     h += '<div data-testid="pj-preview-out" style="margin-top:.8rem">';
+    // A coding agent may already have proposed this repository\u2019s project file: offer it in place of the starter.
+    if (!st.proposal && (pl.pending_proposals || []).length) h += '<div data-testid="pj-pending" style="margin-top:.7rem;font-size:12px;padding:.55rem .7rem;border:1px solid #e4e4e7;border-radius:.6rem">'
+      + '<strong>A coding agent proposed a project file for this repository.</strong>'
+      + (pl.pending_proposals || []).map(x => '<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-top:.35rem"><span>' + escapeHtml(x.author || 'agent') + ' <span class="muted">' + escapeHtml(x.proposed_at || '') + '</span></span><button type="button" data-testid="pj-use-proposal" onclick="window._asPj.mode=\'init\';window._asPj.proposal=' + escapeHtml(JSON.stringify(x.id)) + ';asProjectsSend(false)" style="font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.2rem .7rem;cursor:pointer">Review this proposal</button></div>').join('') + '</div>';
     if ((pl.problems || []).length) h += '<div style="font-size:13px;font-weight:600">Cannot ' + (init ? 'initialize' : 'register') + ' yet</div><ul data-testid="pj-problems" style="margin:.3rem 0;font-size:12px">' + pl.problems.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>'
       + (pl.existing ? '<button type="button" data-testid="pj-switch-register" onclick="window._asPj.mode=\'register\';window._asPj.plan=null;asProjects()" style="font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.2rem .6rem;cursor:pointer">Register the existing project instead</button>' : '')
       + (pl.missing ? '<button type="button" data-testid="pj-switch-init" onclick="window._asPj.mode=\'init\';window._asPj.plan=null;asProjects()" style="font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.2rem .6rem;cursor:pointer">Initialize a new project instead</button>' : '');
     else h += '<div style="font-size:13px">' + (init ? 'Authorizing writes these files into <span class="mono">' + escapeHtml(pl.repository) + '</span>. Nothing is committed.' : 'Registering reads this file from <span class="mono">' + escapeHtml(pl.repository) + '</span>; nothing is written into the repository.') + '</div>';
     (pl.files || []).forEach(f => { h += '<div style="font-size:12px;font-weight:600;margin-top:.5rem"><span class="mono">' + escapeHtml(f.path) + '</span> <span class="muted">' + (init ? 'would be written' : 'as it is') + '</span></div><pre class="mono" style="font-size:11.5px;color:#202124;background:#fafafa;border:1px solid #f4f4f5;border-radius:.5rem;padding:.5rem;max-height:18rem;overflow:auto;white-space:pre-wrap">' + escapeHtml(f.content) + '</pre>'; });
     (pl.kept || []).forEach(k => { h += '<div class="muted" style="font-size:12px"><span class="mono">' + escapeHtml(k) + '</span> already exists and is kept as it is.</div>'; });
-    // A coding agent may already have proposed this repository\u2019s project file: offer it in place of the starter.
-    if (init && !st.proposal && (pl.pending_proposals || []).length) h += '<div data-testid="pj-pending" style="margin-top:.7rem;font-size:12px;padding:.55rem .7rem;border:1px solid #e4e4e7;border-radius:.6rem">'
-      + '<strong>A coding agent proposed a project file for this repository.</strong>'
-      + (pl.pending_proposals || []).map(x => '<div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-top:.35rem"><span>' + escapeHtml(x.author || 'agent') + ' <span class="muted">' + escapeHtml(x.proposed_at || '') + '</span></span><button type="button" data-testid="pj-use-proposal" onclick="window._asPj.proposal=' + escapeHtml(JSON.stringify(x.id)) + ';asProjectsSend(false)" style="font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.2rem .7rem;cursor:pointer">Review this proposal</button></div>').join('') + '</div>';
     if (init && st.proposal && pl.proposal) h += '<div data-testid="pj-proposal" style="margin-top:.7rem;font-size:12px"><div><strong>Proposed by ' + escapeHtml(pl.proposal.author || 'agent') + '</strong> <span class="muted">' + escapeHtml(pl.proposal.proposed_at || '') + '</span></div>'
       + (pl.proposal.rationale ? '<div style="margin-top:.2rem">' + escapeHtml(pl.proposal.rationale) + '</div>' : '')
       + ((pl.proposal.evidence || []).length ? '<div class="muted" style="margin-top:.2rem">Evidence: ' + pl.proposal.evidence.map(e => '<span class="mono">' + escapeHtml(e) + '</span>').join(', ') + '</div>' : '')
