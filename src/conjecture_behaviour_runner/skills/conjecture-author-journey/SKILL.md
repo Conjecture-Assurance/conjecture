@@ -16,6 +16,11 @@ when it states what must hold, at the step where it must hold, in a form the dri
 Tools: the MCP server (`claude mcp add conjecture -- conjecture mcp`), otherwise
 `conjecture agent <operation> --name value`.
 
+**Start with `status`.** It lists what is missing before the project's numbers mean something,
+who acts on each step (a person, or an agent like you) and the skill that does it. Take the agent
+steps this skill covers; tell the person about theirs (decide, apply, commit, execute) and never do
+them yourself.
+
 ## Steps
 
 1. `journey_contract`. Read the step grammar, the driver's maneuvers (with what each does and

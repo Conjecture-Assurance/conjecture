@@ -234,10 +234,14 @@ def _proposal_dir(project: Optional[str] = None) -> Path:
 
 
 def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[list] = None,
-               author: str = "agent", project: Optional[str] = None, _checked: bool = False) -> dict[str, Any]:
+               author: str = "agent", project: Optional[str] = None, supersedes: str = "",
+               _checked: bool = False) -> dict[str, Any]:
     """File a proposal for a person to accept or reject. Changes nothing else. ``rationale`` says
-    why; ``evidence`` names the files or tests it rests on (paths, not their content). Observations
-    are filed through observe_capability, observe_surface and note_gap, which check them first."""
+    why; ``evidence`` names the files or tests it rests on (paths, not their content). When this
+    proposal replaces one of yours that is waiting or accepted but not yet applied, name it in
+    ``supersedes``: once a person accepts this one, that one is marked superseded, so it is not
+    left looking live. Observations are filed through observe_capability, observe_surface and
+    note_gap, which check them first."""
     from conjecture_behaviour_runner.discovery import OBSERVATION_KINDS
     if kind in OBSERVATION_KINDS and not _checked:  # only the checked path files an observation
         return {"ok": False, "error": f"file a {kind} with observe_capability, observe_surface or note_gap"}
@@ -253,11 +257,21 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
     if not isinstance(payload, dict):
         return {"ok": False, "error": "payload must be an object"}
     d = _proposal_dir(project)
+    if supersedes:
+        old = _read_proposal(d, supersedes)
+        if old is None:
+            return {"ok": False, "error": f"supersedes: no proposal {supersedes!r}"}
+        if old.get("kind") != kind:
+            return {"ok": False, "error": f"supersedes: {supersedes} is a {old.get('kind')}, not a {kind}"}
+        if old.get("status") not in ("proposed", "accepted") or old.get("applied_at"):
+            return {"ok": False, "error": f"supersedes: {supersedes} is {old.get('status')}"
+                    + (" and applied" if old.get("applied_at") else "") + "; only a waiting or unapplied one is replaced"}
     d.mkdir(parents=True, exist_ok=True)
     pid = f"prop_{time.strftime('%Y%m%d%H%M%S')}_{kind}_{len(list(d.glob('*.json'))) + 1}"
     rec = {"id": pid, "kind": kind, "payload": payload, "rationale": rationale,
            "evidence": list(evidence or []), "author": author, "status": "proposed",
-           "proposed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+           "proposed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+           **({"supersedes": supersedes} if supersedes else {})}
     (d / f"{pid}.json").write_text(json.dumps(rec, indent=2), encoding="utf-8")
     if kind == "project_file" and _project(project).file is None:
         # Before a project exists the console has no Review inbox for it: a person takes the file in by
@@ -404,6 +418,33 @@ def op_list_proposals(status: str = "", project: Optional[str] = None) -> dict[s
     return {"dir": str(d), "count": len(rows), "items": rows}
 
 
+def _read_proposal(d: Path, id: str) -> Optional[dict[str, Any]]:
+    if not re.fullmatch(r"prop_[A-Za-z0-9_]+", id or ""):
+        return None
+    f = d / f"{id}.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else None
+    except (OSError, ValueError):
+        return None
+
+
+def mark_superseded(d: Path, rec: dict[str, Any], by: str) -> Optional[str]:
+    """When ``rec`` is accepted and names a proposal it supersedes, mark that one superseded. Code
+    records the consequence of the person's decision; it decides nothing. An applied or rejected one
+    is left as it is. Returns the id marked, if any."""
+    old_id = str(rec.get("supersedes") or "")
+    old = _read_proposal(d, old_id) if old_id else None
+    if old is None or old.get("status") not in ("proposed", "accepted") or old.get("applied_at"):
+        return None
+    history = list(old.get("history") or [])
+    history.append({k: old.get(k) for k in ("status", "decided_at", "decided_by", "note")})
+    old.update(status="superseded", superseded_by=rec.get("id"), history=history,
+               superseded_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+               note=f"superseded when {by} accepted {rec.get('id')}")
+    (d / f"{old_id}.json").write_text(json.dumps(old, indent=2), encoding="utf-8")
+    return old_id
+
+
 def decide_proposal(id: str, decision: str, note: str = "", project: Optional[str] = None,
                     decided_by: str = "person") -> dict[str, Any]:
     """A PERSON's decision (console / CLI). Not exposed to agents: approval is not theirs to give."""
@@ -448,7 +489,9 @@ def decide_proposal(id: str, decision: str, note: str = "", project: Optional[st
     r.update(status=decision, decided_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), note=note,
              decided_by=decided_by)
     f.write_text(json.dumps(r, indent=2), encoding="utf-8")
+    superseded = mark_superseded(f.parent, r, decided_by) if decision == "accepted" else None
     return {"ok": True, "id": id, "status": decision, "applied": applied,
+            **({"superseded": superseded} if superseded else {}),
             "next": "Accepted proposals are applied by editing the named files (the console shows the change)."}
 
 
@@ -561,6 +604,16 @@ def op_get_journey_run(name: str) -> dict[str, Any]:
     return r if r else {"ok": False, "error": f"no run {name!r}"}
 
 
+def op_status(project: Optional[str] = None) -> dict[str, Any]:
+    """What is missing before this project's assurance numbers mean something, and who acts next.
+    Call it first, every session: each item is done or missing, with who acts (a person, or an agent
+    like you), the next step, the skill that does it and where a person does it. Do the agent items
+    whose step you can take; tell the person about theirs. Never do a person's item (decide, apply,
+    commit, execute). A 0% figure with checks unbound means no evidence, not failure."""
+    from conjecture_behaviour_runner.readiness import status
+    return status(project)
+
+
 # ── catalog ──────────────────────────────────────────────────────────────────────────
 
 _S, _I = {"type": "string"}, {"type": "integer"}
@@ -570,6 +623,7 @@ _DISCOVERY = _discovery_params()
 _PROJ = {"project": {"type": "string", "description": "Path to conjecture.yaml (default: search upward)"}}
 
 OPERATIONS: dict[str, dict[str, Any]] = {
+    "status": {"fn": op_status, "params": {**_PROJ}, "required": []},
     "project": {"fn": op_project, "params": {**_PROJ}, "required": []},
     "survey": {"fn": op_survey, "params": {"directory": _S, "max_files": _I}, "required": []},
     "search_failure_modes": {"fn": op_search_failure_modes, "required": [],
@@ -591,7 +645,9 @@ OPERATIONS: dict[str, dict[str, Any]] = {
                 "params": {"kind": {"type": "string", "enum": [k for k in PROPOSAL_KINDS if not k.startswith("observ") and k != "journey"]},
                            "payload": {"type": "object"}, "rationale": _S,
                            "evidence": {"type": "array", "items": _S},
-                           "author": {"type": "string", "description": "Who proposes (agent and model name)"}, **_PROJ}},
+                           "author": {"type": "string", "description": "Who proposes (agent and model name)"},
+                           "supersedes": {"type": "string", "description": "The id of your earlier proposal this one replaces (waiting, or accepted and not applied)"},
+                           **_PROJ}},
     "discovery_contract": {"fn": op_discovery_contract, "params": {**_PROJ}, "required": []},
     "observe_capability": {"fn": op_observe_capability, "params": _DISCOVERY["observe_capability"],
                            "required": ["capability", "state", "reason"]},

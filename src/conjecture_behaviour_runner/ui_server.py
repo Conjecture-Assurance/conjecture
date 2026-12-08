@@ -5581,6 +5581,19 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     return
                 _json_response(self, 200, op_list_proposals(project=pf))
                 return
+            if path == "/api/status":
+                # What is missing before the numbers mean something, and who acts: the agent's status
+                # operation, for the selected project, with its campaigns where the console keeps them.
+                from conjecture_behaviour_runner.readiness import status as _status
+
+                slug = unquote((qs.get("project") or [""])[0])
+                known, pf = _proposal_project(slug)
+                if not known:
+                    _json_response(self, 404, {"ok": False, "error": f"No project {slug!r} is known to this console."})
+                    return
+                _, store, _ = _campaign_target(slug)
+                _json_response(self, 200, _status(pf, campaigns_store=store))
+                return
             if path == "/api/packs":
                 from conjecture_behaviour_runner.registry_api import packs
 

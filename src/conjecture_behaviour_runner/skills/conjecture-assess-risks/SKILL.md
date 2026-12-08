@@ -21,6 +21,11 @@ run them. You file what they produce. Filing changes no verdict and no file of t
 Tools: the MCP server if registered (`claude mcp add conjecture -- conjecture mcp`), otherwise
 `conjecture agent <operation> --name value` (JSON).
 
+**Start with `status`.** It lists what is missing before the project's numbers mean something,
+who acts on each step (a person, or an agent like you) and the skill that does it. Take the agent
+steps this skill covers; tell the person about theirs (decide, apply, commit, execute) and never do
+them yourself.
+
 ## Steps
 
 1. **Read the plan.** `risk_test_plan` (optionally `lens: security|safety|reliability`). It returns

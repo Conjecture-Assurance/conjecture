@@ -20,6 +20,11 @@ proposal they accepted.
 Tools: the MCP server if registered (`claude mcp add conjecture -- conjecture mcp`), otherwise
 `conjecture agent <operation> --name value` (JSON). `get_method` shows the method and its skills.
 
+**Start with `status`, every time.** It says, from the record, what is missing and who acts next:
+`next_for_agent` names your step. With no project file, begin at *Frame the system*; with the
+project file applied, begin at *Establish the baseline*, wherever an earlier session stopped. Tell
+the person about the steps that are theirs (decide, apply, commit, execute); never do them.
+
 ## Frame the system
 
 1. `survey` the repository. Read the code it points to until you can say what the system is: its
@@ -35,7 +40,8 @@ Tools: the MCP server if registered (`claude mcp add conjecture -- conjecture mc
    from it: `project`, `system`, `packs`, `risk_registries`, `profile` (access, architecture,
    capabilities, boundaries), `scope` if only part of the repository is the system, and
    `engineering_context` (each document's path and `kind`). Never copy another project's file.
-5. Propose it (`kind: project_file`, payload `{content: "<yaml>"}`). When the repository has no
+5. Propose it (`kind: project_file`, payload `{content: "<yaml>"}`). If it replaces a proposal of
+   yours that is waiting or accepted but not applied, name that one in `supersedes`. When the repository has no
    project yet, the answer says how a person takes it in: by initializing the project from your
    proposal (console: Settings → Projects → Initialize new project; or
    `conjecture registry init --from-proposal <id> --accepted-by <name>`). Stop and tell them; the
@@ -63,3 +69,5 @@ Tools: the MCP server if registered (`claude mcp add conjecture -- conjecture mc
 - Every proposal has a `rationale` and `evidence` (paths). No evidence, no proposal.
 - A failure mode is a class of failure, named by what goes wrong — not one incident, not a fix.
 - One proposal per decision, so each can be accepted or rejected on its own.
+- A proposal that replaces one of yours names it in `supersedes`; never leave two live for one decision.
+- Finish by calling `status` again and telling the person what is now missing and whose it is.

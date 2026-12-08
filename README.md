@@ -623,6 +623,17 @@ conjecture proposals accept <id>        # or: reject <id> --note "…"
 conjecture proposals apply <id> --dry-run   # an accepted proposal, written as a reviewable diff
 ```
 
+A proposal that replaces an earlier one names it (`supersedes`); accepting the replacement marks
+the earlier one superseded, so two are never left live for one decision.
+
+**What is missing.** `conjecture status` (the agent's `status` operation, and a card on Posture
+and the system's Overview) lists, from the record, what stands between the project and numbers
+that mean something: the system described, the project file committed, proposals decided and
+applied, checks bound to evidence, discovery done, a campaign executed on the current project.
+Each step names who acts (you, or an agent), the skill that does it and where in the console.
+Every skill starts from it, so an agent resumes where the last session stopped. A 0% figure with
+no check bound means no evidence, not failure.
+
 An agent never copies the text of a repository's agent-instruction files into a proposal; it
 cites their paths. Every operation is logged with the door it came through.
 

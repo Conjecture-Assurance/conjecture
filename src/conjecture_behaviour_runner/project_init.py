@@ -308,6 +308,8 @@ def initialize(directory: str, digest: str, project: str = "", system: str = "",
             rec.update(status="accepted", decided_at=now, decided_by=str(decided_by).strip(),
                        note="accepted by initializing the project from it", applied_at=now)
             pf.write_text(json.dumps(rec, indent=2), encoding="utf-8")
+            from .agent_api import mark_superseded
+            mark_superseded(pf.parent, rec, str(decided_by).strip())
     _remember(plan["project"], target / PROJECT_FILE)
     _audit("project_initialize", {"repository": str(target), "project": plan["project"], "written": written,
                                   "digest": plan["digest"], **({"proposal": proposal, "decided_by": decided_by} if proposal else {})},

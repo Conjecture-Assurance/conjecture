@@ -661,7 +661,7 @@ async function asPostureRender() {
   const cps = await asCampaigns(), cid = asSelectedCampaign(cps.campaigns || []);
   if (!cid) return asNeedsCampaign(box, 'Posture is the standing a campaign yields, so it is empty until one is selected.');
   asReading(box, 'Reading the campaign\u2019s standing\u2026');
-  setTimeout(asCampaignLine, 0);
+  setTimeout(asCampaignLine, 0); setTimeout(asReadinessCard, 0);
   let [snap, reg] = await Promise.all([asSnapshot().catch(() => null), asRegistry().catch(() => null)]);
   const ev = await asRuleEvidence().catch(() => ({ run: null, failed: [] }));
   let sec = null;
@@ -698,7 +698,7 @@ async function asPostureRender() {
   const fig = (label, value, sub, extra, testid) => '<div' + (testid ? ' data-testid="' + testid + '"' : '') + ' style="padding:.5rem 0"><div class="muted" style="font-size:12px">' + label + '</div>'
     + '<div style="font-size:24px;font-weight:700;line-height:1.3">' + value + '</div><div class="muted" style="font-size:12px">' + sub + '</div>' + (extra || '') + '</div>';
   const crit = su.open_critical_count, open = su.backlog_open;
-  let h = '<div class="card" data-testid="posture-summary"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:.5rem;flex-wrap:wrap">'
+  let h = '<div id="asReadiness"></div><div class="card" data-testid="posture-summary"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:.5rem;flex-wrap:wrap">'
     + '<div><strong style="font-size:16px">Standing</strong><div class="muted" style="font-size:12px;margin-top:.15rem">' + (project ? escapeHtml(project) + ' · ' : '') + 'computed snapshot · ' + escapeHtml(when) + '</div><div id="asPostureCampaign" data-testid="posture-campaign" class="muted" style="font-size:12px;margin-top:.1rem"></div></div>'
     + '<div class="row" style="gap:.5rem;align-items:center">' + (measured < lenses.length ? asChip('Incomplete assessment', '#b45309', '#fffbeb') : asChip('Every lens measured', '#047857', '#ecfdf5'))
     + (snap ? '<button type="button" class="secondary" id="asPostureRebuild">Rebuild snapshot</button>' : '') + '</div></div>'
@@ -1763,6 +1763,27 @@ function asSuaIntake(reg, dv, stk, pk) {
     + '<p class="muted" data-testid="sua-in-foundation" style="font-size:12px;margin:.5rem 0 0">Not brought in: Conjecture’s foundation, ' + found + ' entries, is part of every assessment and is shown under Knowledge.</p></div>';
 }
 // System under assurance: described once, referenced by every campaign.
+// What is missing before the numbers mean something, and who acts next: computed by the same
+// status operation the agent calls first and the CLI prints (conjecture status). Missing first.
+async function asReadinessCard(tries) {
+  const el = document.getElementById('asReadiness');
+  if (!el) { if ((tries || 0) < 40) setTimeout(() => asReadinessCard((tries || 0) + 1), 250); return; }
+  const r = await fetch('/api/status' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(x => x.json()).catch(() => null);
+  if (!r || !r.ok) { el.innerHTML = ''; return; }
+  if (r.ready) { el.innerHTML = '<div class="muted" data-testid="readiness-ready" style="font-size:12px;margin-bottom:.5rem">\u2713 Nothing missing: every figure below rests on bound checks and a current execution.</div>'; return; }
+  const items = (r.items || []).slice().sort((a, b) => (a.state === 'done') - (b.state === 'done'));
+  const who = a => a === 'person' ? asChip('you', '#202124', '#f4f4f5') : asChip('agent', '#6d28d9', '#f5f3ff');
+  el.innerHTML = '<details class="card" data-testid="readiness" open><summary style="cursor:pointer"><strong>What is missing before these numbers mean something</strong> <span class="muted" style="font-size:12px">\u00b7 ' + r.missing + ' of ' + items.length + ' steps</span></summary>'
+    + '<p class="muted" style="font-size:12px;margin:.3rem 0 .2rem">Computed from the record. Agent steps are done by a coding agent with the Conjecture skills (it reads this same list first); yours are decisions, commits and executions.</p>'
+    + items.map(i => '<div data-testid="readiness-' + escapeHtml(i.key) + '" style="display:flex;gap:.6rem;align-items:flex-start;border-top:1px solid #f4f4f5;padding:.4rem 0;font-size:13px">'
+      + '<span style="width:1rem;color:' + (i.state === 'done' ? '#166534' : '#a1a1aa') + '">' + (i.state === 'done' ? '\u2713' : i.state === 'unknown' ? '?' : '\u25cb') + '</span>'
+      + '<div style="flex:1"><div><span style="' + (i.state === 'done' ? 'color:#52525b' : 'font-weight:600') + '">' + escapeHtml(i.label) + '</span> ' + (i.state === 'done' ? '' : i.state === 'unknown' ? asChip('not known here', '#52525b', '#f4f4f5') : who(i.actor)) + '</div>'
+      + '<div class="muted" style="font-size:12px">' + escapeHtml(i.detail) + '</div>'
+      + (i.state === 'done' ? '' : '<div style="font-size:12px;margin-top:.15rem">' + escapeHtml(i.next || '')
+        + (i.skill ? ' <span class="muted">Ask your agent: </span><span class="mono">/' + escapeHtml(i.skill) + '</span>' : '')
+        + (i.route ? ' <a href="#/' + escapeHtml(i.route) + '" style="color:inherit">' + escapeHtml(i.where) + ' \u203a</a>' : '') + '</div>')
+      + '</div></div>').join('') + '</details>';
+}
 async function asSuaView() {
   const box = document.getElementById('asSuaView');
   const pq = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
@@ -1774,9 +1795,10 @@ async function asSuaView() {
   let stk = { reading: true };
   // The profile, map and engineering context are the tabs beside this one, so they are not repeated
   // here as links; the agentic system type lives on the profile, beside the capabilities it rests on.
-  box.innerHTML = reg && reg.available ? '<div id="asSuaIntake">' + asSuaIntake(reg, dv, stk, pk) + '</div>'
+  box.innerHTML = reg && reg.available ? '<div id="asReadiness"></div><div id="asSuaIntake">' + asSuaIntake(reg, dv, stk, pk) + '</div>'
     : '<div class="card muted" data-testid="sua-overview">' + escapeHtml((reg && reg.hint) || 'No conjecture.yaml found.') + '</div>';
   if (!reg || !reg.available) return;
+  asReadinessCard();
   stk = await stkP;
   const at = document.getElementById('asSuaIntake');
   if (at) at.innerHTML = asSuaIntake(reg, dv, stk, pk);
@@ -3334,7 +3356,7 @@ const AS_PROPOSAL_TARGET = { observed_capability: ['system-context?tab=capabilit
   failure_mode: ['laws', 'Failure modes'], rule: ['engineering-context', 'Active constitution'], guards: ['engineering-context', 'Active constitution'],
   verified_by: ['engineering-context', 'Active constitution'], verdict: ['investigations', 'Investigations'], skill: ['skills', 'Skills'],
   release_criteria: ['release-readiness', 'Release readiness'] };
-const AS_PROPOSAL_STATE = { proposed: ['waiting', '#1d4ed8', '#eff6ff'], accepted: ['accepted', '#166534', '#f0fdf4'], applied: ['applied', '#166534', '#f0fdf4'], rejected: ['rejected', '#991b1b', '#fef2f2'] };
+const AS_PROPOSAL_STATE = { proposed: ['waiting', '#1d4ed8', '#eff6ff'], accepted: ['accepted', '#166534', '#f0fdf4'], applied: ['applied', '#166534', '#f0fdf4'], rejected: ['rejected', '#991b1b', '#fef2f2'], superseded: ['superseded', '#52525b', '#f4f4f5'] };
 // Knowledge that is still a draft is waiting on the maintainer too, so it is listed in the same review.
 // A draft is accepted by recording its placement in the file named, then syncing; this page writes nothing.
 function asDraftsAwaiting(reg) {
@@ -3383,6 +3405,8 @@ async function asProposals() {
             + '<button type="button" class="secondary" data-prop-preview="' + escapeHtml(p.id) + '" data-testid="proposal-preview" style="margin-top:.3rem">Preview the change</button>'
             + '<div data-prop-diff="' + escapeHtml(p.id) + '"></div>') + '</div>' : '')
       + (p.status === 'proposed' && writes(p) ? '<div data-prop-diff="' + escapeHtml(p.id) + '"></div>' : '')
+      + (p.supersedes ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Replaces <span class="mono">' + escapeHtml(p.supersedes) + '</span>: accepting this one marks that one superseded.</div>' : '')
+      + (p.status === 'superseded' ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Superseded by <span class="mono">' + escapeHtml(p.superseded_by || '') + '</span>, which a person accepted. Nothing of this one is applied.</div>' : '')
       + (p.status === 'applied' ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Applied to ' + escapeHtml(p.applied_to || '') + '. To undo it, revert that change in the repository.</div>' : '')
       + (p.rationale ? '<p style="font-size:13px;margin:.5rem 0 .3rem">' + escapeHtml(p.rationale) + '</p>' : '')
       + ((p.evidence || []).length ? '<div class="muted" style="font-size:12px">Rests on: ' + p.evidence.map(e => '<span class="mono">' + escapeHtml(e) + '</span>').join(', ') + '</div>' : '')

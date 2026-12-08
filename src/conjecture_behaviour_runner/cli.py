@@ -317,6 +317,30 @@ def _cmd_mcp(_: argparse.Namespace) -> int:
     return serve()
 
 
+def _cmd_status(args: argparse.Namespace) -> int:
+    """What is missing before the project's assurance numbers mean something, and who acts next.
+    Exit 0 when nothing is missing, 1 otherwise (so a pipeline can tell)."""
+    import json
+
+    from .readiness import status
+    out = status(args.project)
+    if args.json:
+        print(json.dumps(out, indent=2))
+        return 0 if out.get("ready") else 1
+    print(f"{out.get('project') or 'No project'}: " + ("nothing missing" if out.get("ready") else f"{out.get('missing')} missing"))
+    for i in out["items"]:
+        mark = {"done": "\u2713", "unknown": "?"}.get(i["state"], "\u00b7")
+        print(f"  {mark} {i['label']} ({'you' if i['actor'] == 'person' else 'agent'}): {i['detail']}")
+        if i["state"] != "done":
+            how = i.get("next") or ""
+            if i.get("skill"):
+                how += f" Skill: /{i['skill']}."
+            if i.get("where"):
+                how += f" Console: {i['where']}."
+            print(f"      next: {how.strip()}")
+    return 0 if out.get("ready") else 1
+
+
 def _cmd_proposals(args: argparse.Namespace) -> int:
     """A person's review of what agents proposed: list, accept, reject."""
     import json
@@ -783,6 +807,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_ag.set_defaults(func=_cmd_agent)
     p_mcp = sub.add_parser("mcp", help="Serve the agent operations as an MCP server on stdio")
     p_mcp.set_defaults(func=_cmd_mcp)
+    p_st = sub.add_parser("status", help="What is missing before the assurance numbers mean something, and who acts next")
+    p_st.add_argument("--project", default=None, help="Path to conjecture.yaml (default: search upward)")
+    p_st.add_argument("--json", action="store_true")
+    p_st.set_defaults(func=_cmd_status)
     p_pr = sub.add_parser("proposals", help="Review what agents proposed: list | accept <id> | reject <id> | reopen <id> | apply <id> [--dry-run]")
     p_pr.add_argument("action", nargs="?", choices=["list", "accept", "reject", "reopen", "apply"], default="list")
     p_pr.add_argument("--dry-run", action="store_true", help="apply: show the diff, write nothing")
