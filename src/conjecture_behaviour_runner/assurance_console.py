@@ -3763,7 +3763,7 @@ async function asProjectPicker() {
     // Opening a project only reads: say what is being read, step by step, in the panel itself.
     const s = asBusy('Opening ' + sel.value, ['Reading its registry from the database and its conjecture.yaml (scope, surfaces, agents)',
       'Working out which failure modes apply', 'Showing the page']);
-    try { await asRegistry(); s.step(1); s.step(2); await window.assuranceShow(window._appView || 'posture'); s.done(); }
+    try { await asRegistry(); s.step(1); await asCampaignPicker(); s.step(2); await window.assuranceShow(window._appView || 'posture'); s.done(); }
     catch (e) { s.fail(String(e)); }
   };
 }
