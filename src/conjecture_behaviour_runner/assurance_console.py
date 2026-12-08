@@ -745,11 +745,17 @@ async function asPostureRender() {
   // the primary domain of each risk a check contributes to, and of each failure mode it exercises or
   // detects. The cell is the share of those checks whose evidence establishes them.
   const byLens = asChecksByDomain(window._asAssessment, laws);
-  window._asLandscape = { dom, byLens, lenses: lenses.map(r => [r[0], r[1], r[3]]) };
+  // The architectural lens reaches a domain through the constitution rules that state it as their
+  // primary domain, the same rules its figure counts; a rule with no domain stays out of the grid.
+  const archBy = {}; rules.forEach(x => { if (x.domain) (archBy[x.domain] = archBy[x.domain] || []).push({ rule: x, state: asRuleStatus(x, ev) }); });
+  const archNone = rules.filter(x => !x.domain).length;
+  window._asLandscape = { dom, byLens, archBy, lenses: lenses.map(r => [r[0], r[1], r[3]]) };
   const cell = (r, k) => {
     const c = dom[k].c, on = r[0] === 'functional', ck = ((byLens[r[0]] || {})[k]) || [];
-    const ok = ck.filter(x => x.state === 'passing').length;
-    const look = on && c.cells ? 'background:#ecfdf5;border:1px solid #99d5c9;color:#0f766e;font-weight:600">' + asPct(c.any, c.cells)
+    const ok = ck.filter(x => x.state === 'passing').length, ar = r[0] === 'architectural' ? (archBy[k] || []) : [];
+    const look = ar.length ? 'background:#ecfdf5;border:1px solid #99d5c9;color:#0f766e;font-weight:600">' + asPct(ar.filter(x => x.state === 'evidenced').length, ar.length)
+        + '<div style="font-weight:400;font-size:11px;color:#52525b;line-height:1.2">' + ar.length + (ar.length === 1 ? ' rule' : ' rules') + '</div>'
+      : on && c.cells ? 'background:#ecfdf5;border:1px solid #99d5c9;color:#0f766e;font-weight:600">' + asPct(c.any, c.cells)
       // A check-based cell says what its checks are, not only the share established: 0% over checks
       // that failed reads very differently from 0% over checks whose run cannot show a pass.
       : ck.length ? 'background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-weight:600">' + asPct(ok, ck.length) + asLandscapeCellStates(ck)
@@ -760,7 +766,7 @@ async function asPostureRender() {
     + '<p class="muted" data-testid="domains-and-lenses" style="font-size:12px;margin:0 0 .4rem">Two views of one assurance landscape: a primary domain names the responsibility involved, a discovery lens the assurance concern. Each lens applies across all four domains of the whole agentic system, not only the model, and across the interactions between them.</p>'
     + '<table style="width:100%;border-collapse:collapse;font-size:12px"><tr class="muted"><th></th>' + Object.values(AS_DIMS).map(d => '<th style="font-weight:500;padding:.2rem">' + d.label + '</th>').join('') + '</tr>'
     + lenses.map(r => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.3rem .4rem .3rem 0;font-weight:600">' + escapeHtml(r[1]) + '</td>' + Object.keys(AS_DIMS).map(k => cell(r, k)).join('') + '</tr>').join('')
-    + '</table><div class="muted" style="font-size:12px;margin-top:.35rem"><span style="color:#0d9488">●</span> functional: verified cells &nbsp; <span style="color:#1d4ed8">●</span> other lenses: checks whose evidence establishes them &nbsp; <span style="color:#d4d4d8">●</span> nothing on record reaches this domain</div>'
+    + '</table><div class="muted" style="font-size:12px;margin-top:.35rem"><span style="color:#0d9488">●</span> functional: verified cells; architectural: constitution rules evidenced' + (archNone ? ' (' + archNone + ' of ' + rules.length + ' state no domain and are counted only in the lens figure)' : '') + ' &nbsp; <span style="color:#1d4ed8">●</span> other lenses: checks whose evidence establishes them &nbsp; <span style="color:#d4d4d8">●</span> nothing on record reaches this domain</div>'
     + '<div data-testid="landscape-detail" id="asLandscapeDetail" style="border-top:1px solid #f4f4f5;margin-top:.6rem;padding-top:.6rem"></div>'
     + '<div style="border-top:1px solid #f4f4f5;margin-top:.6rem;padding-top:.5rem"><strong style="font-size:13px">Primary domains</strong>'
     + Object.entries(AS_DIMS).map(([k, d]) => { const ms = dom[k].ms, c = dom[k].c;
@@ -868,7 +874,9 @@ window.asLandscapePick = function (lens, k) {
   const d = AS_DIMS[k], c = L.dom[k].c, lr = L.lenses.find(x => x[0] === lens) || [lens, lens, 'none'];
   el.innerHTML = '<div class="muted" style="font-size:12px">' + escapeHtml(lr[1]) + ' × ' + d.label + '</div>'
     + '<div style="font-size:13px;margin:.15rem 0">' + escapeHtml(d.q) + '</div>'
-    + (lens !== 'functional' && ((L.byLens[lens] || {})[k] || []).length ? asLandscapeChecks((L.byLens[lens] || {})[k])
+    + (lens === 'architectural' && (L.archBy[k] || []).length
+      ? '<div data-testid="landscape-rules" style="font-size:12px">' + L.archBy[k].map(x => '<div style="padding:.2rem 0;border-top:1px solid #fafafa">' + escapeHtml(x.rule.principle || x.rule.key) + ' <span class="muted">· ' + escapeHtml(x.state) + '</span> <a href="#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[x.rule.section] || x.rule.section) + '" style="color:#a1a1aa;text-decoration:none">›</a></div>').join('') + '</div>'
+      : lens !== 'functional' && ((L.byLens[lens] || {})[k] || []).length ? asLandscapeChecks((L.byLens[lens] || {})[k])
       : lens === 'functional' && c.cells
       ? '<div style="font-size:22px;font-weight:700;color:#0f766e">' + asPct(c.any, c.cells) + '</div><div class="muted" style="font-size:12px">' + asNum(c.any) + ' of ' + asNum(c.cells) + ' applicable cells have full or partial verification evidence. <a href="#/domain-' + k + '">Open ' + d.label + '</a></div>'
       : '<div class="muted" style="font-size:12px">Not quantified: ' + (lens === 'functional' ? 'no applicable cell in this domain.' : 'no ' + escapeHtml(lr[1].toLowerCase()) + ' check binds a risk or failure mode in this domain' + (lr[2] === 'none' ? ', and the lens is not assessed' : '') + '.') + '</div>');
@@ -1078,6 +1086,11 @@ function asMechDetail(m) {
   } else if (m.stats) {
     h += '<div style="border-top:1px solid #e4e4e7;padding:.8rem 0;display:grid;grid-template-columns:1fr 1fr;gap:.6rem">' + m.stats.map(x => stat(x[0], x[1])).join('') + '</div>';
   }
+  if (m.tools) h += '<div data-testid="mechanism-tools">' + sec('Tools', (m.tools.bound.length
+      ? m.tools.bound.map(t => '<div style="font-size:13px;padding:.15rem 0"><span class="mono">' + escapeHtml(t[0]) + '</span> <span class="muted" style="font-size:12px">· ' + escapeHtml(t[1].join(', ')) + '</span></div>').join('')
+      : '<div class="muted" style="font-size:13px">No check in conjecture.yaml binds one yet.</div>')
+    + (m.tools.seen.length ? '<div class="muted" style="font-size:12px;margin-top:.3rem">In the latest report: ' + m.tools.seen.map(escapeHtml).join(' · ') + '</div>' : '')
+    + '<div class="muted" style="font-size:12px;margin-top:.3rem">' + escapeHtml(m.tools.how) + ' <a href="#/project-file" style="color:#a1a1aa;text-decoration:none">Project file ›</a> <a href="#/integrations" style="color:#a1a1aa;text-decoration:none">Integrations ›</a></div>') + '</div>';
   (m.blocks || []).forEach(b => { h += sec(b[0], b[1]); });
   if (!m.blocks || !m.blocks.length) h += sec('Mechanism configuration', '<div class="muted" style="font-size:13px">Inspect executable assets, provider configuration, prerequisites and supported verification obligations.</div>');
   h += sec('Related views', go('Assurance plan bindings', 'plan', 'mech-link-plan')
@@ -1100,8 +1113,23 @@ async function asMechanisms() {
   const st = window._asMech || (window._asMech = { q: '', sel: 'architecture-audit' });
   if (!box.querySelector('#asMechQ')) box.innerHTML = '<div class="card"><input class="as-field" id="asMechQ" data-testid="mechanisms-search" type="search" placeholder="Search mechanisms and providers" >'
     + '<div style="border-top:1px solid #e4e4e7;margin-top:.8rem;padding-top:.8rem">' + asMasterDetailShell('mechanisms', 4) + '</div></div>';
-  const s = await asAssuranceSources();
+  const q0 = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
+  const [s, asm] = await Promise.all([asAssuranceSources(), fetch('/api/assessment' + q0).then(r => r.json()).catch(() => null)]);
   const all = asMechanismList(s);
+  // The tools a mechanism uses: the ones the project binds in conjecture.yaml (checks: scan: <tool>,
+  // test: <file>), and for scanners the ones the latest report shows. Conjecture runs none of them.
+  const cks = (asm && asm.checks) || [], scanTools = Object.keys((s.scanDetail || {}).tools || {});
+  all.forEach(m => {
+    if (m.key === 'security') {
+      const bound = Array.from(new Set(cks.filter(c => c.kind === 'scan' && c.scan).map(c => c.scan)));
+      m.tools = { bound: bound.map(t => [t, cks.filter(c => c.scan === t).map(c => c.name)]), seen: scanTools,
+        how: 'A check binds a scanner by name (checks: scan: semgrep). The project runs it, in CI or through its coding agent, and files the report; Conjecture reads SARIF and its own scan report.' };
+    } else if (m.key === 'regression') {
+      const tc = cks.filter(c => c.kind === 'test'), files = Array.from(new Set(tc.flatMap(c => c.test)));
+      m.tools = { bound: tc.length ? [[files.length + ' test files', [tc.length + ' checks bind them']]] : [], seen: [],
+        how: 'A check binds test files (checks: test: path). The project runs its own test runner; Conjecture reads JUnit XML and its run records.' };
+    }
+  });
   const draw = () => {
     const q = st.q.trim().toLowerCase(), rows = all.filter(m => !q || (m.name + ' ' + m.provider + ' ' + m.kind + ' ' + m.capability).toLowerCase().includes(q));
     if (!rows.some(m => m.key === st.sel)) st.sel = rows.length ? rows[0].key : '';
@@ -1389,7 +1417,7 @@ function asSelectedCampaign(list) {
 // takes a moment, and a blank panel reads as broken.
 function asReading(box, what) {
   if (!box) return;
-  if (!document.getElementById('asSpinStyle')) document.head.insertAdjacentHTML('beforeend', '<style id="asSpinStyle">@keyframes asSpin{to{transform:rotate(360deg)}}.as-spin{display:inline-block;width:12px;height:12px;border:2px solid #e4e4e7;border-top-color:#2563eb;border-radius:50%;animation:asSpin .8s linear infinite;vertical-align:-2px}</style>');
+  if (!document.getElementById('asSpinStyle')) document.head.insertAdjacentHTML('beforeend', '<style id="asSpinStyle">@keyframes asSpin{to{transform:rotate(360deg)}}.as-spin{display:inline-block;width:12px;height:12px;border:2px solid #e4e4e7;border-top-color:#202124;border-radius:50%;animation:asSpin .8s linear infinite;vertical-align:-2px}</style>');
   box.innerHTML = '<div class="card muted" data-testid="as-reading" style="font-size:13px;display:flex;align-items:center;gap:.5rem"><span class="as-spin"></span>' + escapeHtml(what) + '</div>';
 }
 function asSelectCampaign(id, then) {
@@ -2336,28 +2364,30 @@ async function asRiskAssessment() {
 // What Conjecture reads, by format. An integration is a format Conjecture consumes; a tool is
 // supported when it writes one of these. Each row names the reader in the code.
 const AS_FORMATS = [
-  ['JUnit XML', 'Test results: which tests passed, failed, errored or were skipped', 'pytest --junitxml · Playwright junit reporter · Jest (jest-junit) · most CI test steps', 'conjecture gate --evidence report.xml@<commit>'],
-  ['Conjecture run record (JSON)', 'A test run that lists what failed or errored, with its commit, time and mode', 'The regression runner and scenario driver in this repository', 'conjecture gate --run-record run.json, and the run records page'],
-  ['SARIF 2.1.0', 'Scan findings, mapped to risks by their CWE and OWASP codes', 'Semgrep --sarif · CodeQL · gitleaks --report-format sarif · osv-scanner --format sarif · Bandit -f sarif (bandit[sarif]) · ZAP sarif-json report', '.conjecture/scans/*.sarif, filed by a person or by a coding agent (file_scan_results)'],
-  ['Conjecture scan report (JSON)', 'Scan findings already triaged, with tool, rule, severity and weakness codes', 'A host extension that runs scanners for the project', 'the host\'s security_scan_*.json'],
-  ['CycloneDX JSON (1.4–1.6)', 'The technology stack: runtimes, frameworks, model SDKs, data stores, cloud services, deployment units', 'conjecture stack scan (from requirements, package.json, Dockerfiles, compose, Terraform) · syft · cdxgen', 'stack: in conjecture.yaml (System context → Stack)'],
-  ['Conjecture project files (YAML)', 'What the system is, its knowledge, rules, checks and release criteria', 'Written by people and accepted proposals', 'conjecture.yaml and the files it names'],
+  ['JUnit XML', 'Test results: which tests passed, failed, errored or were skipped', 'pytest --junitxml · Playwright junit reporter · Jest (jest-junit) · most CI test steps', 'conjecture gate --evidence report.xml@<commit>', 3],
+  ['Conjecture run record (JSON)', 'A test run that lists what failed or errored, with its commit, time and mode', 'The regression runner and scenario driver in this repository', 'conjecture gate --run-record run.json, and the run records page', 3],
+  ['SARIF 2.1.0', 'Scan findings, mapped to risks by their CWE and OWASP codes', 'Semgrep --sarif · CodeQL · gitleaks --report-format sarif · osv-scanner --format sarif · Bandit -f sarif (bandit[sarif]) · ZAP sarif-json report', '.conjecture/scans/*.sarif, filed by a person or by a coding agent (file_scan_results)', 4],
+  ['Conjecture scan report (JSON)', 'Scan findings already triaged, with tool, rule, severity and weakness codes', 'A host extension that runs scanners for the project', 'the host\'s security_scan_*.json', 4],
+  ['CycloneDX JSON (1.4–1.6)', 'The technology stack: runtimes, frameworks, model SDKs, data stores, cloud services, deployment units', 'conjecture stack scan (from requirements, package.json, Dockerfiles, compose, Terraform) · syft · cdxgen', 'stack: in conjecture.yaml (System context → Stack)', 6],
+  ['Conjecture project files (YAML)', 'What the system is, its knowledge, rules, checks and release criteria', 'Written by people and accepted proposals', 'conjecture.yaml and the files it names', 6],
 ];
-const AS_NOT_READ = 'Not read today: pip-audit JSON, npm audit JSON, SPDX SBOMs, ZAP XML or HTML, OpenTelemetry traces, LangSmith runs, MLflow runs (Conjecture writes a summary to MLflow; it reads nothing back).';
+// What each category does not read yet, by category index; a category with nothing listed reads no file format.
+const AS_NOT_READ = { 0: 'OpenTelemetry traces, LangSmith runs, MLflow runs (Conjecture writes a summary to MLflow; it reads nothing back).', 4: 'pip-audit JSON, npm audit JSON, ZAP XML or HTML.', 6: 'SPDX SBOMs.' };
 function asIntegrations() {
   const box = document.getElementById('asIntegrations');
   const open = window._asIntOpen == null ? -1 : window._asIntOpen;
-  box.innerHTML = '<div class="card" data-testid="formats-read"><strong style="font-size:14px">What Conjecture reads</strong> <span class="muted" style="font-size:12px">A tool is supported when it writes one of these formats. Conjecture runs its own behavioural proofs through a driver your project supplies, and can grade answers with DeepEval; for everything else it reads the evidence your tools produce, and judges it.</span>'
-    + '<table style="width:100%;font-size:12px;margin-top:.5rem"><tr class="muted" style="text-align:left"><th>Format</th><th>Evidence of</th><th>Written natively by</th><th>Where Conjecture reads it</th></tr>'
-    + AS_FORMATS.map(f => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.35rem .5rem .35rem 0;white-space:nowrap"><strong>' + escapeHtml(f[0]) + '</strong></td><td style="padding-right:.5rem">' + escapeHtml(f[1]) + '</td><td style="padding-right:.5rem">' + escapeHtml(f[2]) + '</td><td class="mono" style="font-size:11.5px">' + escapeHtml(f[3]) + '</td></tr>').join('')
-    + '</table><p class="muted" style="font-size:12px;margin:.5rem 0 0">' + escapeHtml(AS_NOT_READ) + '</p></div>'
-    + '<div class="card" style="padding:.4rem 1rem"><div class="muted" style="font-size:12px;padding:.5rem 0">By category, vendor independent. Status says what is connected here today.</div>'
+  box.innerHTML = '<div class="card" data-testid="integrations" style="padding:.4rem 1rem"><div class="muted" style="font-size:12px;padding:.5rem 0">By category, vendor independent. Each says what Conjecture reads there and what is connected today. A tool is supported when it writes one of the formats a category reads; Conjecture runs its own behavioural proofs through a driver your project supplies, and otherwise judges the evidence your tools produce.</div>'
     + AS_INTEGRATIONS.map((r, i) => {
-      const on = i === open;
-      return '<div style="border-top:1px solid #f4f4f5"><button type="button" class="asIntRow" data-i="' + i + '" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:.9rem;width:100%;padding:.8rem 0">'
+      const on = i === open, fm = AS_FORMATS.filter(f => f[4] === i), nr = AS_NOT_READ[i];
+      return '<div data-testid="int-category" style="border-top:1px solid #f4f4f5"><button type="button" class="asIntRow" data-i="' + i + '" data-testid="int-open-' + i + '" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:.9rem;width:100%;padding:.8rem 0">'
         + '<span style="width:1.6rem;text-align:center">' + asIcon(AS_INT_ICON[i]) + '</span><span style="flex:1"><span style="display:block;font-size:14px;font-weight:600">' + escapeHtml(r[0]) + '</span>'
-        + '<span class="muted" style="font-size:12px">' + escapeHtml(r[1]) + '</span></span>' + asStatus(r[2]) + '<span class="muted" style="font-size:16px;transform:rotate(' + (on ? 90 : 0) + 'deg)">›</span></button>'
-        + (on ? '<div style="padding:0 0 .8rem 2.5rem;font-size:13px">' + escapeHtml(r[3]) + (AS_INT_WHERE[i] ? ' <a href="#/' + AS_INT_WHERE[i] + '">See the evidence</a>' : '') + '</div>' : '') + '</div>';
+        + '<span class="muted" style="font-size:12px">' + escapeHtml(r[1]) + '</span>'
+        + '<span data-testid="int-reads" style="display:block;font-size:12px;color:#52525b">' + (fm.length ? 'Reads ' + fm.map(f => escapeHtml(f[0])).join(' · ') : 'Reads no file format') + '</span></span>'
+        + asStatus(r[2]) + '<span class="muted" style="font-size:16px;transform:rotate(' + (on ? 90 : 0) + 'deg)">›</span></button>'
+        + (on ? '<div data-testid="int-detail" style="padding:0 0 .8rem 2.5rem;font-size:13px">' + escapeHtml(r[3]) + (AS_INT_WHERE[i] ? ' <a href="#/' + AS_INT_WHERE[i] + '" style="color:#a1a1aa;text-decoration:none">See the evidence ›</a>' : '')
+          + (fm.length ? '<table style="width:100%;font-size:12px;margin-top:.5rem"><tr class="muted" style="text-align:left"><th style="font-weight:500">Format</th><th style="font-weight:500">Evidence of</th><th style="font-weight:500">Written natively by</th><th style="font-weight:500">Where Conjecture reads it</th></tr>'
+            + fm.map(f => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.35rem .5rem .35rem 0;white-space:nowrap"><strong>' + escapeHtml(f[0]) + '</strong></td><td style="padding-right:.5rem">' + escapeHtml(f[1]) + '</td><td style="padding-right:.5rem">' + escapeHtml(f[2]) + '</td><td class="mono" style="font-size:12px">' + escapeHtml(f[3]) + '</td></tr>').join('') + '</table>' : '')
+          + (nr ? '<div class="muted" style="font-size:12px;margin-top:.4rem">Not read today: ' + escapeHtml(nr) + '</div>' : '') + '</div>' : '') + '</div>';
     }).join('')
     + '<p class="muted" style="font-size:12px;border-top:1px solid #f4f4f5;padding-top:.6rem;margin:0">Evidence providers are replaceable. Architectural laws, failure classifications and assurance judgments remain independent of individual vendors.</p></div>';
   box.querySelectorAll('.asIntRow').forEach(b => { b.onclick = () => { const i = +b.getAttribute('data-i'); window._asIntOpen = window._asIntOpen === i ? -1 : i; asIntegrations(); }; });
@@ -3755,15 +3785,15 @@ window.asProjectsSend = async function (authorize) {
 // A status card in the panel while the console works: each step, a spinner on the current one, the
 // time taken. It says what is happening — opening a project reads; nothing in it writes.
 function asBusy(title, steps) {
-  if (!document.getElementById('asSpinStyle')) document.head.insertAdjacentHTML('beforeend', '<style id="asSpinStyle">@keyframes asSpin{to{transform:rotate(360deg)}}.as-spin{display:inline-block;width:12px;height:12px;border:2px solid #e4e4e7;border-top-color:#2563eb;border-radius:50%;animation:asSpin .8s linear infinite;vertical-align:-2px}</style>');
+  if (!document.getElementById('asSpinStyle')) document.head.insertAdjacentHTML('beforeend', '<style id="asSpinStyle">@keyframes asSpin{to{transform:rotate(360deg)}}.as-spin{display:inline-block;width:12px;height:12px;border:2px solid #e4e4e7;border-top-color:#202124;border-radius:50%;animation:asSpin .8s linear infinite;vertical-align:-2px}</style>');
   const bar = document.getElementById('asSectionBar');
   let box = document.getElementById('asStatus');
   if (!box && bar) { bar.insertAdjacentHTML('afterend', '<div id="asStatus"></div>'); box = document.getElementById('asStatus'); }
-  const dim = on => { let n = box && box.nextElementSibling; while (n) { n.style.opacity = on ? '.4' : ''; n = n.nextElementSibling; } };
+  const dim = on => { let n = box && box.nextElementSibling; while (n) { n.style.opacity = on ? '.7' : ''; n = n.nextElementSibling; } };
   const t0 = Date.now(); let at = 0, failed = '';
   const paint = () => { if (!box) return;
     box.innerHTML = '<div class="card" data-testid="as-status" style="font-size:13px"><div style="display:flex;align-items:center;gap:.5rem"><span class="as-spin"></span><strong>' + escapeHtml(title) + '</strong> <span class="muted" style="font-size:12px">' + ((Date.now() - t0) / 1000).toFixed(1) + 's · reading only, nothing is written</span></div>'
-      + '<ul style="list-style:none;margin:.4rem 0 0;padding:0;font-size:12px">' + steps.map((x, i) => '<li data-testid="as-status-step" style="padding:.1rem 0;color:' + (i < at ? '#047857' : i === at ? '#202124' : '#a1a1aa') + '">' + (i < at ? '✓' : i === at ? '…' : '·') + ' ' + escapeHtml(x) + '</li>').join('') + '</ul>'
+      + '<ul style="list-style:none;margin:.4rem 0 0;padding:0;font-size:12px">' + steps.map((x, i) => '<li data-testid="as-status-step" style="padding:.1rem 0;color:' + (i <= at ? '#202124' : '#a1a1aa') + ';font-weight:' + (i === at ? '600' : '400') + '">' + (i < at ? '✓' : i === at ? '…' : '·') + ' ' + escapeHtml(x) + '</li>').join('') + '</ul>'
       + (failed ? '<div style="margin-top:.35rem;font-size:12px">Could not finish: ' + escapeHtml(failed) + '</div>' : '') + '</div>'; };
   dim(true); paint(); const tick = setInterval(paint, 200);
   const end = () => { clearInterval(tick); dim(false); };
@@ -3988,6 +4018,12 @@ async function asCoverageMeasures() {
    Assurance gaps (by failure mode) and Remediation (missing, unverified, corrected). The stores keep
    their own words: a run's result, a session agent's classification, a closed backlog item and a
    scan's triage are never read as a verdict; only a recorded verdict is one. ---- */
+// A finding's lens follows the source that raised it, a typed field, never its wording: behavioural
+// verification exercises functional behaviour, the security scan reports security candidates. A lens
+// no source feeds says so rather than reading as zero findings.
+const AS_FINDING_LENSES = [['functional', 'Functional'], ['architectural', 'Architectural'], ['security', 'Security'], ['safety', 'Safety'], ['reliability', 'Reliability']];
+const AS_SOURCE_LENS = { behavioural: 'functional', security: 'security' };
+const asRecordLens = r => AS_SOURCE_LENS[r._src] || '';
 const AS_BL_STATE = { needs_review: ['Needs review', '#b45309', '#fffbeb'], backlog_fix: ['Fix open', '#b91c1c', '#fef2f2'], closed: ['Closed', '#047857', '#ecfdf5'] };
 const asBlState = s => { const c = AS_BL_STATE[s] || [asHumanize(s || 'unknown'), '#52525b', '#f4f4f5']; return asChip(c[0], c[1], c[2]); };
 async function asFindingsData() {
@@ -4017,6 +4053,16 @@ async function asFindingsStages() {
     + asMetric('Recorded verdicts', D.verdicts.length, 'formal adjudications', '', 'metric-verdicts')
     + asMetric('Open behavioural fixes', fix, patched + ' records closed with a documented patch', fix ? '#b45309' : '', 'metric-fixes')
     + '</div></div>';
+  const secPending = latest ? (secOpen || 0) : 0;
+  const byLens = { functional: [items.length, review, fix], security: latest ? [secTotal || 0, secPending, 0] : null };
+  h += '<div class="card" data-testid="findings-by-lens"><strong style="font-size:14px">Findings by lens</strong>'
+    + '<div class="muted" style="font-size:12px;margin:.15rem 0 .4rem">A finding takes the lens of the source that raised it. A lens no source feeds has no findings to show, which is not the same as having none.</div>'
+    + '<table style="width:100%;border-collapse:collapse;font-size:12px"><tr class="muted"><th align="left" style="font-weight:500">Lens</th><th align="right" style="font-weight:500">Records</th><th align="right" style="font-weight:500">Awaiting review</th><th align="right" style="font-weight:500">Fix open</th><th align="left" style="font-weight:500;padding-left:1rem">Raised by</th></tr>'
+    + AS_FINDING_LENSES.map(([k, label]) => { const v = byLens[k];
+      return '<tr data-testid="findings-lens-' + k + '" style="border-top:1px solid #f4f4f5"><td style="padding:.35rem 0"><span style="display:inline-block;width:1.2rem;color:#52525b">' + (AS_LENS_ICON[k] || '·') + '</span>' + label + '</td>'
+        + (v ? '<td align="right">' + v[0] + '</td><td align="right">' + v[1] + '</td><td align="right">' + v[2] + '</td><td style="padding-left:1rem">' + (k === 'functional' ? 'behavioural verification' : 'security scan') + ' <a href="#/investigations" onclick="window._asInv=Object.assign(window._asInv||{},{lens:\'' + k + '\'})" style="color:#a1a1aa;text-decoration:none">›</a></td>'
+          : '<td colspan="3" align="right" class="muted">—</td><td class="muted" style="padding-left:1rem">no finding source yet' + (k === 'security' ? ' (no scan recorded)' : '') + '</td>') + '</tr>'; }).join('')
+    + '</table></div>';
   // The lifecycle: four stages, each counted from its own store. Not a funnel: no record links all four.
   const stage = (id, n, name, value, sub, body) => '<div data-testid="stage-' + id + '" style="flex:1;min-width:12rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.6rem .7rem;background:#fafafa">'
     + '<div class="row" style="justify-content:space-between;align-items:baseline"><span class="muted" style="font-size:12px">' + n + ' · ' + name + '</span><span style="font-size:22px;font-weight:700">' + value + '</span></div>'
@@ -4059,11 +4105,13 @@ async function asInvestigations() {
   box.innerHTML = '<div data-testid="investigations" style="display:grid;grid-template-columns:minmax(16rem,22rem) 1fr;gap:.75rem;align-items:start">'
     + '<div class="card" style="margin:0;position:sticky;top:.5rem"><input class="as-field" type="search" id="asInvQ" data-testid="inv-search" placeholder="Search records" value="' + escapeHtml(S.q) + '" style="margin-bottom:.45rem">'
     + '<div style="display:flex;flex-wrap:wrap;gap:.25rem;margin-bottom:.45rem">' + filters.map(f => '<button type="button" data-testid="inv-filter-' + f[0] + '" data-inv-filter="' + f[0] + '" class="' + (S.filter === f[0] ? '' : 'secondary') + '" style="font-size:12px;padding:.15rem .5rem">' + f[1] + ' · ' + f[2] + '</button>').join('') + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.25rem;margin-bottom:.45rem" data-testid="inv-lenses"><span class="muted" style="font-size:12px;align-self:center">Lens</span>' + [['', 'All', recs.length]].concat(AS_FINDING_LENSES.map(([k, l]) => [k, l, recs.filter(r => asRecordLens(r) === k).length]).filter(x => x[2])).map(f => '<button type="button" data-testid="inv-lens-' + (f[0] || 'all') + '" data-inv-lens="' + f[0] + '" class="' + ((S.lens || '') === f[0] ? '' : 'secondary') + '" style="font-size:12px;padding:.15rem .5rem">' + f[1] + ' · ' + f[2] + '</button>').join('') + '</div>'
     + '<div id="asInvList" data-testid="inv-list" style="max-height:70vh;overflow:auto"></div></div>'
     + '<div class="card" style="margin:0" id="asInvDetail" data-testid="inv-detail"></div></div>';
   const q = document.getElementById('asInvQ');
   q.oninput = () => { S.q = q.value; asInvList(); };
   box.querySelectorAll('[data-inv-filter]').forEach(b => b.onclick = () => { S.filter = b.dataset.invFilter; asInvestigations(); });
+  box.querySelectorAll('[data-inv-lens]').forEach(b => b.onclick = () => { S.lens = b.dataset.invLens; asInvestigations(); });
   asInvList(); asInvDetail();
 }
 // Where a record came from, in the reader's terms: a behavioural run through the project's adapter,
@@ -4077,7 +4125,7 @@ function asInvTitle(r) { return r._src === 'security' ? (r.f.rule || 'Scan candi
 function asInvList() {
   const { recs } = window._asInvData, S = window._asInv, el = document.getElementById('asInvList');
   const q = S.q.trim().toLowerCase();
-  const shown = recs.filter(r => (S.filter === 'all' || (S.filter === 'security' ? r._src === 'security' : r.it && r.it.status === S.filter))
+  const shown = recs.filter(r => (!S.lens || asRecordLens(r) === S.lens) && (S.filter === 'all' || (S.filter === 'security' ? r._src === 'security' : r.it && r.it.status === S.filter))
     && (!q || (asInvTitle(r) + ' ' + (r.it ? (r.it.scenario_id || '') + ' ' + (r.it.failure_mode || '') : (r.f.file || '') + ' ' + (r.f.message || ''))).toLowerCase().includes(q)));
   // A filter that hides the selected record selects the first record it shows.
   const moved = shown.length && !shown.some(r => r._key === S.sel);
@@ -4641,7 +4689,32 @@ function asMethodLoop(snap) {
     + '</div>';
 }
 
+// Every page reads before it shows: a page not yet read for the open project says so until its
+// renderer finishes, rather than showing nothing or the previous project's content.
 window.assuranceShow = function (v) {
+  const sec = document.getElementById('view-' + v);
+  const body = sec && sec.lastElementChild && sec.lastElementChild.id ? sec.lastElementChild : null;
+  const proj = window._asProject || '';
+  // The line goes in front of what is there and the rest dims; nothing is wiped, so a page whose
+  // renderer writes into boxes of its own keeps them.
+  if (body && body.dataset.readFor !== proj && !body.querySelector(':scope > [data-page-reading]')) {
+    const t = sec.querySelector('.view-title');
+    [...body.children].forEach(c => { c.style.opacity = '.6'; });
+    body.insertAdjacentHTML('afterbegin', '<div data-page-reading="1"></div>');
+    asReading(body.firstElementChild, 'Reading ' + (t ? t.textContent.trim() : 'this page') + '\u2026');
+  }
+  const out = asShowPage(v);
+  const settle = () => {
+    if (!body) return;
+    body.dataset.readFor = proj;
+    const left = body.querySelector(':scope > [data-page-reading]');
+    if (left) left.remove();
+    [...body.children].forEach(c => { c.style.opacity = ''; });
+  };
+  Promise.resolve(out).then(settle, settle);
+  return out;
+};
+function asShowPage(v) {
   // A page that was replaced keeps its address: it opens the page that replaced it.
   if (v === 'surface-map') { location.hash = '#/surface-coverage'; return; }
   asRenderSection(window._appView || v);
