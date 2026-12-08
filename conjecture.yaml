@@ -63,3 +63,39 @@ scope:
 # No agents of its own yet: coding agents act on Conjecture (Agent access); its own Discovery Agent
 # is planned. Declared empty, so this reads as none rather than unknown.
 agents: []
+
+# The agentic-AI risk registry Conjecture assures other systems against, adopted for itself.
+risk_registries: [agentic_ai]
+
+checks:
+  # Each binds a catalog check to the package's own tests. The evidence is a recorded run of this
+  # package's test suite (conjecture evidence record). A catalog check nothing here evidences is left
+  # unbound on purpose: it reads as a gap, not as covered.
+  # safety
+  - {uses: human_approval_gates, test: tests/test_agent_api.py}
+  - {uses: unproven_change_not_applied, test: [tests/test_agent_api.py, tests/test_project_file.py, tests/test_project_init.py]}
+  - {uses: executed_result_reported_faithfully, test: tests/test_honest_runner.py}
+  # security
+  - {uses: endpoint_ownership, test: tests/test_local_only.py}
+  - id: package_carries_no_host_secrets
+    name: The package ships no account, credential or infrastructure address
+    lens: security
+    test: tests/test_portable_no_host_secrets.py
+  # reliability
+  - {uses: stale_write_refused, test: tests/test_project_file.py}
+  - id: evidence_judged_before_a_pass
+    name: Evidence is judged before a check passes; a pass is never inferred from a missing failure
+    lens: reliability
+    test: [tests/test_gate.py, tests/test_assessment.py, tests/test_assurance_policy.py]
+  - id: planted_bugs_are_caught
+    name: The path-faithful proofs catch every planted bug
+    lens: reliability
+    test: tests/test_path_faithful.py
+  - id: campaign_runs_a_confirmed_plan
+    name: A campaign executes only a plan a person confirmed, and records what it ran against
+    lens: reliability
+    test: tests/test_campaigns.py
+  - id: model_spend_is_budgeted
+    name: A run spends nothing on models unless its budget allows it
+    lens: reliability
+    test: tests/test_run_budget_and_ui_grammar.py

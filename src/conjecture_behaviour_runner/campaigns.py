@@ -15,7 +15,8 @@ and a drift between them is never confused with a change of plan.
 Campaign execution is not mechanism execution: a mechanism (a test suite, a scanner, an audit)
 produces evidence; a campaign execution reads that evidence through its plan and concludes.
 
-Files live beside the project's ``conjecture.yaml``:
+Files live beside the project's ``conjecture.yaml`` (or, for another project the console assures, in
+the folder the console keeps that project's records in):
     campaigns/<id>/campaign.yaml            the definition and its confirmed plan versions
     campaigns/<id>/executions/<stamp>.json  one execution each
 """
@@ -47,8 +48,11 @@ POLICY_FIELDS = {"accept_inferred": bool, "independent_evidence": bool, "live_mo
 _ID = re.compile(r"^[a-z][a-z0-9_]{1,62}$")
 
 
-def _dir(project_file: Path) -> Path:
-    return project_file.parent / "campaigns"
+def _dir(where: Path) -> Path:
+    """The campaigns folder. ``where`` is the project file (campaigns beside it) or, for a project the
+    console keeps records for outside that project's tree, the folder it keeps them in."""
+    where = Path(where)
+    return (where.parent if where.suffix in (".yaml", ".yml") else where) / "campaigns"
 
 
 def _now(now: Optional[datetime]) -> datetime:
@@ -315,14 +319,14 @@ def execute(project_file: Path, cid: str, proj: Any, reg: dict[str, Any], assess
         ok = (est_pct is not None and est_pct >= acc.get("established_min_pct", 0)) and \
              (not acc.get("no_failing_checks") or not ob["failing_checks"])
         verdict = "met" if ok else "not_met"
-    root = getattr(proj, "root", project_file.parent)
+    root = getattr(proj, "root", None) or Path(project_file).parent
     rec = {"format": EXECUTION_FORMAT, "campaign": cid, "campaign_name": c.get("name"),
            "id": f"{started.strftime('%Y%m%dT%H%M%SZ')}",
            "started_at": started.isoformat(), "finished_at": _now(None if now is None else now).isoformat(),
            "plan_version": st["plan_version"], "plan_digest": st["plan_digest"],
            "policy": dict(a.get("policy") or {}),
            "system": {"project": reg.get("project"), "commit": _git_commit(Path(root)),
-                      "project_file_digest": _digest(project_file), **_characterisation(proj)},
+                      "project_file_digest": _digest(getattr(proj, "file", None) or project_file), **_characterisation(proj)},
            "knowledge": {"sources": [{"ref": x.get("ref"), "digest": x.get("digest")} for x in reg.get("context") or []
                                      if x.get("digest")],
                          "entries": len([*(reg.get("failure_modes") or []), *(reg.get("knowledge") or [])])},

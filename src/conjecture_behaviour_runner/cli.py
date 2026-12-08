@@ -460,6 +460,21 @@ def _cmd_db(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_evidence(args: argparse.Namespace) -> int:
+    """Record a test run as the project's evidence. Writes one file in the console's state folder;
+    nothing in the project's repository."""
+    from .run_records import record
+    try:
+        f, rec = record(args.project, Path(args.junit), mode=args.mode, root=Path(args.root), commit=args.commit or None)
+    except (OSError, ValueError) as e:
+        print(f"Not recorded: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps({"recorded": str(f), "commit": rec.get("commit"), "worktree_dirty": rec.get("worktree_dirty"),
+                      "tests_run": rec["tests_run"], "failures": rec["failures"], "errors": rec["errors"],
+                      "modules": len(rec["outcomes"])}, indent=1))
+    return 0
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="conjecture",
@@ -810,6 +825,14 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_me.add_argument("--record-path", action="append", default=[], help="Path prefix whose change records a pause; repeatable")
     p_me.add_argument("--out", default="", help="File the report as process_measure_<time>.json in this directory")
     p_me.set_defaults(func=_cmd_measure)
+    p_ev = sub.add_parser("evidence", help="Hand the console a project's test run: record --project <name> --junit <file> --mode full|scoped")
+    p_ev.add_argument("ev_cmd", choices=["record"])
+    p_ev.add_argument("--project", required=True, help="The project's name, as the console knows it")
+    p_ev.add_argument("--junit", required=True, help="The run's JUnit XML file")
+    p_ev.add_argument("--mode", required=True, choices=["full", "scoped"], help="What the run covered: the whole suite, or part of it")
+    p_ev.add_argument("--root", default=".", help="The project's repository, for the commit the run was made at")
+    p_ev.add_argument("--commit", default="", help="The commit, when it is not the repository's HEAD")
+    p_ev.set_defaults(func=_cmd_evidence)
     p_db = sub.add_parser("db", help="Conjecture's own database: upgrade")
     p_db.add_argument("db_cmd", choices=["upgrade"])
     p_db.set_defaults(func=_cmd_db)

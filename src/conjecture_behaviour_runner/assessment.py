@@ -527,8 +527,14 @@ def assess(proj: Any, run: Optional[dict[str, Any]] = None, failed: Optional[lis
 
 def assess_project(proj: Any, *, home: bool) -> dict[str, Any]:
     """``assess`` with what is on record: the latest complete full regression run (the evidence the
-    architectural lens reads too) and, for the console's own project, its host's scan reports."""
+    architectural lens reads too) and, for the console's own project, its host's scan reports.
+    Another project's test evidence is the runs it recorded itself (``run_records``)."""
     run, failed = None, []
+    if not home and getattr(proj, "file", None) is not None:
+        from .run_records import latest_full
+        d = latest_full(getattr(proj, "project", "") or "")
+        if d and d.get("complete") is not False:
+            run, failed = d, [str(x) for x in (d.get("failed") or []) + (d.get("errored") or [])]
     if home:
         try:
             from .catalog import regression_run, regression_runs

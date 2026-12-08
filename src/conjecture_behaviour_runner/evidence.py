@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
-__all__ = ["Source", "read_junit", "read_run_record", "judge", "parse_age", "STATUSES", "check_module"]
+__all__ = ["Source", "read_junit", "read_run_record", "run_record_from_junit", "judge", "parse_age", "STATUSES", "check_module"]
 
 STATUSES = ("missing", "other_commit", "stale", "incomplete", "failed", "inferred", "passed")
 _FAILED_TEST = re.compile(r"^unittest\.loader\._(?:FailedTest|LoadFailure)\.(.+)$")
@@ -144,6 +144,39 @@ def read_junit(path: Path, *, commit: Optional[str] = None, commit_label: str = 
     return Source(path=str(path), format="junit", commit=(commit or None), commit_label=commit_label,
                   produced_at=min(times) if times else None, complete=True, observations=obs,
                   sha256=_sha256(raw))
+
+
+def _module_of(ob: dict[str, Any]) -> str:
+    """The test module an observation belongs to: its class path without the test classes in it
+    (``tests.test_x.TestY`` → ``tests.test_x``)."""
+    parts = [x for x in (ob.get("classname") or ob.get("id") or "").split(".") if x]
+    while len(parts) > 1 and parts[-1][:1].isupper():
+        parts.pop()
+    return ".".join(parts)
+
+
+def run_record_from_junit(src: Source, *, mode: str, ran_at: Optional[str] = None,
+                          dirty: Optional[bool] = None) -> dict[str, Any]:
+    """A JUnit source as a run record that names every outcome, module by module, so each bound
+    test is judged on its own record and a pass is never inferred from a missing failure. ``mode``
+    says what the run covered: ``full`` (the whole suite) or ``scoped``; the caller states it, since
+    JUnit does not."""
+    if mode not in ("full", "scoped"):
+        raise ValueError("mode is full or scoped")
+    mods: dict[str, dict[str, int]] = {}
+    for ob in src.observations:
+        c = mods.setdefault(_module_of(ob), {"passed": 0, "failed": 0, "errors": 0, "skipped": 0})
+        c[{"passed": "passed", "failed": "failed", "errored": "errors", "skipped": "skipped"}[ob["outcome"]]] += 1
+    when = ran_at or (src.produced_at.isoformat() if src.produced_at else _dt.datetime.now(_dt.timezone.utc).isoformat())
+    return {"format": "conjecture-test-run/1", "mode": mode, "source": "junit", "ran_at": when,
+            "commit": src.commit, "worktree_dirty": dirty, "complete": True, "junit_sha256": src.sha256,
+            "tests_run": len(src.observations),
+            "failures": sum(c["failed"] for c in mods.values()), "errors": sum(c["errors"] for c in mods.values()),
+            "failed": sorted(m for m, c in mods.items() if c["failed"]),
+            "errored": sorted(m for m, c in mods.items() if c["errors"]),
+            "outcomes": mods,
+            "passed": sorted(m for m, c in mods.items() if c["passed"] and not c["failed"] and not c["errors"]),
+            "skipped": sorted(m for m, c in mods.items() if c["skipped"] and not c["passed"])}
 
 
 def read_run_record(path: Path) -> Source:

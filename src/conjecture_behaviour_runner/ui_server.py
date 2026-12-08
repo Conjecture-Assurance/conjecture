@@ -21,6 +21,24 @@ from typing import Any, Optional
 from urllib.parse import parse_qs, unquote, urlparse
 
 
+def _campaign_target(slug: str) -> tuple[Any, Path, bool]:
+    """The project a campaign request is about, where its campaigns are kept, and whether it is the
+    console's own project. The console's own project keeps them beside its project file; another
+    project it knows, in the folder the console keeps that project's records in."""
+    from conjecture_behaviour_runner.project_init import known_projects
+    from conjecture_behaviour_runner.registry import load_project
+    from conjecture_behaviour_runner.run_records import records_dir
+
+    home = load_project()
+    kp = known_projects() if slug else {}
+    if not slug or slug not in kp:
+        return home, home.file or Path.cwd() / ".conjecture" / "conjecture.yaml", True
+    proj = load_project(Path(kp[slug]))
+    if home.file is not None and proj.file == home.file:
+        return home, home.file, True
+    return proj, records_dir(slug), False
+
+
 def _json_response(handler: BaseHTTPRequestHandler, code: int, payload: Any) -> None:
     body = json.dumps(payload).encode("utf-8")
     handler.send_response(code)
@@ -5556,26 +5574,27 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 from conjecture_behaviour_runner.registry import load_project
                 from conjecture_behaviour_runner.registry_api import registry as _registry
 
-                home = load_project()
+                slug = unquote((qs.get("project") or [""])[0])
+                home, store, is_home = _campaign_target(slug)
                 cid = path[len("/api/campaigns/"):] if path.startswith("/api/campaigns/") else ""
                 if not cid:
                     _json_response(self, 200, {"available": home.file is not None, "project": home.project,
-                                               "campaigns": _cp.list_campaigns(home.file),
+                                               "campaigns": _cp.list_campaigns(store),
                                                "rigor": list(_cp.RIGOR), "triggers": list(_cp.TRIGGERS)})
                     return
-                reg = _registry(None)
+                reg = _registry(slug or None)
                 if cid == "project":
-                    a = _cp.campaign_assessment(home, None, lambda p: assess_project(p, home=True))
+                    a = _cp.campaign_assessment(home, None, lambda p: assess_project(p, home=is_home))
                     _json_response(self, 200, {"ok": True, "obligations": _cp.obligations(reg, a)})
                     return
-                c = _cp.load(home.file, cid)
+                c = _cp.load(store, cid)
                 if c is None:
                     _json_response(self, 404, {"ok": False, "error": "No campaign has that id."})
                     return
-                ex = _cp.executions(home.file, cid)
+                ex = _cp.executions(store, cid)
                 for k, e in enumerate(ex):
                     e["compared"] = _cp.compare(ex[k + 1], e) if k + 1 < len(ex) else None
-                a = _cp.campaign_assessment(home, c, lambda p: assess_project(p, home=True))
+                a = _cp.campaign_assessment(home, c, lambda p: assess_project(p, home=is_home))
                 _json_response(self, 200, {"ok": True, "campaign": {**c, **_cp.plan_state(c), "problems": _cp.check_definition(c)},
                                            "obligations": _cp.obligations(reg, a, c), "policy": a.get("policy"),
                                            "executions": ex})
@@ -5829,28 +5848,33 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     from conjecture_behaviour_runner.registry_api import registry as _registry
 
                     body = _read_json_body(self)
-                    home = load_project()
+                    slug = str(body.get("project") or "")
+                    home, store, is_home = _campaign_target(slug)
                     if home.file is None:
-                        _json_response(self, 404, {"ok": False, "error": "No conjecture.yaml was found for this console."})
+                        _json_response(self, 404, {"ok": False, "error": "No conjecture.yaml was found for this project."})
                         return
-                    if not _os.access(home.file.parent, _os.W_OK):
-                        _json_response(self, 403, {"ok": False, "error": "This console may not write beside the project file, so it cannot change a campaign."})
+                    writable = store.parent if is_home else store
+                    while not writable.exists() and writable != writable.parent:
+                        writable = writable.parent
+                    if not _os.access(writable, _os.W_OK):
+                        _json_response(self, 403, {"ok": False, "error": "This console may not write where this project's campaigns are kept, so it cannot change a campaign."})
                         return
+                    body = {k: v for k, v in body.items() if k != "project"}
                     cid = str(body.get("id") or "")
                     if path == "/api/campaigns/create":
-                        r = _cp.create(home.file, body)
+                        r = _cp.create(store, body)
                     elif path == "/api/campaigns/save":
-                        c = _cp.load(home.file, cid)
+                        c = _cp.load(store, cid)
                         if c is None:
                             r = {"ok": False, "error": "No campaign has that id."}
                         else:
                             editable = ("name", "purpose", "objectives", "status", "scope", "knowledge", "policy", "verification",
                                         "evidence_requirements", "acceptance", "schedule")
-                            r = _cp.save(home.file, {**c, **{k: body[k] for k in editable if k in body}})
+                            r = _cp.save(store, {**c, **{k: body[k] for k in editable if k in body}})
                     elif path == "/api/campaigns/confirm-plan":
-                        r = _cp.confirm_plan(home.file, cid, str(body.get("by") or ""))
+                        r = _cp.confirm_plan(store, cid, str(body.get("by") or ""))
                     else:
-                        r = _cp.execute(home.file, cid, home, _registry(None), lambda p: assess_project(p, home=True))
+                        r = _cp.execute(store, cid, home, _registry(slug or None), lambda p: assess_project(p, home=is_home))
                     _json_response(self, 200 if r.get("ok") else 400, r)
                     return
                 if path == "/api/project-file/foundation-exclusion":

@@ -1362,11 +1362,15 @@ function asAuditWorkspace(data) {
    its own scope, knowledge selection, policy, checks and acceptance, in a plan a person confirms;
    each execution of the confirmed plan is recorded and compared with the one before. The campaign
    chosen here is the one the Plan and Posture read. */
-const asCampaigns = () => fetch('/api/campaigns').then(r => r.json()).catch(() => ({ available: false, campaigns: [] }));
-const asCampaignData = id => fetch('/api/campaigns/' + encodeURIComponent(id || 'project')).then(r => r.json()).catch(() => ({ ok: false }));
+// Campaigns belong to the project chosen in the sidebar: every request names it.
+const asCpQ = () => window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
+const asCpBody = o => JSON.stringify(window._asProject ? { ...o, project: window._asProject } : o);
+const asCpKey = () => 'conjecture.campaign' + (window._asProject ? ':' + window._asProject : '');
+const asCampaigns = () => fetch('/api/campaigns' + asCpQ()).then(r => r.json()).catch(() => ({ available: false, campaigns: [] }));
+const asCampaignData = id => fetch('/api/campaigns/' + encodeURIComponent(id || 'project') + asCpQ()).then(r => r.json()).catch(() => ({ ok: false }));
 // The campaign is chosen, never assumed: with none chosen, Posture and the Plan say so and stay empty.
 function asSelectedCampaign(list) {
-  let id = window._asCampaign != null ? window._asCampaign : (localStorage.getItem('conjecture.campaign') || '');
+  let id = window._asCampaign != null ? window._asCampaign : (localStorage.getItem(asCpKey()) || '');
   if (list && id && !list.some(c => c.id === id)) id = '';
   window._asCampaign = id; return id;
 }
@@ -1378,7 +1382,7 @@ function asReading(box, what) {
   box.innerHTML = '<div class="card muted" data-testid="as-reading" style="font-size:13px;display:flex;align-items:center;gap:.5rem"><span class="as-spin"></span>' + escapeHtml(what) + '</div>';
 }
 function asSelectCampaign(id, then) {
-  window._asCampaign = id; localStorage.setItem('conjecture.campaign', id);
+  window._asCampaign = id; localStorage.setItem(asCpKey(), id);
   asCampaignPicker();
   if (then) then();
 }
@@ -1580,26 +1584,26 @@ async function asCampaignSave(id) {
   const body = { id, purpose: v('cpe-purpose').value.trim(), status: v('cpe-status').value, policy, acceptance,
     schedule: { ...(c.schedule || {}), trigger: v('cpe-trigger').value }, knowledge: { ...(c.knowledge || {}), exclude: window._asCpExc || [] } };
   m.textContent = 'Saving…';
-  const r = await fetch('/api/campaigns/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+  const r = await fetch('/api/campaigns/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: asCpBody(body) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
   if (!r.ok) { m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not saved.') + '</span>'; return; }
   asCampaignsView();
 }
 async function asCampaignConfirm(id) {
   const by = (document.getElementById('asCpBy') || {}).value || '';
-  const r = await fetch('/api/campaigns/confirm-plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, by }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+  const r = await fetch('/api/campaigns/confirm-plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: asCpBody({ id, by }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
   if (!r.ok) { const m = document.getElementById('asCpMsg'); if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not confirmed.') + '</span>'; return; }
   asCampaignsView();
 }
 async function asCampaignExecute(id) {
   const m = document.getElementById('asCpMsg'); if (m) m.textContent = 'Executing…';
-  const r = await fetch('/api/campaigns/execute', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+  const r = await fetch('/api/campaigns/execute', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: asCpBody({ id }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
   if (!r.ok) { if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not executed.') + '</span>'; return; }
   asCampaignsView();
 }
 async function asCampaignNew() {
   const name = (document.getElementById('asCpNewName') || {}).value || '';
   const rigor = (document.getElementById('asCpNewRigor') || {}).value || 'standard', trigger = (document.getElementById('asCpNewTrigger') || {}).value || 'manual';
-  const r = await fetch('/api/campaigns/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, policy: { rigor }, schedule: { trigger } }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+  const r = await fetch('/api/campaigns/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: asCpBody({ name, policy: { rigor }, schedule: { trigger } }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
   const m = document.getElementById('asCpNewMsg');
   if (!r.ok) { if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not created.') + '</span>'; return; }
   asSelectCampaign(r.campaign.id); window._asCpNew = false; asCampaignsView();
@@ -3755,7 +3759,7 @@ async function asProjectPicker() {
   // A long name is cut with an ellipsis in the menu; the whole name is in the open list and here.
   sel.setAttribute('data-tooltip', sel.value || '');
   sel.onchange = async () => {
-    window._asProject = sel.value; _asReg = null; _asEvidence = null; window._fmSrc = null; sel.setAttribute('data-tooltip', sel.value);
+    window._asProject = sel.value; window._asCampaign = null; _asReg = null; _asEvidence = null; window._fmSrc = null; sel.setAttribute('data-tooltip', sel.value);
     // Opening a project only reads: say what is being read, step by step, in the panel itself.
     const s = asBusy('Opening ' + sel.value, ['Reading its registry from the database and its conjecture.yaml (scope, surfaces, agents)',
       'Working out which failure modes apply', 'Showing the page']);
