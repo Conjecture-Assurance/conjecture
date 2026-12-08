@@ -24,7 +24,7 @@ VIEWS = (
     "constitution-verification", "constitution-history", "registry-sources",
     "library", "applicability", "adopted-knowledge", "knowledge-layers", "findings-stages", "investigations", "coverage-measures", "mode", "remediation", "proposals", "ladder", "modes-by-type", "agent-access", "skills",
     "vocabulary", "projects", "system-map", "surface-map", "verification-coverage", "surface-coverage", "programs", "assurance-gaps", "anti-patterns",
-    "controls", "verification", "project-file", "journey-setup", "plan", "risks", "failure-modes",
+    "controls", "verification", "project-file", "project-schema", "journey-setup", "plan", "risks", "failure-modes",
     "campaigns", "system-under-assurance", "verdicts", "knowledge-readiness", "mechanisms", "test-assets", "providers", "evidence-records", "evidence-artifacts", "evidence-quality",
 )
 
@@ -320,6 +320,11 @@ SECTIONS_HTML = "\n".join([
           "Only what this project declares fills it: nothing is drawn that is not declared, and an "
           "overlay with no data says what would supply it.",
           "asSystemMap"),
+    _page("project-schema", "Project file schema",
+          "<strong>Every key conjecture.yaml may hold, and the capability keys its profile takes.</strong> "
+          "This is the schema the loader checks a project file against: a key or capability outside it is "
+          "reported as a problem. Coding agents read the same schema through the project_file_schema operation.",
+          "asProjectSchema"),
     _page("verification-coverage", "Verification coverage",
           "<strong>Have the obligations been subjected to verification?</strong> Until obligations exist, "
           "this counts the places a failure mode applies (each failure mode on each surface the host "
@@ -3592,6 +3597,7 @@ const AS_SECTIONS = [
   { key: 'settings', label: 'Settings', icon: '⚙', lead: 'Where this project\'s knowledge comes from, the tools that contribute evidence, and the console.', footer: true, tabs: [
     { label: 'Projects', views: [['projects', 'Projects']] },
     { label: 'Project file', views: [['project-file', 'Project file']] },
+    { label: 'Project file schema', views: [['project-schema', 'Project file schema']] },
     { label: 'Journeys', views: [['journey-setup', 'Journeys']] },
     { label: 'Registry sources', views: [['registry-sources', 'Registry sources']] }, { label: 'Integrations', views: [['integrations', 'Integrations']] },
     { label: 'Agent access', views: [['agent-access', 'Agent access (MCP)']] },
@@ -4436,6 +4442,33 @@ async function asSystemMap() {
 }
 
 /* ---- Coverage → Surface map: the host's heat map, moved from the retired legacy page ---- */
+// The project file's schema: the key table the loader checks against, and the capability keys. Read
+// only; Raw shows exactly what the operation serves.
+async function asProjectSchema() {
+  const box = document.getElementById('asProjectSchema');
+  if (!box) return;
+  asReading(box, 'Reading the schema…');
+  const d = await fetch('/api/project-file-schema').then(r => r.json()).catch(() => null);
+  if (!d || !d.ok) return asNoData(box, 'The schema could not be read.');
+  const raw = window._asSchemaRaw === true;
+  const seg = (on, label, val) => '<button type="button" data-testid="schema-view-' + label.toLowerCase() + '" onclick="window._asSchemaRaw=' + val + ';asProjectSchema()" style="font-size:12px;padding:.25rem .8rem;border-radius:999px;border:1px solid ' + (on ? '#202124' : '#e4e4e7') + ';background:' + (on ? '#202124;color:#fff' : '#fff;color:#202124') + ';cursor:pointer">' + label + '</button>';
+  let h = '<div class="card" data-testid="project-schema"><div style="display:flex;gap:.4rem;margin-bottom:.6rem">' + seg(!raw, 'Readable', 'false') + seg(raw, 'Raw', 'true') + '</div>';
+  if (raw) {
+    h += '<pre class="mono" data-testid="schema-raw" style="font-size:12px;color:#202124;background:#fafafa;border:1px solid #f4f4f5;border-radius:.5rem;padding:.6rem;max-height:40rem;overflow:auto;white-space:pre-wrap">' + escapeHtml(JSON.stringify(d, null, 2)) + '</pre></div>';
+    box.innerHTML = h; return;
+  }
+  const req = new Set(d.required || []);
+  h += '<div style="font-size:13px;font-weight:600;margin-bottom:.3rem">Keys <span class="muted" style="font-weight:400;font-size:12px">' + Object.keys(d.keys).length + ' · required: ' + escapeHtml([...req].join(', ')) + '</span></div>'
+    + '<table style="width:100%;font-size:12px;border-collapse:collapse"><tr class="muted"><th align="left">Key</th><th align="left">What it holds</th><th align="left">Shape</th></tr>'
+    + Object.entries(d.keys).map(([k, v]) => '<tr data-testid="schema-key" style="border-top:1px solid #f4f4f5;vertical-align:top"><td class="mono" style="padding:.35rem .6rem .35rem 0;white-space:nowrap">' + escapeHtml(k) + (req.has(k) ? ' <span class="muted">required</span>' : '') + '</td><td style="padding-right:.8rem">' + escapeHtml(v.holds) + '</td><td class="mono muted">' + escapeHtml(v.shape) + '</td></tr>').join('') + '</table>'
+    + '<p class="muted" style="font-size:12px;margin:.5rem 0 0">' + escapeHtml(d.capabilities || '') + '</p></div>';
+  const caps = Object.entries(d.capability_keys || {}), doms = [...new Set(caps.map(([, c]) => c.domain || 'other'))];
+  h += '<div class="card" data-testid="schema-capabilities"><div style="font-size:13px;font-weight:600;margin-bottom:.3rem">Capability keys <span class="muted" style="font-weight:400;font-size:12px">' + caps.length + ', by domain</span></div>'
+    + doms.map(dm => '<div style="font-size:12px;font-weight:600;margin:.6rem 0 .2rem;text-transform:capitalize">' + escapeHtml(dm) + '</div><table style="width:100%;font-size:12px;border-collapse:collapse">'
+      + caps.filter(([, c]) => (c.domain || 'other') === dm).map(([k, c]) => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td class="mono" style="padding:.3rem .6rem .3rem 0;width:18rem">' + escapeHtml(k) + '</td><td style="padding-right:.8rem;width:14rem">' + escapeHtml(c.label || '') + (c.status === 'proposed' ? ' <span class="muted">proposed</span>' : '') + '</td><td class="muted">' + escapeHtml(c.definition || '') + '</td></tr>').join('') + '</table>').join('')
+    + '</div>';
+  box.innerHTML = h;
+}
 // Verification coverage: the same rows the Measures figure counts (failure modes only, over the
 // surfaces the host derives), so the two can never disagree. One row per failure mode.
 async function asVerificationCoverage() {
@@ -4620,6 +4653,7 @@ window.assuranceShow = function (v) {
   if (v === 'investigations') return asInvestigations();
   if (v === 'coverage-measures') return asCoverageMeasures();
   if (v === 'verification-coverage') return asVerificationCoverage();
+  if (v === 'project-schema') return asProjectSchema();
   if (v === 'surface-coverage') return asSurfaceCoverage();
   if (v === 'mode') return asMode(window._asModeKey);
   if (v === 'remediation') return asRemediation();

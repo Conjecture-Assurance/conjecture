@@ -5513,6 +5513,16 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
 
                 _json_response(self, 200, ladder())
                 return
+            if path == "/api/project-file-schema":
+                # The project file's schema, as the agent operation serves it, with the capability keys
+                # its profile and surfaces take. Read only.
+                from conjecture_behaviour_runner.agent_api import op_project_file_schema
+                from conjecture_behaviour_runner.registry import taxonomy
+
+                caps = {k: {f: c.get(f) for f in ("label", "domain", "definition", "status")}
+                        for k, c in taxonomy()["capabilities"].items()}
+                _json_response(self, 200, {**op_project_file_schema(), "capability_keys": caps})
+                return
             if path == "/api/verdicts":
                 from conjecture_behaviour_runner.agent_api import op_list_verdicts
 
