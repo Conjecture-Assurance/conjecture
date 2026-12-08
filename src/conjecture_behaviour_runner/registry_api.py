@@ -59,6 +59,10 @@ def _registry(project: Optional[str] = None) -> dict[str, Any]:
                 d.setdefault("scope", p.scope)
                 d.setdefault("repository", _repository_name(p.root))
                 d.setdefault("agents", p.agents)
+        # The programs are declared in Git, like the scope.
+        if "programs" not in d:
+            f = Path(known[d["project"]]) if d.get("project") in known else (home.file if home.project == d.get("project") else None)
+            d["programs"] = load_project(Path(f)).programs if f is not None and Path(f).is_file() else []
     return d
 
 
@@ -110,7 +114,7 @@ def _from_files(path=None) -> dict[str, Any]:
     p = load_project(path)
     if p.file is None:
         return {"available": False, "store": "files", "hint": " ".join(p.problems)}
-    return {"available": True, "store": "files", "project": p.project, "projects": [p.project], "systems": [p.system], "profile": p.profile, "scope": p.scope, "agents": p.agents,
+    return {"available": True, "store": "files", "project": p.project, "projects": [p.project], "systems": [p.system], "profile": p.profile, "scope": p.scope, "agents": p.agents, "programs": p.programs,
             "repository": _repository_name(p.root), "context_parts": p.context_parts,
             "failure_modes": [entry_row(m) for m in p.modes],
             "knowledge": [entry_row(m) for m in p.knowledge],

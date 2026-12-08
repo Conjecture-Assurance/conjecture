@@ -4251,14 +4251,21 @@ async function asSurfaceMap() {
 /* ---- Assurance → Programs: concern + context per program, from the host's category map ---- */
 async function asPrograms() {
   const box = document.getElementById('asPrograms');
-  const snap = await asSnapshot();
-  if (!snap) return asNoData(box, 'No assurance snapshot could be read, so the host\'s programs cannot be shown.');
-  const cats = snap.quality_categories || [], scErr = (snap.surface_coverage || {}).error;
-  if (!cats.length) return asNoData(box, scErr ? 'The host\'s category map could not be read: ' + String(scErr) : 'The host declares no assurance programs.');
-  const inv = ((snap.program_inventories || {}).programs) || {};
+  // Programs are the project's declaration (conjecture.yaml: programs). The evidence a run reports
+  // only adds counts to a declared program; it never makes one.
+  const [reg, snap] = await Promise.all([asRegistry(), asSnapshot().catch(() => null)]);
+  const cats = (reg && reg.programs) || [];
+  if (!cats.length) {
+    box.innerHTML = '<div class="card" data-testid="programs-none"><strong>This project declares no assurance programs</strong>'
+      + '<p style="font-size:13px;margin:.35rem 0">A program is how the project systematically assures one concern: its objective, the failure modes it covers and the proofs it keeps. Declare each one in conjecture.yaml, inline or from a file of its own:</p>'
+      + '<pre style="font-size:12px;background:#f4f4f5;border-radius:.5rem;padding:.6rem .75rem;margin:0">programs:\n  - id: authority\n    name: Authority assurance\n    concern: Decision rights and task ownership\n    failure_modes: [act_reinterpreted]\n# or: programs: {path: assurance/programs.yaml}</pre>'
+      + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">Leave failure_modes out and a program\u2019s members are the failure modes the evidence reports under its short label. <a href="#/project-file">Edit the project file</a></p></div>';
+    return;
+  }
+  const inv = (((snap || {}).program_inventories || {}).programs) || {};
   const card = c => {
     const p = inv[c.id] || {};
-    const counts = [p.native_count != null ? p.native_count + ' inventory rows' : '', p.related_fm_count != null ? p.related_fm_count + ' related failure modes' : ''].filter(Boolean);
+    const counts = [p.native_count != null ? p.native_count + ' inventory rows' : '', p.related_fm_count != null ? p.related_fm_count + ' related failure modes' : (c.failure_modes ? c.failure_modes.length + ' declared failure modes' : '')].filter(Boolean);
     return '<a href="#/program/' + encodeURIComponent(c.id) + '" data-testid="program-card" style="display:block;text-decoration:none;color:inherit;padding:.6rem 0;border-top:1px solid #f4f4f5">'
       + '<div style="font-weight:700;font-size:14px">' + escapeHtml(c.name || c.id) + ' <span class="muted">›</span></div>'
       + '<div style="font-size:12px;margin-top:.1rem">' + (c.concern ? 'Assures <strong>' + escapeHtml(c.concern) + '</strong>' : '<span class="muted">The host does not state which concern this program assures</span>')

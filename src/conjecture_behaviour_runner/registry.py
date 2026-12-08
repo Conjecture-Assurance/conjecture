@@ -22,6 +22,12 @@ folder above ``.conjecture/`` when the file is kept there::
       domains:  [{key: cognition, label: Cognition}]
       families: [{key: my_family, label: My family, definition: ..., status: proposed}]
       # or, from a file of their own: families: {path: assurance/families.yaml}
+    programs:                       # optional: how the project assures each concern
+      - id: authority
+        name: Authority assurance
+        concern: Decision rights and task ownership
+        failure_modes: [act_reinterpreted]   # or leave out: members come from the evidence's label
+      # or, from a file of their own: programs: {path: assurance/programs.yaml}
     engineering_context:            # documented guidance (AGENTS.md, CLAUDE.md, OpenSpec, ...)
       - path: AGENTS.md
         kind: agent_instructions
@@ -212,6 +218,9 @@ class Project:
     # the stack inventory: a CycloneDX file and the paths a scan leaves out (stack.py)
     stack: dict[str, Any] = field(default_factory=dict)
     pack_categories: list[tuple[str, Any]] = field(default_factory=list)
+    # The project's assurance programs: how it systematically assures one concern each. Declared in
+    # conjecture.yaml (inline, or {path: file}); none declared means the Programs view says so.
+    programs: list[dict[str, Any]] = field(default_factory=list)
     # A pack's entries this project leaves out, each with its reason (declared in conjecture.yaml).
     exclusions: list[dict[str, Any]] = field(default_factory=list)
     # Knowledge entries that are not failure modes (invariants, anti-patterns, accepted behaviour, ...).
@@ -1030,6 +1039,61 @@ def _system_agents(raw: Any, registry: Any, surfaces: list[str], problems: list[
     return out
 
 
+PROGRAM_ROLES = ("architectural", "method")
+#: What a declared program may state. Anything else is kept out of the declaration's reading.
+PROGRAM_FIELDS = ("id", "name", "legacy_name", "role", "concern", "domains", "context", "objective", "question",
+                  "short", "kind", "failure_modes")
+
+
+def _programs(proj: Project, items: Any) -> list[dict[str, Any]]:
+    """The project's assurance programs, inline or read from ``{path: file}`` (a list, or a mapping
+    holding ``programs`` or ``categories``). A program is how one context assures one concern: it
+    names the concern, and either lists its failure modes or leaves membership to the evidence the
+    project reports under the program's ``short`` label. Nothing here infers a program."""
+    if not items:
+        return []
+    if isinstance(items, dict) and items.get("path"):
+        f = proj.root / str(items["path"])
+        try:
+            doc, _ = _read(f)
+        except (OSError, ValueError) as e:
+            proj.problems.append(f"programs: {items['path']}: cannot read ({e.__class__.__name__})")
+            return []
+        items = (doc.get("programs") or doc.get("categories")) if isinstance(doc, dict) else doc
+    if not isinstance(items, list):
+        proj.problems.append("programs: must be a list, or {path: file}")
+        return []
+    out, seen = [], set()
+    for i, c in enumerate(items):
+        if not isinstance(c, dict) or not str(c.get("id") or "").strip():
+            proj.problems.append(f"programs[{i}]: needs an id")
+            continue
+        pid = str(c["id"]).strip()
+        if pid in seen:
+            proj.problems.append(f"programs: {pid} is declared twice")
+            continue
+        seen.add(pid)
+        role = c.get("role") or "architectural"
+        if role not in PROGRAM_ROLES:
+            proj.problems.append(f"programs: {pid} role {role!r} is not one of {', '.join(PROGRAM_ROLES)}")
+            role = "architectural"
+        fm = c.get("failure_modes")
+        if fm is not None and not (isinstance(fm, list) and all(isinstance(x, str) for x in fm)):
+            proj.problems.append(f"programs: {pid} failure_modes must be a list of failure mode keys")
+            fm = None
+        row = {k: c[k] for k in PROGRAM_FIELDS if k in c}
+        row.update({"id": pid, "name": str(c.get("name") or pid), "role": role})
+        if fm is not None:
+            row["failure_modes"] = list(fm)
+        out.append(row)
+    known = {m["key"] for m in proj.modes}
+    for p in out:
+        for k in p.get("failure_modes") or []:
+            if known and k not in known:
+                proj.problems.append(f"programs: {p['id']} names failure mode {k!r}, which is not in the registry")
+    return out
+
+
 def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Project:
     """Read ``conjecture.yaml`` and every source it names. Never raises on bad content: each
     problem is listed in ``Project.problems`` so ``registry check`` can show all of them.
@@ -1151,6 +1215,7 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
     proj.modes = [m for m in proj.modes if m["type"] == "failure_mode"]
     _categories(proj, cfg.get("categories"))
     _resolve_relations(proj)
+    proj.programs = _programs(proj, cfg.get("programs"))
     parts = {p["key"]: p for p in proj.context_parts}
     for i, part in enumerate(cfg.get("engineering_context_parts") or []):
         if not isinstance(part, dict) or not _ID.match(str(part.get("key") or "")):

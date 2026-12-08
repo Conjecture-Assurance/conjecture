@@ -2221,8 +2221,10 @@ async function loadProgram(catId) {
       snap = (data && data.snapshot) || {};
     }
     const cats = snap.quality_categories || [];
-    const found = cats.find(x => x && x.id === catId) || null;
-    const c = found || { id: catId, name: catId };
+    // The project's declaration names the program; what the run reports adds to it, never replaces it.
+    const declared = await fetch('/api/registry' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).then(r => r.programs || []).catch(() => []);
+    const found = declared.find(x => x && x.id === catId) || null;
+    const c = found ? { ...(cats.find(x => x && x.id === catId) || {}), ...found } : { id: catId, name: catId };
     // A snapshot that could not be read is not a host that declares nothing.
     const unread = !Object.keys(snap).length;
     const isRuntime = String(c.kind || '') === 'runtime_proof_program';
@@ -2244,9 +2246,9 @@ async function loadProgram(catId) {
       + '<div class="muted" style="font-size:12px">' + escapeHtml(crumb) + '</div>'
       + (c.concern ? '<div>' + (isMethod ? 'Assures the assurance itself: ' : 'Assures ') + '<strong>' + escapeHtml(c.concern) + '</strong>'
         + (Array.isArray(c.domains) && c.domains.length ? ' <span class="muted">· ' + escapeHtml(c.domains.map(d => d.charAt(0).toUpperCase() + d.slice(1)).join(' · ')) + '</span>' : '') + '</div>'
-        : '<div class="muted">' + (found ? 'The host does not state which concern this program assures.'
+        : '<div class="muted">' + (found ? 'The project\'s declaration does not state which concern this program assures.'
           : unread ? 'No assurance snapshot could be read, so what this program assures cannot be shown.'
-          : 'This program is not in the host\'s category map.') + '</div>')
+          : 'This project does not declare this program (conjecture.yaml: programs).') + '</div>')
       + '</div>';
     // Program overview narrative (from quality_category_map)
     html += '<div class="card" style="margin:0 0 .85rem;padding:.75rem .85rem;background:#fafafa">';
