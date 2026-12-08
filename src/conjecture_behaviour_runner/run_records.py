@@ -45,6 +45,11 @@ def record(project: str, junit: Path, *, mode: str, root: Optional[Path] = None,
            commit: Optional[str] = None) -> tuple[Path, dict[str, Any]]:
     """Record one test run from its JUnit file. The commit is the one stated, or the repository's
     HEAD at ``root``; a run made on a tree with uncommitted changes says so."""
+    from .registry import load_project
+    home = load_project()
+    if home.file is not None and home.project == project:
+        raise ValueError(f"{project} is this console's own project, whose test evidence is its host's run catalog. "
+                         "Record from the console's folder, or set CONJECTURE_PROJECT to its project file")
     root = Path(root or Path.cwd())
     sha = commit or _git(root, "rev-parse", "HEAD")
     status = None if commit else _git(root, "status", "--porcelain", "--", ".")

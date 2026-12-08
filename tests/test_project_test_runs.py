@@ -77,6 +77,11 @@ def test_a_run_record_needs_a_project_name(state):
         run_records.record("../escape", state / "run.xml", mode="full", commit="x")
 
 
+def test_the_consoles_own_project_is_not_recorded_here(state):
+    with pytest.raises(ValueError, match="own project"):
+        run_records.record("home", state / "run.xml", mode="full", commit="x")
+
+
 def test_another_projects_campaigns_are_kept_by_the_console(state):
     store = run_records.records_dir("other")
     r = cp.create(store, {"name": "Release"})
