@@ -6,6 +6,7 @@ is judged on that test's own outcome: passed, failed, skipped or not in the run.
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -17,13 +18,13 @@ from conjecture_behaviour_runner.evidence import read_junit, run_record_from_jun
 from conjecture_behaviour_runner.registry import load_project
 
 JUNIT = """<?xml version="1.0"?>
-<testsuites><testsuite name="pytest" timestamp="2026-12-01T10:00:00">
+<testsuites><testsuite name="pytest" timestamp="{now}">
  <testcase classname="tests.test_good" name="test_a"/>
  <testcase classname="tests.test_good.TestThing" name="test_b"/>
  <testcase classname="tests.test_bad" name="test_c"><failure message="no"/></testcase>
  <testcase classname="tests.test_skip" name="test_d"><skipped/></testcase>
 </testsuite></testsuites>
-"""
+""".replace("{now}", time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()))  # a fresh run: freshness is not under test here
 
 
 @pytest.fixture

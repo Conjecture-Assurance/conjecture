@@ -226,13 +226,20 @@ def _cmd_registry(args: argparse.Namespace) -> int:
         scope = {k: v for k, v in (("include", getattr(args, "include", None) or []),
                                    ("exclude", getattr(args, "exclude", None) or []),
                                    ("surfaces", [{"name": n} for n in (getattr(args, "surface", None) or [])])) if v} or None
-        plan = (pi.plan_init(args.dir, project=args.name or "", system=args.system or "", scope=scope, capabilities=caps) if args.registry_cmd == "init"
+        proposal = getattr(args, "from_proposal", None) or ""
+        if proposal and not (getattr(args, "accepted_by", None) or "").strip():
+            print("--from-proposal needs --accepted-by <your name>: the person who accepts it is recorded", file=sys.stderr)
+            return 2
+        plan = (pi.plan_init(args.dir, project=args.name or "", system=args.system or "", scope=scope, capabilities=caps, proposal=proposal) if args.registry_cmd == "init"
                 else pi.plan_register(args.dir))
         for f in plan.get("files") or []:
             print(f"--- {f['path']}" + (" (already exists, read only)" if args.registry_cmd == "register" else " (would be written)"))
             print(f["content"].rstrip())
         for k in plan.get("kept") or []:
             print(f"--- {k} (already exists, kept)")
+        for x in plan.get("pending_proposals") or []:
+            print(f"note: {x['author']} proposed a project file for this repository ({x['id']}); "
+                  f"preview it with --from-proposal {x['id']} --accepted-by <your name>")
         if not plan["ok"]:
             print("\n".join(plan["problems"]), file=sys.stderr)
             return 2
@@ -244,7 +251,8 @@ def _cmd_registry(args: argparse.Namespace) -> int:
                 print("Nothing written.")
                 return 1
         out = (pi.initialize(args.dir, plan["digest"], project=args.name or "", system=args.system or "",
-                             scope=scope, capabilities=caps, door="cli")
+                             scope=scope, capabilities=caps, door="cli", proposal=proposal,
+                             decided_by=getattr(args, "accepted_by", None) or "")
                if args.registry_cmd == "init" else pi.register(args.dir, plan["digest"], door="cli"))
         if not out["ok"]:
             print("\n".join(out["problems"]), file=sys.stderr)
@@ -750,6 +758,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_ri.add_argument("--surface", action="append", metavar="NAME", help="A product surface being evaluated (repeatable)")
     p_ri.add_argument("--capability", action="append", metavar="NAME=true|false",
                       help="What the system can do; decides which failure modes apply (repeatable). Unanswered stays undetermined")
+    p_ri.add_argument("--from-proposal", default=None, metavar="ID",
+                      help="Initialize from the project file a coding agent proposed for this repository")
+    p_ri.add_argument("--accepted-by", default=None, metavar="NAME",
+                      help="Who accepts that proposal (required with --from-proposal; recorded on it)")
     p_ri.add_argument("--yes", action="store_true", help="Authorize the previewed files without asking")
     p_rr = p_reg_sub.add_parser("register", help="Register an existing project with this installation (writes nothing into the repository)")
     p_rr.add_argument("--dir", default=".")

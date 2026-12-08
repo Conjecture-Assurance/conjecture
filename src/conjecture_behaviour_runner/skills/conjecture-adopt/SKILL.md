@@ -23,26 +23,40 @@ Tools: the MCP server if registered (`claude mcp add conjecture -- conjecture mc
 ## Frame the system
 
 1. `survey` the repository. Read the code it points to until you can say what the system is: its
-   architecture, its boundaries, and above all its **capabilities** (true or false for each in
-   `list_system_types`). Capabilities, not the system type, decide which failure modes apply.
+   architecture, its boundaries, and above all its **capabilities** (`list_system_types`; each is
+   true or false, and one you cannot settle from the code is left out — undetermined, never a guess).
+   Capabilities, not the system type, decide which failure modes and checks apply.
 2. Find the documents that state how the team builds — agent instructions, architecture,
    contribution and review practice. They are the project's engineering discipline. Follow the
    `conjecture-engineering-context` skill to read them.
-3. `list_packs` and choose the packs whose system type matches.
-4. Propose the **project file** (`kind: project_file`, payload `{content: "<yaml>"}`): `project`,
-   `system`, `packs`, `profile` (architecture, types, access, capabilities, boundaries) and
-   `engineering_context` (each document's path and `kind`).
+3. `list_packs` and choose the packs whose system type matches. `list_risk_registries` and choose the
+   risk registries worth assessing against (Conjecture ships `agentic_ai`).
+4. `project_file_schema` gives every key the project file may hold and its shape. Draft the file
+   from it: `project`, `system`, `packs`, `risk_registries`, `profile` (access, architecture,
+   capabilities, boundaries), `scope` if only part of the repository is the system, and
+   `engineering_context` (each document's path and `kind`). Never copy another project's file.
+5. Propose it (`kind: project_file`, payload `{content: "<yaml>"}`). When the repository has no
+   project yet, the answer says how a person takes it in: by initializing the project from your
+   proposal (console: Settings → Projects → Initialize new project; or
+   `conjecture registry init --from-proposal <id> --accepted-by <name>`). Stop and tell them; the
+   rest of the method reads the accepted file.
 
-## Establish the baseline
+## Establish the baseline (once the project file is accepted)
 
-5. Propose **failure modes** the packs do not cover but the code shows a risk of: id, name, a
+6. `risk_test_plan`: its `recommended` lists the catalog checks that apply to this system, and
+   which the project binds. For each, look for a test, scan or review the project already has that
+   proves it. Propose the bindings as a revised project file (`checks: {uses: <id>, test|scan|review: ...}`),
+   one decision per proposal where they could be judged apart, citing each test. A check you find no
+   evidence for stays unbound: that is a gap to report, not a binding to invent.
+7. Propose **failure modes** the packs do not cover but the code shows a risk of: id, name, a
    one-sentence definition, domain, family, `requires` (capabilities), and `evidence` (the files).
-6. Propose **links**: `verified_by` from a failure mode or rule to tests that already prove it;
+8. Propose **links**: `verified_by` from a failure mode or rule to tests that already prove it;
    `guards` from a rule to the failure modes it prevents. Cite each path.
-7. If the repository has its own driver or quality tooling, propose the `host` block.
-8. Tell the person how many proposals you filed and where to review them (console: Context →
-   Proposals, or `conjecture proposals`). When they ask, apply accepted ones with
-   `conjecture proposals apply <id> --dry-run`, show the diff, then apply. Never accept one yourself.
+9. If the repository has its own driver or quality tooling, propose the `host` block.
+10. Tell the person how many proposals you filed and where to review them (console: Findings →
+    Review inbox, or `conjecture proposals`). When they ask, apply accepted ones with
+    `conjecture proposals apply <id> --dry-run`, show the diff, then apply. Never accept one yourself.
+    Then follow `conjecture-assess-risks` to run the checks and file the evidence.
 
 ## Rules
 

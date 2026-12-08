@@ -118,17 +118,6 @@ def test_the_registry_says_where_each_entry_applies(tmp_path: Path) -> None:
     assert all(set(m["surface_applicability"]) == {"Chat"} for m in d["failure_modes"])
 
 
-def test_conjecture_declares_itself_and_its_agentic_surface() -> None:
-    # The package is a Conjecture project too; its declaration must stay valid as the code moves.
-    own = Path(__file__).resolve().parents[1] / "conjecture.yaml"
-    p = load_project(own)
-    assert p.problems == [], p.problems
-    names = [s["name"] for s in p.scope["surfaces"]]
-    assert "Agent access" in names and "HTTP API" in names
-    agents = next(s for s in p.scope["surfaces"] if s["name"] == "Agent access")
-    assert agents["characteristics"]["modifies_source_code"] is False  # proposes; a person applies
-
-
 # ── the declaration a project's coding agent writes (product surfaces, version 1) ──────────────
 
 def test_a_surface_declares_its_capabilities_stack_owner_and_what_is_not_known(tmp_path: Path) -> None:

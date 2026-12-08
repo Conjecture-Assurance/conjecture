@@ -121,10 +121,67 @@ def _validate(target: Path, files: dict[str, str], scope: Optional[dict[str, Any
     return problems
 
 
+def pending_project_files(directory: str) -> dict[str, Any]:
+    """The project files a coding agent proposed for ``directory`` before it had one, newest first.
+    An agent files its first proposal in the repository's own ``.conjecture/proposals`` folder; this is
+    how a person finds it, to initialize the project from it."""
+    target, problems = _target(directory)
+    if target is None:
+        return {"ok": False, "problems": problems, "items": []}
+    d = target / ".conjecture" / "proposals"
+    items = []
+    for f in sorted(d.glob("prop_*.json"), reverse=True) if d.is_dir() else []:
+        try:
+            r = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if r.get("kind") == "project_file" and r.get("status") == "proposed":
+            items.append({k: r.get(k) for k in ("id", "author", "proposed_at", "rationale", "evidence")}
+                         | {"content": str((r.get("payload") or {}).get("content") or "")})
+    return {"ok": True, "repository": str(target), "items": items}
+
+
+def _proposal_file(target: Path, proposal: str) -> tuple[Optional[Path], Optional[dict[str, Any]], str]:
+    if not re.fullmatch(r"prop_[A-Za-z0-9_]+", proposal or ""):
+        return None, None, "bad proposal id"
+    f = target / ".conjecture" / "proposals" / f"{proposal}.json"
+    try:
+        r = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, None, f"no proposal {proposal!r} in this repository"
+    if r.get("kind") != "project_file":
+        return None, None, f"{proposal} is not a project file proposal"
+    if r.get("status") != "proposed":
+        return None, None, f"{proposal} is {r.get('status')}, not waiting for a decision"
+    return f, r, ""
+
+
+def _plan_from_proposal(target: Path, proposal: str) -> dict[str, Any]:
+    """Initializing from an agent's proposed project file: exactly its content, validated in place
+    (every path it names resolved against the repository), and nothing else written."""
+    f, r, why = _proposal_file(target, proposal)
+    if f is None:
+        return {"ok": False, "repository": str(target), "problems": [why]}
+    content = str((r.get("payload") or {}).get("content") or "")
+    if not content.strip():
+        return {"ok": False, "repository": str(target), "problems": [f"{proposal} holds no content"]}
+    p = load_project(target / PROJECT_FILE, text=content)
+    problems = list(p.problems)
+    if not _SLUG.match(p.project or ""):
+        problems.append(f"project {p.project!r}: lowercase letters, digits, - and _, up to 64 characters")
+    files = {PROJECT_FILE: content}
+    digest = hashlib.sha256(json.dumps({"repository": str(target), "proposal": proposal, "files": files},
+                                       sort_keys=True).encode()).hexdigest()
+    return {"ok": not problems, "repository": str(target), "project": p.project, "system": p.system,
+            "proposal": {k: r.get(k) for k in ("id", "author", "proposed_at", "rationale", "evidence")},
+            "files": [{"path": PROJECT_FILE, "content": content}], "kept": [], "problems": problems, "digest": digest}
+
+
 def plan_init(directory: str, project: str = "", system: str = "",
               scope: Optional[dict[str, Any]] = None,
-              capabilities: Optional[dict[str, Any]] = None) -> dict[str, Any]:
-    """What initializing ``directory`` would write, and the digest that authorizes it. Writes nothing."""
+              capabilities: Optional[dict[str, Any]] = None, proposal: str = "") -> dict[str, Any]:
+    """What initializing ``directory`` would write, and the digest that authorizes it. Writes nothing.
+    With ``proposal``, the file is the one a coding agent proposed, not the starter."""
     target, problems = _target(directory)
     if target is None:
         return {"ok": False, "problems": problems}
@@ -132,6 +189,8 @@ def plan_init(directory: str, project: str = "", system: str = "",
     if existing is not None or why:
         return {"ok": False, "existing": True, "repository": str(target),
                 "problems": [why or f"{existing} already exists: register the existing project instead"]}
+    if proposal:
+        return _plan_from_proposal(target, proposal)
     project = (project or target.name).strip().lower()
     system = (system or project).strip()
     if not _SLUG.match(project):
@@ -168,9 +227,11 @@ def plan_init(directory: str, project: str = "", system: str = "",
         problems = _validate(target, files, scope)
     signed = {**files, **({STACK_FILE: bom["serialNumber"]} if bom else {})}
     digest = hashlib.sha256(json.dumps({"repository": str(target), "files": signed}, sort_keys=True).encode()).hexdigest()
+    # A project file an agent already proposed for this repository is offered in place of the starter.
+    pending = [{k: x[k] for k in ("id", "author", "proposed_at")} for x in pending_project_files(str(target))["items"]]
     return {"ok": not problems, "repository": str(target), "project": project, "system": system,
             "files": [{"path": rel, "content": text} for rel, text in files.items()], "kept": kept,
-            "problems": problems, "digest": digest}
+            "problems": problems, "digest": digest, "pending_proposals": pending}
 
 
 def _remember(project: str, file: Path) -> None:
@@ -198,10 +259,14 @@ def _audit(operation: str, args: dict[str, Any], ok: bool, started: float, door:
 
 def initialize(directory: str, digest: str, project: str = "", system: str = "",
                scope: Optional[dict[str, Any]] = None, capabilities: Optional[dict[str, Any]] = None,
-               *, door: str) -> dict[str, Any]:
-    """Write the previewed files, only if ``digest`` is the preview's. Never overwrites; never commits."""
+               *, door: str, proposal: str = "", decided_by: str = "") -> dict[str, Any]:
+    """Write the previewed files, only if ``digest`` is the preview's. Never overwrites; never commits.
+    From a proposal, the person who authorizes is named, and the proposal is recorded as accepted by
+    them and applied: an agent's project file never takes effect without a named decision."""
     started = time.monotonic()
-    plan = plan_init(directory, project, system, scope, capabilities)
+    if proposal and not str(decided_by or "").strip():
+        return {"ok": False, "problems": ["name the person who accepts the proposed project file"]}
+    plan = plan_init(directory, project, system, scope, capabilities, proposal=proposal)
     if not plan["ok"]:
         _audit("project_initialize", {"repository": plan.get("repository") or directory, "refused": plan["problems"]}, False, started, door)
         return plan
@@ -217,9 +282,17 @@ def initialize(directory: str, digest: str, project: str = "", system: str = "",
         with dest.open("x", encoding="utf-8") as fh:  # "x": fails rather than overwrite, even in a race
             fh.write(f["content"])
         written.append(f["path"])
+    if proposal:
+        pf, rec, _ = _proposal_file(target, proposal)
+        if pf is not None and rec is not None:
+            now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            rec.update(status="accepted", decided_at=now, decided_by=str(decided_by).strip(),
+                       note="accepted by initializing the project from it", applied_at=now)
+            pf.write_text(json.dumps(rec, indent=2), encoding="utf-8")
     _remember(plan["project"], target / PROJECT_FILE)
     _audit("project_initialize", {"repository": str(target), "project": plan["project"], "written": written,
-                                  "digest": plan["digest"]}, True, started, door)
+                                  "digest": plan["digest"], **({"proposal": proposal, "decided_by": decided_by} if proposal else {})},
+           True, started, door)
     return {"ok": True, "repository": str(target), "project": plan["project"], "written": written, "kept": plan["kept"],
             "note": "Nothing was committed: review the files and commit them yourself."}
 

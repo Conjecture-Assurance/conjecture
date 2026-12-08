@@ -1333,7 +1333,7 @@ python -m __HOST_QUALITY__ daily_seek --registry-id owner_steal --llm</pre>
     <strong>Common tasks</strong>
     <ul style="font-size:13px;margin:.4rem 0 0;padding-left:1.1rem">
       <li><strong>Change what the project declares</strong> (surfaces, stack, agents, adopted packs): edit <span class="mono">conjecture.yaml</span>, then <em>Settings → Registry sources → Sync from Git</em>. Sync re-reads the files into the console's database; it never writes a file.</li>
-      <li><strong>Decide on a proposal</strong>: <em>Context → Proposals</em>. Agents propose and observe; a person accepts or rejects.</li>
+      <li><strong>Decide on a proposal</strong>: <em>Findings → Review inbox</em>. Agents propose and observe; a person accepts or rejects.</li>
       <li><strong>Connect an agent</strong>: <em>Settings → Agent access (MCP)</em>. Conjecture's discovery agent and a project's coding agent use the same tools.</li>
       <li><strong>See why something applies</strong>: open an entry in <em>Knowledge</em>; its applicability names the declaration, observation or inference it rests on.</li>
     </ul>
@@ -5816,10 +5816,12 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                                else pi.rename(name, to, str(body.get("digest") or ""), door="console"))
                         _json_response(self, 200, out)
                         return
+                    proposal = str(body.get("proposal") or "")
                     if path.endswith("preview"):
-                        out = pi.plan_init(d, name, system, scope, caps) if mode == "init" else pi.plan_register(d)
+                        out = pi.plan_init(d, name, system, scope, caps, proposal=proposal) if mode == "init" else pi.plan_register(d)
                     elif mode == "init":
-                        out = pi.initialize(d, str(body.get("digest") or ""), name, system, scope, caps, door="console")
+                        out = pi.initialize(d, str(body.get("digest") or ""), name, system, scope, caps, door="console",
+                                            proposal=proposal, decided_by=str(body.get("decided_by") or ""))
                     else:
                         out = pi.register(d, str(body.get("digest") or ""), door="console")
                     _json_response(self, 200, out)

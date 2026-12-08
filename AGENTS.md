@@ -53,7 +53,7 @@ The operations (`agent_api.py`; `conjecture agent` lists them) cover the project
 failure modes and system types, rules, the method and skills, the vocabulary (`list_concepts`,
 `define` — speak it, and use concept keys when you propose), proposals, coverage and verdicts. Only
 `propose` writes, and it writes only a proposal file under `.conjecture/proposals/`. There is
-deliberately no accept tool: a person accepts or rejects in the console (Context → Proposals) or
+deliberately no accept tool: a person accepts or rejects in the console (Findings → Review inbox) or
 with `conjecture proposals accept|reject <id>`.
 
 Never copy the text of the adopter's agent-instruction files (their AGENTS.md, CLAUDE.md, …) into

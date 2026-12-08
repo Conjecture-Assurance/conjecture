@@ -192,3 +192,44 @@ def test_a_rename_is_refused_at_preview_when_the_file_cannot_be_written(ws: Path
         assert not plan["ok"] and "cannot be written" in " ".join(plan["problems"])
     finally:
         f.chmod(0o644)
+
+
+# ── a project initialized from the project file a coding agent proposed ─────────────────────────
+
+def _agent_proposes(repo: Path, monkeypatch, content: str) -> str:
+    """What an adopting agent does in a repository with no project file: propose one."""
+    from conjecture_behaviour_runner.agent_api import call
+    monkeypatch.chdir(repo)
+    out = call("propose", {"kind": "project_file", "payload": {"content": content},
+                           "rationale": "framed from the code", "evidence": ["app"], "author": "agent"})
+    assert out["ok"] and "--from-proposal" in out["next"], out
+    return out["id"]
+
+
+def test_a_person_initializes_the_project_from_an_agents_proposal(ws: Path, monkeypatch) -> None:
+    repo = ws / "repo"
+    pid = _agent_proposes(repo, monkeypatch, "project: demo\nsystem: Demo\nrisk_registries: [agentic_ai]\n"
+                                             "profile:\n  capabilities: {operates_across_tenants: false}\n")
+    starter = pi.plan_init(str(repo))
+    assert [x["id"] for x in starter["pending_proposals"]] == [pid]      # the starter preview offers it
+    plan = pi.plan_init(str(repo), proposal=pid)
+    assert plan["ok"], plan["problems"]
+    assert [f["path"] for f in plan["files"]] == ["conjecture.yaml"] and plan["proposal"]["author"] == "agent"
+    assert not (repo / "conjecture.yaml").exists()                       # the preview writes nothing
+    refused = pi.initialize(str(repo), plan["digest"], proposal=pid, door="cli")
+    assert not refused["ok"] and not (repo / "conjecture.yaml").exists()  # accepting needs a named person
+    out = pi.initialize(str(repo), plan["digest"], proposal=pid, decided_by="Jane", door="cli")
+    assert out["ok"], out
+    assert load_project(repo / "conjecture.yaml").risk_registries == ["agentic_ai"]
+    rec = json.loads((repo / ".conjecture" / "proposals" / f"{pid}.json").read_text())
+    assert (rec["status"], rec["decided_by"]) == ("accepted", "Jane") and rec.get("applied_at")
+    assert pi.known_projects()["demo"] == str((repo / "conjecture.yaml").resolve())
+
+
+def test_a_proposed_project_file_that_does_not_load_clean_is_not_written(ws: Path, monkeypatch) -> None:
+    repo = ws / "repo"
+    pid = _agent_proposes(repo, monkeypatch, "project: demo\nsystem: Demo\nprofile:\n  capabilities: {persistent_state: true}\n")
+    plan = pi.plan_init(str(repo), proposal=pid)
+    assert not plan["ok"] and any("persistent_state" in p for p in plan["problems"])
+    assert not pi.initialize(str(repo), plan["digest"], proposal=pid, decided_by="Jane", door="cli")["ok"]
+    assert not (repo / "conjecture.yaml").exists()

@@ -271,7 +271,7 @@ registries:
   - path: assurance/failure-modes.yaml     # your own failure modes
 profile:
   access: white_box                        # white_box | grey_box | black_box
-  capabilities: {persistent_state: true, external_actions: true, multi_agent: false}
+  capabilities: {persistent_task_state: true, executes_external_actions: true, delegates_to_other_agents: false}
 engineering_context:
   - {path: AGENTS.md, kind: agent_instructions}         # cited by path, never copied
   - {path: assurance/constitution.yaml, kind: constitution}
@@ -341,6 +341,10 @@ so. A family is declared under `categories.families` with its own definition, bo
 `excludes`, `distinct_from`) and `status` (`proposed` until a person establishes it); it takes no
 domain from its members, and whether it is populated, incident-backed or verification-ready is
 computed.
+
+Every key the file may hold, with its shape, is served by the agent operation `project_file_schema`
+(`conjecture agent project_file_schema`); the capability keys are those `list_system_types` returns. A key
+or capability outside them is reported by `conjecture registry check`.
 
 Other keys: `categories` (your domains and families, inline or `{path: file}`), `engineering_context_parts` (the kinds of
 context document you recognise), `skills` (where your own skills live, default `assurance/skills`)

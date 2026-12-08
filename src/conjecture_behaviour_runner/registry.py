@@ -94,7 +94,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 __all__ = ["Project", "load_project", "find_project_file", "locate_project_file", "project_file_in", "project_root",
-           "available_packs", "PROJECT_FILE", "PROJECT_DIR"]
+           "available_packs", "PROJECT_FILE", "PROJECT_DIR", "PROJECT_FILE_KEYS"]
 
 PROJECT_FILE = "conjecture.yaml"
 # The project's own folder. Keeping conjecture.yaml in it is optional; it suits a container, which can
@@ -148,6 +148,36 @@ FAMILY_PLACEABLE = ("primary_domain", "scope", "properties")
 # readiness are computed and never decide it.
 FAMILY_STATUSES = ("proposed", "established")
 ACCESS = ("white_box", "grey_box", "black_box")
+
+# Every key a project file may hold, with what it holds and the shape it takes. One table: the agent
+# operation ``project_file_schema`` serves it, and the loader reports a key it does not list, so a
+# misspelled key is a problem rather than a setting that silently does nothing.
+PROJECT_FILE_KEYS: dict[str, dict[str, str]] = {
+    "project": {"holds": "The project's short name: lowercase letters, digits, - and _.", "shape": "refunds-agent"},
+    "system": {"holds": "The system being assured, in one line.", "shape": "Refunds agent"},
+    "packs": {"holds": "Knowledge packs adopted from the library (list_packs).", "shape": "[conversational_stateful]"},
+    "registries": {"holds": "The project's own failure-mode registers.", "shape": "[{path: assurance/failure-modes.yaml}]"},
+    "risk_registries": {"holds": "Risk registries adopted (list_risk_registries), or a folder holding risks.yaml.", "shape": "[agentic_ai]"},
+    "checks": {"holds": "Catalog checks bound to the project's tests, scans or reviews, and checks of its own (risk_test_plan lists the catalog checks that apply).", "shape": "[{uses: secret_scan, scan: gitleaks}, {uses: stale_write_refused, test: tests/test_store.py}]"},
+    "profile": {"holds": "access (white_box | grey_box | black_box), architecture, capabilities (taxonomy keys from list_system_types, true or false; leave out what is not known), boundaries.", "shape": "{access: white_box, capabilities: {persistent_task_state: true, operates_across_tenants: false}}"},
+    "scope": {"holds": "The paths included and excluded, and the product surfaces, each with the capabilities exercised there.", "shape": "{exclude: [vendor], surfaces: [{name: API, paths: [app/api], capabilities: {invokes_structured_tools: true}}]}"},
+    "engineering_context": {"holds": "The documents stating how the team builds, by path and kind; cited, never copied.", "shape": "[{path: AGENTS.md, kind: agent_instructions}]"},
+    "engineering_context_parts": {"holds": "The kinds of context document the project recognises, if not the defaults.", "shape": "[{key: runbooks, label: Runbooks}]"},
+    "categories": {"holds": "The project's own domains and failure families, inline or {path: file}.", "shape": "{families: {path: assurance/families.yaml}}"},
+    "agents": {"holds": "The system's own agents, with tools, skills and where each prompt lives; [] says it has none.", "shape": "[{id: assistant, name: Assistant, role: entry_point, tools: [lookup_order]}]"},
+    "agent_registry": {"holds": "Where the system keeps its own list of agents.", "shape": "{path: app/agents.py, symbol: AGENTS}"},
+    "formations": {"holds": "Groups of agents that work together, and how.", "shape": "[{id: review_pair, name: Review pair, arrangement: habitat.handoff, participants: [assistant, person:reviewer], lead: assistant}]"},
+    "stack": {"holds": "The technology-stack inventory file (stack scan writes it).", "shape": "{path: assurance/stack.cdx.json}"},
+    "release": {"holds": "The release criteria file the gate judges against.", "shape": "assurance/release.yaml"},
+    "assessment": {"holds": "How evidence is judged, where the defaults do not suit.", "shape": "{accept_inferred: false}"},
+    "programs": {"holds": "Assurance programmes the project runs.", "shape": "{path: assurance/programs.yaml}"},
+    "journeys": {"holds": "Where journeys live, the driver that runs them, and the budget a run may spend.", "shape": "{dir: journeys, driver: app.testing.journey_driver, budget: {llm_calls: 20, seconds: 900}}"},
+    "host": {"holds": "The project's own driver, extensions and reports, for checks that need its code.", "shape": "{python: .venv/bin/python, driver: app.testing.driver, extensions: {quality: app.testing.quality}}"},
+    "skills": {"holds": "Where the project's own assurance skills live.", "shape": "assurance/skills"},
+    "process_measures": {"holds": "Engineering-process rules measured from version history.", "shape": "{symptom_pattern: 'INC-[0-9]+', record_paths: [docs/incidents/]}"},
+    "foundation": {"holds": "Foundation entries the project leaves out of assurance, each with its reason.", "shape": "{exclude: [{id: <a foundation entry id>, reason: why it does not apply}]}"},
+}
+
 # The default parts of an engineering context. A project may relabel them or add its own
 # under `engineering_context_parts` in conjecture.yaml; a source's `kind` names one of the parts.
 DEFAULT_CONTEXT_PARTS = [
@@ -1179,6 +1209,9 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
         return Project(root=root, file=f, project=root.name, system=root.name,
                        problems=[f"{f.name}: cannot read ({e.__class__.__name__})"])
     cfg = cfg or {}
+    if not isinstance(cfg, dict):
+        return Project(root=root, file=f, project=root.name, system=root.name,
+                       problems=[f"{f.name}: must be a mapping of keys (see project_file_schema)"])
     proj = Project(root=root, file=f, project=str(cfg.get("project") or root.name),
                    system=str(cfg.get("system") or cfg.get("project") or root.name))
     prof = cfg.get("profile") or {}
@@ -1187,6 +1220,22 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
         prof = {}
     if prof.get("access") and prof["access"] not in ACCESS:
         proj.problems.append(f"profile.access {prof['access']!r} is not one of {', '.join(ACCESS)}")
+    for k in cfg:
+        if k not in PROJECT_FILE_KEYS:
+            proj.problems.append(f"{k!r} is not a project-file key (project_file_schema lists them)")
+    caps = prof.get("capabilities")
+    if caps is not None:
+        # The same check a surface's capabilities get: a key the taxonomy does not know would
+        # otherwise leave the real capability undeclared, and every mode needing it undetermined.
+        if not isinstance(caps, dict):
+            proj.problems.append("profile.capabilities: must be a mapping of capability to true or false")
+        else:
+            known = taxonomy()["capabilities"]
+            for k, v in caps.items():
+                if k not in known:
+                    proj.problems.append(f"profile.capabilities: {k!r} is not a capability in the taxonomy")
+                elif not isinstance(v, bool):
+                    proj.problems.append(f"profile.capabilities.{k}: true or false (leave it out when not known)")
     proj.profile = prof
     from .discovery import observed_present, observed_present_at
     seen, at = observed_present(root), observed_present_at(root)

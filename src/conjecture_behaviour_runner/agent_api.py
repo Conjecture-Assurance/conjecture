@@ -145,6 +145,30 @@ def op_list_packs() -> dict[str, Any]:
     return {"items": available_packs()}
 
 
+def op_project_file_schema() -> dict[str, Any]:
+    """The project file (conjecture.yaml): every key it may hold, what each holds and its shape. The
+    loader accepts exactly these keys, so a draft built from them loads clean or says what is wrong."""
+    from conjecture_behaviour_runner.registry import PROJECT_FILE, PROJECT_FILE_KEYS
+    return {"ok": True, "file": PROJECT_FILE, "keys": PROJECT_FILE_KEYS,
+            "required": ["project", "system"],
+            "capabilities": ("profile.capabilities and each surface's capabilities take the capability keys "
+                             "list_system_types returns, each true or false; leave out what is not known, "
+                             "so applicability stays undetermined rather than guessed."),
+            "how": ("Draft the file from these keys, then propose it (propose, kind project_file, payload "
+                    "{content: <yaml>}). A person accepts it; conjecture registry check reports any problem.")}
+
+
+def op_list_risk_registries() -> dict[str, Any]:
+    """Risk registries installed with Conjecture (adopt one in conjecture.yaml ``risk_registries:``),
+    and the catalog of checks that bear on their risks. Once adopted, risk_test_plan lists the catalog
+    checks that apply to this system and which ones the project binds."""
+    from conjecture_behaviour_runner.assessment import installed_risk_registries, load_check_catalog
+    cat = load_check_catalog().get("checks") or []
+    return {"ok": True, "items": installed_risk_registries(), "catalog_checks": len(cat),
+            "how": ("Adopt a registry by name in the project file; a project's own register is a folder "
+                    "path holding risks.yaml. Bind catalog checks under checks: {uses: <id>, test|scan|review: ...}.")}
+
+
 _MANIFESTS = {"pyproject.toml": "python", "requirements.txt": "python", "setup.py": "python",
               "package.json": "javascript", "go.mod": "go", "Cargo.toml": "rust", "pom.xml": "java",
               "build.gradle": "java", "Gemfile": "ruby"}
@@ -230,8 +254,15 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
            "evidence": list(evidence or []), "author": author, "status": "proposed",
            "proposed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     (d / f"{pid}.json").write_text(json.dumps(rec, indent=2), encoding="utf-8")
-    return {"ok": True, "id": pid, "file": str(d / f"{pid}.json"),
-            "next": "A person reviews it in the console (Findings → Review inbox) or: conjecture proposals"}
+    if kind == "project_file" and _project(project).file is None:
+        # Before a project exists the console has no Review inbox for it: a person takes the file in by
+        # initializing the project from the proposal, which records them as the one who accepted it.
+        nxt = ("This repository has no project yet. A person initializes it from this proposal: in the console, "
+               "Settings → Projects → Initialize new project (Preview offers it), or: conjecture registry init "
+               f"--dir <repository> --from-proposal {pid} --accepted-by <their name>")
+    else:
+        nxt = "A person reviews it in the console (Findings → Review inbox) or: conjecture proposals"
+    return {"ok": True, "id": pid, "file": str(d / f"{pid}.json"), "next": nxt}
 
 
 def op_discovery_contract(project: Optional[str] = None) -> dict[str, Any]:
@@ -546,6 +577,8 @@ OPERATIONS: dict[str, dict[str, Any]] = {
     "get_method": {"fn": op_get_method, "params": {**_PROJ}, "required": []},
     "get_skill": {"fn": op_get_skill, "params": {"name": _S, **_PROJ}, "required": ["name"]},
     "list_packs": {"fn": op_list_packs, "params": {}, "required": []},
+    "project_file_schema": {"fn": op_project_file_schema, "params": {}, "required": []},
+    "list_risk_registries": {"fn": op_list_risk_registries, "params": {}, "required": []},
     "list_concepts": {"fn": op_list_concepts, "params": {"band": _S}, "required": []},
     "define": {"fn": op_define, "params": {"term": _S}, "required": ["term"]},
     "propose": {"fn": op_propose, "required": ["kind", "payload"],
