@@ -54,10 +54,10 @@ def test_a_plan_is_confirmed_by_a_person_and_a_change_is_a_new_version(tmp_path)
     f, _ = _proj(tmp_path)
     cp.create(f, {"name": "Release"}, now=T0)
     assert not cp.confirm_plan(f, "release", " ")["ok"]
-    r = cp.confirm_plan(f, "release", "Walid", now=T0)
+    r = cp.confirm_plan(f, "release", "A. Maintainer", now=T0)
     assert r["ok"] and r["campaign"]["status"] == "active"
     st = cp.plan_state(cp.load(f, "release"))
-    assert st["plan_version"] == 1 and st["plan_confirmed"]["by"] == "Walid"
+    assert st["plan_version"] == 1 and st["plan_confirmed"]["by"] == "A. Maintainer"
     c = cp.load(f, "release")
     c["policy"] = {"rigor": "strict", "max_evidence_age_days": 7}
     cp.save(f, c)
@@ -80,7 +80,7 @@ def test_executions_record_their_versions_and_are_compared(tmp_path):
     f, proj = _proj(tmp_path)
     cp.create(f, {"name": "Release", "policy": {"rigor": "strict", "max_evidence_age_days": 5},
                   "acceptance": {"established_min_pct": 50}}, now=T0)
-    cp.confirm_plan(f, "release", "Walid", now=T0)
+    cp.confirm_plan(f, "release", "A. Maintainer", now=T0)
     first = cp.execute(f, "release", proj, REG, _assess({"ck_b": "passing"}), now=T0)["execution"]
     assert first["plan_version"] == 1 and first["system"]["project_file_digest"]
     assert first["policy"]["max_evidence_age_days"] == 5 and first["posture"]["established_pct"] == 100
@@ -115,7 +115,7 @@ def test_an_execution_records_the_system_it_read_and_the_next_names_its_drift(tm
     f, proj = _proj(tmp_path)
     proj.profile = {"capabilities": {"conversational_interaction": True, "modifies_source_code": False}}
     cp.create(f, {"name": "Release"}, now=T0)
-    cp.confirm_plan(f, "release", "Walid", now=T0)
+    cp.confirm_plan(f, "release", "A. Maintainer", now=T0)
     first = cp.execute(f, "release", proj, REG, _assess({}), now=T0)["execution"]
     assert first["system"]["capabilities"]["modifies_source_code"] is False
     assert first["system"]["archetypes"]["coding_agents"] == "not_this_type"
