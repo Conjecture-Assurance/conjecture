@@ -3724,23 +3724,36 @@ async function asProjects() {
     + modeBtn('init', 'Initialize new project', 'The repository has no conjecture.yaml. One is written for you to review and commit.')
     + modeBtn('register', 'Register existing project', 'The repository already has a conjecture.yaml. It is validated and made known here; nothing is written into the repository.')
     + '</div>';
-  h += inp('pj-dir', 'Repository', '/path/to/repository', 'The directory of a Git repository inside the workspace: ' + ((info.roots || []).join(', ') || 'none configured') + '. Set CONJECTURE_WORKSPACE_ROOTS to allow others.');
+  // The repository is the one thing a preview needs, so Preview sits beside it; everything else is optional.
+  const previewBtn = '<button type="button" data-testid="pj-preview" onclick="asProjectsSend(false)" style="flex:none;padding:.4rem .9rem;border-radius:999px;border:1px solid #e4e4e7;background:#fff;color:#202124;font-size:13px;cursor:pointer">Preview</button>';
+  h += '<label for="pj-dir" style="display:block;font-size:12px;margin-top:.55rem"><span style="font-weight:600">Repository</span> <span class="muted" style="font-weight:400">· required</span>'
+    + asTip('The directory of a Git repository inside the workspace: ' + ((info.roots || []).join(', ') || 'none configured') + '. Set CONJECTURE_WORKSPACE_ROOTS to allow others.') + '</label>'
+    + '<div style="display:flex;gap:.5rem;align-items:center;max-width:44rem;margin-top:.2rem"><input id="pj-dir" data-testid="pj-dir" placeholder="/path/to/repository" value="' + escapeHtml(st['pj-dir'] || '') + '" style="flex:1;min-width:0;padding:.4rem .55rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">' + previewBtn + '</div>';
   h += '<div class="muted" data-testid="projects-roots" style="font-size:12px;margin-top:.2rem">Workspace: ' + ((info.roots || []).map(r => '<span class="mono">' + escapeHtml(r) + '</span>').join(', ') || 'none') + '</div>';
   // Reviewing an agent's proposed file: the file carries the project, the system and the capabilities,
   // so the starter's form steps aside and the proposal is what is reviewed.
   if (init && !st.proposal) {
+    // Describing the system by hand is optional and long: folded, with how much is stated. A coding
+    // agent's proposal, when there is one, is offered after Preview and carries all of it.
+    const stated = Object.keys(st.caps || {}).length;
+    h += '<details id="pj-describe" data-testid="pj-describe"' + (st.describeOpen ? ' open' : '') + ' ontoggle="window._asPj.describeOpen=this.open" style="margin-top:.8rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.45rem .7rem">'
+      + '<summary style="cursor:pointer;font-size:13px;font-weight:600">Describe the system yourself <span class="muted" style="font-weight:400">· optional · ' + (stated ? stated + ' capabilit' + (stated === 1 ? 'y' : 'ies') + ' stated' : 'nothing stated yet') + '</span></summary>'
+      + '<div class="muted" style="font-size:12px;margin-top:.3rem">Leave this closed to start from defaults, or to review a project file a coding agent proposed: Preview offers it.</div>';
     h += inp('pj-name', 'Project', 'defaults to the repository\'s folder name', 'Lowercase letters, digits, - and _. It names the project in this console.')
       + inp('pj-system', 'System', 'the system under test, e.g. Customer assistant', 'What is being assured.')
       + inp('pj-include', 'Scope: paths that are the system', 'e.g. app/, services/chat (blank: the whole repository)', 'Relative to the repository root, separated by commas.')
       + inp('pj-surfaces', 'Product surfaces', 'e.g. Chat, API, Admin console', 'The parts of the product being evaluated, separated by commas.');
     h += '<div style="margin-top:.8rem"><span style="font-size:12px;font-weight:600">What can the system do?</span>' + asTip('These decide which failure modes apply. A failure mode applies when every capability it needs is answered yes, and does not when one is answered no. Undetermined means not yet established: it never counts as no, and you do not need to know everything about the system to begin.')
-      + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:.3rem .9rem;margin-top:.35rem">'
-      + Object.entries(caps).map(([k, c]) => { const v = (st.caps || {})[k]; const o = (val, l) => '<option value="' + val + '"' + (String(v === undefined ? '' : v) === val ? ' selected' : '') + '>' + l + '</option>';
-        return '<label style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;font-size:12px;border-bottom:1px solid #f4f4f5;padding:.2rem 0"><span>' + escapeHtml(c.label || k) + (c.risks ? asTip('Risks: ' + c.risks) : '') + '</span><select data-testid="pj-cap-' + k + '" data-cap="' + k + '" style="font-size:12px;padding:.15rem .3rem;border:1px solid #e4e4e7;border-radius:.4rem">' + o('', 'Undetermined') + o('true', 'Yes') + o('false', 'No') + '</select></label>'; }).join('')
-      + '</div></div>';
+      + Object.entries(Object.entries(caps).reduce((g, [k, c]) => { (g[c.domain || 'other'] = g[c.domain || 'other'] || []).push([k, c]); return g; }, {})).map(([dom, rows]) =>
+        '<div style="font-size:12px;font-weight:600;margin-top:.6rem">' + escapeHtml(dom.charAt(0).toUpperCase() + dom.slice(1)) + '</div>'
+        + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:.3rem .9rem;margin-top:.2rem">'
+        + rows.map(([k, c]) => { const v = (st.caps || {})[k]; const o = (val, l) => '<option value="' + val + '"' + (String(v === undefined ? '' : v) === val ? ' selected' : '') + '>' + l + '</option>';
+          return '<label style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;font-size:12px;border-bottom:1px solid #f4f4f5;padding:.2rem 0"><span>' + escapeHtml(c.label || k) + (c.risks ? asTip('Risks: ' + c.risks) : '') + '</span><select data-testid="pj-cap-' + k + '" data-cap="' + k + '" style="font-size:12px;padding:.15rem .3rem;border:1px solid #e4e4e7;border-radius:.4rem">' + o('', 'Undetermined') + o('true', 'Yes') + o('false', 'No') + '</select></label>'; }).join('')
+        + '</div>').join('')
+      + '</div></details>';
   }
   if (init && st.proposal) h += inp('pj-accepted-by', 'Accepted by', 'your name', 'Initializing from a proposal accepts it. Your name is recorded on the proposal as the person who decided.');
-  h += '<div style="margin-top:.9rem;display:flex;gap:.5rem"><button type="button" data-testid="pj-preview" onclick="asProjectsSend(false)" style="padding:.4rem .9rem;border-radius:999px;border:1px solid #e4e4e7;background:#fff;color:#202124;font-size:13px;cursor:pointer">Preview</button>'
+  h += '<div style="margin-top:.9rem;display:flex;gap:.5rem">'
     + '<button type="button" data-testid="pj-authorize" onclick="asProjectsSend(true)"' + (st.plan && st.plan.ok ? '' : ' disabled') + ' style="padding:.4rem .9rem;border-radius:999px;border:1px solid #202124;background:' + (st.plan && st.plan.ok ? '#202124;color:#fff;cursor:pointer' : '#f4f4f5;color:#a1a1aa') + ';font-size:13px">' + (init ? (st.proposal ? 'Accept and write' : 'Authorize and write') : 'Authorize and register') + '</button><span id="pj-working" data-testid="pj-working" class="muted" style="font-size:12px;align-self:center"></span></div>';
   // What the last authorize did sits under the buttons, not below the preview, so it is seen.
   if (st.result) h += '<div data-testid="pj-result" style="margin-top:.6rem;font-size:13px;padding:.6rem .8rem;border-radius:.6rem;background:#f4f4f5">'
