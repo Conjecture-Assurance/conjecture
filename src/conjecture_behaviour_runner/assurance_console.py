@@ -729,7 +729,9 @@ async function asPostureRender() {
     const c = dom[k].c, on = r[0] === 'functional', ck = ((byLens[r[0]] || {})[k]) || [];
     const ok = ck.filter(x => x.state === 'passing').length;
     const look = on && c.cells ? 'background:#ecfdf5;border:1px solid #99d5c9;color:#0f766e;font-weight:600">' + asPct(c.any, c.cells)
-      : ck.length ? 'background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-weight:600">' + asPct(ok, ck.length)
+      // A check-based cell says what its checks are, not only the share established: 0% over checks
+      // that failed reads very differently from 0% over checks whose run cannot show a pass.
+      : ck.length ? 'background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-weight:600">' + asPct(ok, ck.length) + asLandscapeCellStates(ck)
       : 'background:#fafafa;border:1px solid #e4e4e7;color:#a1a1aa">—';
     return '<td style="padding:.3rem;text-align:center"><button type="button" data-testid="landscape-' + r[0] + '-' + k + '" onclick="asLandscapePick(\'' + r[0] + '\',\'' + k + '\')" class="as-cell" style="min-width:3.2rem;padding:.25rem .4rem;border-radius:.45rem;font-size:12px;cursor:pointer;' + look + '</button></td>';
   };
@@ -1784,10 +1786,19 @@ function asChecksByDomain(asm, laws) {
   });
   return out;
 }
+function asLandscapeCellStates(ck) {
+  const n = st => ck.filter(x => x.state === st).length, parts = [];
+  if (n('failing')) parts.push(n('failing') + ' failing');
+  if (n('insufficient')) parts.push(n('insufficient') + ' unconfirmed');
+  const other = ck.length - n('passing') - n('failing') - n('insufficient');
+  if (other) parts.push(other + ' not run');
+  return parts.length ? '<div data-testid="landscape-cell-states" style="font-weight:400;font-size:11px;color:#52525b;line-height:1.2">' + parts.join(' · ') + '</div>' : '';
+}
 function asLandscapeChecks(cks) {
   const ok = cks.filter(x => x.state === 'passing').length;
   return '<div style="font-size:22px;font-weight:700;color:#1d4ed8">' + asPct(ok, cks.length) + '</div><div class="muted" style="font-size:12px">' + ok + ' of ' + cks.length
-    + ' checks reaching this domain are established by their evidence. A check reaches a domain through the risks and failure modes it binds.</div>'
+    + ' checks reaching this domain are established by their evidence. A check reaches a domain through the risks and failure modes it binds.'
+    + (cks.some(x => x.state === 'insufficient') ? ' An unconfirmed check reads as a pass, but its run records only failures, so a pass cannot be shown; a run that records every test it ran would confirm it.' : '') + '</div>'
     + '<table style="width:100%;font-size:12px;margin-top:.35rem;border-collapse:collapse">' + cks.map(x => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.2rem 0">' + escapeHtml(x.name)
     // Checks that share a catalog name are told apart by the project's own name for each.
     + (cks.filter(y => y.name === x.name).length > 1 ? ' <span class="muted">· ' + escapeHtml(asHumanizeKey(x.id)) + '</span>' : '') + '</td><td class="muted">'
