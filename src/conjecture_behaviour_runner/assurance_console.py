@@ -646,13 +646,22 @@ async function asPostureRender() {
   if (!cid) return asNeedsCampaign(box, 'Posture is the standing a campaign yields, so it is empty until one is selected.');
   asReading(box, 'Reading the campaign\u2019s standing\u2026');
   setTimeout(asCampaignLine, 0);
-  const [snap, reg] = await Promise.all([asSnapshot().catch(() => null), asRegistry().catch(() => null)]);
+  let [snap, reg] = await Promise.all([asSnapshot().catch(() => null), asRegistry().catch(() => null)]);
   const ev = await asRuleEvidence().catch(() => ({ run: null, failed: [] }));
   let sec = null;
   try { sec = ((await (await fetch('/api/security-scans')).json()).scans || [])[0] || null; } catch (e) {}
   // Declared checks against what is on record (security, safety, reliability lenses).
   const asm = await fetch('/api/assessment' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => null);
   window._asAssessment = asm && asm.available ? asm : null;
+  // Posture is the chosen campaign's: its failure modes are the ones the campaign includes, and its
+  // checks the ones it uses. Nothing it leaves out, by its own exclusions or its scope, is counted.
+  const cd = await asCampaignData(cid).catch(() => null), cob = (cd && cd.ok && cd.obligations) || null;
+  if (cob && Array.isArray(cob.included_keys)) {
+    const inc = new Set(cob.included_keys), used = new Set(cob.checks_used || []);
+    if (snap) snap = Object.assign({}, snap, { laws: (snap.laws || []).filter(m => inc.has(m.registry_id)), other_entries: (snap.other_entries || []).filter(m => inc.has(m.registry_id)) });
+    if (window._asAssessment) window._asAssessment = Object.assign({}, window._asAssessment, { checks: (window._asAssessment.checks || []).filter(c => used.has(c.id)) });
+  }
+  window._asPostureScope = cob ? { campaign: (cd.campaign || {}).name || cid, modes: (cob.included_keys || []).length, checks: (cob.checks_used || []).length } : null;
   const all = asLensRows(snap, reg, ev, sec), lenses = all.filter(r => !r[6]), axes = all.filter(r => r[6]);
   const laws = (snap && snap.laws) || [], fc = asFmCoverage(snap), su = (snap && snap.summary) || {};
   const sealed = laws.filter(m => m.lifecycle === 'sealed').length;
@@ -669,6 +678,7 @@ async function asPostureRender() {
   const risk = axes.find(r => r[0] === 'risk');
   if (risk && risk[3] === 'none') limits.push('Risk allocation not recorded.');
   if (!snap) limits.push('No assurance snapshot could be read.');
+
   const fig = (label, value, sub, extra, testid) => '<div' + (testid ? ' data-testid="' + testid + '"' : '') + ' style="padding:.5rem 0"><div class="muted" style="font-size:12px">' + label + '</div>'
     + '<div style="font-size:24px;font-weight:700;line-height:1.3">' + value + '</div><div class="muted" style="font-size:12px">' + sub + '</div>' + (extra || '') + '</div>';
   const crit = su.open_critical_count, open = su.backlog_open;
@@ -1405,7 +1415,8 @@ function asCampaignLine(tries) {
     if (!c) { el.innerHTML = 'No campaign is defined: this is the live standing of the project’s own plan. <a href="#/campaigns" style="color:inherit">Define a campaign</a>'; return; }
     const e = c.latest_execution;
     el.innerHTML = 'Campaign: <a href="#/campaigns" style="color:inherit">' + escapeHtml(c.name) + '</a> · ' + escapeHtml(asCampaignSub(c))
-      + (e ? ' · last executed ' + escapeHtml(asWhen(e.started_at)) + ' on plan v' + e.plan_version : ' · not executed yet');
+      + (e ? ' · last executed ' + escapeHtml(asWhen(e.started_at)) + ' on plan v' + e.plan_version : ' · not executed yet')
+      + (window._asPostureScope ? '<div data-testid="posture-scope">Every figure below counts the ' + window._asPostureScope.modes + ' entries this campaign includes and the ' + window._asPostureScope.checks + ' declared checks it uses; what it leaves out is not counted.</div>' : '');
     asCampaignStanding(c);
   });
 }

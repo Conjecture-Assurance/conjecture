@@ -40,6 +40,15 @@ def test_obligations_are_counted_once_for_project_and_campaign():
     assert (ob["in_scope"], ob["included"], ob["checks"], ob["established"]) == (2, 1, 1, 1)
 
 
+def test_a_campaign_names_what_it_includes_and_the_checks_it_uses():
+    # Posture reads its sections through these, so what a campaign leaves out is never counted.
+    camp = {"knowledge": {"exclude": [{"id": "b", "reason": "not this release"}]}, "verification": {"checks": ["ck_a"]}}
+    ob = cp.obligations(REG, _assess({})(SimpleNamespace(assessment={})), camp)
+    assert ob["included_keys"] == ["a"] and ob["checks_used"] == ["ck_a"]
+    ob = cp.obligations(REG, _assess({})(SimpleNamespace(assessment={})))
+    assert ob["included_keys"] == ["a", "b"] and ob["checks_used"] == ["ck_a", "ck_b"]
+
+
 def test_two_campaigns_against_one_system_are_independent(tmp_path):
     f, _ = _proj(tmp_path)
     assert cp.create(f, {"name": "Release Assurance", "policy": {"rigor": "strict"}}, now=T0)["ok"]

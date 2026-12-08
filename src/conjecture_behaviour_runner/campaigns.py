@@ -232,6 +232,10 @@ def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optio
             "left_out_by_campaign": [{"id": k, "reason": v} for k, v in sorted(camp_out.items())],
             "covered": len(inc & bound), "established": len(inc & passing),
             "established_keys": sorted(inc & passing), "covered_keys": sorted(inc & bound),
+            # What the campaign includes and which declared checks it uses: Posture reads its sections
+            # through these, so a campaign's posture is its own and never the whole system's.
+            "included_keys": sorted(inc),
+            "checks_used": sorted(c["id"] for c in checks if not c.get("own_verification")),
             "checks": sum(1 for c in checks if not c.get("own_verification")),
             "own_verification": sum(1 for c in checks if c.get("own_verification")),
             "check_states": dict(states),
