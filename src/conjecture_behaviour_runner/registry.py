@@ -221,6 +221,9 @@ class Project:
     # The project's assurance programs: how it systematically assures one concern each. Declared in
     # conjecture.yaml (inline, or {path: file}); none declared means the Programs view says so.
     programs: list[dict[str, Any]] = field(default_factory=list)
+    # The formations the system holds: each one arrangement instantiated within a boundary, with its
+    # participants and the authority and supervision the project states for it.
+    formations: list[dict[str, Any]] = field(default_factory=list)
     # A pack's entries this project leaves out, each with its reason (declared in conjecture.yaml).
     exclusions: list[dict[str, Any]] = field(default_factory=list)
     # Knowledge entries that are not failure modes (invariants, anti-patterns, accepted behaviour, ...).
@@ -1094,6 +1097,70 @@ def _programs(proj: Project, items: Any) -> list[dict[str, Any]]:
     return out
 
 
+FORMATION_FIELDS = ("id", "name", "arrangement", "participants", "lead", "surfaces", "work", "authority", "supervision")
+
+
+def _formations(proj: Project, items: Any) -> list[dict[str, Any]]:
+    """The system's formations, as the project declares them. A formation is one arrangement
+    instantiated within a defined work boundary: its participants are the system's declared agents
+    (or people, named ``person:<role>``), its arrangement one of the arrangement registry's ids.
+    Authority and supervision are the project's own statements; a formation that states neither
+    is shown as not stated, never assumed. Formations stand side by side; none is nested in another.
+
+        formations:
+          - id: intake_routing
+            name: Intake and routing
+            arrangement: habitat.handoff
+            participants: [orchestrator, advisor]
+            lead: orchestrator
+            surfaces: [chat]
+            work: Route a request to the agent that owns it
+            authority: The orchestrator decides which agent owns the turn; the advisor acts only on what it is handed
+            supervision: None per turn; a person approves before anything is saved
+    """
+    if not items:
+        return []
+    if not isinstance(items, list):
+        proj.problems.append("formations: must be a list")
+        return []
+    arrangements = set(taxonomy()["arrangements"])
+    agents = {k for a in proj.agents.get("list") or [] for k in (a.get("id"), a.get("name")) if k}
+    surfaces = {k for sf in proj.scope.get("surfaces") or [] for k in (sf.get("id"), sf.get("name")) if k}
+    out, seen = [], set()
+    for i, f in enumerate(items):
+        if not isinstance(f, dict) or not _ID.match(str(f.get("id") or "")):
+            proj.problems.append(f"formations[{i}]: needs an id (lower_snake_case)")
+            continue
+        fid = str(f["id"])
+        if fid in seen:
+            proj.problems.append(f"formations: {fid} is declared twice")
+            continue
+        seen.add(fid)
+        arr = f.get("arrangement")
+        if not arr:
+            proj.problems.append(f"formations: {fid} names no arrangement")
+        elif arr not in arrangements:
+            proj.problems.append(f"formations: {fid} arrangement {arr!r} is not one of {', '.join(sorted(arrangements))}")
+        parts = f.get("participants") or []
+        if not isinstance(parts, list) or not all(isinstance(x, str) for x in parts):
+            proj.problems.append(f"formations: {fid} participants must be a list of agent ids or person:<role>")
+            parts = []
+        for x in parts:
+            if not x.startswith("person:") and agents and x not in agents:
+                proj.problems.append(f"formations: {fid} participant {x!r} is not a declared agent")
+        if f.get("lead") and f["lead"] not in parts:
+            proj.problems.append(f"formations: {fid} lead {f['lead']!r} is not one of its participants")
+        for x in f.get("surfaces") or []:
+            if surfaces and x not in surfaces:
+                proj.problems.append(f"formations: {fid} surface {x!r} is not a declared product surface")
+        if f.get("formations") or f.get("contains"):
+            proj.problems.append(f"formations: {fid} nests formations; formations stand side by side")
+        row = {k: f[k] for k in FORMATION_FIELDS if k in f}
+        row.update({"id": fid, "name": str(f.get("name") or fid), "participants": list(parts)})
+        out.append(row)
+    return out
+
+
 def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Project:
     """Read ``conjecture.yaml`` and every source it names. Never raises on bad content: each
     problem is listed in ``Project.problems`` so ``registry check`` can show all of them.
@@ -1216,6 +1283,7 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
     _categories(proj, cfg.get("categories"))
     _resolve_relations(proj)
     proj.programs = _programs(proj, cfg.get("programs"))
+    proj.formations = _formations(proj, cfg.get("formations"))
     parts = {p["key"]: p for p in proj.context_parts}
     for i, part in enumerate(cfg.get("engineering_context_parts") or []):
         if not isinstance(part, dict) or not _ID.match(str(part.get("key") or "")):

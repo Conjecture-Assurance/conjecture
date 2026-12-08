@@ -59,11 +59,12 @@ def _registry(project: Optional[str] = None) -> dict[str, Any]:
                 d.setdefault("scope", p.scope)
                 d.setdefault("repository", _repository_name(p.root))
                 d.setdefault("agents", p.agents)
-        # The programs are declared in Git, like the scope.
-        if "programs" not in d:
+        # The programs and the formations are declared in Git, like the scope.
+        if "programs" not in d or "formations" not in d:
             f = Path(known[d["project"]]) if d.get("project") in known else (home.file if home.project == d.get("project") else None)
             own_p = load_project(Path(f)) if f is not None and Path(f).is_file() else None
-            d["programs"] = own_p.programs if own_p else []
+            d.setdefault("programs", own_p.programs if own_p else [])
+            d.setdefault("formations", own_p.formations if own_p else [])
             d.setdefault("risk_registries", own_p.risk_registries if own_p else [])
     return d
 
@@ -116,7 +117,7 @@ def _from_files(path=None) -> dict[str, Any]:
     p = load_project(path)
     if p.file is None:
         return {"available": False, "store": "files", "hint": " ".join(p.problems)}
-    return {"available": True, "store": "files", "project": p.project, "projects": [p.project], "systems": [p.system], "profile": p.profile, "scope": p.scope, "agents": p.agents, "programs": p.programs, "risk_registries": p.risk_registries,
+    return {"available": True, "store": "files", "project": p.project, "projects": [p.project], "systems": [p.system], "profile": p.profile, "scope": p.scope, "agents": p.agents, "programs": p.programs, "formations": p.formations, "risk_registries": p.risk_registries,
             "repository": _repository_name(p.root), "context_parts": p.context_parts,
             "failure_modes": [entry_row(m) for m in p.modes],
             "knowledge": [entry_row(m) for m in p.knowledge],

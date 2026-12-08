@@ -2647,6 +2647,27 @@ function asAgentsView(v) {
   document.querySelectorAll('[data-agents-view]').forEach(el => { el.style.display = el.dataset.agentsView === v ? 'block' : 'none'; });
   document.querySelectorAll('[data-agents-seg]').forEach(el => { const on = el.dataset.agentsSeg === v; el.style.background = on ? '#18181b' : '#fff'; el.style.color = on ? '#fff' : '#3f3f46'; });
 }
+// The formations the project declares: each one arrangement instantiated in the system, with its
+// participants and the authority and supervision the project states. Unstated is said, not assumed.
+function asCtxFormations(reg, ag) {
+  const fs = (reg && reg.formations) || [], arr = ((reg && reg.taxonomy) || {}).arrangements || {};
+  const names = {}; ((ag && ag.list) || []).forEach(a => { names[a.id] = a.name; });
+  const head = asCardHead('Formations', fs.length ? fs.length + ' declared' : '', 'A formation is one arrangement instantiated within a work boundary of the system, with its participants, authority and supervision. Formations stand side by side; one is not nested in another. Its authority and supervision, more than its arrangement, determine its exposure.');
+  if (!fs.length) return '<div class="card" data-testid="system-formations">' + head + '<p data-testid="formations-none" class="muted" style="font-size:12px;margin:0">None declared. Add <span class="mono">formations</span> to conjecture.yaml: each names its arrangement, its participants (declared agents, or <span class="mono">person:&lt;role&gt;</span>), and states its authority and supervision.</p></div>';
+  const who = x => x.startsWith('person:') ? escapeHtml(asHumanize(x.slice(7))) + ' <span class="muted">(person)</span>' : escapeHtml(names[x] || x);
+  const stated = (label, v, tid) => '<div style="font-size:12px;margin-top:.2rem" data-testid="' + tid + '"><span class="muted">' + label + ':</span> ' + (v ? escapeHtml(v) : '<span style="color:#b45309">not stated</span>') + '</div>';
+  return '<div class="card" data-testid="system-formations">' + head + fs.map(f => {
+    const a = arr[f.arrangement];
+    return '<div data-testid="formation-' + escapeHtml(f.id) + '" style="padding:.55rem 0;border-top:1px solid #f4f4f5">'
+      + '<div class="row" style="justify-content:space-between;gap:.6rem;flex-wrap:wrap"><strong style="font-size:13px">' + escapeHtml(f.name) + '</strong>'
+      + (a ? asChip(a.label, '#3f3f46', '#f4f4f5') : asChip(f.arrangement ? 'unknown arrangement' : 'no arrangement', '#b45309', '#fffbeb')) + '</div>'
+      + (f.work ? '<div style="font-size:13px;margin-top:.15rem">' + escapeHtml(f.work) + '</div>' : '')
+      + '<div style="font-size:12px;margin-top:.25rem"><span class="muted">Participants:</span> ' + ((f.participants || []).map(x => who(x) + (x === f.lead ? ' ' + asChip('lead', '#2563eb', '#eff6ff') : '')).join(', ') || '<span class="muted">none named</span>')
+      + ((f.surfaces || []).length ? ' <span class="muted">· on ' + f.surfaces.map(escapeHtml).join(', ') + '</span>' : '') + '</div>'
+      + stated('Authority', f.authority, 'formation-authority') + stated('Supervision', f.supervision, 'formation-supervision')
+      + (a && (a.concerns || []).length ? '<div class="muted" style="font-size:12px;margin-top:.2rem">This arrangement brings: ' + a.concerns.map(escapeHtml).join(' · ') + '</div>' : '') + '</div>';
+  }).join('') + '</div>';
+}
 function asCtxAgents(ag) {
   const list = ag.list || [], v = window._asAgentsView || 'architecture';
   if (!ag.declared) return '<div class="card" data-testid="system-agents">' + asCardHead('Agents', '') + '<p class="muted" style="font-size:12px;margin:0">Not declared. Add <span class="mono">agents</span> to conjecture.yaml, or ask a coding agent to fill them in from the system\'s own registry (the conjecture-discover skill).</p></div>';
@@ -2780,7 +2801,7 @@ async function asContext() {
       + metric(rows.length, 'Agentic capabilities') + metric(sc.surfaces.length, 'Declared surfaces') + '</div>'
     + '<div style="display:flex;gap:1.4rem;border-bottom:1px solid #e4e4e7;margin-bottom:1rem">' + AS_CTX_TABS.map(([k, l]) => '<button data-ctx-tab="' + k + '" data-testid="ctx-tab-' + k + '" onclick="asCtxShow(\'' + k + '\')" style="background:none;border:0;border-bottom:2px solid ' + (k === tab ? '#18181b' : 'transparent') + ';padding:.45rem 0;font-size:13px;cursor:pointer;color:' + (k === tab ? '#18181b' : '#52525b') + ';font-weight:' + (k === tab ? '600' : '400') + '">' + l + '</button>').join('') + '</div>';
   document.getElementById('asContext').innerHTML = head
-    + asCtxPanel('overview', asCtxOverview(reg, sc, dv, rows, ag, accessLabel)) + asCtxPanel('agents', asCtxAgents(ag)) + asCtxPanel('surfaces', asCtxSurfaces(sc, ag, snap)) + asCtxPanel('stack', asCtxStack(stk)) + asCtxPanel('capabilities', asCtxCapabilities(dv, rows, reg))
+    + asCtxPanel('overview', asCtxOverview(reg, sc, dv, rows, ag, accessLabel)) + asCtxPanel('agents', asCtxAgents(ag) + asCtxFormations(reg, ag)) + asCtxPanel('surfaces', asCtxSurfaces(sc, ag, snap)) + asCtxPanel('stack', asCtxStack(stk)) + asCtxPanel('capabilities', asCtxCapabilities(dv, rows, reg))
     + asCtxPanel('boundaries', asCtxBoundaries(prof, reg)) + asCtxPanel('access', asCtxAccess(prof))
     + '<div class="muted" style="font-size:12px;border-top:1px solid #e4e4e7;margin-top:1rem;padding-top:.6rem">Declared context · conjecture.yaml' + (dv && dv.accepted ? '' : ' · Independent discovery pending') + '</div>';
 }
