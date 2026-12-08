@@ -1128,14 +1128,14 @@ function asEvidenceRecords(s) {
       sub: asFmtN(failed) + ' reported failures', commit: r.commit, source: r.url ? 'CI run' : (r.source || 'Regression suite'),
       stats: [[r.tests_run, 'Reported tests'], [failed, 'Reported failures', failed ? '#dc2626' : ''], [r.baseline, 'Reported baseline count'], [explicit, 'Explicit passing outcomes']],
       limitation: explicit == null ? 'Failure-only reporting cannot establish explicit passing outcomes.' : '',
-      scope: asFmtN(r.tests_run) + ' tests', complete: r.complete == null ? null : !!r.complete, view: 'run-records' });
+      scope: asFmtN(r.tests_run) + ' tests', complete: r.complete == null ? null : !!r.complete, view: 'run-records', obs: { kind: 'regression', ref: r.file } });
   });
   ((s.scans || {}).scans || []).forEach(r => {
     const sm = r.summary || {}, open = ['high', 'medium', 'low', 'info'].reduce((a, k) => a + Number(sm[k] || 0), 0);
     out.push({ id: 'security:' + r.name, src: 'security', icon: 'shield', kind: 'Security analysis', name: 'Security scan', at: r.created_at,
       sub: asFmtN(r.total) + ' candidates · ' + open + ' open', source: 'Security scan',
       stats: [[r.total, 'Scan candidates'], [open, 'Open candidates'], [sm.high, 'High severity', sm.high ? '#dc2626' : ''], [sm.medium, 'Medium severity', sm.medium ? '#c2410c' : '']],
-      note: 'Candidate weaknesses are not automatically confirmed findings.', scope: asFmtN(r.total) + ' candidates', complete: null, view: 'security', scan: r.name });
+      note: 'Candidate weaknesses are not automatically confirmed findings.', scope: asFmtN(r.total) + ' candidates', complete: null, view: 'security', obs: { kind: 'security', ref: r.name } });
   });
   ((s.evals || {}).items || []).forEach(r => {
     const rt = r.rates || {}, pct = v => (typeof v === 'number' ? Math.round(v * 100) + '%' : '—');
@@ -1153,7 +1153,7 @@ function asEvidenceRecords(s) {
       sub: blocked ? 'Execution environment issue' : line(sm), source: 'Law Seek',
       headline: blocked ? ['Execution environment issue', 'Missing pytest dependency reported across affected ratchet checks.'] : null,
       raw: (rs ? 'Recorded: ' + line(rs) + '. Read by what each check did: ' + line(sm) + '.' : 'Recorded: ' + line(sm) + '.') + (rep.cancelled ? ' Cancelled before every phase ran.' : ''),
-      scope: asFmtN(n) + ' checks', complete: !rep.cancelled, view: 'seek' });
+      scope: asFmtN(n) + ' checks', complete: !rep.cancelled, view: 'seek', obs: { kind: 'seek', rows: rep.checks || [] } });
   }
   const ar = (s.audit || {}).report;
   if (ar) {
@@ -1161,7 +1161,7 @@ function asEvidenceRecords(s) {
     out.push({ id: 'audit:latest', src: 'audit', icon: 'audit', kind: 'Architecture assessment', name: 'Architecture audit v' + (ar.audit_version || '?'), at: ar.ran_at,
       sub: g ? g.charAt(0).toUpperCase() + g.slice(1) : 'No grade', source: 'Architecture audit v' + (ar.audit_version || '?'),
       grade: g, gradeNote: asFmtN((ar.results || []).length) + ' assessment concepts across ' + asFmtN((ar.parameters || []).length) + ' architecture parameters.',
-      scope: asFmtN((ar.results || []).length) + ' concepts', complete: null, view: 'architecture-audit' });
+      scope: asFmtN((ar.results || []).length) + ' concepts', complete: null, view: 'architecture-audit', obs: { kind: 'audit', rows: ar.results || [] } });
   }
   return out.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
 }
@@ -1196,8 +1196,8 @@ function asEvidenceDetail(r) {
   // A record's own observations open here, beside the record: leaving for the scanner's workspace
   // lost the place and showed that workspace's latest report, not this one. The workspace stays one
   // link away, opened on this same report.
-  const obs = r.scan
-    ? '<details data-testid="evidence-observations" data-scan="' + escapeHtml(r.scan) + '" style="font-size:13px;padding:.32rem 0"><summary style="cursor:pointer;display:flex;justify-content:space-between">Individual observations<span class="muted">⌄</span></summary><div data-testid="evidence-observations-body" style="margin-top:.4rem"></div></details>'
+  const obs = r.obs
+    ? '<details data-testid="evidence-observations" data-k="' + escapeHtml(r.id) + '" style="font-size:13px;padding:.32rem 0"><summary style="cursor:pointer;display:flex;justify-content:space-between">Individual observations<span class="muted">⌄</span></summary><div data-testid="evidence-observations-body" style="margin-top:.4rem"></div></details>'
     : go('Individual observations', r.view, 'evidence-link-observations');
   h += '<div style="border-top:1px solid #e4e4e7;padding-top:.4rem">' + obs + go('Supported assurance obligations', 'plan', 'evidence-link-plan') + go('Related findings', 'assurance-gaps', 'evidence-link-findings') + '</div>';
   return h;
@@ -1219,29 +1219,56 @@ async function asEvidence() {
     const r = rows.find(x => x.id === st.sel);
     document.getElementById('evidenceDetail').innerHTML = r ? asEvidenceDetail(r) : '';
     const od = document.querySelector('#evidenceDetail [data-testid="evidence-observations"]');
-    if (od) od.ontoggle = () => { if (od.open && !od.dataset.read) { od.dataset.read = '1'; asScanObservations(od.getAttribute('data-scan'), od.querySelector('[data-testid="evidence-observations-body"]')); } };
+    if (od) od.ontoggle = () => { if (od.open && !od.dataset.read) { od.dataset.read = '1'; asRecordObservations(r, od.querySelector('[data-testid="evidence-observations-body"]')); } };
   };
   const sel = document.getElementById('asEvSrc'); sel.value = st.src; sel.onchange = e => { st.src = e.target.value; st.sel = ''; draw(); };
   draw();
 }
-// One scan's candidates, read in place: the open ones first, triaged ones counted, and the full
-// report one link away, opened on this scan rather than the latest.
-async function asScanObservations(name, box) {
-  if (!box) return;
-  asReading(box, 'Reading this scan\u2019s candidates\u2026');
-  let rep;
-  try { rep = await fetch('/api/security-scans/' + encodeURIComponent(name)).then(x => x.json()); } catch (e) { rep = null; }
-  if (!rep || !Array.isArray(rep.findings)) { box.innerHTML = '<div class="muted" style="font-size:12px">This report could not be read.</div>'; return; }
-  const open = rep.findings.filter(x => !x.triage), tri = rep.findings.length - open.length;
-  const sev = {high: '#dc2626', medium: '#c2410c', low: '#52525b', info: '#71717a'};
-  box.innerHTML = (open.length ? '<table style="width:100%;font-size:12px;border-collapse:collapse">' + open.slice(0, 25).map(x => '<tr data-testid="evidence-observation" style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.3rem .4rem .3rem 0;color:' + (sev[x.severity] || '#52525b') + ';font-weight:600">' + escapeHtml(x.severity || '') + '</td>'
-      + '<td style="padding:.3rem 0"><div>' + escapeHtml(x.message || x.rule || '') + '</div><div class="muted mono" style="font-size:11px;word-break:break-all">' + escapeHtml((x.tool ? x.tool + ' ' : '') + (x.rule || '')) + ' · ' + escapeHtml((x.file || '') + (x.line ? ':' + x.line : '')) + '</div></td></tr>').join('') + '</table>'
-      + (open.length > 25 ? '<div class="muted" style="font-size:12px;margin-top:.3rem">' + (open.length - 25) + ' more open candidates in the full report.</div>' : '')
-    : '<div class="muted" style="font-size:12px">No open candidate in this scan.</div>')
-    + '<div class="muted" style="font-size:12px;margin-top:.35rem">' + tri + ' triaged as findings or non-findings. Candidates, not confirmed findings.</div>'
-    + '<a href="#/security" data-testid="evidence-open-full-scan" style="display:flex;justify-content:space-between;text-decoration:none;color:#202124;font-size:13px;padding:.32rem 0;margin-top:.2rem">Full scan report<span class="muted">›</span></a>';
-  const a = box.querySelector('[data-testid="evidence-open-full-scan"]');
-  if (a) a.onclick = () => { window._secSelected = name; };
+// One record's own observations, read in place beside it: a scan's candidates, a run's failed and
+// errored tests, an observation's checks, an audit's results. What did not pass comes first; the
+// full record in its own workspace stays one link away.
+const AS_OBS_TONE = { high: '#dc2626', failed: '#dc2626', fail: '#dc2626', error: '#b45309', errored: '#b45309', medium: '#c2410c', partial: '#b45309', low: '#52525b', info: '#71717a', pass: '#047857', skip: '#71717a' };
+function asObsTable(rows, more) {
+  return rows.length ? '<table style="width:100%;font-size:12px;border-collapse:collapse">' + rows.map(x => '<tr data-testid="evidence-observation" style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.3rem .4rem .3rem 0;white-space:nowrap;color:' + (AS_OBS_TONE[x[0]] || '#52525b') + ';font-weight:600">' + escapeHtml(x[0]) + '</td>'
+    + '<td style="padding:.3rem 0"><div style="word-break:break-word">' + escapeHtml(x[1]) + '</div>' + (x[2] ? '<div class="muted mono" style="font-size:11px;word-break:break-all">' + escapeHtml(x[2]) + '</div>' : '') + '</td></tr>').join('') + '</table>'
+    + (more > 0 ? '<div class="muted" style="font-size:12px;margin-top:.3rem">' + more + ' more in the full record.</div>' : '') : '';
+}
+async function asRecordObservations(r, box) {
+  if (!box || !r.obs) return;
+  const o = r.obs, N = 25;
+  const full = (label, href, onclick) => '<a href="#/' + href + '" data-testid="evidence-open-full" style="display:flex;justify-content:space-between;text-decoration:none;color:#202124;font-size:13px;padding:.32rem 0;margin-top:.2rem">' + escapeHtml(label) + '<span class="muted">›</span></a>';
+  const note = t => '<div class="muted" style="font-size:12px;margin-top:.35rem">' + escapeHtml(t) + '</div>';
+  let h = '';
+  if (o.kind === 'security') {
+    asReading(box, 'Reading this scan’s candidates…');
+    const rep = await fetch('/api/security-scans/' + encodeURIComponent(o.ref)).then(x => x.json()).catch(() => null);
+    if (!rep || !Array.isArray(rep.findings)) { box.innerHTML = note('This report could not be read.'); return; }
+    const open = rep.findings.filter(x => !x.triage);
+    h = (asObsTable(open.slice(0, N).map(x => [x.severity || '', x.message || x.rule || '', (x.tool ? x.tool + ' ' : '') + (x.rule || '') + ' · ' + (x.file || '') + (x.line ? ':' + x.line : '')]), open.length - N) || note('No open candidate in this scan.'))
+      + note((rep.findings.length - open.length) + ' triaged as findings or non-findings. Candidates, not confirmed findings.') + full('Full scan report', 'security');
+    box.innerHTML = h;
+    const a = box.querySelector('[data-testid="evidence-open-full"]'); if (a) a.onclick = () => { window._secSelected = o.ref; };
+    return;
+  }
+  if (o.kind === 'regression') {
+    asReading(box, 'Reading this run’s outcomes…');
+    const rr = await fetch('/api/catalog/regression-runs/' + encodeURIComponent(o.ref)).then(x => x.ok ? x.json() : null).catch(() => null);
+    if (!rr) { box.innerHTML = note('This run record could not be read.'); return; }
+    const rows = [...(rr.failed || []).map(t => ['failed', t, '']), ...(rr.errored || []).map(t => ['error', t, ''])];
+    h = (asObsTable(rows.slice(0, N), rows.length - N) || note('The run records no failed or errored test.'))
+      + note('The record lists failures and errors only; a test not listed is not shown as passed.') + full('Regression run records', 'run-records');
+  } else if (o.kind === 'seek') {
+    const rank = { fail: 0, error: 1, partial: 2, skip: 3, pass: 4 };
+    const rows = [...o.rows].sort((a, b) => (rank[a.status] ?? 2) - (rank[b.status] ?? 2));
+    const by = {}; rows.forEach(c => { by[c.status] = (by[c.status] || 0) + 1; });
+    h = (asObsTable(rows.filter(c => c.status !== 'pass').slice(0, N).map(c => [c.status || '', c.title || c.check_id || '', [c.layer, c.registry_id, c.detail].filter(Boolean).join(' · ')]), rows.filter(c => c.status !== 'pass').length - N) || note('Every check passed.'))
+      + note(Object.entries(by).map(([k, v]) => v + ' ' + k).join(' · ')) + full('Law Seek observation', 'seek');
+  } else if (o.kind === 'audit') {
+    const rows = [...o.rows].sort((a, b) => (a.grade === 'pass') - (b.grade === 'pass'));
+    h = (asObsTable(rows.slice(0, N).map(x => [x.grade || x.status || '', asHumanize(x.concept_id || ''), [x.parameter, x.subject].filter(Boolean).join(' · ')]), rows.length - N) || note('The audit recorded no result.'))
+      + full('Architecture audit', 'architecture-audit');
+  }
+  box.innerHTML = h;
 }
 async function asEvidenceArtifacts() {
   const box = document.getElementById('asEvidenceArtifacts');
