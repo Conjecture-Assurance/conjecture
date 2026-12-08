@@ -78,3 +78,21 @@ def test_every_capability_has_a_definition_to_decide_it_by() -> None:
     from conjecture_behaviour_runner.registry import taxonomy
     missing = [k for k, c in taxonomy()["capabilities"].items() if not str(c.get("definition") or "").strip()]
     assert missing == [], f"capabilities with no definition: {missing}"
+
+
+def test_a_repository_inside_another_is_not_the_outer_repositorys_project(tmp_path, monkeypatch) -> None:
+    from conjecture_behaviour_runner.agent_api import call
+    from conjecture_behaviour_runner.registry import locate_project_file
+    monkeypatch.delenv("CONJECTURE_PROJECT", raising=False)
+    outer = tmp_path / "outer"
+    (outer / ".git").mkdir(parents=True)
+    (outer / "conjecture.yaml").write_text("project: outer\nsystem: Outer\n")
+    inner = outer / "vendor" / "inner"
+    (inner / ".git").mkdir(parents=True)
+    (inner / "app").mkdir()
+    assert locate_project_file(inner / "app") == (None, None)                     # stops at inner's root
+    assert locate_project_file(outer / "vendor")[0] == outer / "conjecture.yaml"  # still found within outer
+    monkeypatch.chdir(inner / "app")                                               # an agent in a subfolder
+    out = call("propose", {"kind": "project_file", "payload": {"content": "project: inner\nsystem: Inner\n"}, "author": "agent"})
+    assert out["ok"] and (inner / ".conjecture" / "proposals" / f"{out['id']}.json").is_file()
+    assert not (outer / ".conjecture").exists(), "the proposal must not land in the outer project's inbox"

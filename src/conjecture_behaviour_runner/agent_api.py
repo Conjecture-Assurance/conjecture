@@ -224,8 +224,14 @@ def op_list_verdicts(subject_type: str = "", subject_key: str = "", project: Opt
 # ── propose (the agent's only write) ─────────────────────────────────────────────────
 
 def _proposal_dir(project: Optional[str] = None) -> Path:
+    """Where proposals are filed: the project's folder, or, before the repository has a project
+    file, its root (where a person initializing the project from a proposal looks for it)."""
     p = _project(project)
-    return (p.root if p.file else Path.cwd()) / ".conjecture" / "proposals"
+    if p.file:
+        return p.root / ".conjecture" / "proposals"
+    here = Path.cwd().resolve()
+    root = next((d for d in (here, *here.parents) if (d / ".git").exists()), here)
+    return root / ".conjecture" / "proposals"
 
 
 def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[list] = None,

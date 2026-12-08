@@ -305,7 +305,7 @@ def locate_project_file(start: Optional[Path] = None) -> tuple[Optional[Path], O
     """The project file and, when none can be chosen, why. ``CONJECTURE_PROJECT`` names a file (used
     as named) or a folder; otherwise the working folder and its parents are searched. A folder may
     keep the file at its root or in ``.conjecture/``; a folder that holds both is refused rather than
-    guessed, unless the file itself is named."""
+    guessed, unless the file itself is named. The search stops at the repository's root."""
     env = os.getenv("CONJECTURE_PROJECT")
     if env:
         p = Path(env).expanduser()
@@ -318,6 +318,10 @@ def locate_project_file(start: Optional[Path] = None) -> tuple[Optional[Path], O
     for d in (here, *here.parents):
         if _layouts(d):
             return project_file_in(d)
+        # The search ends at the repository's root: a project file above it belongs to another
+        # repository (a clone kept inside another, a submodule, a vendored copy), never to this one.
+        if (d / ".git").exists():
+            break
     return None, None
 
 
