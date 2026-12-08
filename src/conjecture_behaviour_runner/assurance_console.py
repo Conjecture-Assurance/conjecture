@@ -3741,7 +3741,12 @@ async function asProjects() {
   }
   if (init && st.proposal) h += inp('pj-accepted-by', 'Accepted by', 'your name', 'Initializing from a proposal accepts it. Your name is recorded on the proposal as the person who decided.');
   h += '<div style="margin-top:.9rem;display:flex;gap:.5rem"><button type="button" data-testid="pj-preview" onclick="asProjectsSend(false)" style="padding:.4rem .9rem;border-radius:999px;border:1px solid #e4e4e7;background:#fff;color:#202124;font-size:13px;cursor:pointer">Preview</button>'
-    + '<button type="button" data-testid="pj-authorize" onclick="asProjectsSend(true)"' + (st.plan && st.plan.ok ? '' : ' disabled') + ' style="padding:.4rem .9rem;border-radius:999px;border:1px solid #202124;background:' + (st.plan && st.plan.ok ? '#202124;color:#fff;cursor:pointer' : '#f4f4f5;color:#a1a1aa') + ';font-size:13px">' + (init ? (st.proposal ? 'Accept and write' : 'Authorize and write') : 'Authorize and register') + '</button></div>';
+    + '<button type="button" data-testid="pj-authorize" onclick="asProjectsSend(true)"' + (st.plan && st.plan.ok ? '' : ' disabled') + ' style="padding:.4rem .9rem;border-radius:999px;border:1px solid #202124;background:' + (st.plan && st.plan.ok ? '#202124;color:#fff;cursor:pointer' : '#f4f4f5;color:#a1a1aa') + ';font-size:13px">' + (init ? (st.proposal ? 'Accept and write' : 'Authorize and write') : 'Authorize and register') + '</button><span id="pj-working" data-testid="pj-working" class="muted" style="font-size:12px;align-self:center"></span></div>';
+  // What the last authorize did sits under the buttons, not below the preview, so it is seen.
+  if (st.result) h += '<div data-testid="pj-result" style="margin-top:.6rem;font-size:13px;padding:.6rem .8rem;border-radius:.6rem;background:#f4f4f5">'
+    + (st.result.ok ? (init ? 'Initialized <strong>' + escapeHtml(st.result.project) + '</strong>: wrote ' + (st.result.written || []).map(w => '<span class="mono">' + escapeHtml(w) + '</span>').join(', ') + '. ' + escapeHtml(st.result.note || '') : 'Registered <strong>' + escapeHtml(st.result.project) + '</strong>.' + (st.result.synced ? ' Synced to the database.' : '')) + ' It is in the project picker.'
+      : 'Nothing was written. ' + escapeHtml((st.result.problems || []).join(' '))) + '</div>';
+  if (init && st.proposal && !st.result) h += '<div class="muted" data-testid="pj-needs-name" style="font-size:12px;margin-top:.3rem">Accept needs your name above: the proposal records who accepted it.</div>';
   const pl = st.plan;
   if (pl) {
     h += '<div data-testid="pj-preview-out" style="margin-top:.8rem">';
@@ -3761,9 +3766,6 @@ async function asProjects() {
       + '<button type="button" data-testid="pj-use-starter" onclick="window._asPj.proposal=null;asProjectsSend(false)" style="margin-top:.4rem;font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.2rem .7rem;cursor:pointer">Use the starter file instead</button></div>';
     h += '</div>';
   }
-  if (st.result) h += '<div data-testid="pj-result" style="margin-top:.8rem;font-size:13px;padding:.6rem .8rem;border-radius:.6rem;background:#f4f4f5">'
-    + (st.result.ok ? (init ? 'Initialized <strong>' + escapeHtml(st.result.project) + '</strong>: wrote ' + (st.result.written || []).map(w => '<span class="mono">' + escapeHtml(w) + '</span>').join(', ') + '. ' + escapeHtml(st.result.note || '') : 'Registered <strong>' + escapeHtml(st.result.project) + '</strong>.' + (st.result.synced ? ' Synced to the database.' : '')) + ' It is in the project picker.'
-      : 'Nothing was written. ' + escapeHtml((st.result.problems || []).join(' '))) + '</div>';
   h += '</div>';
   const known = Object.entries(info.known || {});
   const rn = window._asRn || {};
@@ -3800,6 +3802,9 @@ window.asProjectsSend = async function (authorize) {
   const st = window._asPj, list = x => (x || '').split(',').map(t => t.trim()).filter(Boolean);
   const scope = {}; if (list(st['pj-include']).length) scope.include = list(st['pj-include']); if (list(st['pj-surfaces']).length) scope.surfaces = list(st['pj-surfaces']).map(n => ({ name: n }));
   const body = { mode: st.mode, directory: st['pj-dir'], project: st['pj-name'], system: st['pj-system'], scope: Object.keys(scope).length ? scope : null, capabilities: st.caps || {}, digest: authorize && st.plan ? st.plan.digest : '', proposal: st.proposal || '', decided_by: st['pj-accepted-by'] || '' };
+  const w = document.getElementById('pj-working'); if (w) w.innerHTML = '<span class="as-spin"></span> ' + (authorize ? 'Writing\u2026' : 'Previewing\u2026');
+  document.querySelectorAll('[data-testid="pj-preview"],[data-testid="pj-authorize"]').forEach(b => { b.disabled = true; });
+  if (authorize && st.proposal && !(st['pj-accepted-by'] || '').trim()) { st.result = { ok: false, problems: ['Type your name in Accepted by: accepting a proposal records who accepted it.'] }; asProjects(); return; }
   const out = await fetch('/api/projects/' + (authorize ? 'create' : 'preview'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(e => ({ ok: false, problems: [String(e)] }));
   if (authorize) { st.result = out; st.plan = out.ok ? null : st.plan; if (out.ok) { _asReg = null; asProjectPicker(); } }
   else { st.plan = out; st.result = null; }
