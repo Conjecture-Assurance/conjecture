@@ -20,7 +20,9 @@ to it and that acceptance is numbered. A version points at the declaration by di
 nothing. Three rules keep campaigns aligned with it (docs/console-assurance-lifecycle.md §13): a
 campaign's references are checked against the current declaration; a confirmed plan records the
 baseline it was confirmed against and needs confirming again only when something it uses changed;
-and comparing executions separates "baseline changed" from "code changed".
+and comparing executions keeps baseline, implementation, knowledge and context drift apart. An
+engineering document is part of the baseline by its authority: a binding one (an adopted
+constitution, principles, constraints) by its digest; a context one is tracked beside it.
 
 Campaigns and their executions are kept in the installation's database (docs/STORAGE.md), under
 the project they concern. A project is named by ``where``: the path of its ``conjecture.yaml`` (the
@@ -207,14 +209,19 @@ def check_definition(c: dict[str, Any]) -> list[str]:
 # ── the baseline: what the declaration is, and which version of it a person accepted ─────────────
 
 # The project-file keys that define the system under assurance: its capabilities, surfaces and
-# architecture, the knowledge it adopts and its verification regime. A change to any of them is a
-# change of baseline; a change to the others (its name, its engineering documents, where journeys
-# and reports live) is not.
+# architecture, the knowledge it adopts and its verification regime. A change to any of them is
+# baseline drift; a change to the others (its name, where journeys and reports live) is not.
 BASELINE_KEYS = ("profile", "scope", "agents", "agent_registry", "formations", "packs", "registries",
                  "risk_registries", "categories", "foundation", "checks", "assessment")
+# Engineering documents are part of the baseline by their authority, not their file type: a binding
+# one (an adopted constitution, principles or constraints) as ``binding:<path>``, by the digest of its
+# content; a context one (AGENTS.md, a README, an architecture description, unless adopted) is
+# recorded beside the baseline, and a change to it is context drift (registry.context_authority).
+BINDING = "binding:"
 # Of those, what every campaign's obligations are read through: what applies (capabilities,
-# surfaces, adopted knowledge) and how evidence is judged. The checks a campaign uses are added per
-# check (``check:<id>``) when it names them, or as the whole key when it uses them all.
+# surfaces, adopted knowledge), how evidence is judged, and the binding obligations. The checks a
+# campaign uses are added per check (``check:<id>``) when it names them, or as the whole key when it
+# uses them all.
 _USED_BY_EVERY_CAMPAIGN = ("profile", "scope", "packs", "registries", "risk_registries", "categories",
                            "foundation", "assessment")
 
@@ -228,8 +235,11 @@ def _check_ref(x: Any) -> Optional[str]:
 
 
 def declaration(proj: Any) -> Optional[dict[str, Any]]:
-    """The baseline-relevant declaration as the project file states it now: a digest per baseline
-    key, one per declared check, and one of the whole. None when the file cannot be read."""
+    """The declaration as the project file states it now. ``keys``: a digest per baseline key and per
+    binding engineering document (None when it is not declared, or the document is missing);
+    ``checks``: one per declared check; ``context``: one per context document; ``digest``: of the
+    baseline (keys) as a whole. None when the project file cannot be read."""
+    from .registry import context_authority, project_root
     f = getattr(proj, "file", None)
     try:
         doc = yaml.safe_load(Path(f).read_text(encoding="utf-8")) if f else None
@@ -237,9 +247,38 @@ def declaration(proj: Any) -> Optional[dict[str, Any]]:
         return None
     if not isinstance(doc, dict):
         return None
-    keys = {k: _h(doc.get(k)) for k in BASELINE_KEYS}
+    keys: dict[str, Optional[str]] = {k: None if doc.get(k) is None else _h(doc.get(k)) for k in BASELINE_KEYS}
+    context: dict[str, Optional[str]] = {}
+    root = project_root(Path(f))
+    for e in doc.get("engineering_context") or []:
+        e = e if isinstance(e, dict) else {"path": str(e)}
+        ref = str(e.get("path") or "")
+        if not ref:
+            continue
+        d = _digest(root / ref)
+        if context_authority(e) == "binding":
+            keys[BINDING + ref] = d
+        else:
+            context[ref] = d
     checks = {r: _h(x) for x in doc.get("checks") or [] if (r := _check_ref(x))}
-    return {"digest": _h(keys), "keys": keys, "checks": checks, "project_file_digest": _digest(Path(f))}
+    return {"digest": _h(keys), "keys": keys, "checks": checks, "context": context,
+            "project_file_digest": _digest(Path(f))}
+
+
+def _diff(before: dict[str, Any], after: dict[str, Any]) -> dict[str, list[str]]:
+    """What was added, changed and removed between two sets of digests (None: not declared)."""
+    ks = sorted(set(before) | set(after))
+    return {"added": [k for k in ks if before.get(k) is None and after.get(k) is not None],
+            "changed": [k for k in ks if before.get(k) is not None and after.get(k) is not None and before[k] != after[k]],
+            "removed": [k for k in ks if before.get(k) is not None and after.get(k) is None]}
+
+
+def _change(prev: Optional[dict[str, Any]], keys: dict[str, Any]) -> dict[str, Any]:
+    """An acceptance as an event: the first establishes the baseline, with its initial contents;
+    every later one revises it, against the version before."""
+    if prev is None:
+        return {"event": "established", "contents": sorted(k for k, v in keys.items() if v is not None)}
+    return {"event": "revised", **_diff(prev, keys)}
 
 
 def _baseline_rows(s: Any, pid: Optional[int]) -> list[Any]:
@@ -250,18 +289,20 @@ def _baseline_rows(s: Any, pid: Optional[int]) -> list[Any]:
         BaselineVersion.project_id == pid).order_by(BaselineVersion.version)))
 
 
+def _row(r: Any) -> dict[str, Any]:
+    return {"version": r.version, "digest": r.declaration_digest, "project_file_digest": r.project_file_digest,
+            "keys": dict(r.key_digests or {}), "context": dict(r.context_digests or {}), "change": dict(r.changed or {}),
+            "accepted": {"by": r.accepted_by, "at": r.accepted_at.isoformat() if r.accepted_at else None}}
+
+
 def baseline_versions(where: Optional[Where]) -> list[dict[str, Any]]:
-    """Every accepted baseline version of the project, newest first."""
+    """Every accepted baseline version of the project, newest first: v1 established, later ones revised."""
     from .store.db import operational
     if not where:
         return []
     with operational() as s:
-        rows = _baseline_rows(s, _pid(s, where, create=False))
-        out = [{"version": r.version, "declaration_digest": r.declaration_digest,
-                "project_file_digest": r.project_file_digest, "changed": list(r.changed or []),
-                "accepted": {"by": r.accepted_by, "at": r.accepted_at.isoformat() if r.accepted_at else None}}
-               for r in rows]
-    return out[::-1]
+        out = [_row(r) for r in _baseline_rows(s, _pid(s, where, create=False))]
+    return [{k: v for k, v in r.items() if k not in ("keys", "context")} for r in out[::-1]]
 
 
 def _accepted(where: Optional[Where]) -> Optional[dict[str, Any]]:
@@ -270,29 +311,31 @@ def _accepted(where: Optional[Where]) -> Optional[dict[str, Any]]:
         return None
     with operational() as s:
         rows = _baseline_rows(s, _pid(s, where, create=False))
-        r = rows[-1] if rows else None
-        return None if r is None else {"version": r.version, "digest": r.declaration_digest,
-                                       "keys": dict(r.key_digests or {}),
-                                       "accepted": {"by": r.accepted_by, "at": r.accepted_at.isoformat() if r.accepted_at else None}}
+        return _row(rows[-1]) if rows else None
 
 
 def baseline_state(where: Optional[Where], proj: Any) -> dict[str, Any]:
-    """The accepted baseline version, and whether the declaration now differs from it: ``pending``
-    with the keys that changed, waiting for a person to accept them as the next version."""
+    """The accepted baseline version and how the project stands against it. ``pending``: the
+    declaration differs from it (``change`` says how: the baseline not yet established, or what a
+    revision would add, change and remove). ``context_drift``: context documents changed since; they
+    are not the baseline and do not make it pending."""
     cur, acc = declaration(proj), _accepted(where)
+    base = {"version": acc and acc["version"], "accepted": acc and acc["accepted"]}
     if cur is None:
-        return {"available": False, "version": acc and acc["version"], "accepted": acc and acc["accepted"],
-                "pending": False, "changed": [], "declaration_digest": None}
-    changed = [k for k in BASELINE_KEYS if not acc or acc["keys"].get(k) != cur["keys"][k]]
+        return {"available": False, **base, "pending": False, "change": None, "context_drift": None,
+                "declaration_digest": None}
     pending = acc is None or acc["digest"] != cur["digest"]
-    return {"available": True, "version": acc and acc["version"], "accepted": acc and acc["accepted"],
-            "pending": pending, "changed": changed if pending else [], "declaration_digest": cur["digest"],
-            "project_file_digest": cur["project_file_digest"]}
+    return {"available": True, **base, "pending": pending,
+            "change": _change(acc and acc["keys"], cur["keys"]) if pending else None,
+            "context_drift": _diff(acc["context"], cur["context"]) if acc else None,
+            "declaration_digest": cur["digest"], "project_file_digest": cur["project_file_digest"]}
 
 
 def accept_baseline(where: Where, proj: Any, by: str, *, now: Optional[datetime] = None) -> dict[str, Any]:
-    """A named person accepts the declaration as it stands: it becomes the next baseline version.
-    Refused when nothing baseline-relevant changed, or while the project file has problems."""
+    """A named person accepts the declaration as it stands: the first acceptance establishes the
+    baseline (v1, with its initial contents), each later one revises it. Refused when the baseline
+    is unchanged — a context document changing is not a revision — or while the project file has
+    problems."""
     from .store.db import operational
     from .store.models import BaselineVersion
     by = by.strip()
@@ -310,17 +353,22 @@ def accept_baseline(where: Where, proj: Any, by: str, *, now: Optional[datetime]
         last = rows[-1] if rows else None
         if last is not None and last.declaration_digest == cur["digest"]:
             return {"ok": False, "error": f"Baseline version {last.version} already accepts this declaration."}
-        changed = [k for k in BASELINE_KEYS if last is None or (last.key_digests or {}).get(k) != cur["keys"][k]]
+        change = _change(None if last is None else dict(last.key_digests or {}), cur["keys"])
         v = (last.version if last else 0) + 1
         s.add(BaselineVersion(project_id=pid, version=v, declaration_digest=cur["digest"],
                               project_file_digest=cur["project_file_digest"], key_digests=cur["keys"],
-                              changed=changed, accepted_by=by[:120], accepted_at=_now(now)))
-    return {"ok": True, "baseline": {"version": v, "changed": changed, "accepted": {"by": by[:120], "at": _now(now).isoformat()}}}
+                              context_digests=cur["context"], changed=change, accepted_by=by[:120],
+                              accepted_at=_now(now)))
+    return {"ok": True, "baseline": {"version": v, "change": change,
+                                     "accepted": {"by": by[:120], "at": _now(now).isoformat()}}}
 
 
-def _uses(c: dict[str, Any], decl: dict[str, Any]) -> dict[str, str]:
-    """The digests of what this campaign's plan uses from the declaration (rule 2)."""
-    out = {k: decl["keys"][k] for k in _USED_BY_EVERY_CAMPAIGN}
+def _uses(c: dict[str, Any], decl: dict[str, Any]) -> dict[str, Optional[str]]:
+    """The digests of what this campaign's plan uses from the declaration (rule 2). A binding
+    engineering document governs every campaign: a substantive change to it asks for each plan to be
+    confirmed again."""
+    out = {k: decl["keys"].get(k) for k in _USED_BY_EVERY_CAMPAIGN}
+    out.update({k: v for k, v in decl["keys"].items() if k.startswith(BINDING)})
     ver = (c.get("verification") or {}).get("checks", "all")
     if ver == "all":
         out["checks"] = decl["keys"]["checks"]
@@ -636,7 +684,11 @@ def execute(where: Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: A
                "accepted_version": accepted and accepted["version"]},
            "knowledge": {"sources": [{"ref": x.get("ref"), "digest": x.get("digest")} for x in reg.get("context") or []
                                      if x.get("digest")],
-                         "entries": len([*(reg.get("failure_modes") or []), *(reg.get("knowledge") or [])])},
+                         "entries": len([*(reg.get("failure_modes") or []), *(reg.get("knowledge") or [])]),
+                         # The assurance knowledge applied, by its content: packs and registries.
+                         "digest": knowledge_digest(reg)},
+           # The context documents as they stood: a change to one is context drift, never baseline drift.
+           "context": None if decl is None else dict(decl["context"]),
            "environment": {"runner": environment, "python": platform.python_version(), "host": platform.node()},
            "scope": c.get("scope"),
            "evidence": {"checks": [{"id": x.get("id"), "state": x.get("state"), "basis": x.get("basis")}
@@ -704,17 +756,36 @@ def _changed(b: dict[str, Any], a: dict[str, Any]) -> list[dict[str, Any]]:
     return [{"key": k, "before": b.get(k), "after": a.get(k)} for k in sorted(set(b) | set(a)) if b.get(k) != a.get(k)]
 
 
+# The parts of an entry that are the knowledge itself. Applicability is left out: it follows the
+# system's declared capabilities, which are baseline, not knowledge.
+_KNOWLEDGE_FIELDS = ("key", "name", "failure_mode", "definition", "domain", "family", "type", "entry_kind", "requires")
+
+
+def knowledge_digest(reg: dict[str, Any]) -> Optional[str]:
+    """The assurance knowledge applied (packs and registries), by the content of its entries."""
+    entries = [*(reg.get("failure_modes") or []), *(reg.get("knowledge") or [])]
+    if not entries:
+        return None
+    return _h(sorted(({k: m.get(k) for k in _KNOWLEDGE_FIELDS if m.get(k) is not None} for m in entries),
+                     key=lambda m: str(m.get("key"))))
+
+
 def _baseline_moved(before: dict[str, Any], after: dict[str, Any]) -> Optional[bool]:
     """Whether the declaration differs between two executions; None when either did not record it
     (an execution from before baselines were kept)."""
-    b, a = (before.get("baseline") or {}).get("declaration_digest"), (after.get("baseline") or {}).get("declaration_digest")
+    return _moved((before.get("baseline") or {}).get("declaration_digest"), (after.get("baseline") or {}).get("declaration_digest"))
+
+
+def _moved(b: Any, a: Any) -> Optional[bool]:
+    """Whether a recorded identity moved; None when either execution did not record it."""
     return None if not (a and b) else a != b
 
 
 def compare(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
     """What changed between two executions: obligations newly established or no longer established,
-    checks newly failing, evidence gone stale, whether the plan, the baseline or the code moved between
-them, and
+    checks newly failing, evidence gone stale; whether the plan moved, and the four drifts kept apart —
+baseline (the accepted declaration), implementation (the commit), knowledge (packs and registries)
+and context (engineering documents that are not binding); and
     the system's drift — capabilities declared, archetypes determined, how much applies."""
     bo, ao = before.get("obligations") or {}, after.get("obligations") or {}
     b_est, a_est = set(bo.get("established_keys") or []), set(ao.get("established_keys") or [])
@@ -727,6 +798,9 @@ them, and
             "baseline_version": {"before": (before.get("baseline") or {}).get("version"),
                                  "after": (after.get("baseline") or {}).get("version")},
             "code_changed": (before.get("system") or {}).get("commit") != (after.get("system") or {}).get("commit"),
+            "knowledge_changed": _moved((before.get("knowledge") or {}).get("digest"), (after.get("knowledge") or {}).get("digest")),
+            "context_drift": None if before.get("context") is None or after.get("context") is None
+            else _diff(before["context"], after["context"]),
             "newly_established": sorted(a_est - b_est), "no_longer_established": sorted(b_est - a_est),
             "newly_failing_checks": sorted(set(ao.get("failing_checks") or []) - set(bo.get("failing_checks") or [])),
             "newly_stale_checks": sorted(set(ao.get("stale_checks") or []) - set(bo.get("stale_checks") or [])),

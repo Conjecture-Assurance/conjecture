@@ -72,6 +72,29 @@ The YAML remains the authoritative declaration of the baseline. Nothing else is 
 | Plan version | The obligations a campaign adopted | the campaign, confirmed by a person |
 | Execution id | One assessment | the campaign |
 
+**Engineering documents are baseline by authority, not by file type**, and not by whether any
+computation reads them today. Each `engineering_context` entry is `binding` or `context`
+(`authority:`): the active constitution is binding unless the project says otherwise; any other
+document (principles, constraints, an architecture decision) is binding when the project adopts it
+so; AGENTS.md, READMEs and descriptive architecture are context by default. A binding document is
+bound to the baseline by the digest of its content — never copied — and a substantive change to it
+revises the baseline and asks every campaign's plan to be confirmed again. A context document is
+recorded beside the baseline; a change to it is context drift and invalidates nothing.
+
+Four drifts are kept apart, never folded into one "system changed":
+
+| Drift | What moved | Identity |
+|-------|-----------|----------|
+| Baseline | the accepted declaration or a binding obligation | baseline version, declaration digest |
+| Implementation | the software | git commit |
+| Knowledge | the packs and registries applied | knowledge digest |
+| Context | supporting documentation that is not binding | context-document digests |
+
+**The first acceptance establishes the baseline; every later one revises it.** Version 1 is
+recorded as "Baseline established — v1" with the accepted declarations as its initial contents;
+nothing is listed as changed, because nothing was accepted before. Each later version lists what it
+added, changed and removed against the version before it.
+
 A commit does not necessarily change the baseline: a bug fix can leave capabilities, architecture
 and obligations as they were. Accepting a new capability, or changing the verification regime, does
 make a new baseline version.
@@ -214,14 +237,15 @@ comparing executions names drift. Added:
 
 1. Baseline versions and the three alignment rules (§4, §13). **Built.** `campaigns.BASELINE_KEYS`
    names the declaration keys that define the baseline (profile, scope, agents, agent registry,
-   formations, packs, registries, risk registries, categories, foundation, checks, assessment);
-   the system's name, its engineering documents and where journeys and reports live are not.
-   `accept_baseline` numbers a person's acceptance (table `baseline_versions`, migration c0011),
-   storing digests only. Rule 1 is `reference_problems`; rule 2 records, on each confirmed plan
+   formations, packs, registries, risk registries, categories, foundation, checks, assessment),
+   plus each binding engineering document (`binding:<path>`); the system's name and where journeys
+   and reports live are not. `accept_baseline` records "established" for v1 (initial contents) and
+   "revised" (added, changed, removed) after (table `baseline_versions`, migration c0011), storing
+   digests only; context documents' digests are kept beside each version for context drift. Rule 1 is `reference_problems`; rule 2 records, on each confirmed plan
    version, the digests of what the plan uses (every campaign: capabilities, surfaces, adopted
    knowledge, assessment; plus each check it names, or all checks), and a confirmation is
-   re-asked only when one of those moved; rule 3 is `compare`'s `baseline_changed` and
-   `code_changed`. API: `GET /api/campaigns/baseline`, `POST /api/campaigns/baseline/accept`.
+   re-asked only when one of those moved (a binding document counts for every campaign); rule 3 is
+   `compare`'s `baseline_changed`, `code_changed`, `knowledge_changed` and `context_drift`. API: `GET /api/campaigns/baseline`, `POST /api/campaigns/baseline/accept`.
 2. The verification request record and the correlation of returned evidence (§7).
 3. Evidence eligibility beside presence (§6).
 4. The campaign-state function: stage, counts, next action and who owes it (§5).

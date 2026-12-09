@@ -174,23 +174,49 @@ BASE = ("project: demo\nsystem: Demo\nprofile: {capabilities: {conversational_in
 def test_a_baseline_version_is_a_person_accepting_a_change_to_the_declaration(tmp_path):
     f, proj = _declared(tmp_path, BASE)
     st = cp.baseline_state(f, proj)
-    assert st["version"] is None and st["pending"] and "profile" in st["changed"]
+    assert st["version"] is None and st["pending"]
+    assert st["change"] == {"event": "established", "contents": ["checks", "profile"]}, "v1 is initial contents, not changes"
     assert not cp.accept_baseline(f, proj, " ")["ok"]
     r = cp.accept_baseline(f, proj, "A. Owner", now=T0)
-    assert r["ok"] and r["baseline"]["version"] == 1
+    assert r["ok"] and r["baseline"]["version"] == 1 and r["baseline"]["change"]["event"] == "established"
     assert not cp.baseline_state(f, proj)["pending"]
     assert not cp.accept_baseline(f, proj, "A. Owner")["ok"], "nothing changed: no new version"
     f.write_text(BASE.replace("system: Demo", "system: Demo, renamed"))
     assert not cp.baseline_state(f, proj)["pending"], "the one-line description is not the baseline"
-    f.write_text(BASE.replace("true}}", "true, modifies_source_code: true}}"))
+    f.write_text(BASE.replace("true}}", "true, modifies_source_code: true}}") + "packs: [conversational_stateful]\n")
     st = cp.baseline_state(f, proj)
-    assert st["pending"] and st["changed"] == ["profile"] and st["version"] == 1
-    assert cp.accept_baseline(f, proj, "A. Owner", now=T0)["baseline"] == {
-        "version": 2, "changed": ["profile"], "accepted": {"by": "A. Owner", "at": T0.isoformat()}}
-    assert [v["version"] for v in cp.baseline_versions(f)] == [2, 1]
-    proj.problems = ["'stak' is not a project-file key"]
+    assert st["pending"] and st["version"] == 1
+    assert st["change"] == {"event": "revised", "added": ["packs"], "changed": ["profile"], "removed": []}
+    assert cp.accept_baseline(f, proj, "A. Owner", now=T0)["baseline"]["version"] == 2
     f.write_text(BASE)
+    assert cp.baseline_state(f, proj)["change"] == {"event": "revised", "added": [], "changed": ["profile"], "removed": ["packs"]}
+    assert [(v["version"], v["change"]["event"]) for v in cp.baseline_versions(f)] == [(2, "revised"), (1, "established")]
+    proj.problems = ["'stak' is not a project-file key"]
     assert "problems" in cp.accept_baseline(f, proj, "A. Owner")["error"]
+
+
+def test_an_engineering_document_is_baseline_by_its_authority_not_its_type(tmp_path):
+    (tmp_path / "AGENTS.md").write_text("Agents: read this first.\n")
+    (tmp_path / "constitution.yaml").write_text("rules: []\n")
+    (tmp_path / "principles.md").write_text("Every write names its tenant.\n")
+    ctx = ("engineering_context: [{path: AGENTS.md, kind: agent_instructions}, {path: constitution.yaml, kind: constitution},"
+           " {path: principles.md, kind: guidance, authority: binding}]\n")
+    f, proj = _declared(tmp_path, BASE + ctx)
+    decl = cp.declaration(proj)
+    assert {"binding:constitution.yaml", "binding:principles.md"} <= set(decl["keys"]) and list(decl["context"]) == ["AGENTS.md"]
+    cp.accept_baseline(f, proj, "A. Owner", now=T0)
+    cp.create(f, {"name": "Release", "verification": {"checks": ["ck_a"]}}, now=T0)
+    cp.confirm_plan(f, "release", "A. Maintainer", proj=proj, now=T0)
+    # AGENTS.md is context: its change is context drift, the baseline and the plan stand.
+    (tmp_path / "AGENTS.md").write_text("Agents: read this first, and the register.\n")
+    st = cp.baseline_state(f, proj)
+    assert not st["pending"] and st["context_drift"] == {"added": [], "changed": ["AGENTS.md"], "removed": []}
+    assert cp.plan_state(cp.load(f, "release"), cp.declaration(proj))["plan_confirmed"]
+    # An adopted principle is binding: its change revises the baseline and asks the plan again.
+    (tmp_path / "principles.md").write_text("Every write names its tenant and its owner.\n")
+    st = cp.baseline_state(f, proj)
+    assert st["pending"] and st["change"]["changed"] == ["binding:principles.md"]
+    assert cp.plan_state(cp.load(f, "release"), cp.declaration(proj))["plan_baseline_changed"] == ["binding:principles.md"]
 
 
 def test_rule_1_a_campaign_reference_the_declaration_no_longer_holds_is_a_problem(tmp_path):
@@ -243,5 +269,6 @@ def test_rule_3_comparison_separates_the_baseline_from_the_code(tmp_path):
     f.write_text(BASE + "agents: []\n")  # a declaration change the plan does not use
     cmp = cp.execute(f, "release", proj, REG, _assess({}), now=T0 + timedelta(days=1))["execution"]["compared"]
     assert cmp["baseline_changed"] is True and cmp["code_changed"] is False
+    assert cmp["knowledge_changed"] is False and cmp["context_drift"] == {"added": [], "changed": [], "removed": []}
     assert cmp["baseline_version"] == {"before": 1, "after": None}
     assert cp.compare({"system": {"commit": "x"}}, {"system": {"commit": "y"}})["baseline_changed"] is None

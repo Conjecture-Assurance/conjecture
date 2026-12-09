@@ -219,6 +219,23 @@ engineering_context:
     assert any("not_a_part" in x and "not a declared part" in x for x in p.problems)
 
 
+def test_an_engineering_document_states_its_authority_or_takes_its_kinds_default(tmp_path):
+    # Binding documents are part of the accepted baseline; context documents are tracked beside it.
+    for f in ("rules.yaml", "AGENTS.md", "PRINCIPLES.md", "README.md"):
+        _w(tmp_path / f, "rules: []" if f.endswith(".yaml") else "x")
+    _w(tmp_path / "conjecture.yaml", """
+system: s
+engineering_context:
+  - {path: rules.yaml, kind: constitution}
+  - {path: AGENTS.md, kind: agent_instructions}
+  - {path: PRINCIPLES.md, kind: guidance, authority: binding}
+  - {path: README.md, kind: other, authority: normative}
+""")
+    p = load_project(tmp_path / "conjecture.yaml")
+    assert [c["authority"] for c in p.context] == ["binding", "context", "binding", "context"]
+    assert "engineering_context README.md: authority is binding or context" in p.problems
+
+
 def test_a_rule_names_the_declared_document_it_codifies(tmp_path):
     # Which document a rule came from is stated, never inferred from its section: a constraint
     # rule codified from the agent instructions must not appear to come from the guidance.

@@ -180,8 +180,9 @@ class CampaignExecution(Base):
 
 class BaselineVersion(Base):
     """A person's acceptance of the project's declaration: the baseline version it becomes, the
-    digests it accepted (per baseline key, and of the whole), and what changed from the version
-    before. It points at the declaration; it copies nothing (see campaigns.py)."""
+    digests it accepted (per baseline key and binding document, and of the whole), the context
+    documents' digests beside it, and whether it established the baseline or revised it. It points
+    at the declaration; it copies nothing (see campaigns.py)."""
     __tablename__ = "baseline_versions"
     __table_args__ = (UniqueConstraint("project_id", "version", name="uq_baseline_version"),)
     seq: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -190,7 +191,9 @@ class BaselineVersion(Base):
     declaration_digest: Mapped[str] = mapped_column(String(64))
     project_file_digest: Mapped[str | None] = mapped_column(String(64))
     key_digests: Mapped[dict] = mapped_column(JSONType)
-    changed: Mapped[list] = mapped_column(JSONType)
+    context_digests: Mapped[dict] = mapped_column(JSONType)
+    # {event: established, contents: [...]} for version 1; {event: revised, added, changed, removed} after.
+    changed: Mapped[dict] = mapped_column(JSONType)
     accepted_by: Mapped[str] = mapped_column(String(120))
     accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 

@@ -161,7 +161,7 @@ PROJECT_FILE_KEYS: dict[str, dict[str, str]] = {
     "checks": {"holds": "Catalog checks bound to the project's tests, scans or reviews, and checks of its own (risk_test_plan lists the catalog checks that apply).", "shape": "[{uses: secret_scan, scan: gitleaks}, {uses: stale_write_refused, test: tests/test_store.py}]"},
     "profile": {"holds": "access (white_box | grey_box | black_box), architecture, capabilities (taxonomy keys from list_system_types, true or false; leave out what is not known), boundaries.", "shape": "{access: white_box, capabilities: {persistent_task_state: true, operates_across_tenants: false}}"},
     "scope": {"holds": "The paths included and excluded, and the product surfaces, each with the capabilities exercised there.", "shape": "{exclude: [vendor], surfaces: [{name: API, paths: [app/api], capabilities: {invokes_structured_tools: true}}]}"},
-    "engineering_context": {"holds": "The documents stating how the team builds, by path and kind; cited, never copied.", "shape": "[{path: AGENTS.md, kind: agent_instructions}]"},
+    "engineering_context": {"holds": "The documents stating how the team builds, by path and kind; cited, never copied. authority: binding adopts a document's obligations as part of the baseline (a constitution is binding unless it says context); every other document is context unless it says binding.", "shape": "[{path: AGENTS.md, kind: agent_instructions}, {path: assurance/constitution.yaml, kind: constitution}, {path: docs/principles.md, kind: guidance, authority: binding}]"},
     "engineering_context_parts": {"holds": "The kinds of context document the project recognises, if not the defaults.", "shape": "[{key: runbooks, label: Runbooks}]"},
     "categories": {"holds": "The project's own domains and failure families, inline or {path: file}.", "shape": "{families: {path: assurance/families.yaml}}"},
     "agents": {"holds": "The system's own agents, with tools, skills and where each prompt lives; [] says it has none.", "shape": "[{id: assistant, name: Assistant, role: entry_point, tools: [lookup_order]}]"},
@@ -177,6 +177,23 @@ PROJECT_FILE_KEYS: dict[str, dict[str, str]] = {
     "process_measures": {"holds": "Engineering-process rules measured from version history.", "shape": "{symptom_pattern: 'INC-[0-9]+', record_paths: [docs/incidents/]}"},
     "foundation": {"holds": "Foundation entries the project leaves out of assurance, each with its reason.", "shape": "{exclude: [{id: <a foundation entry id>, reason: why it does not apply}]}"},
 }
+
+# Whether an engineering document is part of the accepted baseline. A binding document states
+# obligations the system is assured against, so a change to it is baseline drift; a context document
+# describes or instructs, so a change to it is context drift. Authority is what decides, never the
+# file type: the constitution is binding unless the project says otherwise, every other kind is
+# context unless the project adopts it (``authority: binding``).
+CONTEXT_AUTHORITY = ("binding", "context")
+
+
+def context_authority(entry: Any) -> str:
+    """``binding`` or ``context`` for one engineering_context entry, as the project states or by default."""
+    e = entry if isinstance(entry, dict) else {}
+    a = e.get("authority")
+    if a in CONTEXT_AUTHORITY:
+        return a
+    return "binding" if (e.get("kind") or "other") == "constitution" else "context"
+
 
 # The default parts of an engineering context. A project may relabel them or add its own
 # under `engineering_context_parts` in conjecture.yaml; a source's `kind` names one of the parts.
@@ -1361,8 +1378,10 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
         ref, kind = str(c.get("path") or ""), c.get("kind") or "other"
         if kind not in kinds:
             proj.problems.append(f"engineering_context {ref}: kind {kind!r} is not a declared part ({', '.join(sorted(kinds))})")
+        if c.get("authority") is not None and c.get("authority") not in CONTEXT_AUTHORITY:
+            proj.problems.append(f"engineering_context {ref}: authority is binding or context")
         p = root / ref
-        entry = {"kind": kind, "ref": ref, "exists": p.is_file(), "status": "documented"}
+        entry = {"kind": kind, "ref": ref, "exists": p.is_file(), "status": "documented", "authority": context_authority(c)}
         if p.is_file():
             raw = p.read_bytes()
             entry.update(digest=hashlib.sha256(raw).hexdigest()[:16], bytes=len(raw))
