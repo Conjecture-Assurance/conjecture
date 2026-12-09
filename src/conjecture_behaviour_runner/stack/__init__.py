@@ -2,7 +2,14 @@
 
 ``scan`` reads a repository's own manifests — Python requirements and pyproject files, npm
 package files, Dockerfiles, Docker Compose files and Terraform — and writes a CycloneDX 1.5
-inventory. It reads identifiers (package names, image names, resource types), never prose, and
+inventory.
+
+Packages can instead come from cdxgen (``packages="cdxgen"``, or ``stack: {packages: cdxgen}`` in
+conjecture.yaml), which resolves lockfiles and so names every installed package, direct or not;
+Conjecture's own readers then keep only what cdxgen does not do — container images, deployment
+units, cloud resources — and add the role each known component plays. The package readers here
+stay as the fallback for a machine without Node, and are not extended: package resolution is
+cdxgen's job. It reads identifiers (package names, image names, resource types), never prose, and
 records a fingerprint of every file it read. ``load`` reads any CycloneDX JSON inventory, ours or
 one written by syft or cdxgen, and ``freshness`` compares the recorded fingerprints with the files
 as they are now: an inventory is current exactly when nothing it was read from has changed and no
@@ -36,6 +43,11 @@ LAYERS = (
     ("test", "Testing", ("test_framework",)),
 )
 MANIFEST_KINDS = ("python_requirements", "pyproject", "npm_package", "dockerfile", "compose", "terraform")
+# Read by cdxgen, not by Conjecture: recorded so a change to one makes the inventory stale.
+LOCKFILE_KINDS = ("python_lock", "npm_lock")
+_LOCKFILES = {"uv.lock": "python_lock", "poetry.lock": "python_lock", "Pipfile.lock": "python_lock",
+              "package-lock.json": "npm_lock", "yarn.lock": "npm_lock", "pnpm-lock.yaml": "npm_lock"}
+_PACKAGE_KINDS = ("python_requirements", "pyproject", "npm_package")
 _SKIP_DIRS = {"node_modules", "__pycache__", "venv", "env", "build", "dist", "site-packages", "vendor"}
 _FRAMEWORK_ROLES = {"web_framework", "ui_framework", "agent_framework", "orm"}
 _MAX_DEPTH = 4
@@ -56,6 +68,8 @@ def _sha(path: Path) -> str:
 
 def _kind(p: Path) -> Optional[str]:
     n = p.name
+    if n in _LOCKFILES:
+        return _LOCKFILES[n]
     if (n.startswith("requirements") and n.endswith(".txt")) or n == "requirements.in":
         return "python_requirements"
     if n == "pyproject.toml":
@@ -71,8 +85,9 @@ def _kind(p: Path) -> Optional[str]:
     return None
 
 
-def manifests(root: Path, exclude: list[str] | None = None) -> list[tuple[str, str]]:
-    """Every manifest under ``root`` a scan reads, as (relative path, kind), in a stable order."""
+def manifests(root: Path, exclude: list[str] | None = None, lockfiles: bool = False) -> list[tuple[str, str]]:
+    """Every manifest under ``root`` a scan reads, as (relative path, kind), in a stable order.
+    Lockfiles are listed only when ``lockfiles`` (packages come from cdxgen, which reads them)."""
     root = Path(root).resolve()
     ex = [e.strip("/") for e in exclude or [] if e.strip("/")]
     out: list[tuple[str, str]] = []
@@ -89,7 +104,7 @@ def manifests(root: Path, exclude: list[str] | None = None) -> list[tuple[str, s
             if p.is_dir():
                 if depth < _MAX_DEPTH and not p.name.startswith(".") and p.name not in _SKIP_DIRS:
                     walk(p, depth + 1)
-            elif p.is_file() and (k := _kind(p)):
+            elif p.is_file() and (k := _kind(p)) and (lockfiles or k not in LOCKFILE_KINDS):
                 out.append((rel, k))
     walk(root, 0)
     return out
@@ -203,19 +218,33 @@ def _resource_role(name: str, table: dict[str, Any]) -> tuple[Optional[str], Opt
     return (table[best][0], table[best][1]) if best else (None, None)
 
 
-def scan(root: Path, system: str = "", exclude: list[str] | None = None, now: Optional[str] = None) -> dict[str, Any]:
-    """A CycloneDX 1.5 inventory of the stack under ``root``."""
+def scan(root: Path, system: str = "", exclude: list[str] | None = None, now: Optional[str] = None,
+         packages: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """A CycloneDX 1.5 inventory of the stack under ``root``. ``packages`` is a CycloneDX inventory
+    written by cdxgen for the same repository: its packages replace the ones read here."""
     from conjecture_behaviour_runner._version import __version__
 
     root, known = Path(root).resolve(), _known()
-    found = manifests(root, exclude)
+    found = manifests(root, exclude, lockfiles=packages is not None)
     comps: dict[tuple[str, str], dict[str, Any]] = {}
+    declared: dict[tuple[str, str], dict[str, Any]] = {}
     for rel, kind in found:
+        reader = _READERS.get(kind)
+        if reader is None:
+            continue
         try:
             text = (root / rel).read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        for item in _READERS[kind](text):
+        for item in reader(text):
+            if packages is not None and kind in _PACKAGE_KINDS:
+                # cdxgen resolves packages; these say which are direct, and keep one it missed
+                d = declared.setdefault((item["eco"], item["name"].lower()), {**item, "sources": []})
+                d["version"] = d["version"] or item["version"]
+                d["dev"] = d.get("dev", True) and bool(item.get("dev"))
+                if rel not in d["sources"]:
+                    d["sources"].append(rel)
+                continue
             if item["eco"] == "unit":  # relative to the compose file's folder -> to the repository
                 item = {**item, "dockerfile": os.path.normpath(Path(rel).parent / item["dockerfile"])}
             key = (item["eco"], item["name"])
@@ -235,6 +264,29 @@ def scan(root: Path, system: str = "", exclude: list[str] | None = None, now: Op
             unit = n.split(".", 1)[1] if n.startswith("Dockerfile.") else n[: -len(".Dockerfile")] if n.endswith(".Dockerfile") else (Path(rel).parent.name or root.name)
             comps.setdefault(("unit", unit), {"eco": "unit", "name": unit, "version": "", "dockerfile": rel, "sources": [rel], "count": 1})
     out = []
+    deps: list[dict[str, Any]] = []
+    if packages is not None:
+        out, deps = _from_cdxgen(root, packages, exclude or [], known, set(declared))
+        resolved = {(c["purl"][4:].split("/", 1)[0], c["name"].lower()) for c in out}
+        for key, d in sorted(declared.items()):
+            if key in resolved:
+                continue
+            # Declared, but cdxgen did not resolve it (no lockfile names it, or a stale one):
+            # inventoried from the manifest, and said so.
+            eco, name = d["eco"], d["name"]
+            role = known["packages"].get(name) or known["packages"].get(name.lower())
+            comp: dict[str, Any] = {"type": "framework" if role in _FRAMEWORK_ROLES else "library",
+                                    "bom-ref": f"{eco}:{name}", "name": name,
+                                    "purl": f"pkg:{eco}/{name}" + (f"@{d['version']}" if d["version"] else "")}
+            if d["version"]:
+                comp["version"] = d["version"]
+            if d.get("dev"):
+                comp["scope"] = "optional"
+            comp["properties"] = ([{"name": "conjecture:source", "value": s} for s in d["sources"]]
+                                  + ([{"name": "conjecture:role", "value": role}] if role else [])
+                                  + [{"name": "conjecture:direct", "value": "true"},
+                                     {"name": "conjecture:unresolved", "value": "true"}])
+            out.append(comp)
     for (eco, name), c in sorted(comps.items()):
         role = service = None
         if eco in ("pypi", "npm"):
@@ -267,20 +319,132 @@ def scan(root: Path, system: str = "", exclude: list[str] | None = None, now: Op
         out.append(comp)
     record = [{"name": "conjecture:manifest", "value": f"{rel} {_sha(root / rel)}"} for rel, _ in found]
     record += [{"name": "conjecture:exclude", "value": e} for e in exclude or []]
-    body = {"components": out, "record": record}
-    return {
+    if packages is not None:
+        record.append({"name": "conjecture:packages", "value": "cdxgen"})
+    body = {"components": out, "record": record, "dependencies": deps}
+    tools = [{"type": "application", "name": "conjecture", "version": __version__}]
+    if packages is not None:
+        tools += [{"type": "application", "name": t.get("name"), "version": t.get("version")}
+                  for t in _tools(packages) if t.get("name") == "cdxgen"]
+    bom = {
         "bomFormat": "CycloneDX", "specVersion": "1.5",
         # the same stack yields the same serial number, so a rescan of unchanged files is no change
         "serialNumber": "urn:uuid:" + str(uuid.uuid5(uuid.NAMESPACE_URL, json.dumps(body, sort_keys=True))),
         "version": 1,
         "metadata": {
             "timestamp": now or _dt.datetime.now(_dt.timezone.utc).replace(microsecond=0).isoformat(),
-            "tools": {"components": [{"type": "application", "name": "conjecture", "version": __version__}]},
+            "tools": {"components": tools},
             "component": {"type": "application", "bom-ref": "system", "name": system or root.name},
             "properties": record,
         },
         "components": out,
     }
+    if deps:
+        bom["dependencies"] = deps
+    return bom
+
+
+def _tools(bom: dict[str, Any]) -> list[dict[str, Any]]:
+    t = (bom.get("metadata") or {}).get("tools") or {}
+    t = t.get("components") if isinstance(t, dict) else t
+    return [x for x in t or [] if isinstance(x, dict)]
+
+
+def _skipped(rel: str, exclude: list[str]) -> bool:
+    """A path the inventory leaves out: excluded, or under a hidden or tool folder."""
+    parts = rel.split("/")
+    if any(rel == e.strip("/") or rel.startswith(e.strip("/") + "/") for e in exclude if e.strip("/")):
+        return True
+    return any(p.startswith(".") and p != ".github" or p in _SKIP_DIRS for p in parts[:-1])
+
+
+def _from_cdxgen(root: Path, bom: dict[str, Any], exclude: list[str], known: dict[str, Any],
+                 declared: set[tuple[str, str]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The packages of a cdxgen inventory, in Conjecture's shape: each with its role when known,
+    the files cdxgen read it from, whether the repository declares it directly, and the dependency
+    graph between them. Packages found only under a left-out path are dropped."""
+    out: dict[str, dict[str, Any]] = {}
+    refs: dict[str, str] = {}
+    for c in bom.get("components") or []:
+        purl = str(c.get("purl") or "")
+        if not purl.startswith("pkg:") or purl.startswith("pkg:docker/") or purl.startswith("pkg:oci/"):
+            continue
+        eco = purl[4:].split("/", 1)[0]
+        name = (f"{c['group']}/{c['name']}" if c.get("group") else str(c.get("name") or ""))
+        if eco == "pypi":
+            name = name.lower().replace("_", "-")
+        sources = []
+        for p in c.get("properties") or []:
+            if p.get("name") != "SrcFile":
+                continue
+            v = str(p.get("value") or "")
+            rel = Path(v).resolve().relative_to(root).as_posix() if Path(v).is_absolute() and Path(v).resolve().is_relative_to(root) else v
+            rel = rel[len(root.name) + 1:] if rel.startswith(root.name + "/") and not (root / rel).exists() else rel
+            if not _skipped(rel, exclude) and rel not in sources:
+                sources.append(rel)
+        srcs = [p for p in c.get("properties") or [] if p.get("name") == "SrcFile"]
+        if srcs and not sources:
+            continue  # cdxgen found it only in a left-out folder
+        ref = purl.split("?", 1)[0].split("#", 1)[0]
+        refs[str(c.get("bom-ref") or purl)] = ref
+        role = known["packages"].get(name) if eco in ("pypi", "npm") else None
+        comp: dict[str, Any] = {"type": "framework" if role in _FRAMEWORK_ROLES else "library", "bom-ref": ref,
+                                "name": name}
+        if c.get("version"):
+            comp["version"] = str(c["version"])
+        comp["purl"] = ref
+        if c.get("scope") == "optional":
+            comp["scope"] = "optional"
+        props = [{"name": "conjecture:source", "value": s} for s in sorted(sources)]
+        if role:
+            props.append({"name": "conjecture:role", "value": role})
+        if (eco, name.lower()) in declared:
+            props.append({"name": "conjecture:direct", "value": "true"})
+        comp["properties"] = props
+        out.setdefault(ref, comp)
+    deps = []
+    for d in bom.get("dependencies") or []:
+        r = refs.get(str(d.get("ref")))
+        if r in out:
+            on = sorted({refs[x] for x in d.get("dependsOn") or [] if refs.get(x) in out} - {r})
+            if on:
+                deps.append({"ref": r, "dependsOn": on})
+    merged: dict[str, set[str]] = {}
+    for d in deps:
+        merged.setdefault(d["ref"], set()).update(d["dependsOn"])
+    return ([out[k] for k in sorted(out)],
+            [{"ref": k, "dependsOn": sorted(v)} for k, v in sorted(merged.items())])
+
+
+def run_cdxgen(root: Path, exclude: list[str] | None = None, timeout: int = 1800) -> dict[str, Any]:
+    """Run cdxgen over ``root`` and return its CycloneDX inventory. cdxgen is found as
+    ``CONJECTURE_CDXGEN`` or on PATH; it is not a dependency of Conjecture. Hidden folders (other
+    than .github), tool folders and the project's exclusions are left out. Raises RuntimeError
+    with the reason when it cannot run."""
+    import shutil
+    import subprocess
+    import tempfile
+
+    exe = os.environ.get("CONJECTURE_CDXGEN") or shutil.which("cdxgen")
+    if not exe:
+        raise RuntimeError("cdxgen is not installed (npm install -g @cyclonedx/cdxgen), "
+                           "or set CONJECTURE_CDXGEN to its path")
+    root = Path(root).resolve()
+    patterns = [f"{e.strip('/')}/**" for e in exclude or [] if e.strip("/")]
+    patterns += [f"**/{d}/**" for d in sorted(_SKIP_DIRS)]
+    patterns += [f"{p.name}/**" for p in sorted(root.iterdir()) if p.is_dir() and p.name.startswith(".") and p.name != ".github"]
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "bom.json"
+        cmd = [exe, "-r", ".", "-o", str(out), "--no-install-deps", "--spec-version", "1.5"]
+        for pat in patterns:
+            cmd += ["--exclude", pat]
+        try:
+            r = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired as e:
+            raise RuntimeError(f"cdxgen did not finish within {timeout}s") from e
+        if r.returncode != 0 or not out.is_file():
+            raise RuntimeError(f"cdxgen failed ({r.returncode}): {(r.stderr or r.stdout)[-500:]}")
+        return json.loads(out.read_text(encoding="utf-8"))
 
 
 def write(path: Path, bom: dict[str, Any]) -> bool:
@@ -327,7 +491,9 @@ def load_dict(d: Any, path: str = "inventory") -> dict[str, Any]:
                      "service": (_props(c, "conjecture:service") or [None])[0],
                      "count": int((_props(c, "conjecture:count") or ["1"])[0] or 1),
                      "dockerfile": (_props(c, "conjecture:dockerfile") or [None])[0],
-                     "sources": _props(c, "conjecture:source"), "dev": c.get("scope") == "optional"})
+                     "sources": _props(c, "conjecture:source"), "dev": c.get("scope") == "optional",
+                     "direct": bool(_props(c, "conjecture:direct")),
+                     "unresolved": bool(_props(c, "conjecture:unresolved"))})
     record = {}
     for v in _props(meta, "conjecture:manifest"):
         rel, _, sha = v.rpartition(" ")
@@ -335,7 +501,8 @@ def load_dict(d: Any, path: str = "inventory") -> dict[str, Any]:
     return {"spec_version": d.get("specVersion"), "generated_at": meta.get("timestamp") or "",
             "generated_by": ", ".join(str(t.get("name") or "") for t in tools or [] if isinstance(t, dict)),
             "system": (meta.get("component") or {}).get("name") or "", "components": rows,
-            "record": record, "exclude": _props(meta, "conjecture:exclude")}
+            "record": record, "exclude": _props(meta, "conjecture:exclude"),
+            "packages_from": (_props(meta, "conjecture:packages") or ["manifests"])[0]}
 
 
 def freshness(root: Path, inv: dict[str, Any], exclude: list[str] | None = None) -> dict[str, Any]:
@@ -345,7 +512,8 @@ def freshness(root: Path, inv: dict[str, Any], exclude: list[str] | None = None)
     if not inv["record"]:
         return {"state": "unknown", "changed": [], "added": [], "removed": []}
     root = Path(root).resolve()
-    now = dict(manifests(root, exclude if exclude is not None else inv.get("exclude")))
+    now = dict(manifests(root, exclude if exclude is not None else inv.get("exclude"),
+                         lockfiles=inv.get("packages_from") == "cdxgen"))
     changed = [r for r, sha in inv["record"].items() if r in now and _sha(root / r) != sha]
     removed = [r for r in inv["record"] if r not in now]
     added = [r for r in now if r not in inv["record"]]
@@ -392,7 +560,9 @@ def describe(root: Path, rel: str, exclude: list[str] | None = None) -> dict[str
         by_eco[c["ecosystem"] or "other"] = by_eco.get(c["ecosystem"] or "other", 0) + 1
     return {"declared": True, "path": rel, "present": True, "problem": None, "generated_at": inv["generated_at"],
             "generated_by": inv["generated_by"], "spec_version": inv["spec_version"],
+            "packages_from": inv["packages_from"],
             "components": len(inv["components"]), "by_ecosystem": by_eco,
+            "unresolved": sum(1 for c in inv["components"] if c["unresolved"]),
             "unrecognised": sum(1 for c in inv["components"] if not c["role"] and c["type"] != "application"),
             "manifests": sorted(inv["record"]), "freshness": fresh, "layers": summary(inv),
             "rows": inv["components"]}

@@ -174,11 +174,26 @@ def _cmd_stack(args: argparse.Namespace) -> int:
             print("Rescan with: conjecture stack scan --write " + target, file=sys.stderr)
             return 1
         return 0
-    bom = stack.scan(root, proj.system if proj.file is not None else "", exclude)
+    source = args.packages or cfg.get("packages") or "manifests"
+    packages = None
+    if args.packages_from:
+        try:
+            packages = json.loads(Path(args.packages_from).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            print(f"{args.packages_from}: cannot read as JSON ({e.__class__.__name__})", file=sys.stderr)
+            return 2
+    elif source == "cdxgen":
+        try:
+            packages = stack.run_cdxgen(root, exclude)
+        except RuntimeError as e:
+            print(f"Packages come from cdxgen, which could not run: {e}", file=sys.stderr)
+            return 2
+    bom = stack.scan(root, proj.system if proj.file is not None else "", exclude, packages=packages)
     if args.write:
         wrote = stack.write(root / args.write, bom)
+        n = sum(1 for p in bom["metadata"]["properties"] if p["name"] == "conjecture:manifest")
         print(f"{'wrote' if wrote else 'unchanged'} {args.write}: {len(bom['components'])} components "
-              f"from {len(bom['metadata']['properties']) - len(exclude)} manifests")
+              f"from {n} manifests (packages from {'cdxgen' if packages is not None else 'the manifests'})")
         return 0
     if args.format == "json":
         print(json.dumps(bom, indent=2))
@@ -918,6 +933,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_st.add_argument("--write", help="write the CycloneDX inventory here (only when the stack changed)")
     p_st.add_argument("--exclude", action="append", default=[], help="a path the scan leaves out (repeatable)")
     p_st.add_argument("--format", choices=["text", "json"], default="text")
+    p_st.add_argument("--packages", choices=["manifests", "cdxgen"],
+                      help="where packages come from (default: stack.packages in conjecture.yaml, else manifests)")
+    p_st.add_argument("--packages-from", help="a CycloneDX inventory cdxgen already wrote for this repository")
     p_st.add_argument("--project", help="path to conjecture.yaml (default: search upward)")
     p_st.set_defaults(func=_cmd_stack)
 

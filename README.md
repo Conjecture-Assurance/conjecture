@@ -586,6 +586,15 @@ it is stale. Initializing a project writes its inventory along with `conjecture.
 inventory written by syft or cdxgen in CycloneDX JSON is read the same way, though without that
 record of its source files, so only its date can be shown.
 
+Packages can come from cdxgen instead (`stack: {path: …, packages: cdxgen}`, or
+`conjecture stack scan --packages cdxgen`). cdxgen reads lockfiles, so the inventory names every
+installed package and the dependency graph between them; Conjecture still reads the images,
+deployment units and cloud resources itself, adds each known component's role, and records the
+lockfiles so a change to one makes the inventory stale. A package a manifest declares that cdxgen
+did not resolve (no lockfile names it, or the lockfile is stale) is kept from the manifest and
+marked unresolved. cdxgen is optional (`npm install -g @cyclonedx/cdxgen`, or `CONJECTURE_CDXGEN`);
+`--packages-from <file>` reuses an inventory it already wrote, and `stack check` never needs it.
+
 ---
 
 ## What Conjecture reads

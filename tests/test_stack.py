@@ -75,7 +75,7 @@ def test_an_inventory_from_another_tool_is_read_but_its_freshness_cannot_be_chec
 def test_a_project_declares_its_inventory_and_a_missing_one_is_a_problem(tmp_path):
     _w(tmp_path / "conjecture.yaml", "system: s\nstack: {path: assurance/stack.cdx.json, exclude: [vendor]}\n")
     p = load_project(tmp_path / "conjecture.yaml")
-    assert p.stack == {"path": "assurance/stack.cdx.json", "exclude": ["vendor"]}
+    assert p.stack == {"path": "assurance/stack.cdx.json", "exclude": ["vendor"], "packages": "manifests"}
     assert any("stack assurance/stack.cdx.json: file not found" in x for x in p.problems)
 
 
@@ -109,3 +109,50 @@ def test_a_compose_file_in_a_subfolder_builds_its_dockerfile_from_the_build_cont
     inv = stack.load_dict(stack.scan(tmp_path, "Demo"))
     units = {c["name"]: c["dockerfile"] for c in inv["components"] if c["type"] == "application"}
     assert units == {"conjecture": "deploy/Dockerfile", "tool": "tools/Dockerfile"}
+
+
+def _cdxgen_bom(root: Path) -> dict:
+    """What cdxgen writes for _repo: resolved packages from lockfiles, one found only in a worktree."""
+    return {"bomFormat": "CycloneDX", "specVersion": "1.5",
+            "metadata": {"tools": {"components": [{"name": "cdxgen", "version": "12.9.3"}]}},
+            "components": [
+                {"name": "fastapi", "version": "0.115.0", "purl": "pkg:pypi/fastapi@0.115.0", "bom-ref": "pkg:pypi/fastapi@0.115.0",
+                 "properties": [{"name": "SrcFile", "value": f"{root.name}/uv.lock"}]},
+                {"name": "starlette", "version": "0.38.0", "purl": "pkg:pypi/starlette@0.38.0", "bom-ref": "pkg:pypi/starlette@0.38.0",
+                 "properties": [{"name": "SrcFile", "value": str(root / "uv.lock")}]},
+                {"group": "@types", "name": "node", "version": "20.0.0", "scope": "optional",
+                 "purl": "pkg:npm/%40types/node@20.0.0", "bom-ref": "pkg:npm/@types/node@20.0.0",
+                 "properties": [{"name": "SrcFile", "value": "web/package-lock.json"}]},
+                {"name": "leftpad", "version": "1.0.0", "purl": "pkg:npm/leftpad@1.0.0", "bom-ref": "pkg:npm/leftpad@1.0.0",
+                 "properties": [{"name": "SrcFile", "value": ".claude/worktrees/x/package-lock.json"}]}],
+            "dependencies": [{"ref": "pkg:pypi/fastapi@0.115.0", "dependsOn": ["pkg:pypi/starlette@0.38.0"]}]}
+
+
+def test_packages_from_cdxgen_replace_the_manifest_readers_and_keep_images_resources_and_roles(tmp_path):
+    root = _repo(tmp_path)
+    _w(root / "uv.lock", "version = 1\n")
+    plain = stack.scan(root, "Demo", now="2026-12-01T00:00:00Z")
+    bom = stack.scan(root, "Demo", now="2026-12-01T00:00:00Z", packages=_cdxgen_bom(root))
+    by = {c["bom-ref"]: c for c in bom["components"]}
+    assert "pkg:pypi/starlette@0.38.0" in by, "an indirect package the manifests never name"
+    assert "pkg:npm/leftpad@1.0.0" not in by, "found only under a hidden folder: left out"
+    fa = stack.load_dict(bom)
+    rows = {r["name"]: r for r in fa["components"]}
+    assert rows["fastapi"]["role"] == "web_framework" and rows["fastapi"]["direct"] and not rows["starlette"]["direct"]
+    assert rows["fastapi"]["sources"] == ["uv.lock"] and rows["starlette"]["sources"] == ["uv.lock"]
+    assert rows["@types/node"]["dev"]
+    # declared in requirements.txt, but no lockfile cdxgen read names it: kept from the manifest
+    assert rows["sqlalchemy"]["unresolved"] and rows["sqlalchemy"]["direct"] and rows["sqlalchemy"]["role"] == "orm"
+    assert rows["sqlalchemy"]["sources"] == ["requirements.txt"] and not rows["fastapi"]["unresolved"]
+    assert rows["next"]["unresolved"] and rows["next"]["sources"] == ["web/package.json"]
+    assert bom["dependencies"] == [{"ref": "pkg:pypi/fastapi@0.115.0", "dependsOn": ["pkg:pypi/starlette@0.38.0"]}]
+    # images, units and resources are still Conjecture's own reading
+    assert {c["name"] for c in plain["components"] if c["type"] in ("container", "platform", "application")} == \
+           {c["name"] for c in bom["components"] if c["type"] in ("container", "platform", "application")}
+    assert fa["packages_from"] == "cdxgen" and "uv.lock" in fa["record"]
+    assert "cdxgen" in fa["generated_by"]
+    assert bom["serialNumber"] == stack.scan(root, "Demo", packages=_cdxgen_bom(root))["serialNumber"], "same input, same inventory"
+    assert stack.freshness(root, fa)["state"] == "current"
+    _w(root / "uv.lock", "version = 2\n")
+    assert stack.freshness(root, fa)["changed"] == ["uv.lock"], "a lockfile change makes it stale"
+    assert "uv.lock" not in stack.load_dict(plain)["record"], "without cdxgen a lockfile is not read, so not recorded"

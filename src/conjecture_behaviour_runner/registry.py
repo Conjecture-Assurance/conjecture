@@ -167,7 +167,7 @@ PROJECT_FILE_KEYS: dict[str, dict[str, str]] = {
     "agents": {"holds": "The system's own agents, with tools, skills and where each prompt lives; [] says it has none.", "shape": "[{id: assistant, name: Assistant, role: entry_point, tools: [lookup_order]}]"},
     "agent_registry": {"holds": "Where the system keeps its own list of agents.", "shape": "{path: app/agents.py, symbol: AGENTS}"},
     "formations": {"holds": "Groups of agents that work together, and how.", "shape": "[{id: review_pair, name: Review pair, arrangement: habitat.handoff, participants: [assistant, person:reviewer], lead: assistant}]"},
-    "stack": {"holds": "The technology-stack inventory file (stack scan writes it).", "shape": "{path: assurance/stack.cdx.json}"},
+    "stack": {"holds": "The technology-stack inventory file (stack scan writes it).", "shape": "{path: assurance/stack.cdx.json, exclude: [vendor], packages: cdxgen}"},
     "release": {"holds": "The release criteria file the gate judges against.", "shape": "assurance/release.yaml"},
     "assessment": {"holds": "How evidence is judged, where the defaults do not suit.", "shape": "{accept_inferred: false}"},
     "programs": {"holds": "Assurance programmes the project runs.", "shape": "{path: assurance/programs.yaml}"},
@@ -1277,10 +1277,12 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
     if st is not None:
         st = st if isinstance(st, dict) else {"path": st}
         exclude = st.get("exclude") or []
-        if not st.get("path") or not isinstance(exclude, list):
-            proj.problems.append("stack: needs a path (a CycloneDX JSON file) and, optionally, exclude: a list of paths")
+        packages = st.get("packages", "manifests")
+        if not st.get("path") or not isinstance(exclude, list) or packages not in ("manifests", "cdxgen"):
+            proj.problems.append("stack: needs a path (a CycloneDX JSON file) and, optionally, exclude: a list of paths "
+                                 "and packages: manifests or cdxgen")
         else:
-            proj.stack = {"path": str(st["path"]), "exclude": [str(e) for e in exclude]}
+            proj.stack = {"path": str(st["path"]), "exclude": [str(e) for e in exclude], "packages": packages}
             if not (proj.root / proj.stack["path"]).is_file():
                 proj.problems.append(f"stack {proj.stack['path']}: file not found (conjecture stack scan --write writes it)")
     # A surface's stack names components of the declared inventory: a package, an image, a cloud
