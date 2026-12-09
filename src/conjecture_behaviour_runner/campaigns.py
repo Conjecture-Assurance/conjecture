@@ -265,6 +265,58 @@ def declaration(proj: Any) -> Optional[dict[str, Any]]:
             "project_file_digest": _digest(Path(f))}
 
 
+def declared_paths(doc: Any) -> list[str]:
+    """Every file the project file names (each ``path:`` value, at any depth), relative to the
+    project root: what the declaration is made of besides the project file itself."""
+    out: set[str] = set()
+
+    def walk(x: Any) -> None:
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k == "path" and isinstance(v, str) and v and not v.startswith(("/", "~")) and "://" not in v:
+                    out.add(v)
+                else:
+                    walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+    walk(doc)
+    return sorted(out)
+
+
+def _git(root: Path, *args: str) -> Optional[str]:
+    try:
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
+                              timeout=10, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def config_revision(proj: Any) -> tuple[Optional[str], str]:
+    """The Git commit at which the declaration (the project file and every file it names) stands
+    exactly as it is now, or None and why. Git holds the history; a baseline records the revision."""
+    from .registry import project_root
+    f = getattr(proj, "file", None)
+    if not f:
+        return None, "the project file cannot be read"
+    root = project_root(Path(f))
+    top = (_git(root, "rev-parse", "--show-toplevel") or "").strip()
+    head = (_git(root, "rev-parse", "HEAD") or "").strip()
+    if not top or not head:
+        return None, "the project is not in a Git repository with a commit"
+    try:
+        doc = yaml.safe_load(Path(f).read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return None, "the project file cannot be read"
+    files = [str(Path(f).resolve())] + [str((root / p).resolve()) for p in declared_paths(doc)]
+    dirty = _git(Path(top), "status", "--porcelain", "--", *files)
+    if dirty is None:
+        return None, "Git could not report the declaration's state"
+    if dirty.strip():
+        return None, "the declaration has uncommitted changes"
+    return head, ""
+
+
 def _diff(before: dict[str, Any], after: dict[str, Any]) -> dict[str, list[str]]:
     """What was added, changed and removed between two sets of digests (None: not declared)."""
     ks = sorted(set(before) | set(after))
@@ -292,6 +344,7 @@ def _baseline_rows(s: Any, pid: Optional[int]) -> list[Any]:
 def _row(r: Any) -> dict[str, Any]:
     return {"version": r.version, "digest": r.declaration_digest, "project_file_digest": r.project_file_digest,
             "keys": dict(r.key_digests or {}), "context": dict(r.context_digests or {}), "change": dict(r.changed or {}),
+            "config_revision": r.config_revision,
             "accepted": {"by": r.accepted_by, "at": r.accepted_at.isoformat() if r.accepted_at else None}}
 
 
@@ -320,7 +373,8 @@ def baseline_state(where: Optional[Where], proj: Any) -> dict[str, Any]:
     revision would add, change and remove). ``context_drift``: context documents changed since; they
     are not the baseline and do not make it pending."""
     cur, acc = declaration(proj), _accepted(where)
-    base = {"version": acc and acc["version"], "accepted": acc and acc["accepted"]}
+    base = {"version": acc and acc["version"], "accepted": acc and acc["accepted"],
+            "config_revision": acc and acc.get("config_revision")}
     if cur is None:
         return {"available": False, **base, "pending": False, "change": None, "context_drift": None,
                 "declaration_digest": None}
@@ -355,11 +409,16 @@ def accept_baseline(where: Where, proj: Any, by: str, *, now: Optional[datetime]
             return {"ok": False, "error": f"Baseline version {last.version} already accepts this declaration."}
         change = _change(None if last is None else dict(last.key_digests or {}), cur["keys"])
         v = (last.version if last else 0) + 1
+        rev, why = config_revision(proj)
         s.add(BaselineVersion(project_id=pid, version=v, declaration_digest=cur["digest"],
                               project_file_digest=cur["project_file_digest"], key_digests=cur["keys"],
-                              context_digests=cur["context"], changed=change, accepted_by=by[:120],
-                              accepted_at=_now(now)))
-    return {"ok": True, "baseline": {"version": v, "change": change,
+                              context_digests=cur["context"], changed=change, config_revision=rev,
+                              accepted_by=by[:120], accepted_at=_now(now)))
+    # Without a committed revision the accepted declaration cannot be read back once the file
+    # changes: the standing posture is then provisional until it is accepted again. Said, not hidden.
+    return {"ok": True, "baseline": {"version": v, "change": change, "config_revision": rev,
+                                     **({"revision_note": f"No Git revision recorded: {why}. Once the declaration "
+                                         "changes, this baseline cannot be read back to evaluate against."} if not rev else {}),
                                      "accepted": {"by": by[:120], "at": _now(now).isoformat()}}}
 
 
@@ -490,7 +549,12 @@ def save(where: Where, c: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "campaign": c}
 
 
-def create(where: Where, raw: dict[str, Any], *, now: Optional[datetime] = None) -> dict[str, Any]:
+def create(where: Where, raw: dict[str, Any], *, now: Optional[datetime] = None,
+           standing: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """A draft campaign. It starts from the standing posture's requirements: every applicable
+    obligation, all checks, and a copy of the project's policy (``standing``: the project's
+    ``assessment``). A copy, not a link: narrowing the campaign never changes the standing posture,
+    and a later change to the project's policy reaches a campaign only when its plan is edited."""
     cid = str(raw.get("id") or re.sub(r"[^a-z0-9]+", "_", str(raw.get("name") or "").lower()).strip("_"))[:62]
     if load(where, cid) is not None:
         return {"ok": False, "error": "A campaign with that id exists."}
@@ -498,7 +562,8 @@ def create(where: Where, raw: dict[str, Any], *, now: Optional[datetime] = None)
          "purpose": str(raw.get("purpose") or "").strip(), "objectives": [str(x) for x in raw.get("objectives") or []],
          "scope": raw.get("scope") or {"description": "Every applicable obligation"},
          "knowledge": raw.get("knowledge") or {"exclude": []},
-         "policy": raw.get("policy") or {"rigor": "standard"},
+         "policy": raw.get("policy") or {"rigor": "standard", **{k: v for k, v in (standing or {}).items()
+                                                                 if k in POLICY_FIELDS and v is not None}},
          "verification": raw.get("verification") or {"checks": "all"},
          "evidence_requirements": [str(x) for x in raw.get("evidence_requirements") or []],
          "acceptance": raw.get("acceptance") or {},

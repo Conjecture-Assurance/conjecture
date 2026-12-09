@@ -23,6 +23,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from . import campaigns as cp
+from . import evaluation as evl
 from . import governance as gv
 from . import verification_requests as vr
 
@@ -70,8 +71,8 @@ def state(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: 
     st = cp.plan_state(c, decl)
     bs = cp.baseline_state(where, proj)
     reqs = vr.requests(where, cid)
-    a = assessment if assessment is not None else cp.campaign_assessment(proj, c, assess_fn)
-    ob = cp.obligations(reg, a, c, reqs)
+    # The same evaluator as the standing posture; only the requirements differ (the confirmed plan).
+    ob = evl.evaluate(proj, reg, assess_fn, campaign=c, requests=reqs, assessment=assessment)["obligations"]
     ex = cp.executions(where, cid)
     latest = ex[0] if ex else None
     ev, asr = ob["evidence"], ob["assurance"]
@@ -169,7 +170,9 @@ def state(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: 
             # The identities in the campaign header: Plan v3 · Baseline v7 · Execution #24.
             "identities": {"plan_version": st["plan_version"], "plan_confirmed": bool(st["plan_confirmed"]),
                            "baseline_version": bs.get("version"), "baseline_pending": bool(bs.get("pending")),
-                           "execution": len(ex), "execution_id": (latest or {}).get("id")},
+                           "execution": len(ex), "execution_id": (latest or {}).get("id"),
+                           # What is assured (the software) is named apart from what must be (the baseline).
+                           "target_revision": evl.target_revision(proj)},
             "counts": {"evidence": {k: ev[k] for k in ("required", "present", "eligible", "outstanding")},
                        "assurance": {k: asr[k] for k in ("established", "failed", "unproven")},
                        "open_requests": len(open_reqs), "reference_problems": len(problems),

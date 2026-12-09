@@ -204,7 +204,7 @@ def test_the_navigation_follows_the_assurance_cycle_and_every_view_keeps_a_place
     page.wait_for_selector("[data-testid=section-campaign] [data-testid=campaign-picker]")
     page.evaluate("location.hash = '#/baseline'")
     page.wait_for_selector("[data-testid=baseline-state]")
-    assert page.locator("[data-testid=section-campaign]").count() == 0, "no campaign picker outside Posture and Campaigns"
+    assert page.locator("[data-testid=section-campaign]").count() == 0, "no campaign picker outside Campaigns"
     assert page.locator("[data-testid=section-tab-baseline]").count() == 1
 
 
@@ -305,4 +305,19 @@ def test_a_release_decision_is_recorded_in_the_campaign_shown_in_review_and_revo
     page.locator("[data-gd-confirm]").click()
     page.wait_for_timeout(500)
     assert "revoked" in page.locator("[data-testid=campaign-governance] [data-testid=governance-decision]").inner_text()
+    assert not page.errors, page.errors
+
+
+def test_posture_is_the_standing_posture_and_names_what_it_is_evaluated_against(console, page):
+    base, _ = console
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/posture'")
+    card = page.locator("[data-testid=standing-posture]")
+    card.wait_for()
+    # No campaign is needed, and none is offered as a filter.
+    assert page.locator("[data-testid=section-campaign]").count() == 0
+    ident = page.locator("[data-testid=standing-identity]").inner_text()
+    assert "Provisional" in ident and "not established" in ident and "project policy" in ident
+    assert page.locator("[data-testid=standing-provisional]").is_visible()
+    assert page.locator("[data-testid=standing-unproven]").is_visible()
     assert not page.errors, page.errors

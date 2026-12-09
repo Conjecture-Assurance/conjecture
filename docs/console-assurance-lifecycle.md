@@ -56,8 +56,30 @@ Standing posture: relevant, eligible evidence against the current baseline and t
 Campaigns produce evidence and results; the project keeps an assurance posture. A person never
 creates a campaign to learn where the system stands, and the posture never sums old campaign results
 blindly: evidence counts only when it applies to the current baseline, is fresh enough, and bears on
-the project's targets. (Already true in the code: posture is computed at project level, executions
-belong to their campaign.)
+the project's targets.
+
+**One evaluator, two kinds of posture** (decided 2026-12-09). A posture is an evaluation:
+requirements judged against the evidence on record for a named software revision. The requirements
+are an accepted declaration, narrowed by a scope and judged by a policy. A campaign is a managed
+undertaking, an execution is an immutable record of one evaluation, and a decision is a disposition
+of that record. These stay distinct: the evaluator is shared, the campaign entity is not reused.
+
+| | Standing posture | Campaign posture |
+|---|---|---|
+| Purpose | Where the system stands | A specific assurance objective |
+| Requirements | The accepted baseline, its whole declared scope | The confirmed plan's scope and knowledge selection |
+| Policy | The project's | The plan's (a copy of the project's at creation) |
+| Software revision | Named (target commit) | Named (target commit) |
+| Executions, decisions | None | Yes |
+
+The standing posture is anchored to the accepted baseline. A baseline records the Git revision its
+declaration was committed at (`config_revision`). While the declaration is unchanged it is read from
+the files. Once it changes, the accepted declaration is read back from Git at that revision, and
+unaccepted changes are not counted. With no baseline, or one accepted from uncommitted files, the
+posture is of the current declaration and is labelled provisional. The baseline's configuration
+revision (what must be assured) and the target software revision (what is being assured) are named
+apart. Module: `evaluation.py`; API: `GET /api/posture/standing`. The Posture page shows the
+standing posture and is never filtered by a campaign.
 
 ## 4. Identities that stay separate
 

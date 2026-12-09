@@ -194,6 +194,8 @@ class BaselineVersion(Base):
     context_digests: Mapped[dict] = mapped_column(JSONType)
     # {event: established, contents: [...]} for version 1; {event: revised, added, changed, removed} after.
     changed: Mapped[dict] = mapped_column(JSONType)
+    # The Git commit the accepted declaration was committed at; None when it was not committed.
+    config_revision: Mapped[str | None] = mapped_column(String(64), nullable=True)
     accepted_by: Mapped[str] = mapped_column(String(120))
     accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 

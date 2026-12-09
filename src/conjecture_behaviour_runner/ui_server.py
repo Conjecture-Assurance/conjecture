@@ -624,6 +624,22 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     return
                 _json_response(self, 200, op_list_proposals(project=pf))
                 return
+            if path == "/api/posture/standing":
+                # The standing posture: the accepted baseline, the whole declared scope, the project's
+                # policy, evaluated by the same evaluator as every campaign.
+                from conjecture_behaviour_runner import evaluation as _ev
+                from conjecture_behaviour_runner.assessment import assess_project
+                from conjecture_behaviour_runner.registry import load_project as _load
+                from conjecture_behaviour_runner.registry_api import registry as _registry
+
+                slug = unquote((qs.get("project") or [""])[0])
+                home, store, is_home = _campaign_target(slug)
+                if home is None or home.file is None:
+                    _json_response(self, 404, {"ok": False, "error": "No conjecture.yaml was found for this project."})
+                    return
+                _json_response(self, 200, _ev.standing(store, home, lambda p: assess_project(p, home=is_home),
+                                                       lambda f: _registry(f or (slug or None)), _load))
+                return
             if path == "/api/governance":
                 # Every governance decision of the project, for Review's governance class.
                 from conjecture_behaviour_runner import governance as _gv
@@ -1037,7 +1053,7 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     body = {k: v for k, v in body.items() if k != "project"}
                     cid = str(body.get("id") or "")
                     if path == "/api/campaigns/create":
-                        r = _cp.create(store, body)
+                        r = _cp.create(store, body, standing=getattr(home, "assessment", None))
                     elif path == "/api/campaigns/save":
                         c = _cp.load(store, cid)
                         if c is None:
