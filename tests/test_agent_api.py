@@ -246,3 +246,15 @@ def test_a_decision_can_be_reopened_until_it_is_applied(tmp_path):
     rec["status"] = "applied"
     (tmp_path / ".conjecture" / "proposals" / f"{pid}.json").write_text(json.dumps(rec))
     assert agent_api.decide_proposal(pid, "reopened", project=p)["ok"] is False  # applied: revert the change instead
+
+
+def test_the_first_rule_goes_into_an_empty_constitution(tmp_path):
+    from conjecture_behaviour_runner.apply import apply_proposal
+    from conjecture_behaviour_runner.registry import load_project
+    for i, empty in enumerate(("rules: []\n", "rules:\n", "")):
+        root = tmp_path / str(i)
+        root.mkdir()
+        p = _governed_project(root)
+        (root / "rules.yaml").write_text("title: Ours\n" + empty)
+        assert apply_proposal(_accepted(p, "rule", {"id": "first_rule", "principle": "The first one."}), project=p)["ok"]
+        assert [r["key"] for r in load_project(root / "conjecture.yaml").rules] == ["first_rule"]

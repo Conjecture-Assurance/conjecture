@@ -50,8 +50,14 @@ def _item_indent(text: str) -> str:
     return m.group(1) if m else ""
 
 
-def _append_item(text: str, key: str, fields: list[tuple[str, Any]]) -> str:
+def _append_item(text: str, key: str, fields: list[tuple[str, Any]], list_key: str = "") -> str:
+    """Add a ``- id:`` item. With no item yet, it goes under ``list_key``: an empty ``rules: []``
+    (or a bare ``rules:``) becomes the block the item opens, and a file without the key gains it."""
     ind = _item_indent(text)
+    if list_key and not re.search(r"^\s*- id: ", text, re.M):
+        ind = "  "
+        empty = re.compile(r"^" + re.escape(list_key) + r":[ \t]*(\[\s*\])?[ \t]*$", re.M)
+        text = empty.sub(f"{list_key}:", text, count=1) if empty.search(text) else text.rstrip("\n") + f"\n{list_key}:"
     block = [f"{ind}- id: {key}"] + [f"{ind}  {k}: {_yaml_scalar(v)}" for k, v in fields if v not in (None, "", [])]
     return text.rstrip("\n") + "\n" + "\n".join(block) + "\n"
 
@@ -137,7 +143,7 @@ def _edit(proj, kind: str, pl: dict[str, Any]) -> tuple[Optional[Path], Optional
         # evidences a process rule: a rule written without them loses where it came from and its proof.
         order = ("version", "from", "domain", "section", "principle", "applicability", "enforcement", "verification",
                  "enforced_by", "measured_by", "guards", "source_section")
-        return f, _append_item(text, rid, [(k, pl.get(k)) for k in order]), None
+        return f, _append_item(text, rid, [(k, pl.get(k)) for k in order], "rules"), None
     if kind == "verified_by":
         target, checks = str(pl.get("target") or ""), [str(c) for c in pl.get("checks") or []]
         missing = [c for c in checks if not (proj.root / c).exists()]
@@ -166,7 +172,7 @@ def _edit(proj, kind: str, pl: dict[str, Any]) -> tuple[Optional[Path], Optional
                   ("dimension" if long_keys else "domain", pl.get("domain") or pl.get("dimension")),
                   ("failure_family", pl.get("family") or pl.get("failure_family")),
                   ("requires", pl.get("requires")), ("verified_by", pl.get("verified_by"))]
-        return f, _append_item(text, mid, fields), None
+        return f, _append_item(text, mid, fields, "entries"), None
     if kind == "skill":
         from conjecture_behaviour_runner.skills import _parse, project_skills_dir, render, stages
         name = str(pl.get("name") or "")
