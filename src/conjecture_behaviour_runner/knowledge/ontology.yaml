@@ -89,7 +89,7 @@ concepts:
   - key: system_map
     band: system
     status: built
-    where: assurance_console.py
+    where: static/console/js/assurance.js
     symbol: asSystemMap
     definition: The assessed system's architecture drawn on the reference frame — initiation surfaces, the four architectural domains, external systems — filled only from what the project declares, with findings and coverage as overlays. An undeclared element says so; nothing is drawn that is not declared.
     boundary: Not a map of the assurance method or of its coverage; those live in Coverage. Components, flows and trust boundaries appear only once a project can declare them.
@@ -342,7 +342,7 @@ concepts:
   - key: incident
     band: evidence
     status: built
-    where: assurance_console.py
+    where: static/console/js/assurance.js
     symbol: incidents
     definition: An observed adverse operational event — what happened, where, and the state it happened in. It may generate evidence; kept out of public packs.
     relations: [{type: produces, to: evidence}]
@@ -358,7 +358,7 @@ concepts:
   - key: assurance_program
     band: verification
     status: built
-    where: assurance_console.py
+    where: static/console/js/assurance.js
     symbol: asPrograms
     also_called: [program]
     definition: How one context systematically assures one architectural concern — its inventory, the failure modes it covers, its proofs. Two programs assure the assurance method itself (seal integrity, coverage verification) rather than the architecture.
@@ -367,7 +367,7 @@ concepts:
   - key: anti_pattern
     band: knowledge
     status: built
-    where: assurance_console.py
+    where: static/console/js/assurance.js
     symbol: program-antipattern
     definition: A construction practice that works against sound engineering — authorisation enforced only by a prompt, a phrase list deciding what a person meant. It undermines principles, may violate laws, threatens invariants and predisposes a system to failure modes; none of these follows every time it occurs.
     relations: [{type: undermines, to: principle}, {type: undermines, to: law}, {type: undermines, to: invariant}, {type: makes_likely, to: failure_mode}]
@@ -853,7 +853,7 @@ concepts:
   - key: evidence_provider
     band: evidence
     status: built
-    where: assurance_console.py
+    where: static/console/js/assurance.js
     symbol: AS_INTEGRATIONS
     also_called: [integration, provider]
     definition: A tool that produces evidence — pytest and Playwright (test reports), evaluation frameworks and MLflow (eval results), security scanners (SARIF), the CI system that runs them, and Conjecture's own runner for behavioural verification. Replaceable; the judgement is not.
@@ -992,7 +992,7 @@ concepts:
   - key: residual_exposure
     band: judgement
     status: built
-    where: assurance_console.py
+    where: static/console/js/assurance.js
     symbol: residual-risk
     also_called: [assurance gaps, residual engineering exposure, residual risk (former name)]
     definition: What the evidence has not yet established — failures unresolved, controls unverified, surfaces unproven, mitigation incomplete, findings without a verdict, waivers in force. Not residual business risk, which needs severity, likelihood and operating context that Conjecture does not hold.
@@ -1041,7 +1041,7 @@ concepts:
   - key: discovery_lens
     band: operation
     status: built
-    where: assurance_console.py
+    where: static/console/js/assurance.js
     symbol: asLensRows
     also_called: [lens, analytical starting point]
     definition: An engineering discipline's question about the system — functional (how could intended functionality fail?), architectural, security, safety, reliability — each discovering in its own way; risk allocation works downstream of them, setting priority, depth and the burden of evidence. Posture is drawn by lens, and a lens with no data says it is not assessed.

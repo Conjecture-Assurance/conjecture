@@ -1,0 +1,1469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="/static/console/js/boot.js"></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Conjecture · Agentic Engineering Assurance</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="alternate icon" href="/favicon.ico" />
+  <link rel="apple-touch-icon" href="/static/conjecture-mark.png" />
+  <link rel="stylesheet" href="/static/console/console.css" />
+</head>
+<body>
+  <aside class="side">
+    <div class="side-brand">
+      <img class="brand-mark" src="/static/favicon.svg" width="22" height="22" alt="" />
+      <div>
+        <div class="side-name">Conjecture</div>
+        <div class="side-sub">Agentic Engineering Assurance
+        </div>
+      </div>
+    </div>
+    <nav class="app-nav side-nav" id="appNav" aria-label="Console sections">
+
+      <div class="side-group" style="gap:.3rem">
+        <div id="asProjectHead" style="display:flex;justify-content:space-between;align-items:baseline;padding:0 .55rem"><label class="muted" for="asProject" style="font-size:11px">Project</label></div>
+        <select id="asProject" data-testid="project-picker" style="box-sizing:border-box;width:calc(100% - .6rem);min-width:0;max-width:calc(100% - .6rem);margin:0 .3rem;padding:.35rem .5rem;border:1px solid #3f3f46;border-radius:.5rem;font-size:13px;background:#27272a;color:#e4e4e7;text-overflow:ellipsis;overflow:hidden;white-space:nowrap"><option>Loading…</option></select>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;padding:.35rem .55rem 0"><label class="muted" for="asCampaignSel" style="font-size:11px">Campaign</label><a href="#/campaigns" class="muted" style="font-size:11px;text-decoration:none">+ New</a></div>
+        <select id="asCampaignSel" data-testid="campaign-picker" style="box-sizing:border-box;width:calc(100% - .6rem);min-width:0;max-width:calc(100% - .6rem);margin:0 .3rem;padding:.35rem .5rem;border:1px solid #3f3f46;border-radius:.5rem;font-size:13px;background:#27272a;color:#e4e4e7"><option value="">No campaign selected</option></select>
+      </div>
+      <div class="side-group"><button type="button" data-view="posture" data-section="posture"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-text"><span class="nav-label">Posture</span><span class="nav-sub">Conformance, coverage, residual exposure and release readiness</span></span></button></div>
+      <div class="side-group"><div class="side-label">Define</div><button type="button" data-view="system-under-assurance" data-section="context"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg><span class="nav-text"><span class="nav-label">System Under Assurance</span><span class="nav-sub">What are we assuring?</span></span></button><button type="button" data-view="library" data-section="knowledge"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg><span class="nav-text"><span class="nav-label">Knowledge</span><span class="nav-sub">What engineering knowledge is available?</span></span></button><button type="button" data-view="plan" data-section="plan"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg><span class="nav-text"><span class="nav-label">Assurance Plan</span><span class="nav-sub">What must we establish, under which campaign?</span></span></button></div>
+      <div class="side-group"><div class="side-label">Execute</div><button type="button" data-view="mechanisms" data-section="assurance"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span class="nav-text"><span class="nav-label">Assurance Mechanisms</span><span class="nav-sub">How do we establish it?</span></span></button></div>
+      <div class="side-group"><div class="side-label">Assess</div><button type="button" data-view="evidence-records" data-section="evidence"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg><span class="nav-text"><span class="nav-label">Evidence</span><span class="nav-sub">What did we observe?</span></span></button><button type="button" data-view="backlog" data-section="findings"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/></svg><span class="nav-text"><span class="nav-label">Findings</span><span class="nav-sub">What did we discover and conclude?</span></span></button><button type="button" data-view="coverage-measures" data-section="coverage"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg><span class="nav-text"><span class="nav-label">Coverage</span><span class="nav-sub">How comprehensively have we assured the system?</span></span></button></div>
+      <div class="side-group side-tail">
+        <button type="button" data-view="registry-sources" data-section="settings"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg><span class="nav-text"><span class="nav-label">Settings</span></span></button><button type="button" data-view="help" data-section="help"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span class="nav-text"><span class="nav-label">Help</span></span></button>
+      </div>
+
+    </nav>
+    <div class="side-foot">
+      <span class="status-pill" id="status"></span>
+      <form class="signed-in" method="post" action="/logout" id="signedIn" hidden>
+        <span id="signedInAs"></span> · <button type="submit">Sign out</button>
+      </form>
+    </div>
+  </aside>
+<main>
+<div id="asSectionBar"></div>
+
+  <!-- ========== SECURITY SCAN ========== -->
+  <section class="app-view" id="view-security" data-view="security">
+    <div class="view-title">Security scan</div>
+    <p class="muted" style="margin:.25rem 0 .75rem;font-size:.88rem;max-width:52rem">
+      Static scan of the host repo for weaknesses: the host's own Semgrep rules (untrusted text in system prompts,
+      SQL built from strings, reads by id without a tenant check, error echoes, raw HTML), Bandit, dependency
+      CVEs (pip-audit, npm audit, osv-scanner) and secrets in git history (gitleaks). Every row is a
+      <strong>candidate</strong>: it is triaged into a finding or a non-finding before anything is fixed.
+      No model calls. CLI: <code><span data-boot="host_cmd_security_scan"></span></code>.
+    </p>
+    <div class="row" style="gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem;align-items:center">
+      <button type="button" id="btnSecRefresh">Refresh</button>
+      <button type="button" id="btnSecRun">Run scan</button>
+      <span class="muted" id="secStatus" style="font-size:.85rem"></span>
+    </div>
+    <div style="display:grid;grid-template-columns:16rem 1fr;gap:1rem;align-items:start">
+      <div id="secList" style="border:1px solid #e4e4e7;border-radius:10px;max-height:70vh;overflow:auto"></div>
+      <div id="secReport" style="min-width:0"></div>
+    </div>
+  </section>
+
+  <!-- ========== OFFER 2 · ARCHITECTURE AUDIT ========== -->
+  <section class="app-view" id="view-architecture-audit" data-view="architecture-audit">
+    <!-- A mechanism workspace: criteria, configuration, execution and doctrine are separate tabs;
+         prompts and raw payloads are artifacts behind a fold, not the page. -->
+    <div class="card" data-testid="audit-workspace">
+      <div style="font-size:17px;font-weight:700">Architecture Audit</div>
+      <div class="muted" id="auditProvider" style="font-size:13px;margin-top:.1rem">Project plug-in</div>
+      <div id="auditHeadStats" data-testid="audit-head" style="display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin:.7rem 0">—</div>
+      <div id="auditTabs" style="display:flex;gap:.3rem;flex-wrap:wrap;border-bottom:1px solid #e4e4e7;padding-bottom:.7rem;margin-bottom:.8rem"></div>
+      <div data-aapane="overview" data-testid="audit-pane-overview">
+        <p class="muted" style="font-size:13px;margin:0 0 .6rem">Assesses a hybrid probabilistic and deterministic multi-agent system against twelve architecture parameters: consistency, resilience, authority, ownership, progressive hardening, exposure, memory, grounding, heterogeneity, observability, time and space, and operational control. Static assessors scan the code without a model; review prompts let a person or a model interrogate the inventory and its evidence. It is a project plug-in: its method is this project&#39;s, not imposed on others.</p>
+        <div id="auditOverview">—</div>
+      </div>
+      <div data-aapane="criteria" data-testid="audit-pane-criteria" style="display:none"><div id="auditCriteria">—</div></div>
+      <div data-aapane="configuration" data-testid="audit-pane-configuration" style="display:none">
+        <p class="muted" style="font-size:13px;margin:0 0 .5rem">Static assessors need no configuration. The review prompts are versioned; the live one is <code>audit_review</code> v1, the others are planned.</p>
+        <div class="row" style="gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem;align-items:center">
+          <label class="muted" style="font-size:.8rem" for="auditPromptMode">Prompt</label>
+          <select id="auditPromptMode" style="font-size:.85rem;padding:.25rem .4rem;border-radius:.35rem;border:1px solid #d4d4d8">
+            <option value="audit_review" selected>audit_review (live)</option>
+            <option value="invent">invent (planned)</option>
+            <option value="compare">compare (planned)</option>
+            <option value="interrogate">interrogate (planned)</option>
+          </select>
+          <button type="button" class="secondary" id="btnAuditPromptShow" style="font-size:.8rem">Show prompt</button>
+        </div>
+        <div id="auditPromptMeta" class="card" style="margin-bottom:.5rem;padding:.65rem .85rem;font-size:.82rem">—</div>
+        <details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:13px;font-weight:600">System instruction</summary>
+          <pre id="auditPromptSystem" style="max-height:14rem;overflow:auto;font-size:.72rem;white-space:pre-wrap;background:#fafafa;border:1px solid #e4e4e7;border-radius:.4rem;padding:.75rem">Loading…</pre></details>
+        <details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:13px;font-weight:600">User payload (evidence-bound)</summary>
+          <pre id="auditPromptUser" style="max-height:18rem;overflow:auto;font-size:.72rem;white-space:pre-wrap;background:#fafafa;border:1px solid #e4e4e7;border-radius:.4rem;padding:.75rem">Load the full prompt after a run.</pre></details>
+        <div id="auditPromptCatalog" class="muted" style="font-size:.78rem;margin:.5rem 0 0">—</div>
+      </div>
+      <div data-aapane="execution" data-testid="audit-pane-execution" style="display:none">
+        <div class="row" style="gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem">
+          <button type="button" id="btnAuditRefresh">Load inventory</button>
+          <button type="button" id="btnAuditRun">Run the audit</button>
+          <button type="button" class="secondary" id="btnAuditDepth">Load full prompt + evidence</button>
+        </div>
+        <div id="auditSummary" class="card" style="margin-bottom:.75rem;padding:.75rem 1rem">—</div>
+        <div class="muted" style="font-size:12px;margin-bottom:.6rem">The latest report is an execution record: <a href="#/evidence-records" data-testid="audit-to-evidence" onclick="window._asEv={src:'audit',sel:''}">view it in Evidence</a>.</div>
+        <details><summary style="cursor:pointer;font-size:13px;font-weight:600">Latest run, in full</summary><div id="auditReport">—</div></details>
+        <details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:13px;font-weight:600">Inventory: parameters and concepts</summary><div id="auditInventory">—</div></details>
+      </div>
+      <div data-aapane="doctrine" data-testid="audit-pane-doctrine" style="display:none">
+        <p class="muted" style="font-size:13px;margin:0 0 .5rem">Reference models the audit uses (memory layers, observability layers). Not scores: a shared picture for people and model review.</p>
+        <div id="auditDoctrine" style="font-size:.82rem">—</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- The legacy "System map" page is retired: its surface map moved to
+       Coverage, its programs to Assurance Mechanisms → Programs, its method loop to Knowledge → Method,
+       its open work to Findings → Assurance gaps, its counters to Posture. -->
+
+  <!-- ========== PROGRAM DETAIL (Laundry / Antipatterns / Voice / Purity / Surface) ========== -->
+  <section class="app-view" id="view-program" data-view="program">
+  <div class="card">
+    <div class="view-title" id="progTitle">Program</div>
+    <p class="view-lead" id="progLead"></p>
+    <div class="patch-banner" id="progPatch" style="display:none"></div>
+    <div id="progBody"></div>
+  </div>
+  </section>
+
+  <!-- ========== FAILURE MODES ========== -->
+  <section class="app-view" id="view-laws" data-view="laws">
+  <div class="card">
+    <div class="view-title">Failure modes · named burns we track</div>
+    <p class="view-lead">
+      One row = one <strong>failure mode</strong> (shared registry id).
+      Categories (Authority, Voice, …) are how you <em>enter</em> the problem;
+      this table is the full book of modes. Each mode links to
+      <strong>incidents</strong>, <strong>mitigations</strong> (ratchets), and
+      <strong>observation</strong> (still red on surfaces?).
+      Source: <span class="mono">failure-mode-registry.yaml</span>.
+    </p>
+    <p class="view-lead muted" style="margin:.35rem 0 .5rem">
+      <strong>How to read a row (simple):</strong>
+      <em>named?</em> = mode is in the book ·
+      <em>mitigations</em> = code ratchets ·
+      <em>observe</em> = battery on that law ·
+      <em>proven on surfaces / still open</em> = how widely the mitigation is path-proven
+      (not “product broken %”).
+      Named/sealed in the book does <strong>not</strong> mean every product surface is proven.
+    </p>
+    <p class="view-lead muted" style="margin:0 0 .35rem">
+      <strong>Category</strong> = how you enter the problem (authority, laundry, antipattern, voice, purity, memory).
+      A mode can have several. <strong>Slice</strong> = where it breaks in the control plane (ownership, delivery, …).
+    </p>
+    <div id="lawsCategoryPills" class="row" style="margin:0 0 .4rem;gap:.35rem"></div>
+    <div id="lawsPlanePills" class="row" style="margin:0 0 .55rem;gap:.35rem"></div>
+    <div class="filter-row">
+      <input type="search" id="lawsQ" placeholder="search mode id / name / category / incident…" style="min-width:12rem" />
+      <select id="lawsCategory" title="Quality category (authority / laundry / …)">
+        <option value="">all categories</option>
+        <option value="authority">authority</option>
+        <option value="laundry">laundry</option>
+        <option value="antipattern">antipattern</option>
+        <option value="voice">voice</option>
+        <option value="purity">purity</option>
+        <option value="memory">memory</option>
+      </select>
+      <select id="lawsPlane" title="Control-plane slice — not category">
+        <option value="">all slices</option>
+        <option value="memory">memory</option>
+        <option value="ownership">ownership</option>
+        <option value="delivery">delivery</option>
+        <option value="packaging">packaging</option>
+        <option value="cognition">cognition</option>
+        <option value="substrate">substrate</option>
+        <option value="authoring">authoring</option>
+      </select>
+      <select id="lawsLife" title="Is the mode named/sealed in the registry book?">
+        <option value="">all named states</option>
+        <option value="sealed">named+unit sealed</option>
+        <option value="named">named</option>
+        <option value="partial">partial</option>
+        <option value="open">open</option>
+      </select>
+      <select id="lawsHealth" title="Observation battery for this mode">
+        <option value="">all observe status</option>
+        <option value="fail">observe fail</option>
+        <option value="gap">gap</option>
+        <option value="thin">thin</option>
+        <option value="pass">observe✓</option>
+        <option value="ok">join only</option>
+      </select>
+      <label style="font-size:.85rem"><input type="checkbox" id="lawsSoakOnly" /> needs soak</label>
+      <label style="font-size:.85rem"><input type="checkbox" id="lawsSurfaceRed" /> still open on surfaces</label>
+      <button type="button" class="secondary" id="btnLawsShowAll">Show all</button>
+      <button type="button" class="secondary" id="btnLawsReload">Reload</button>
+      <span class="muted mono" id="lawsMeta"></span>
+    </div>
+    <div style="overflow:auto;max-height:min(70vh, 40rem)">
+      <table class="mode-table" id="lawsTable">
+        <thead>
+          <tr>
+            <th title="Failure mode id (registry)">failure mode</th>
+            <th data-tooltip="Where the failure mode comes from: this project's own registry, or a pack that ships with Conjecture. A mode of your own that a pack also carries says so.">source</th>
+            <th data-tooltip="The quality programs that track this failure mode: authority, laundry, anti-patterns, product voice, purity, memory. Separate from its domain and family (Knowledge → Risks and failure modes).">programs</th>
+            <th title="Where in the control plane it breaks — not category">slice</th>
+            <th title="In the book: named / unit sealed — not surface-wide proven">named?</th>
+            <th title="Honest: unit-only / surface_proven / overclaim">honest status</th>
+            <th title="Observation battery for this mode">observe</th>
+            <th title="% of product surfaces with any proof for this mode">proven on surfaces</th>
+            <th title="Surfaces still without path-faithful proof">still open</th>
+            <th title="Multi-turn soak still wanted">soak</th>
+            <th title="Matrix cells for this mode">matrix</th>
+            <th title="Seek transition edges">edges</th>
+            <th title="Code mitigations (ratchets)">mitigations</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="lawsBody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" id="lawDetailCard" style="display:none">
+    <div class="row" style="justify-content:space-between">
+      <strong id="lawDetailTitle">Mode</strong>
+      <a class="deep-link" id="lawDetailSeekLink" href="#/seek">Seek</a>
+    </div>
+    <div id="lawDetailBody" class="muted" style="margin-top:.5rem"></div>
+  </div>
+  </section>
+
+  <!-- ========== HOW WE RUN (techniques map) ========== -->
+  <section class="app-view" id="view-techniques" data-view="techniques">
+  <div class="card">
+    <div class="view-title">How we run · proof techniques</div>
+    <p class="view-lead">
+      One place for <strong>static</strong> vs <strong>dynamic</strong> proof and
+      <strong>how a run starts</strong> for each quality program.
+      The multi-turn harness (portable package) implements path-faithful freezes;
+      it is one tool under <em>Multi-turn proof</em> — not a second law book.
+    </p>
+  </div>
+  <div class="card">
+    <div class="view-title" style="font-size:.95rem">Two technique families</div>
+    <div class="job-cards" style="margin-top:.5rem">
+      <div class="job-card">
+        <div class="jid">Static</div>
+        <div class="jown">Code / inventory — no product chat turn required</div>
+        <div class="jq">
+          <strong>Ratchets</strong> — contracts + pytest (fail closed without soak).<br/>
+          <strong>Daily FM seek</strong> — known ratchets + path sketch + optional LLM code hunt from the law.<br/>
+          <strong>Coverage board</strong> — surface × FM cells (empty = red debt).<br/>
+          <strong>Coverage battery join/ratchet</strong> — registry ↔ matrix ↔ files exist / pytest batch.
+        </div>
+      </div>
+      <div class="job-card">
+        <div class="jid">Dynamic</div>
+        <div class="jown">Multi-turn path — chat looks fine while ledger may burn</div>
+        <div class="jq">
+          <strong>Transition edges</strong> — surface × SoR × finite act catalog.<br/>
+          <strong>Author → Runner → Verdict</strong> — scenarios / freezes (geometry stub or host HTTP).<br/>
+          <strong>Coverage battery scripts + live</strong> — freeze scripts + live SoR audit.<br/>
+          <strong>Matrix neighbors</strong> — finite expansion core + neighbor cells.
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="view-title" style="font-size:.95rem">Initiate runs by quality program</div>
+    <p class="muted" style="font-size:.85rem;margin:0 0 .65rem">
+      Classification programs name failure modes; <strong>Coverage</strong> is the runtime proof program that schedules static + dynamic work.
+    </p>
+    <div style="overflow:auto">
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Program</th>
+            <th>Static entry</th>
+            <th>Dynamic entry</th>
+            <th>Console</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Authority</strong><br/><span class="muted">CAQ FM slugs</span></td>
+            <td class="mono" style="font-size:.72rem">registry ratchets · daily_seek --registry-id … · surface×FM column</td>
+            <td class="mono" style="font-size:.72rem">matrix cell · freeze script · Author residual · Runner host</td>
+            <td><a class="deep-link" href="#/laws">Failure modes</a> · <a class="deep-link" href="#/program/cognitive_authority">Authority</a></td>
+          </tr>
+          <tr>
+            <td><strong>Antipatterns</strong><br/><span class="muted">A1–A19</span></td>
+            <td class="mono" style="font-size:.72rem">structural contracts · pre_decide · failsoft · antipattern ratchets</td>
+            <td class="mono" style="font-size:.72rem">only when mapped CAQ FM needs soak (via Authority path)</td>
+            <td><a class="deep-link" href="#/program/construction_antipattern">Antipatterns</a></td>
+          </tr>
+          <tr>
+            <td><strong>Laundry</strong><br/><span class="muted">regex · if-else · phrase · A17–19</span></td>
+            <td class="mono" style="font-size:.72rem">caq8 · no-vocabulary · failsoft · pre_decide tables</td>
+            <td class="mono" style="font-size:.72rem">rare — laundry is construction; prove via unit + related FM soak</td>
+            <td><a class="deep-link" href="#/program/code_poison_laundry">Laundry</a></td>
+          </tr>
+          <tr>
+            <td><strong>Voice</strong><br/><span class="muted">DT / packaging</span></td>
+            <td class="mono" style="font-size:.72rem">content_block · failsoft packaging · FE chip seals</td>
+            <td class="mono" style="font-size:.72rem">path freezes that assert blocks/chips on open leaf</td>
+            <td><a class="deep-link" href="#/program/product_voice">Voice</a></td>
+          </tr>
+          <tr>
+            <td><strong>Purity</strong><br/><span class="muted">seal grade</span></td>
+            <td class="mono" style="font-size:.72rem">scoreboard sweep tests · known_gap inventory</td>
+            <td class="mono" style="font-size:.72rem">re-burn soaks pointed from purity rows</td>
+            <td><a class="deep-link" href="#/program/purity_scoreboard">Purity</a></td>
+          </tr>
+          <tr>
+            <td><strong>Coverage</strong><br/><span class="badge partial">runtime proof</span></td>
+            <td class="mono" style="font-size:.72rem">surface_coverage · daily_seek --quick · law_seek join/ratchet</td>
+            <td class="mono" style="font-size:.72rem">law_seek scripts/live · Author → Runner → Verdict · seek edges</td>
+            <td><a class="deep-link" href="#/seek">Observe</a> · <a class="deep-link" href="#/program/surface_law_coverage">Where unproven</a> · <a class="deep-link" href="/surface-map" target="_blank" rel="noopener">Heat map ↗</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="view-title" style="font-size:.95rem">CLI cheat sheet (host monorepo)</div>
+    <pre class="stack-box" style="margin:0"># Static — everyday
+python -m <span data-boot="host_quality"></span> daily_seek --quick
+python -m <span data-boot="host_quality"></span> surface_coverage
+
+# Coverage battery (static join + optional dynamic scripts/live)
+python -m <span data-boot="host_quality"></span> law_seek --quick
+python -m <span data-boot="host_quality"></span> law_seek --live --quick
+
+# Dynamic multi-turn (Author → Runner)
+python -m <span data-boot="host_quality"></span> candidates --write --limit 30
+# then Console: Author → select → Runner (geometry stub | host HTTP) → Verdict
+
+# One FM static + optional LLM code hunt (Conjecture invent LLM env — not platform library)
+python -m <span data-boot="host_quality"></span> daily_seek --registry-id owner_steal --llm</pre>
+    <p class="muted" style="margin:.65rem 0 0;font-size:.82rem">
+      Artifacts: <span class="mono">artifacts/fm_daily_seek/</span> ·
+      <span class="mono">artifacts/law_seek/</span> ·
+      <span class="mono">artifacts/surface_coverage/</span> ·
+      candidate evidence under the portable package.
+    </p>
+  </div>
+  </section>
+
+  <!-- ========== SEEK (law_seek battery) ========== -->
+  <section class="app-view" id="view-seek" data-view="seek">
+  <div class="card">
+    <div class="view-title">Observe · evidence battery (law_seek)</div>
+    <p class="view-lead" style="margin:0 0 .5rem;font-size:.88rem">
+      After mitigations are in code, run observation here: joins, ratchets, multi-turn scripts,
+      and live SoR. Failures mean “still seeing the burn,” not a new failure-mode taxonomy.
+    </p>
+    <p class="view-lead">
+      <strong>Crawl coverage + live SoR</strong> — not a second law book.
+      Join integrity · registry ratchets · transition edges · Conjecture scripts · optional live ledger.
+      Artifacts: <span class="mono">the quality extension's artifact directory</span> (MD export, not primary UX).
+    </p>
+    <div class="run-bar">
+      <div class="row">
+        <button type="button" id="btnSeekRunQuick">Run quick</button>
+        <button type="button" class="secondary" id="btnSeekRunFull">Run full</button>
+        <button type="button" class="secondary" id="btnSeekRunLive">Run quick + live</button>
+        <button type="button" class="danger" id="btnSeekStop" disabled title="Stop the in-flight Coverage battery">Stop</button>
+        <button type="button" class="secondary" id="btnSeekReload">Load latest</button>
+        <label style="font-size:.85rem"><input type="checkbox" id="seekSkipScripts" /> skip scripts</label>
+        <span class="muted mono" id="seekRunStatus"></span>
+      </div>
+      <p class="muted" style="margin:.45rem 0 0;font-size:.78rem">
+        While running: use <strong>Stop</strong> (cancels between phases). Status shows
+        <span class="mono">running…</span> until finish or stop.
+      </p>
+    </div>
+    <div class="stat-cards" id="seekStats"></div>
+    <p class="muted mono" id="seekMeta" style="font-size:.8rem;margin:0 0 .75rem"></p>
+  </div>
+  <div class="card">
+    <strong>Mode board</strong>
+    <p class="muted" style="font-size:.82rem;margin:.25rem 0 .5rem">
+      Same table as <span class="mono">latest.md</span> — click registry_id → Laws.
+    </p>
+    <div style="overflow:auto;max-height:16rem">
+      <table class="mode-table">
+        <thead>
+          <tr>
+            <th>Failure mode</th>
+            <th>lifecycle</th>
+            <th>soak</th>
+            <th>matrix</th>
+            <th>edges</th>
+            <th>ratchets</th>
+          </tr>
+        </thead>
+        <tbody id="seekModeBody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="filter-row">
+      <strong>Checks by layer</strong>
+      <select id="seekLayer">
+        <option value="">all layers</option>
+        <option value="join">join</option>
+        <option value="ratchet">ratchet</option>
+        <option value="seek">seek</option>
+        <option value="script">script</option>
+        <option value="live">live</option>
+      </select>
+      <select id="seekStatus">
+        <option value="">all status</option>
+        <option value="fail">fail</option>
+        <option value="error">error</option>
+        <option value="pass">pass</option>
+        <option value="skip">skip</option>
+      </select>
+      <input type="search" id="seekQ" placeholder="filter check_id / registry…" style="min-width:10rem" />
+    </div>
+    <div id="seekChecks"></div>
+  </div>
+  <div class="card">
+    <strong>Open work queue</strong>
+    <div id="seekOpenWork" class="muted" style="margin-top:.5rem">—</div>
+  </div>
+  <div class="card" id="seekLiveCard" style="display:none">
+    <strong>Live ledger hits</strong>
+    <div id="seekLiveHits" class="muted" style="margin-top:.5rem">—</div>
+  </div>
+  <details class="help-block">
+    <summary style="cursor:pointer;font-weight:600">Markdown export (latest.md)</summary>
+    <pre id="seekMarkdown" style="max-height:14rem"></pre>
+  </details>
+  </section>
+
+  <!-- ========== CANDIDATES ========== -->
+  <section class="app-view" id="view-candidates" data-view="candidates">
+  <div class="card" id="candidatesCard">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <div class="view-title">Candidates</div>
+        <p class="view-lead" style="margin:0">
+          Browse invent / expand / residual scenarios. Select rows →
+          <strong>Runner</strong> executes · results enqueue to
+          <strong>Verdict</strong> (session review backlog).
+        </p>
+      </div>
+      <span class="muted mono" id="candMeta"></span>
+    </div>
+    <p class="pipe-caption">Console path — Candidates → Runner → Verdict</p>
+    <div class="pipe" id="discoveryPipe" role="list" aria-label="Console path">
+      <span class="pipe-stage current" role="listitem" title="invent / expand YAML">● Candidates</span>
+      <span class="pipe-arrow" aria-hidden>→</span>
+      <span class="pipe-stage upcoming" role="listitem" title="geometry or host HTTP">○ Runner</span>
+      <span class="pipe-arrow" aria-hidden>→</span>
+      <span class="pipe-stage upcoming" role="listitem" title="session review backlog">○ Verdict</span>
+      <span class="pipe-arrow" aria-hidden>→</span>
+      <span class="pipe-stage upcoming" role="listitem" title="CI golden">○ Sealed</span>
+    </div>
+    <p class="muted" style="margin:0 0 1rem; font-size:.85rem">
+      Concepts under <strong>Help</strong>: taxonomy · harness plugs · agentic pipeline.
+      After a run, open <strong>Verdict</strong> for session review (<span class="mono">review conjecture backlog</span>).
+    </p>
+    <div id="candTaxonomy" class="muted" style="margin:0 0 .75rem; font-size:.9rem"></div>
+    <div id="candInventRun" class="muted" style="margin:0 0 .75rem; display:none"></div>
+    <div class="row" style="margin-bottom:.75rem">
+      <select id="candSeal" title="seal status">
+        <option value="">all seals</option>
+        <option value="open">open</option>
+        <option value="partial">partial</option>
+        <option value="regression_check">regression_check</option>
+      </select>
+      <select id="candPri" title="priority">
+        <option value="">all priority</option>
+        <option value="high">high</option>
+        <option value="medium">medium</option>
+        <option value="low">low</option>
+      </select>
+      <select id="candSrc" title="family / source">
+        <option value="">all families</option>
+        <option value="invention">Invention only</option>
+        <option value="expansion">Expansion only</option>
+        <option value="incident">Incident seeds</option>
+        <option value="sole_continue_x_foreign">expand (sole×foreign)</option>
+        <option value="matrix_queue">matrix</option>
+        <option value="residual_heuristic">residual</option>
+        <option value="host_incident">incident source</option>
+      </select>
+      <input type="search" id="candQ" placeholder="filter id / failure class…" style="min-width:10rem" />
+      <button type="button" class="secondary" id="btnCandReload">Reload</button>
+      <button type="button" class="secondary" id="btnGoRunFromList">Run selected →</button>
+    </div>
+    <div id="candList" class="muted">Loading candidates…</div>
+    <div id="candDetail" style="display:none; margin-top:1rem">
+      <div class="row" style="justify-content:space-between; margin-bottom:.5rem">
+        <div>
+          <a href="#/candidates" class="muted" id="candBack" style="text-decoration:none">← all candidates</a>
+          <div class="row" style="margin-top:.35rem">
+            <strong id="candDetailTitle">—</strong>
+            <span class="badge" id="candDetailSeal"></span>
+          </div>
+          <p class="muted mono" id="candDetailPath" style="margin:.25rem 0"></p>
+        </div>
+      </div>
+      <div class="row" id="candTabs" style="margin-bottom:.75rem">
+        <button type="button" class="secondary cand-tab" data-tab="trajectory">Trajectory</button>
+        <button type="button" class="secondary cand-tab" data-tab="scenario">Scenario</button>
+        <button type="button" class="secondary cand-tab" data-tab="script">Script</button>
+        <button type="button" class="secondary cand-tab" data-tab="evidence">Evidence</button>
+      </div>
+      <div class="row" id="candDeepLinks" style="margin-bottom:.75rem"></div>
+      <div class="row" style="margin-bottom:.75rem">
+        <button type="button" id="btnCandRun">Run (geometry hold)</button>
+        <button type="button" class="secondary" id="btnCandSteal">Run planted steal</button>
+        <button type="button" class="secondary" id="btnCandRunHost">Run (host HTTP)</button>
+        <button type="button" class="secondary" id="btnCandFindings">Author findings</button>
+        <button type="button" class="secondary" id="btnOpenInRunTab">Open in Runner</button>
+        <button type="button" class="secondary" id="btnOpenVerdict">Open Verdict</button>
+        <span class="muted" style="font-size:.8rem">Evidence under <span class="mono">evidence/&lt;id&gt;/</span>. Geometry = stub; Host = product Act · Verdict = backlog review.</span>
+      </div>
+      <div id="candPanelTrajectory" class="cand-panel"></div>
+      <div id="candPanelScenario" class="cand-panel" style="display:none"></div>
+      <div id="candPanelScript" class="cand-panel" style="display:none"></div>
+      <div id="candPanelEvidence" class="cand-panel" style="display:none"></div>
+    </div>
+  </div>
+  </section>
+
+  <!-- ========== RUNNER ========== -->
+  <section class="app-view" id="view-run" data-view="run">
+  <div class="card">
+    <div class="view-title">Runner · multi-turn execute</div>
+    <p class="view-lead" style="margin-bottom:.5rem">
+      <strong>Dynamic</strong> technique only: execute authored scenarios
+      (geometry stub or host product). Full map of static vs dynamic:
+      <a class="deep-link" href="#/techniques">How we run</a>.
+      Each finished run enqueues a <strong>Verdict</strong> item for session review.
+    </p>
+    <ol class="view-lead muted" style="margin:0 0 1rem; padding-left:1.25rem">
+      <li><strong>Candidates</strong> — tick rows (or filter → Select all visible).</li>
+      <li><strong>Runner</strong> — Selected only · adapter · <strong>Run batch</strong>.</li>
+      <li><strong>Verdict</strong> — session agent classifies · suggests fixes · <code>fix</code> closes with patch.</li>
+    </ol>
+    <p class="view-lead muted" style="margin:0 0 .75rem">
+      One scenario: open it on Candidates → <strong>Run (host HTTP)</strong> on the detail page.
+    </p>
+    <div class="row" style="margin-bottom:.75rem">
+      <span class="muted mono" id="hostRunnerMeta">checking host driver…</span>
+    </div>
+    <div class="run-bar" id="candRunBar">
+      <div class="row" style="margin-bottom:.5rem">
+        <label><input type="radio" name="candSelMode" value="ids" id="candSelModeIds" checked /> Selected only</label>
+        <label><input type="radio" name="candSelMode" value="all" id="candSelModeAll" /> All (filtered on Candidates)</label>
+        <button type="button" class="secondary" id="btnCandSelectVisible" style="padding:.35rem .65rem">Select all visible</button>
+        <button type="button" class="secondary" id="btnCandClearSel" style="padding:.35rem .65rem">Clear selection</button>
+        <span class="muted" id="candSelCount" style="font-size:.8rem"></span>
+      </div>
+      <div id="runSelectedList" class="muted mono" style="font-size:.78rem; margin:0 0 .65rem; max-height:6rem; overflow:auto; border:1px solid #e4e4e7; border-radius:.4rem; padding:.5rem; background:#fff">
+        No scenarios selected — go to Candidates and tick checkboxes.
+      </div>
+      <div class="row">
+        <label>Adapter
+          <select id="candAdapter" title="adapter">
+            <option value="geometry">Geometry hold (stub — no product API)</option>
+            <option value="host">Host HTTP (product E2E · burns LLM quota)</option>
+          </select>
+        </label>
+        <label id="candStealLabel" style="display:none">
+          <input type="checkbox" id="candBatchSteal" /> planted steal
+        </label>
+        <button type="button" id="btnCandBatchRun">Run batch</button>
+        <button type="button" class="secondary" id="btnRunFailedOnly" style="display:none">Re-run last failures</button>
+        <button type="button" class="secondary" id="btnGoCandidatesFromRun">← Candidates</button>
+      </div>
+      <p class="muted" style="margin:.5rem 0 0; font-size:.8rem">
+        Host uses <span class="mono">CONJECTURE_HOST_EMAIL</span> /
+        <span class="mono">CONJECTURE_HOST_BASE_URL</span> (env only — never baked into the package).
+        Product LLM hourly caps often 429 large Host batches — run a few at a time, or use Geometry for stub checks.
+      </p>
+    </div>
+    <div id="candBatchReport" class="report-card" style="display:none"></div>
+    <div id="runSelectedHint" class="muted" style="margin-top:.75rem"></div>
+  </div>
+  </section>
+
+  <!-- ========== VERDICT (session review queue = backlog in practice) ========== -->
+  <section class="app-view" id="view-backlog" data-view="backlog">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div>
+        <div class="view-title">Verdict</div>
+        <p class="view-lead" style="margin:0">
+          <strong>The practical backlog.</strong> After <strong>Runner</strong> finishes, each scenario
+          lands here for the <strong>session agent</strong>
+          (label: <span class="mono"><span data-boot="session_agent_label"></span></span> via
+          <span class="mono">CONJECTURE_SESSION_AGENT_LABEL</span>).
+          Classify <span class="mono">conjecture_caught</span> vs
+          <span class="mono">product_bug</span> (or rate_limit / infra), write findings tables,
+          then <strong>fix</strong> to close with a documented patch.
+        </p>
+      </div>
+      <button type="button" class="secondary" id="btnBacklogRefresh">Refresh</button>
+    </div>
+    <p class="view-lead muted" style="margin:.5rem 0 0">
+      Pipeline: <strong>Candidates</strong> → <strong>Runner</strong> → <strong>Verdict</strong>.
+      Session commands: <strong>review conjecture backlog</strong> → <strong>fix</strong>
+      (open items close; patch documented on the closed item).
+    </p>
+    <p class="muted mono" id="backlogMeta" style="margin:.5rem 0 0;font-size:.78rem"></p>
+  </div>
+  <div id="backlogList" class="muted">Loading backlog…</div>
+  <div id="backlogDetail" style="display:none" class="card"></div>
+  </section>
+
+  <!-- ========== CONTENT (content evaluation) ========== -->
+  <section class="app-view" id="view-content" data-view="content">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div>
+        <div class="view-title">Model evals</div>
+        <p class="view-lead" style="margin:0">
+          <strong>A case file scored against one model.</strong> Every suite shows each case: the question,
+          the expected answer, what the model said, and the failure modes the case guards. A miss
+          <strong>re-burns</strong> those modes. Content suites (the glossary) also go stage by stage:
+          <strong>retrieve</strong> and <strong>select</strong> are graded by code, and the
+          <strong>answer</strong>, when a run includes it, is graded by DeepEval. Each report says which
+          graders took part, which model was asked for and which one answered, and whether it was published
+          to MLflow. The report is the result; MLflow, when used, receives a copy for comparing runs.
+        </p>
+      </div>
+      <button type="button" class="secondary" id="btnContentRefresh">Refresh</button>
+    </div>
+    <p class="muted mono" id="contentMeta" style="margin:.5rem 0 0;font-size:.78rem"></p>
+    <p class="view-lead muted" style="margin:.5rem 0 0">
+      Runs are started from the command line with a stated model-call budget; this view only reads their reports.
+    </p>
+  </div>
+  <div class="row" style="gap:1rem;align-items:flex-start">
+    <div id="contentRuns" style="flex:0 0 19rem" class="muted">Loading reports…</div>
+    <div id="contentReport" style="flex:1;min-width:0"></div>
+  </div>
+  </section>
+
+  <!-- ========== JOURNEYS ========== -->
+  <section class="app-view" id="view-journeys" data-view="journeys">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div>
+        <div class="view-title">Journeys</div>
+        <p class="view-lead" style="margin:0">
+          <strong>Use-case journeys, step by step.</strong> Each journey is a file of ordered steps: who acts,
+          on what surface, which maneuver, and what must hold. Each run keeps its result for every step.
+        </p>
+      </div>
+      <button type="button" class="secondary" id="btnJourneysRefresh">Refresh</button>
+    </div>
+    <p class="muted mono" id="journeysMeta" style="margin:.5rem 0 0;font-size:.78rem"></p>
+    <p class="view-lead muted" style="margin:.5rem 0 0">
+      Runs are started from the command line with a stated model-call budget; this view only reads them.
+    </p>
+  </div>
+  <div class="card" id="storageCard">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div><strong>Storage</strong> <span class="muted" id="storageLine">…</span></div>
+      <button type="button" class="secondary" id="btnStorageToggle" data-testid="storage-toggle">Clean up…</button>
+    </div>
+    <div id="storagePanel" style="display:none;margin-top:.6rem;font-size:.85rem">
+      <div class="row" style="gap:1rem;align-items:center;flex-wrap:wrap">
+        <label><input type="radio" name="cuRule" value="keep" checked> Keep the newest
+          <input type="number" id="cuKeep" value="5" min="0" style="width:4rem"> runs of each journey</label>
+        <label><input type="radio" name="cuRule" value="age"> Delete runs older than
+          <input type="number" id="cuDays" value="30" min="0" style="width:4rem"> days</label>
+        <label><input type="radio" name="cuRule" value="all"> Delete everything</label>
+        <label><input type="checkbox" id="cuReports" checked> Content reports too</label>
+      </div>
+      <div class="row" style="gap:.5rem;margin-top:.6rem;align-items:center">
+        <button type="button" class="secondary" id="btnStorageCleanupPreview" data-testid="storage-cleanup-preview">Preview</button>
+        <button type="button" id="btnStorageCleanupDelete" disabled>Delete</button>
+        <span class="muted" id="cleanupResult" data-testid="storage-cleanup-result"></span>
+      </div>
+    </div>
+  </div>
+  <div class="row" style="gap:1rem;align-items:flex-start">
+    <div id="journeyList" style="flex:0 0 22rem" class="muted">Loading journeys…</div>
+    <div id="journeyDetail" style="flex:1;min-width:0"></div>
+  </div>
+  </section>
+
+  <!-- ========== ADMIN ========== -->
+  <section class="app-view" id="view-admin" data-view="admin">
+  <div class="card">
+    <div class="row" style="justify-content:space-between; align-items:flex-start">
+      <div>
+        <div class="view-title">Admin</div>
+        <p class="view-lead" style="margin:0">
+          Environment settings, test account, LLM endpoints, host driver, and conversation cleanup.
+          Secrets are never shown in full — only set / masked preview.
+        </p>
+      </div>
+      <button type="button" class="secondary" id="btnAdminRefresh">Refresh</button>
+    </div>
+    <ul class="warn-list" id="adminWarnings" style="display:none"></ul>
+  </div>
+
+  <!-- Where each value comes from: the environment variable that set it, the project file, or the default. -->
+  <div class="card" data-testid="value-sources">
+    <strong>Where each value comes from</strong>
+    <p class="muted" style="margin:.35rem 0 .5rem; font-size:.82rem">Each setting names its source: an environment variable on the console's process (in a Docker setup, the service's environment in the compose file), the project file's host block, or the code default. A secret shows only whether it is set.</p>
+    <table id="adminSourcesTable" style="width:100%;font-size:12px;border-collapse:collapse"><tbody><tr><td class="muted">Loading…</td></tr></tbody></table>
+  </div>
+
+  <div class="admin-grid">
+    <div class="card">
+      <strong>Test account (host E2E)</strong>
+      <p class="muted" style="margin:.35rem 0 .5rem; font-size:.82rem">Product runs and cleanup use this tenant account — not superadmin by default.</p>
+      <table class="kv" id="adminAccountTable"><tbody>
+        <tr><th>Loading…</th><td></td></tr>
+      </tbody></table>
+    </div>
+    <div class="card">
+      <strong>Host driver</strong>
+      <p class="muted" style="margin:.35rem 0 .5rem; font-size:.82rem">The declared host driver (host.driver) · product APIs only.</p>
+      <table class="kv" id="adminHostTable"><tbody>
+        <tr><th>Loading…</th><td></td></tr>
+      </tbody></table>
+    </div>
+    <div class="card">
+      <strong>Invent LLM</strong>
+      <p class="muted" style="margin:.35rem 0 .5rem; font-size:.82rem">Scenario / geometry invent proposals.</p>
+      <table class="kv" id="adminInventTable"><tbody>
+        <tr><th>Loading…</th><td></td></tr>
+      </tbody></table>
+    </div>
+    <div class="card">
+      <strong>Findings reviewer</strong>
+      <p class="muted" style="margin:.35rem 0 .5rem; font-size:.82rem">
+        Who writes post-run verdicts. Default: <strong>session</strong> —
+        coding agent + monorepo + Verdict (backlog) handoff.
+      </p>
+      <table class="kv" id="adminReviewerTable"><tbody>
+        <tr><th>Loading…</th><td></td></tr>
+      </tbody></table>
+    </div>
+    <div class="card">
+      <strong>Remote findings LLM</strong>
+      <p class="muted" style="margin:.35rem 0 .5rem; font-size:.82rem">
+        Optional. Only when <span class="mono">CONJECTURE_FINDINGS_REVIEWER=openai</span>.
+        Idle under default session mode.
+      </p>
+      <table class="kv" id="adminFindingsTable"><tbody>
+        <tr><th>Loading…</th><td></td></tr>
+      </tbody></table>
+    </div>
+    <div class="card">
+      <strong>Candidates directory</strong>
+      <table class="kv" id="adminCandTable"><tbody>
+        <tr><th>Loading…</th><td></td></tr>
+      </tbody></table>
+    </div>
+    <div class="card">
+      <strong>Console process</strong>
+      <table class="kv" id="adminConsoleTable"><tbody>
+        <tr><th>Loading…</th><td></td></tr>
+      </tbody></table>
+    </div>
+    <div class="card" style="grid-column: 1 / -1">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div>
+          <strong>Runner log</strong>
+          <p class="muted" style="margin:.25rem 0 0;font-size:.82rem">
+            In-process ring buffer (stderr also). Env:
+            <span class="mono">CONJECTURE_LOG_LEVEL</span> ·
+            <span class="mono">CONJECTURE_LOG_JSON=1</span>
+          </p>
+        </div>
+        <button type="button" class="secondary" id="btnRunnerLogRefresh">Refresh log</button>
+      </div>
+      <pre id="adminRunnerLog" class="muted" style="margin:.65rem 0 0;max-height:14rem;font-size:.72rem;background:#fafafa;color:#18181b;border:1px solid #e4e4e7;padding:.65rem;border-radius:.4rem;overflow:auto">No events yet — run a candidate.</pre>
+    </div>
+    <div class="card" style="grid-column: 1 / -1">
+      <strong id="adminLimitsTitle">Rate limits on the system under test</strong>
+      <p class="muted" style="margin:.35rem 0 .5rem; font-size:.82rem" id="adminLimitsLead">
+        Portable categories (login · chat · LLM burst/hour · thread create · empty shells).
+        Product-specific knobs are filled by host SPI when available.
+        GeometryHold never calls product chat/login.
+      </p>
+      <table class="kv" id="adminLimitsTable"><tbody>
+        <tr><th>Loading…</th><td></td></tr>
+      </tbody></table>
+      <p class="muted" style="margin:.5rem 0 0; font-size:.8rem" id="adminLimitsHint"></p>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>Conversation cleanup</strong>
+    <p class="view-lead" style="margin:.35rem 0 .75rem">
+      Archive Conjecture-owned product threads for the test account
+      (<span class="mono">cbr-*</span> / <span class="mono">conjecture*</span>).
+      Soft-delete via product API — not SQL. Does not touch real demo chats.
+    </p>
+    <div class="row">
+      <button type="button" class="secondary" id="btnConversationCleanupPreview">Preview cleanup</button>
+      <button type="button" id="btnConversationCleanupRun">Clean up Conjecture runs</button>
+      <label title="Only archive threads with 0 messages">
+        <input type="checkbox" id="cleanupEmptyOnly" checked /> empty shells only
+      </label>
+    </div>
+    <p class="muted mono" id="adminCleanupMeta" style="margin:.5rem 0 0; font-size:.78rem"></p>
+    <div id="candCleanupReport" class="report-card" style="display:none"></div>
+  </div>
+  </section>
+
+  <!-- ========== HELP ========== -->
+  <section class="app-view" id="view-help" data-view="help">
+  <div class="card" data-testid="help-guide">
+    <div class="view-title">Help</div>
+    <p class="view-lead" style="margin:0">The console reads one project: its <span class="mono">conjecture.yaml</span>, the knowledge it adopts, and the evidence recorded against it. The files in Git are the authority; the console shows them and records what people decide.</p>
+  </div>
+  <div class="card">
+    <strong>Where things are</strong>
+    <table style="margin-top:.4rem;font-size:13px">
+      <tr><td><strong>Posture</strong></td><td>The current standing, computed. Nothing here is authored.</td></tr>
+      <tr><td><strong>Context</strong></td><td>The system being assessed: its profile, map, product surfaces, stack and engineering constitution, the knowledge it adopts, and proposals waiting for a decision.</td></tr>
+      <tr><td><strong>Knowledge</strong></td><td>The ontology, the body of knowledge (principles, laws, failure modes, anti-patterns, controls, checks) and the packs that compose it.</td></tr>
+      <tr><td><strong>Assurance Plan</strong></td><td>What must be established: the knowledge selected, the obligations that apply, the policy evidence is judged by, the planned checks and the confirmed baseline.</td></tr>
+      <tr><td><strong>Assurance Mechanisms</strong></td><td>The means by which assurance is established: architecture audit, security analysis, behavioural verification, evaluations, regression tests and journeys.</td></tr>
+      <tr><td><strong>Evidence</strong></td><td>What has been observed: run records and incidents.</td></tr>
+      <tr><td><strong>Findings</strong></td><td>Findings, verdicts, assurance gaps and remediation.</td></tr>
+      <tr><td><strong>Coverage</strong></td><td>What is established, what is not, and the residual risk.</td></tr>
+      <tr><td><strong>Settings</strong></td><td>Projects, registry sources, integrations, agent access (MCP) and the console's configuration.</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <strong>Common tasks</strong>
+    <ul style="font-size:13px;margin:.4rem 0 0;padding-left:1.1rem">
+      <li><strong>Change what the project declares</strong> (surfaces, stack, agents, adopted packs): edit <span class="mono">conjecture.yaml</span>, then <em>Settings → Registry sources → Sync from Git</em>. Sync re-reads the files into the console's database; it never writes a file.</li>
+      <li><strong>Decide on a proposal</strong>: <em>Findings → Review inbox</em>. Agents propose and observe; a person accepts or rejects.</li>
+      <li><strong>Connect an agent</strong>: <em>Settings → Agent access (MCP)</em>. Conjecture's discovery agent and a project's coding agent use the same tools.</li>
+      <li><strong>See why something applies</strong>: open an entry in <em>Knowledge</em>; its applicability names the declaration, observation or inference it rests on.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <strong>Command line</strong>
+<pre class="mono" style="font-size:.78rem">conjecture ui                         # this console, http://127.0.0.1:8765
+conjecture mcp                        # the MCP server, over stdin/stdout
+conjecture agent &lt;operation&gt; --name value   # the same operations, as JSON
+conjecture ontology check             # the ontology is consistent
+conjecture path-faithful --prove-bugs # the runner's self-test: planted bugs must fail</pre>
+    <p class="muted" style="font-size:12px;margin:.4rem 0 0">Reference: <span class="mono">README.md</span>, <span class="mono">docs/README.md</span> (the documentation in eight parts), <span class="mono">docs/ontology.md</span>, <span class="mono">docs/SPEC.md</span> (behavioural verification).</p>
+  </div>
+  </section>
+
+  <section class="app-view active" id="view-posture" data-view="posture">
+  <div class="card">
+    <div class="view-title">Assurance posture</div>
+    <p class="view-lead" style="margin:0"><strong>What justified confidence do we have in this system, and where do we have none yet?</strong> Posture is a derived view, shown lens by lens. Functional, architectural, security, safety and reliability engineering each discover in their own way. Risk, the boundary kind and the observation scope are other axes, shown apart: risk allocation works downstream of the lenses, and intent-relative and trajectory-level behaviour are what no failure-mode count can show. Failure-mode coverage is over the surfaces the host derives, applicable cells only; it is verification coverage, not conformance.</p>
+    
+  </div>
+  <div id="asPosture"></div>
+  </section>
+
+  <section class="app-view" id="view-domain-cognition" data-view="domain-cognition">
+  <div class="card">
+    <div class="view-title">Cognition assurance</div>
+    <p class="view-lead" style="margin:0"><strong>How does the system reason?</strong> Cognitive responsibilities, reasoning and agent patterns, model and prompt integrity, and how a model's proposal hardens into an authoritative act. Below: the failure modes placed in this domain, with their seal and surface coverage.</p>
+    
+  </div>
+  <div id="asDomain-cognition"></div>
+  </section>
+
+  <section class="app-view" id="view-domain-knowledge" data-view="domain-knowledge">
+  <div class="card">
+    <div class="view-title">Knowledge assurance</div>
+    <p class="view-lead" style="margin:0"><strong>What does the system know?</strong> Epistemic and situational grounding, memory and hydration, semantic fidelity, provenance and lineage — what the system holds as true right now, and whether each step sees it.</p>
+    
+  </div>
+  <div id="asDomain-knowledge"></div>
+  </section>
+
+  <section class="app-view" id="view-domain-operations" data-view="domain-operations">
+  <div class="card">
+    <div class="view-title">Operations assurance</div>
+    <p class="view-lead" style="margin:0"><strong>How does the system perform work?</strong> Execution and orchestration, state and continuity, delivery of each act, transaction and side-effect integrity, resilience.</p>
+    
+  </div>
+  <div id="asDomain-operations"></div>
+  </section>
+
+  <section class="app-view" id="view-domain-governance" data-view="domain-governance">
+  <div class="card">
+    <div class="view-title">Governance assurance</div>
+    <p class="view-lead" style="margin:0"><strong>Under what boundaries does it operate?</strong> Who has the authority to act on a turn, and — for agents — responsibility, autonomy, supervision, access and behaviour. Governance conformance compares four forms: required, configured, enforced, observed.</p>
+    
+  </div>
+  <div id="asDomain-governance"></div>
+  </section>
+
+  <section class="app-view" id="view-bok-laws" data-view="bok-laws">
+  <div class="card">
+    <div class="view-title">Principles, laws, invariants and constraints</div>
+    <p class="view-lead" style="margin:0"><strong>The foundational principles and the normative conditions of a correct system.</strong> Principles are doctrine; laws, invariants and contextual constraints are the binding conditions that operationalize them. Failure modes are not shown here: each has its own home under Risks and failure modes, related to the law it violates.</p>
+    
+  </div>
+  <div id="asLaws"></div>
+  </section>
+
+  <section class="app-view" id="view-incidents" data-view="incidents">
+  <div class="card">
+    <div class="view-title">Incidents</div>
+    <p class="view-lead" style="margin:0"><strong>Adverse events observed in operation.</strong> An incident is an observed adverse operational event that may generate evidence. It is not by itself evidence of a particular failure mode: the association below is what the registry records (up to five per mode), a claim to be examined like any other. A failure mode needs no incident to exist.</p>
+    
+  </div>
+  <div id="asIncidents"></div>
+  </section>
+
+  <section class="app-view" id="view-run-records" data-view="run-records">
+  <div class="card">
+    <div class="view-title">Run records</div>
+    <p class="view-lead" style="margin:0"><strong>What was executed, and what it recorded.</strong> A run is one execution of an assurance activity; a run record is the persisted record of it — when, at which commit, complete or not, and what failed. A run that passed is not by itself proof of assurance: it is evidence only for the checks it actually exercised.</p>
+    
+  </div>
+  <div id="asRunRecords"></div>
+  </section>
+
+  <section class="app-view" id="view-mitigations" data-view="mitigations">
+  <div class="card">
+    <div class="view-title">Checks per failure mode</div>
+    <p class="view-lead" style="margin:0"><strong>The checks registered against each failure mode.</strong> The contracts and regression tests (ratchets) that verify a mode's mitigation holds, and whether each still passes in the latest seek battery. A check is not the mitigation it verifies. A mode with no check listed is not sealed, whatever its label says.</p>
+    
+  </div>
+  <div id="asMitigations"></div>
+  </section>
+
+  <section class="app-view" id="view-regressions" data-view="regressions">
+  <div class="card">
+    <div class="view-title">Regressions</div>
+    <p class="view-lead" style="margin:0"><strong>The regression suite.</strong> Every test file, what it says it protects, and the failure modes it names. It runs two ways: <strong>scoped</strong> (before every push — the always-on set plus the tests matching the changed paths; any failure blocks) and <strong>full</strong> (every test; nightly in CI, compared with the baseline). What those runs recorded is under Evidence → Run records.</p>
+    
+  </div>
+  <div id="asRegressions"></div>
+  </section>
+
+  <section class="app-view" id="view-fixtures" data-view="fixtures">
+  <div class="card">
+    <div class="view-title">Fixtures</div>
+    <p class="view-lead" style="margin:0"><strong>Everything a test or harness replays instead of calling the live system.</strong> Recorded data, frozen conversations, eval case files, journeys and UI scenarios — each with its own description, the code that uses it, and the failure modes it names. A fixture with no description is listed as such.</p>
+    
+  </div>
+  <div id="asFixtures"></div>
+  </section>
+
+  <section class="app-view" id="view-residual-risk" data-view="residual-risk">
+  <div class="card">
+    <div class="view-title">Residual risk</div>
+    <p class="view-lead" style="margin:0"><strong>What remains unproven or exposed.</strong> Failure modes named but not sealed, places a failure mode applies with no proof (per domain), open security candidates and findings still waiting for a verdict.</p>
+    
+  </div>
+  <div id="asResidual"></div>
+  </section>
+
+  <section class="app-view" id="view-risks" data-view="risks">
+  <div class="card">
+    <div class="view-title">Risks</div>
+    <p class="view-lead" style="margin:0"><strong>The risk library, one risk at a time.</strong> Every risk the project's registries hold, with its threat, examples, mitigations and the frameworks it maps to. Pick a risk on the left to read it on the right, with the checks that bear on it and what their evidence shows. A risk is a possibility the system faces; a failure mode is how the system itself goes wrong.</p>
+    
+  </div>
+  <div id="asRisks"></div>
+  </section>
+
+  <section class="app-view" id="view-knowledge-readiness" data-view="knowledge-readiness">
+  <div class="card">
+    <div class="view-title">Relationships and readiness</div>
+    <p class="view-lead" style="margin:0"><strong>How far the knowledge is carried, and how far this project carries it.</strong> Upper: defined, placed, related, verifiable. Lower: applicable, in the plan, bound to a check, evidenced, conforming.</p>
+    
+  </div>
+  <div id="asKnowledgeReadiness"></div>
+  </section>
+
+  <section class="app-view" id="view-verdicts" data-view="verdicts">
+  <div class="card">
+    <div class="view-title">Verdicts</div>
+    <p class="view-lead" style="margin:0"><strong>Every adjudication a person recorded:</strong> what was decided about a finding, a failure mode or a rule, by whom, on what evidence. A verdict is a record, not a computation.</p>
+    
+  </div>
+  <div id="asVerdicts"></div>
+  </section>
+
+  <section class="app-view" id="view-campaigns" data-view="campaigns">
+  <div class="card">
+    <div class="view-title">Assurance campaigns</div>
+    <p class="view-lead" style="margin:0"><strong>Define, execute and compare assurance undertakings against the system.</strong> Each campaign has its own scope, knowledge selection, policy, checks and acceptance. Its plan is versioned and confirmed by a person; each execution of the confirmed plan is recorded with the system, plan, policy and knowledge versions it ran against.</p>
+    
+  </div>
+  <div id="asCampaignsView"></div>
+  </section>
+
+  <section class="app-view" id="view-system-under-assurance" data-view="system-under-assurance">
+  <div class="card">
+    <div class="view-title">System under assurance</div>
+    <p class="view-lead" style="margin:0"><strong>The shared system reality every campaign is assessed against.</strong> Described once; campaigns reference it and never redefine it, and each execution records the version it read.</p>
+    
+  </div>
+  <div id="asSuaView"></div>
+  </section>
+
+  <section class="app-view" id="view-mechanisms" data-view="mechanisms">
+  <div class="card">
+    <div class="view-title">Mechanisms</div>
+    <p class="view-lead" style="margin:0"><strong>Configure and apply the mechanisms that execute your assurance plan.</strong> Each mechanism states its provider, what it can assess, whether it is ready, and where its executions are recorded; its full workspace is one click away.</p>
+    
+  </div>
+  <div id="asMechanisms"></div>
+  </section>
+
+  <section class="app-view" id="view-test-assets" data-view="test-assets">
+  <div class="card">
+    <div class="view-title">Test assets</div>
+    <p class="view-lead" style="margin:0"><strong>The executable and supporting assets available to the plan.</strong> A test, a journey or a fixture is a definition; an execution of it produces evidence.</p>
+    
+  </div>
+  <div id="asTestAssets"></div>
+  </section>
+
+  <section class="app-view" id="view-providers" data-view="providers">
+  <div class="card">
+    <div class="view-title">Providers</div>
+    <p class="view-lead" style="margin:0"><strong>What implements each mechanism:</strong> Conjecture itself, the project, or an external tool.</p>
+    
+  </div>
+  <div id="asProviders"></div>
+  </section>
+
+  <section class="app-view" id="view-evidence-records" data-view="evidence-records">
+  <div class="card">
+    <div class="view-title">Execution records</div>
+    <p class="view-lead" style="margin:0"><strong>Inspect observations and artifacts supporting or refuting assurance claims.</strong> One record per execution, whichever provider made it, with its provenance and what it can and cannot establish.</p>
+    
+  </div>
+  <div id="asEvidence"></div>
+  </section>
+
+  <section class="app-view" id="view-evidence-artifacts" data-view="evidence-artifacts">
+  <div class="card">
+    <div class="view-title">Artifacts</div>
+    <p class="view-lead" style="margin:0"><strong>The stored record behind each execution.</strong></p>
+    
+  </div>
+  <div id="asEvidenceArtifacts"></div>
+  </section>
+
+  <section class="app-view" id="view-evidence-quality" data-view="evidence-quality">
+  <div class="card">
+    <div class="view-title">Evidence quality</div>
+    <p class="view-lead" style="margin:0"><strong>What each source can and cannot establish,</strong> read from its latest record.</p>
+    
+  </div>
+  <div id="asEvidenceQuality"></div>
+  </section>
+
+  <section class="app-view" id="view-failure-modes" data-view="failure-modes">
+  <div class="card">
+    <div class="view-title">Failure modes</div>
+    <p class="view-lead" style="margin:0"><strong>How the system itself goes wrong, one failure mode at a time.</strong> Filter by primary domain or family and search; the chosen failure mode reads on the right with its applicability, family, checks and evidence. The full table stays under Failure mode table.</p>
+    
+  </div>
+  <div id="asFailureModes"></div>
+  </section>
+
+  <section class="app-view" id="view-plan" data-view="plan">
+  <div class="card">
+    <div class="view-title">Assurance plan</div>
+    <p class="view-lead" style="margin:0"><strong>What must be established, and against what.</strong> The plan sets out the system context, the knowledge selected, the obligations that apply, the policy evidence is judged by, the checks planned, and the confirmed baseline. Posture reads against it. Leaving an obligation out of the plan never makes it not applicable: it is shown as outside the plan.</p>
+    
+  </div>
+  <div id="asPlan"></div>
+  </section>
+
+  <section class="app-view" id="view-release-readiness" data-view="release-readiness">
+  <div class="card">
+    <div class="view-title">Release readiness</div>
+    <p class="view-lead" style="margin:0"><strong>Is there enough evidence to release?</strong> Not built yet. This page will combine the latest scoped and full regression runs, open critical findings, seal regressions, model-eval regressions against the last release and governance conformance into one release verdict with its evidence. Until then it lists the inputs that exist.</p>
+    
+  </div>
+  <div id="asRelease"></div>
+  </section>
+
+  <section class="app-view" id="view-projects" data-view="projects">
+  <div class="card">
+    <div class="view-title">Projects</div>
+    <p class="view-lead" style="margin:0"><strong>Add a project to this console.</strong> Initialize a new project writes a conjecture.yaml into a repository that has none; register an existing project reads the one a repository already has and writes nothing into it. Either way you select the repository, see exactly what would happen, and authorize it before anything is written. Nothing is committed or pushed: the files are left for you to review in Git. The command line does the same through the same service.</p>
+    
+  </div>
+  <div id="asProjects"></div>
+  </section>
+
+  <section class="app-view" id="view-integrations" data-view="integrations">
+  <div class="card">
+    <div class="view-title">Evidence integrations</div>
+    <p class="view-lead" style="margin:0"><strong>Evidence providers are replaceable; the laws, failure classification and assurance judgements are not.</strong> Category-first and vendor-independent: each row says which tool contributes evidence today, and which are roadmap.</p>
+    
+  </div>
+  <div id="asIntegrations"></div>
+  </section>
+
+  <section class="app-view" id="view-risk-assessment" data-view="risk-assessment">
+  <div class="card">
+    <div class="view-title">Risk-informed assessment</div>
+    <p class="view-lead" style="margin:0"><strong>The risks a project adopts inform what its assessments probe.</strong> The project runs its own tests, scans and pen tests; Conjecture reads what is on record and measures it against the risks. A check names its lens, what it is and the risks it bears on; scan findings reach a risk by code, never by their wording.</p>
+    
+  </div>
+  <div id="asRiskAssessment"></div>
+  </section>
+
+  <section class="app-view" id="view-about" data-view="about">
+  <div class="card">
+    <div class="view-title">About Conjecture</div>
+    <p class="view-lead" style="margin:0"><strong>Open-source Agentic Engineering Assurance.</strong> Correct answers are not sufficient evidence of a correct system.</p>
+    
+  </div>
+  <div id="asAbout"></div>
+  </section>
+
+  <section class="app-view" id="view-families" data-view="families">
+  <div class="card">
+    <div class="view-title">Risk and failure families</div>
+    <p class="view-lead" style="margin:0"><strong>Generalised ways agentic systems fail.</strong> A family groups failures by meaning and states its own definition and boundary; each failure mode in it keeps its exact, contextual definition and its tests. A family takes no domain from its members, and its status is a person's decision.</p>
+    
+  </div>
+  <div id="asFamilies"></div>
+  </section>
+
+  <section class="app-view" id="view-packs" data-view="packs">
+  <div class="card">
+    <div class="view-title">Assurance packs</div>
+    <p class="view-lead" style="margin:0"><strong>Contextual collections of knowledge.</strong> A pack holds the laws, failure modes, applicability rules, anti-patterns, mitigation patterns, assessment criteria and proof techniques for one kind of agentic system. It requires no particular architecture.</p>
+    
+  </div>
+  <div id="asPacks"></div>
+  </section>
+
+  <section class="app-view" id="view-system-context" data-view="system-context">
+  <div class="card">
+    <div class="view-title">System context</div>
+    <p class="view-lead" style="margin:0"><strong>What applies to the system being assessed.</strong> Its architecture profile, its capabilities, its operating boundaries and how much of it we can see decide which knowledge applies. Applicability follows capability, not vendor or product category.</p>
+    
+  </div>
+  <div id="asContext"></div>
+  </section>
+
+  <section class="app-view" id="view-engineering-context" data-view="engineering-context">
+  <div class="card">
+    <div class="view-title">Active constitution</div>
+    <p class="view-lead" style="margin:0"><strong>How we have chosen to engineer this system.</strong> The engineering context is the adopting organisation's own: its constitution, practices, guidance, governance, remediation discipline and verification requirements. Conjecture applies it and imposes none. Each rule is documented, enforced (a check exists) or evidenced (the check ran and passed).</p>
+    
+  </div>
+  <div id="asEngContext"></div>
+  </section>
+
+  <section class="app-view" id="view-constitution-principles" data-view="constitution-principles">
+  <div class="card">
+    <div class="view-title">Principles and doctrine</div>
+    <p class="view-lead" style="margin:0"><strong>The principles this organisation operates under.</strong> Normative within its scope, versioned, each with the checks that enforce it.</p>
+    
+  </div>
+  <div id="asRulesPrinciple"></div>
+  </section>
+
+  <section class="app-view" id="view-constitution-constraints" data-view="constitution-constraints">
+  <div class="card">
+    <div class="view-title">Engineering constraints</div>
+    <p class="view-lead" style="margin:0"><strong>Construction rules chosen for this system.</strong> A known anti-pattern in the library becomes a constraint only when the constitution adopts it.</p>
+    
+  </div>
+  <div id="asRulesConstraint"></div>
+  </section>
+
+  <section class="app-view" id="view-constitution-remediation" data-view="constitution-remediation">
+  <div class="card">
+    <div class="view-title">Remediation protocol</div>
+    <p class="view-lead" style="margin:0"><strong>How defects are diagnosed, corrected and structurally mitigated here.</strong> The patching note on a diagnostic is drawn from these rules.</p>
+    
+  </div>
+  <div id="asRulesRemediation"></div>
+  </section>
+
+  <section class="app-view" id="view-constitution-verification" data-view="constitution-verification">
+  <div class="card">
+    <div class="view-title">Verification requirements</div>
+    <p class="view-lead" style="margin:0"><strong>What counts as proof here.</strong> Acceptance, regression protection and evidence requirements.</p>
+    
+  </div>
+  <div id="asRulesVerification"></div>
+  </section>
+
+  <section class="app-view" id="view-constitution-history" data-view="constitution-history">
+  <div class="card">
+    <div class="view-title">Version history</div>
+    <p class="view-lead" style="margin:0"><strong>How the constitution and the registry changed.</strong> Every sync from Git is recorded: rule versions that moved, and the digest of each source file.</p>
+    
+  </div>
+  <div id="asHistory"></div>
+  </section>
+
+  <section class="app-view" id="view-library" data-view="library">
+  <div class="card">
+    <div class="view-title">Knowledge library</div>
+    <p class="view-lead" style="margin:0"><strong>Search the engineering knowledge this project holds.</strong> Failure modes from adopted packs and your own registry, their families, and your constitution's rules, in one place. Filter by type or by architectural domain.</p>
+    
+  </div>
+  <div id="asLibrary"></div>
+  </section>
+
+  <section class="app-view" id="view-applicability" data-view="applicability">
+  <div class="card">
+    <div class="view-title">Applicability</div>
+    <p class="view-lead" style="margin:0"><strong>Which knowledge applies to this system, and where.</strong> Packs adopted and the project's own registry decide which failure modes are in scope; each mode then applies only to the execution surfaces it can occur on. Cells where a mode cannot occur are not counted.</p>
+    
+  </div>
+  <div id="asApplicability"></div>
+  </section>
+
+  <section class="app-view" id="view-mode" data-view="mode">
+  <div class="card">
+    <div class="view-title">Failure mode</div>
+    <p class="view-lead" style="margin:0"><strong>One failure mode, read in place.</strong> Its definition and classification, whether it applies to this system and why, its seal, the proof over its applicable surfaces, the checks registered against it and its declared relations. The Quality Console's law view stays one link away.</p>
+    
+  </div>
+  <div id="asMode"></div>
+  </section>
+
+  <section class="app-view" id="view-coverage-measures" data-view="coverage-measures">
+  <div class="card">
+    <div class="view-title">Coverage measures</div>
+    <p class="view-lead" style="margin:0"><strong>How comprehensively assurance has been established, one measure at a time.</strong> Each measure asks its own question over its own denominator, and none is folded into another. A measure that cannot be computed yet says so and why; completeness is reported as unknown or estimated, never as a bare percentage. The definitions are provisional until they are reconciled.</p>
+    
+  </div>
+  <div id="asCoverageMeasures"></div>
+  </section>
+
+  <section class="app-view" id="view-findings-stages" data-view="findings-stages">
+  <div class="card">
+    <div class="view-title">Findings by stage</div>
+    <p class="view-lead" style="margin:0"><strong>From a candidate weakness to its resolution.</strong> Generation (a run, a scan, an audit or a person surfaces a candidate), adjudication (accepted, rejected, disputed or needing investigation), disposition (what is decided about it) and remediation (the structural resolution) are shown apart, and every finding names what generated it. Who may adjudicate is set by governance; it need not be a person, except that a model never anchors an intent verdict.</p>
+    
+  </div>
+  <div id="asFindingsStages"></div>
+  </section>
+
+  <section class="app-view" id="view-investigations" data-view="investigations">
+  <div class="card">
+    <div class="view-title">Investigations</div>
+    <p class="view-lead" style="margin:0"><strong>One finding at a time.</strong> A record navigator on the left; on the right the selected finding's evidence, analysis, verdict and resolution. A run's result, a session classification and a closed record are shown as what they are; only a recorded verdict adjudicates.</p>
+    
+  </div>
+  <div id="asInvestigations"></div>
+  </section>
+
+  <section class="app-view" id="view-knowledge-layers" data-view="knowledge-layers">
+  <div class="card">
+    <div class="view-title">Knowledge layers</div>
+    <p class="view-lead" style="margin:0"><strong>How the knowledge here is built up, layer by layer.</strong> An ontology gives the concepts and relations; a pack is a distributable collection expressed in it; entries are the laws, constraints, failure modes, controls and verification requirements; adoption and specialisation are how this system takes them in and extends them. Each layer names its source.</p>
+    
+  </div>
+  <div id="asKnowledgeLayers"></div>
+  </section>
+
+  <section class="app-view" id="view-adopted-knowledge" data-view="adopted-knowledge">
+  <div class="card">
+    <div class="view-title">Adopted knowledge</div>
+    <p class="view-lead" style="margin:0"><strong>Which knowledge this system takes in, and how it extends it.</strong> The packs the project adopts, the knowledge it keeps in its own registry, and every declared relation between them: a specialisation, an override with its reason, an exclusion, an attached check. Declared in conjecture.yaml; nothing here is inferred.</p>
+    
+  </div>
+  <div id="asAdoptedKnowledge"></div>
+  </section>
+
+  <section class="app-view" id="view-remediation" data-view="remediation">
+  <div class="card">
+    <div class="view-title">Remediation</div>
+    <p class="view-lead" style="margin:0"><strong>What needs structural correction.</strong> Failure modes with a missing mitigation or no proven surface, and the remediation protocol this project's constitution sets for fixing them.</p>
+    
+  </div>
+  <div id="asRemediation"></div>
+  </section>
+
+  <section class="app-view" id="view-modes-by-type" data-view="modes-by-type">
+  <div class="card">
+    <div class="view-title">Failure modes by system type</div>
+    <p class="view-lead" style="margin:0"><strong>Which failure modes apply to which kind of agentic system.</strong> System types overlap, so a type never decides on its own: each failure mode states the capabilities it requires, and it applies to every system that has all of them. A mode that requires nothing applies to every hybrid system. Your own system is decided by the capabilities in its profile.</p>
+    
+  </div>
+  <div id="asModesByType"></div>
+  </section>
+
+  <section class="app-view" id="view-ladder" data-view="ladder">
+  <div class="card">
+    <div class="view-title">Assurance ladder</div>
+    <p class="view-lead" style="margin:0"><strong>How far each failure mode has been carried.</strong> Named (in the registry) → governed (a constitution rule states the law that prevents it) → verified (checks are named that prove it) → evidenced (the latest full run passed those checks). The verdict that stands is shown beside it; a person records verdicts here. Security scans sit on the same page: an out-of-date scan is a gap too.</p>
+    
+  </div>
+  <div id="asLadder"></div>
+  </section>
+
+  <section class="app-view" id="view-proposals" data-view="proposals">
+  <div class="card">
+    <div class="view-title">Review inbox</div>
+    <p class="view-lead" style="margin:0"><strong>Every decision waiting for a person.</strong> Coding agents propose: what discovery observed, a project file, failure modes, rules and their links, checks, verdicts, release criteria. None of it takes effect until you decide. Each proposal names the page it changes. An accepted proposal is applied to the named files and committed through review; a decision can be reopened until it is applied.</p>
+    
+  </div>
+  <div id="asProposals"></div>
+  </section>
+
+  <section class="app-view" id="view-method" data-view="method">
+  <div class="card">
+    <div class="view-title">Method</div>
+    <p class="view-lead" style="margin:0"><strong>How assurance is done, stage by stage.</strong> The assurance method has seven stages: what each one is for, what it needs and what it produces. Each stage says whether it has a skill of its own yet; a stage with none is a gap in the method. The skills themselves, and how a coding agent installs them, are in Settings → Agent access.</p>
+    
+  </div>
+  <div id="asMethod"></div>
+  </section>
+
+  <section class="app-view" id="view-skills" data-view="skills">
+  <div class="card">
+    <div class="view-title">Skills</div>
+    <p class="view-lead" style="margin:0"><strong>How a competent person uses Conjecture, written down so an agent can do it too.</strong> A skill is the procedure for doing one stage of the method well, in the SKILL.md format coding agents load. Skills are built over time from practice: when a piece of work follows a procedure that works, an agent proposes it as a skill and a person decides.</p>
+    
+  </div>
+  <div id="asSkills"></div>
+  </section>
+
+  <section class="app-view" id="view-system-map" data-view="system-map">
+  <div class="card">
+    <div class="view-title">System map</div>
+    <p class="view-lead" style="margin:0"><strong>The architecture of the system being assessed.</strong> The frame (initiation surfaces, the four architectural domains, external systems) is Conjecture's reference model. Only what this project declares fills it: nothing is drawn that is not declared, and an overlay with no data says what would supply it.</p>
+    
+  </div>
+  <div id="asSystemMap"></div>
+  </section>
+
+  <section class="app-view" id="view-project-schema" data-view="project-schema">
+  <div class="card">
+    <div class="view-title">Project file schema</div>
+    <p class="view-lead" style="margin:0"><strong>Every key conjecture.yaml may hold, and the capability keys its profile takes.</strong> This is the schema the loader checks a project file against: a key or capability outside it is reported as a problem. Coding agents read the same schema through the project_file_schema operation.</p>
+    
+  </div>
+  <div id="asProjectSchema"></div>
+  </section>
+
+  <section class="app-view" id="view-verification-coverage" data-view="verification-coverage">
+  <div class="card">
+    <div class="view-title">Verification coverage</div>
+    <p class="view-lead" style="margin:0"><strong>Have the obligations been subjected to verification?</strong> Until obligations exist, this counts the places a failure mode applies (each failure mode on each surface the host derives) and how many carry proof, sealed or partial. A place with no proof is unverified, not failing. The figure is the one on Measures, from the same rows.</p>
+    
+  </div>
+  <div id="asVerificationCoverage"></div>
+  </section>
+
+  <section class="app-view" id="view-surface-coverage" data-view="surface-coverage">
+  <div class="card">
+    <div class="view-title">Product surface coverage</div>
+    <p class="view-lead" style="margin:0"><strong>Have the declared capabilities been subjected to assurance?</strong> One row per product surface the project declares: what a person does there and which failure modes apply there. It is read surface by surface and never folded into one figure.</p>
+    
+  </div>
+  <div id="asSurfaceCoverage"></div>
+  </section>
+
+  <section class="app-view" id="view-programs" data-view="programs">
+  <div class="card">
+    <div class="view-title">Assurance programs</div>
+    <p class="view-lead" style="margin:0"><strong>Architectural concerns define what we assure. A program is how one context systematically assures one concern.</strong> Each program names the concern it assures and the context it was written for; two programs assure the assurance method itself and live in Coverage.</p>
+    
+  </div>
+  <div id="asPrograms"></div>
+  </section>
+
+  <section class="app-view" id="view-assurance-gaps" data-view="assurance-gaps">
+  <div class="card">
+    <div class="view-title">Assurance gaps</div>
+    <p class="view-lead" style="margin:0"><strong>Unresolved assurance work from the last observation.</strong> Each gap is a failure mode on a surface where the proof is missing or pending. Review findings and their verdicts are on Findings and verdicts.</p>
+    
+  </div>
+  <div id="asAssuranceGaps"></div>
+  </section>
+
+  <section class="app-view" id="view-controls" data-view="controls">
+  <div class="card">
+    <div class="view-title">Controls</div>
+    <p class="view-lead" style="margin:0"><strong>The mechanisms that prevent, detect or contain a failure.</strong> Each control is a knowledge entry related to the failure modes or risks it addresses. Whether a control holds in this system is shown by the checks that evaluate it, not by the control being listed.</p>
+    
+  </div>
+  <div id="asControls"></div>
+  </section>
+
+  <section class="app-view" id="view-verification" data-view="verification">
+  <div class="card">
+    <div class="view-title">Verification and checks</div>
+    <p class="view-lead" style="margin:0"><strong>What must be established, and the reusable checks that can establish it.</strong> A verification requirement states what must be shown, never how. A check definition is reusable catalog knowledge. The checks a project declares, their runs, evidence and verdicts are not knowledge: they live under Assurance Mechanisms and Evidence.</p>
+    
+  </div>
+  <div id="asVerification"></div>
+  </section>
+
+  <section class="app-view" id="view-anti-patterns" data-view="anti-patterns">
+  <div class="card">
+    <div class="view-title">Construction anti-patterns</div>
+    <p class="view-lead" style="margin:0"><strong>Recurring construction practices that produce failures.</strong> Each anti-pattern is knowledge: what the practice is and which failure modes it produces. Whether this system is free of each one is assurance, on the Construction integrity program.</p>
+    
+  </div>
+  <div id="asAntiPatterns"></div>
+  </section>
+
+  <section class="app-view" id="view-vocabulary" data-view="vocabulary">
+  <div class="card">
+    <div class="view-title">Ontology</div>
+    <p class="view-lead" style="margin:0"><strong>The Conjecture Ontology of Agentic System Assurance: the semantic foundation.</strong> Its concepts, the typed relations between them, the closed value domains the code uses, and the rules for which relations may join which kinds of knowledge. The body of knowledge is expressed through it, packs distribute that knowledge, and the assurance engine applies it. People, coding agents and models all read it; tests check it against the code, so it cannot drift from what the system does.</p>
+    
+  </div>
+  <div id="asVocabulary"></div>
+  </section>
+
+  <section class="app-view" id="view-agent-access" data-view="agent-access">
+  <div class="card">
+    <div class="view-title">Agent access (MCP)</div>
+    <p class="view-lead" style="margin:0"><strong>How a coding agent reaches Conjecture, and what it sees.</strong> MCP (Model Context Protocol) is a standard way for an AI agent to ask a tool two questions: <em>what can you do?</em> (<span class="mono">tools/list</span>) and <em>do this one</em> (<span class="mono">tools/call</span>). Every message below goes through the same MCP handler an agent uses, so the answers are exactly what an agent gets. Tools that only read can be tried here; the one that writes (<span class="mono">propose</span>) runs only from an agent.</p>
+    
+  </div>
+  <div id="asMcp"></div>
+  </section>
+
+  <section class="app-view" id="view-project-file" data-view="project-file">
+  <div class="card">
+    <div class="view-title">Project file</div>
+    <p class="view-lead" style="margin:0"><strong>conjecture.yaml, as Git holds it.</strong> It declares the project, its system, the product surfaces, the stack, the agents and the packs it adopts. An edit is checked before it is saved: it must be valid YAML and add no new problem. A save names the version you opened, so it never overwrites a change made since, and then syncs the console. Git keeps every earlier version; the console never commits.</p>
+    
+  </div>
+  <div id="asProjectFile"></div>
+  </section>
+
+  <section class="app-view" id="view-journey-setup" data-view="journey-setup">
+  <div class="card">
+    <div class="view-title">Journeys</div>
+    <p class="view-lead" style="margin:0"><strong>How journeys are written, checked and run.</strong> A journey is a scenario that crosses the system the way a person works a case, with what must hold after each step and a budget. The journey agent writes and reads them: code states the grammar, asks the driver what it can do, checks every journey and files it for you to accept; two skills carry the judgement. Nothing here runs a journey: a run spends model calls and writes into the system, so it runs from the command line with the budget the journey states.</p>
+    
+  </div>
+  <div id="asJourneySetup"></div>
+  </section>
+
+  <section class="app-view" id="view-registry-sources" data-view="registry-sources">
+  <div class="card">
+    <div class="view-title">Registry sources</div>
+    <p class="view-lead" style="margin:0"><strong>Where this project's knowledge comes from.</strong> Git owns the declarative files (conjecture.yaml, registries, categories, constitution); the database holds the applied copy. Every failure mode and category carries its provenance: a library pack, your own registry, or derived from it.</p>
+    
+  </div>
+  <div id="asSources"></div>
+  </section>
+</main>
+<script src="/static/console/js/shell.js"></script>
+<script src="/static/console/js/legacy.js"></script>
+
+<script src="/static/console/js/assurance.js"></script>
+
+</body>
+</html>

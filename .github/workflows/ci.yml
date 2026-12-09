@@ -47,7 +47,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           # [scenarios] = PyYAML for candidate_author YAML emit/load + script I/O
-          pip install -e ".[dev,scenarios,platform]"
+          pip install -e ".[dev,scenarios,platform,browser]"
+          # The console's browser tests (tests/browser) run in Chromium.
+          python -m playwright install --with-deps chromium
       - name: Version integrity
         run: |
           V_PY=$(python -c "from conjecture_behaviour_runner._version import __version__; print(__version__)")
@@ -60,6 +62,11 @@ jobs:
         run: pytest tests/ -q --tb=short
       - name: Vocabulary is consistent
         run: conjecture ontology check
+      # The stack inventory matches the manifests it was read from: a changed manifest without a
+      # rescan fails here. Runs once the project file (and its inventory) is in the repository.
+      - name: Stack inventory is current
+        if: hashFiles('conjecture.yaml') != ''
+        run: conjecture stack check
       - name: Path-faithful planted bugs (signature claim)
         run: conjecture path-faithful --prove-bugs
       - name: CLI demo

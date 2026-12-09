@@ -16,6 +16,7 @@ evidence → release gate → gate decision. Agents propose; a person decides.
 | Behavioural verification: a technique, not a lens. Its **runner** is code, the platform's first-party evidence provider: it plays multi-turn scripts against a system and writes the evidence the gate reads | Its specification: [docs/SPEC.md](docs/SPEC.md) (**CBV-SPEC**), normative for the runner's contracts only. Agents author scripts with the [script-author prompt seed](prompts/conjecture_script_author.seed.md), which is not yet a skill |
 | Who decides, and how a change reaches `main` | [docs/GOVERNANCE.md](docs/GOVERNANCE.md) |
 | How a defect is diagnosed, fixed and kept fixed | [docs/REMEDIATION.md](docs/REMEDIATION.md) |
+| How the console's front end is built: static HTML, CSS and native JavaScript in `static/console/`, no framework, no build step, everything from the server through the API | [docs/adr/0001-console-frontend-architecture.md](docs/adr/0001-console-frontend-architecture.md) |
 
 No document outranks another. A conflict between them is a defect, fixed where it is wrong.
 

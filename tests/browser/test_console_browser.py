@@ -1,0 +1,155 @@
+"""The console in a real browser: sign in, every view, the review inbox.
+
+These are the baseline for the front-end migration (docs/adr/0001-console-frontend-architecture.md):
+written against the console before it moved out of Python, they must pass unchanged after.
+They run when Playwright and its Chromium are installed (``pip install -e .[browser]`` then
+``playwright install chromium``) and are skipped otherwise.
+
+``CONJECTURE_UI_SNAPSHOT_OUT=<file>`` also writes each view's visible text and console errors, so
+two versions of the console can be compared view by view.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import threading
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+import pytest
+
+sync_api = pytest.importorskip("playwright.sync_api")
+
+EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "gate"
+
+
+@pytest.fixture()
+def console(tmp_path, monkeypatch):
+    from conjecture_behaviour_runner.ui_server import _make_handler
+
+    repo = tmp_path / "repo"
+    shutil.copytree(EXAMPLE, repo)
+    monkeypatch.setenv("CONJECTURE_PROJECT", str(repo / "conjecture.yaml"))
+    monkeypatch.setenv("CONJECTURE_STATE_DIR", str(tmp_path / "state"))
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _make_handler())
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{httpd.server_address[1]}", repo
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+@pytest.fixture()
+def page():
+    with sync_api.sync_playwright() as p:
+        try:
+            browser = p.chromium.launch()
+        except Exception as exc:  # noqa: BLE001
+            pytest.skip(f"no Chromium for Playwright ({type(exc).__name__}): playwright install chromium")
+        pg = browser.new_page()
+        pg.errors, pg.console_errors = [], []
+        pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+        pg.on("console", lambda m: pg.console_errors.append(m.text) if m.type == "error" else None)
+        yield pg
+        browser.close()
+
+
+def _sign_in(page, base):
+    page.goto(base + "/")
+    assert page.url.endswith("/login")
+    page.fill("#u", "admin")
+    page.fill("#p", "admin")
+    page.click("button[type=submit]")
+    page.wait_for_url(base + "/")
+    page.wait_for_load_state("networkidle")
+
+
+def _views(page) -> list[str]:
+    assurance = page.evaluate("window.ASSURANCE_VIEWS")
+    legacy = page.eval_on_selector_all("section.app-view[data-view]", "els => els.map(e => e.dataset.view)")
+    return list(dict.fromkeys([*assurance, *legacy]))
+
+
+def _shown(page) -> list[str]:
+    return page.eval_on_selector_all(
+        "[data-view]", "els => els.filter(e => e.offsetParent !== null && e.matches('section, .app-view'))"
+                       ".map(e => e.dataset.view)")
+
+
+def _settled_text(page, quiet_ms: int = 300, limit_ms: int = 8000) -> str:
+    """The view's text once it has stopped changing: a view fills in as its requests answer."""
+    page.wait_for_load_state("networkidle")
+    last, still, waited = None, 0, 0
+    while waited < limit_ms:
+        text = page.locator("main").inner_text()
+        still = still + 100 if text == last else 0
+        if still >= quiet_ms:
+            return text
+        last = text
+        page.wait_for_timeout(100)
+        waited += 100
+    return last or ""
+
+
+def test_sign_in_then_every_view_opens_without_a_script_error(console, page):
+    base, _ = console
+    _sign_in(page, base)
+    assert page.locator("#signedInAs").inner_text() == "Signed in as admin"
+    views = _views(page)
+    assert len(views) > 50, views
+    snap, broken = {}, {}
+    for v in views:
+        before = len(page.errors)
+        page.evaluate("v => { location.hash = '#/' + v; }", v)
+        # Comparing two versions needs each view fully loaded; the error check needs only its requests.
+        if os.environ.get("CONJECTURE_UI_SNAPSHOT_OUT"):
+            text = _settled_text(page)
+        else:
+            page.wait_for_load_state("networkidle")
+            text = page.locator("main").inner_text()
+        if len(page.errors) > before:
+            broken[v] = page.errors[before:]
+        snap[v] = {"shown": _shown(page), "text": re.sub(r"\s+", " ", text).strip(),
+                   "console_errors": sorted(set(page.console_errors))}
+        page.console_errors.clear()
+    out = os.environ.get("CONJECTURE_UI_SNAPSHOT_OUT")
+    if out:
+        Path(out).write_text(json.dumps(snap, indent=1, sort_keys=True))
+    assert not broken, broken
+    unshown = [v for v in views if not snap[v]["shown"]]
+    assert not unshown, f"views that showed nothing: {unshown}"
+
+
+def test_the_inbox_shows_a_proposal_and_a_person_decides_it(console, page):
+    from conjecture_behaviour_runner import agent_api
+
+    base, repo = console
+    out = agent_api.call("propose", {"kind": "guards", "payload": {"rule": "r", "failure_modes": ["owner_steal"]},
+                                     "rationale": "the rule prevents it", "evidence": ["conjecture.yaml"],
+                                     "project": str(repo / "conjecture.yaml")})
+    assert out["ok"], out
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/proposals'")
+    inbox = page.locator("[data-testid=review-inbox]")
+    inbox.wait_for()
+    assert "1 waiting for a decision" in inbox.inner_text()
+    page.locator("[data-prop-decide=rejected]").first.click()
+    page.wait_for_load_state("networkidle")
+    page.locator("[data-testid=inbox-filter-decided]").click()
+    page.wait_for_timeout(200)
+    rec = agent_api.op_list_proposals(project=str(repo / "conjecture.yaml"))["items"][0]
+    assert rec["status"] == "rejected" and rec["decided_by"] == "admin"
+    assert not page.errors, page.errors
+
+
+def test_signing_out_returns_to_the_sign_in_page(console, page):
+    base, _ = console
+    _sign_in(page, base)
+    page.click("#signedIn button")
+    page.wait_for_url(base + "/login")
+    page.goto(base + "/#/proposals")
+    assert urlparse(page.url).path == "/login"  # a redirect keeps the #fragment; the page is sign-in

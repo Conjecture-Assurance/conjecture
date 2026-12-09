@@ -60,4 +60,5 @@ def test_routes_and_the_view(reports: Path) -> None:
     finally:
         httpd.shutdown()
     page = _html_page().decode("utf-8")
-    assert 'data-view="content"' in page and "loadContentReports" in page
+    from conjecture_behaviour_runner.ui_server import _console_dir
+    assert 'data-view="content"' in page and "loadContentReports" in (_console_dir() / "js" / "legacy.js").read_text()

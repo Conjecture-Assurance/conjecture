@@ -766,6 +766,11 @@ engineering context and constitution, and proposals), Knowledge (the library, fa
 system type, the method and skills, the vocabulary), Assurance, Findings, Coverage (the ladder and
 verdicts), Settings (integrations and agent access, including an MCP inspector) and Help.
 
+It is plain HTML, CSS and JavaScript shipped inside the package (`static/console/`), with no
+framework and no build step: installing Conjecture is still only `pip install`. The page asks the
+server for everything it shows through the same JSON API agents use; why, and when that would
+change, is in [docs/adr/0001](docs/adr/0001-console-frontend-architecture.md).
+
 **Sign-in.** The console asks for a user name and password. The first sign-in to a new
 installation creates `admin` / `admin`; change it with `conjecture user password admin` (the same
 command adds users). A decision made in the console is recorded as made by whoever signed in.
