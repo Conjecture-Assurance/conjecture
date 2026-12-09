@@ -147,8 +147,18 @@ migration to say who did what.
 | Console on your own machine | Light: a local account |
 | Shared or hosted console | Required on every page and API, with roles |
 
-**No default credential.** The first administrator is created on first run: by the person at the
-console's first-run page, or with a one-time setup code the console prints to its own terminal.
+**Console sign-in (built).** The console asks for a user name and password on every page and API
+call. Users and sessions live in the installation's database (`console_users`,
+`console_sessions`), so every console on the installation shares them. Passwords are scrypt
+hashes; a session keeps only the SHA-256 of its token, in an `HttpOnly`, `SameSite=Strict` cookie
+that lasts seven days. Each user is a person actor (`person:<name>`), so a decision made in the
+console is attributed to whoever signed in.
+
+The first sign-in to an installation that has no users creates **`admin` / `admin`**. This is a
+deliberate choice for a console that is held to its own machine (the local-only guards still
+apply): it keeps first use friction-free. Change it with `conjecture user password admin`, which
+also signs that user's other sessions out; the same command adds users. A shared or hosted console
+must change it before anyone else can reach it.
 
 ## Portability
 
@@ -176,5 +186,5 @@ place until a person removes them.
    including concurrent decisions. Conjecture's deployment: one service and a volume.
 2. **The rest of the operational records**: verdicts and operations (they already have tables),
    then campaigns and recorded test runs, and the artifact store.
-3. **Authentication and authorization**: first-run administrator, console sign-in and sessions,
-   tokens for agents and pipelines, roles for shared consoles.
+3. **Authentication and authorization**: console sign-in and sessions (built), tokens for agents
+   and pipelines, roles for shared consoles.

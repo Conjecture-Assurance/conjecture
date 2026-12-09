@@ -488,6 +488,9 @@ def _html_page() -> bytes:
     .side-foot { border-top: 1px solid #27272a; padding: .6rem .4rem 0; margin-top: .6rem; color: #71717a; }
     .side-foot .chrome-bar { font-size: 11px; line-height: 1.4; white-space: normal; color: #71717a;
             background: transparent; border: 0; padding: 0; margin: 0; }
+    .side-foot .signed-in { font-size: 11px; margin: .45rem 0 0; color: #a1a1aa; }
+    .side-foot .signed-in button { background: none; border: 0; padding: 0; color: #a1a1aa; font: inherit;
+      cursor: pointer; text-decoration: underline; }
     .side-foot .status-pill { display: block; margin: .3rem 0 0; padding: 0; font-size: 11px; }
     main { margin-left: 15rem; max-width: 72rem; padding: 1.25rem 1.75rem 3rem; }
     .card { border-radius: .75rem; border-color: var(--line); box-shadow: none; padding: 1rem 1.1rem; }
@@ -561,6 +564,9 @@ __ASSURANCE_NAV__
     </nav>
     <div class="side-foot">
       <span class="status-pill" id="status"></span>
+      <form class="signed-in" method="post" action="/logout" id="signedIn" hidden>
+        <span id="signedInAs"></span> · <button type="submit">Sign out</button>
+      </form>
     </div>
   </aside>
 <main>
@@ -1376,6 +1382,21 @@ conjecture path-faithful --prove-bugs # the runner's self-test: planted bugs mus
   </section>
 </main>
 <script>
+(function () {
+  // The session is a cookie; a request made after it ends answers 401 and the page goes to sign in.
+  const _fetch = window.fetch.bind(window);
+  window.fetch = function () {
+    return _fetch.apply(null, arguments).then(function (r) {
+      if (r.status === 401) { location.href = '/login'; }
+      return r;
+    });
+  };
+  _fetch('/api/auth/me').then(function (r) { return r.ok ? r.json() : null; }).then(function (me) {
+    if (!me || !me.username) return;
+    document.getElementById('signedInAs').textContent = 'Signed in as ' + me.username;
+    document.getElementById('signedIn').hidden = false;
+  }).catch(function () {});
+})();
 // ── Redesign 11-12 (product design language) ──
 // 1. Native title= tooltips become the styled data-tooltip, including on rows rendered later.
 (function () {
@@ -5272,8 +5293,91 @@ def _serve_surface_map(handler: BaseHTTPRequestHandler) -> bool:
     return True
 
 
-def _make_handler() -> type[BaseHTTPRequestHandler]:
+# Reachable before sign-in: the sign-in page and the images it shows.
+_OPEN_PATHS = frozenset({"/login", "/favicon.ico", "/favicon.svg", "/static/favicon.svg",
+                         "/static/conjecture-mark.png", "/apple-touch-icon.png"})
+
+
+def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
+    """The console's request handler. ``sign_in=False`` is for tests of other behaviour; the
+    console itself (``serve_ui``) always requires it."""
+
     class Handler(BaseHTTPRequestHandler):
+        user: Optional[str] = None
+
+        def _person(self) -> str:
+            """Who a decision made on this request is attributed to."""
+            return f"person:{self.user}" if self.user else "person"
+
+        def _html(self, code: int, body: bytes, headers: Optional[dict] = None) -> None:
+            self.send_response(code)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            for k, v in (headers or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _redirect(self, to: str, cookie: Optional[str] = None) -> None:
+            self.send_response(303)
+            self.send_header("Location", to)
+            if cookie:
+                self.send_header("Set-Cookie", cookie)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def _signed_in(self, path: str) -> bool:
+            """True when the request may go on. Otherwise answers it: a page goes to sign in, an
+            API call is told 401."""
+            from conjecture_behaviour_runner import console_auth as ca
+
+            if not sign_in or path in _OPEN_PATHS:
+                return True
+            try:
+                self.user = ca.session_user(ca.cookie_token(self.headers.get("Cookie")))
+            except Exception as exc:  # noqa: BLE001 — the database is unreachable: say so, never let anyone in
+                _json_response(self, 503, {"error": f"sign-in is unavailable: the installation database cannot be read ({type(exc).__name__})"})
+                return False
+            if self.user:
+                return True
+            if path.startswith("/api/"):
+                _json_response(self, 401, {"error": "sign in first", "sign_in": "/login"})
+            else:
+                self._redirect("/login")
+            return False
+
+        def _auth_routes(self, method: str, path: str) -> bool:
+            """/login, /logout and /api/auth/me. True when the request was one of them."""
+            from urllib.parse import parse_qs as _pq
+
+            from conjecture_behaviour_runner import console_auth as ca
+
+            if path == "/login" and method == "GET":
+                self._html(200, ca.sign_in_page())
+                return True
+            if path == "/login" and method == "POST":
+                n = max(0, min(int(self.headers.get("Content-Length") or 0), 10_000))
+                form = _pq(self.rfile.read(n).decode("utf-8", "replace"))
+                try:
+                    token = ca.sign_in((form.get("username") or [""])[0], (form.get("password") or [""])[0])
+                except Exception as exc:  # noqa: BLE001
+                    self._html(503, ca.sign_in_page(f"Sign-in is unavailable: the installation database cannot be read ({type(exc).__name__})."))
+                    return True
+                if token:
+                    self._redirect("/", ca.set_cookie_header(token))
+                else:
+                    self._html(401, ca.sign_in_page("That user name and password do not match."))
+                return True
+            if path == "/logout" and method == "POST":
+                ca.sign_out(ca.cookie_token(self.headers.get("Cookie")))
+                self._redirect("/login", ca.clear_cookie_header())
+                return True
+            if path == "/api/auth/me" and method == "GET":
+                _json_response(self, 200, {"username": self.user, "sign_in_required": sign_in})
+                return True
+            return False
+
         def log_message(self, fmt: str, *args: Any) -> None:  # quieter default
             if "/api/" in (args[0] if args else ""):
                 super().log_message(fmt, *args)
@@ -5295,6 +5399,8 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 return
             parsed = urlparse(self.path)
             path = parsed.path
+            if not self._signed_in(path) or self._auth_routes("GET", path):
+                return
             qs = parse_qs(parsed.query or "")
             # Browser tab icon
             if path in ("/favicon.ico", "/favicon.svg", "/static/favicon.svg"):
@@ -5837,6 +5943,8 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 return
             parsed = urlparse(self.path)
             path = parsed.path
+            if not self._signed_in(path) or self._auth_routes("POST", path):
+                return
             qs = parse_qs(parsed.query or "")
             try:
                 if path == "/api/verdicts":
@@ -5847,7 +5955,7 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     body = _read_json_body(self)
                     out = record_verdict(str(body.get("subject_type") or ""), str(body.get("subject_key") or ""),
                                          str(body.get("disposition") or ""), note=str(body.get("note") or ""),
-                                         evidence=body.get("evidence") or [], decided_by="person")
+                                         evidence=body.get("evidence") or [], decided_by=self.user or "person")
                     _json_response(self, 200 if out.get("ok") else 400, out)
                     return
                 if path == "/api/mcp":
@@ -5882,7 +5990,7 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                         out = pi.plan_init(d, name, system, scope, caps, proposal=proposal) if mode == "init" else pi.plan_register(d)
                     elif mode == "init":
                         out = pi.initialize(d, str(body.get("digest") or ""), name, system, scope, caps, door="console",
-                                            proposal=proposal, decided_by=str(body.get("decided_by") or ""))
+                                            proposal=proposal, decided_by=str(body.get("decided_by") or self.user or ""))
                     else:
                         out = pi.register(d, str(body.get("digest") or ""), door="console")
                     _json_response(self, 200, out)
@@ -5916,7 +6024,8 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     body = _read_json_body(self)
                     known, pf = _proposal_project(str(body.get("project") or ""))
                     out = (decide_proposal(str(body.get("id") or ""), str(body.get("decision") or ""),
-                                           str(body.get("note") or ""), project=pf)
+                                           str(body.get("note") or ""), project=pf, decided_by=self._person(),
+                                           version=body.get("version") if isinstance(body.get("version"), int) else None)
                            if known else {"ok": False, "error": f"No project {body.get('project')!r} is known to this console."})
                     _json_response(self, 200 if out.get("ok") else 400, out)
                     return

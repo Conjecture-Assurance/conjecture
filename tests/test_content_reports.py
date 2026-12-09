@@ -44,7 +44,7 @@ def test_only_bare_json_names_in_the_folder(reports: Path) -> None:
 
 
 def test_routes_and_the_view(reports: Path) -> None:
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _make_handler())
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _make_handler(sign_in=False))
     port = httpd.server_address[1]
     t = threading.Thread(target=httpd.serve_forever, daemon=True)
     t.start()

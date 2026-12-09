@@ -14,7 +14,7 @@ def test_the_retired_demo_page_is_not_served() -> None:
     """The mini-app demo left the console; the planted-bug proof lives on the CLI
     (`conjecture path-faithful --prove-bugs`, test_cli)."""
     import urllib.error
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _make_handler())
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _make_handler(sign_in=False))
     port = httpd.server_address[1]
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
@@ -76,7 +76,7 @@ def test_ui_candidates_api(tmp_path: Path, monkeypatch) -> None:
     )
     monkeypatch.setenv("CONJECTURE_CANDIDATES_DIR", str(tmp_path))
 
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _make_handler())
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _make_handler(sign_in=False))
     port = httpd.server_address[1]
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()

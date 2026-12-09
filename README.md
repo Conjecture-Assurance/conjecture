@@ -766,8 +766,12 @@ engineering context and constitution, and proposals), Knowledge (the library, fa
 system type, the method and skills, the vocabulary), Assurance, Findings, Coverage (the ladder and
 verdicts), Settings (integrations and agent access, including an MCP inspector) and Help.
 
-**Local-only.** The console is a developer tool for your own machine and has no sign-in: anyone
-who can reach its port can decide proposals and record verdicts. So it is held to this machine:
+**Sign-in.** The console asks for a user name and password. The first sign-in to a new
+installation creates `admin` / `admin`; change it with `conjecture user password admin` (the same
+command adds users). A decision made in the console is recorded as made by whoever signed in.
+
+**Local-only.** The console is a developer tool for your own machine, and signing in does not
+change that. So it is held to this machine:
 
 - It binds `127.0.0.1` by default. Binding any other address is refused unless you pass
   `--allow-network` (or set `CONJECTURE_UI_ALLOW_NETWORK=1`), and then it prints a warning. In a
@@ -780,7 +784,7 @@ who can reach its port can decide proposals and record verdicts. So it is held t
 - Files are served by id from the console's own folders; an id that is a path is answered as not
   found.
 
-A hosted console with sign-in is on the roadmap, not in v1.
+A hosted console, with roles and tokens for agents and pipelines, is on the roadmap, not in v1.
 
 **Storage.** Without a database, the console reads your Git files, and records (verdicts, the
 operation log) go to JSONL files under `.conjecture/`. With PostgreSQL, Git still owns the knowledge

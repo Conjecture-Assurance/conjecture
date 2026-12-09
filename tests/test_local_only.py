@@ -36,7 +36,7 @@ def test_a_network_bind_is_refused_unless_asked_for():
     with pytest.raises(NetworkBindRefused):
         resolve_bind("0.0.0.0", allow_network=False)
     assert resolve_bind("0.0.0.0", allow_network=True) == "0.0.0.0"
-    assert "no sign-in" in network_warning("0.0.0.0")
+    assert "admin/admin" in network_warning("0.0.0.0")
 
 
 def test_the_environment_can_allow_it_but_only_with_one(monkeypatch):
@@ -83,7 +83,7 @@ def test_the_server_refuses_a_foreign_host_and_origin():
 
     from conjecture_behaviour_runner import ui_server
 
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), ui_server._make_handler())
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), ui_server._make_handler(sign_in=False))
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
     base = f"http://127.0.0.1:{srv.server_address[1]}"

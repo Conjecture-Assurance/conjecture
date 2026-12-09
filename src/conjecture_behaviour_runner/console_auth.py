@@ -1,0 +1,202 @@
+"""Console sign-in: a user name and password, and a session cookie.
+
+Deliberately simple. The people who may sign in live in the installation's database
+(``console_users``), so the CLI and every console on this installation share them. Passwords are
+stored as scrypt hashes; a session keeps only the SHA-256 of its token.
+
+The first time anyone signs in to an installation that has no users, ``admin`` / ``admin`` is
+created. Change it with ``conjecture user password admin``.
+
+Sign-in authenticates the person. It does not widen who can reach the console: the local-only
+guards (``local_only``) still apply, and a decision is attributed to the signed-in person.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import secrets
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+INITIAL_USERNAME = "admin"
+INITIAL_PASSWORD = "admin"
+SESSION_COOKIE = "conjecture_session"
+SESSION_DAYS = 7
+
+_N, _R, _P = 2**14, 8, 1
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    dk = hashlib.scrypt(password.encode(), salt=salt, n=_N, r=_R, p=_P, dklen=32)
+    return f"scrypt${_N}${_R}${_P}${salt.hex()}${dk.hex()}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        algo, n, r, p, salt, dk = stored.split("$")
+        if algo != "scrypt":
+            return False
+        got = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=int(n), r=int(r), p=int(p),
+                             dklen=len(bytes.fromhex(dk)))
+        return hmac.compare_digest(got.hex(), dk)
+    except (ValueError, TypeError):
+        return False
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _aware(dt: datetime) -> datetime:
+    # SQLite hands back naive datetimes; they were written in UTC.
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _ensure_initial_user(s) -> None:
+    from sqlalchemy import func, select
+
+    from conjecture_behaviour_runner.proposal_store import _actor
+    from conjecture_behaviour_runner.store.models import ConsoleUser
+
+    if s.scalar(select(func.count()).select_from(ConsoleUser)):
+        return
+    aid = _actor(s, INITIAL_USERNAME, "person")
+    s.add(ConsoleUser(username=INITIAL_USERNAME, actor_id=aid, password_hash=hash_password(INITIAL_PASSWORD),
+                      created_at=_now(), password_changed_at=_now()))
+    s.flush()
+
+
+def sign_in(username: str, password: str) -> Optional[str]:
+    """A new session token for a correct user name and password, else None."""
+    from conjecture_behaviour_runner.store.db import operational
+    from conjecture_behaviour_runner.store.models import ConsoleSession, ConsoleUser
+
+    username = (username or "").strip()
+    with operational() as s, s.begin():
+        _ensure_initial_user(s)
+        user = s.get(ConsoleUser, username)
+        if user is None:
+            verify_password(password or "", hash_password("x"))  # same work either way
+            return None
+        if not verify_password(password or "", user.password_hash):
+            return None
+        token = secrets.token_urlsafe(32)
+        s.add(ConsoleSession(token_hash=_token_hash(token), username=username, created_at=_now(),
+                             expires_at=_now() + timedelta(days=SESSION_DAYS)))
+        return token
+
+
+def session_user(token: Optional[str]) -> Optional[str]:
+    """The user name a session token belongs to, or None if it is unknown or expired."""
+    if not token:
+        return None
+    from conjecture_behaviour_runner.store.db import operational
+    from conjecture_behaviour_runner.store.models import ConsoleSession
+
+    with operational() as s, s.begin():
+        row = s.get(ConsoleSession, _token_hash(token))
+        if row is None:
+            return None
+        if _aware(row.expires_at) <= _now():
+            s.delete(row)
+            return None
+        return row.username
+
+
+def sign_out(token: Optional[str]) -> None:
+    if not token:
+        return
+    from conjecture_behaviour_runner.store.db import operational
+    from conjecture_behaviour_runner.store.models import ConsoleSession
+
+    with operational() as s, s.begin():
+        row = s.get(ConsoleSession, _token_hash(token))
+        if row is not None:
+            s.delete(row)
+
+
+def set_password(username: str, password: str) -> None:
+    """Set a user's password, creating the user if needed. Their other sessions end."""
+    from sqlalchemy import delete
+
+    from conjecture_behaviour_runner.proposal_store import _actor
+    from conjecture_behaviour_runner.store.db import operational
+    from conjecture_behaviour_runner.store.models import ConsoleSession, ConsoleUser
+
+    username = (username or "").strip()
+    if not username or not password:
+        raise ValueError("a user name and a password are both required")
+    with operational() as s, s.begin():
+        user = s.get(ConsoleUser, username)
+        if user is None:
+            s.add(ConsoleUser(username=username, actor_id=_actor(s, username, "person"),
+                              password_hash=hash_password(password), created_at=_now(), password_changed_at=_now()))
+        else:
+            user.password_hash = hash_password(password)
+            user.password_changed_at = _now()
+            s.execute(delete(ConsoleSession).where(ConsoleSession.username == username))
+
+
+def cookie_token(cookie_header: Optional[str]) -> Optional[str]:
+    from http.cookies import CookieError, SimpleCookie
+
+    if not cookie_header:
+        return None
+    try:
+        c = SimpleCookie(cookie_header)
+    except CookieError:
+        return None
+    m = c.get(SESSION_COOKIE)
+    return m.value if m else None
+
+
+def set_cookie_header(token: str) -> str:
+    return (f"{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; "
+            f"Max-Age={SESSION_DAYS * 86400}")
+
+
+def clear_cookie_header() -> str:
+    return f"{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"
+
+
+def sign_in_page(error: str = "") -> bytes:
+    """The sign-in page: the mark, the name, a user name, a password, one button."""
+    import html
+
+    err = (f'<div class="err">{html.escape(error)}</div>' if error else "")
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · Conjecture</title><link rel="icon" href="/favicon.svg">
+<style>
+  *{{box-sizing:border-box}}
+  body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fafafa;
+       font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#18181b}}
+  .wrap{{width:100%;max-width:24rem;padding:1rem}}
+  .brand{{text-align:center;margin-bottom:2rem}}
+  .brand img{{width:40px;height:40px;display:block;margin:0 auto .75rem}}
+  .brand h1{{font-size:20px;font-weight:600;margin:0}}
+  .brand p{{font-size:14px;color:#71717a;margin:.25rem 0 0}}
+  .card{{background:#fff;border:1px solid #e4e4e7;border-radius:8px;padding:1.5rem;box-shadow:0 1px 2px rgba(0,0,0,.05)}}
+  h2{{font-size:16px;font-weight:500;margin:0 0 1rem}}
+  label{{display:block;font-size:13px;color:#52525b;margin:0 0 .25rem}}
+  input{{width:100%;border:1px solid #e4e4e7;border-radius:6px;padding:.5rem .75rem;font-size:14px;color:#18181b;margin-bottom:.75rem}}
+  input:focus{{outline:none;border-color:#3b82f6;box-shadow:0 0 0 1px #3b82f6}}
+  button{{width:100%;border:0;border-radius:6px;background:#18181b;color:#fff;padding:.55rem;font-size:14px;font-weight:500;cursor:pointer}}
+  button:hover{{background:#27272a}}
+  .err{{border:1px solid #fde68a;background:#fffbeb;color:#92400e;border-radius:6px;padding:.6rem .75rem;font-size:13px;margin-bottom:1rem}}
+</style></head>
+<body><div class="wrap">
+  <div class="brand"><img src="/static/conjecture-mark.png" alt=""><h1>Conjecture</h1>
+    <p>Agentic engineering assurance</p></div>
+  <div class="card"><h2>Sign in</h2>{err}
+    <form method="post" action="/login">
+      <label for="u">User name</label><input id="u" name="username" autocomplete="username" autofocus required>
+      <label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Sign in</button>
+    </form></div>
+</div></body></html>""".encode()

@@ -11,8 +11,9 @@ Three guards, all on by default:
 - **Origin.** A request that changes state and carries an ``Origin`` from anywhere but a
   loopback address is refused, so another site open in the same browser cannot post to it.
 
-The console has no sign-in. Anyone who can reach the port can record verdicts and decide
-proposals, which is why reaching it is limited to this machine.
+The console also asks for a sign-in (``console_auth``), so a decision names the person who made
+it. Sign-in authenticates; it is not a reason to expose the console: reaching it stays limited to
+this machine.
 """
 from __future__ import annotations
 
@@ -62,7 +63,7 @@ def resolve_bind(host: Optional[str], *, allow_network: bool) -> str:
         return bind
     if not (allow_network or (os.environ.get("CONJECTURE_UI_ALLOW_NETWORK") or "").strip() == "1"):
         raise NetworkBindRefused(
-            f"Refusing to bind {bind}: the console is local-only and has no sign-in. "
+            f"Refusing to bind {bind}: the console is local-only (its first user is admin/admin until changed). "
             "Bind 127.0.0.1, or pass --allow-network if the port is published on loopback only "
             "(a container publishing 127.0.0.1:8765:8765)."
         )
@@ -72,9 +73,9 @@ def resolve_bind(host: Optional[str], *, allow_network: bool) -> str:
 def network_warning(bind: str) -> Optional[str]:
     if is_loopback(bind):
         return None
-    return (f"WARNING: listening on {bind}. The console has no sign-in: anyone who can reach this "
-            "port can record verdicts and decide proposals. Publish the port on 127.0.0.1 only, "
-            "never on a network interface.")
+    return (f"WARNING: listening on {bind}. The console's first user is admin/admin until someone "
+            "changes it (conjecture user password admin), so anyone who can reach this port could sign "
+            "in and decide proposals. Publish the port on 127.0.0.1 only, never on a network interface.")
 
 
 def host_allowed(host_header: Optional[str]) -> bool:

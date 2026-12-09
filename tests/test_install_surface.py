@@ -112,3 +112,14 @@ def test_a_store_command_without_the_extra_says_how_to_install_it(tmp_path, monk
     err = capsys.readouterr().err
     assert code == 2
     assert "[platform]" in err and missing in err
+
+
+def test_naming_the_installation_writes_nothing_when_the_database_is_configured(tmp_path, monkeypatch):
+    # A container whose database is a URL may have no writable home (bot0-conjecture: HOME=/).
+    from conjecture_behaviour_runner import installation
+
+    monkeypatch.setenv("CONJECTURE_HOME", str(tmp_path / "not-created"))
+    monkeypatch.setenv("CONJECTURE_DATABASE_URL", "postgresql+psycopg2://" + "db:5432/conjecture")
+    d = installation.describe()
+    assert d["engine"] == "postgresql"
+    assert not (tmp_path / "not-created").exists()

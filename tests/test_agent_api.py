@@ -334,3 +334,15 @@ def test_grouping_waiting_proposals_changes_only_their_order(tmp_path):
     assert agent_api.decide_proposal(b, "rejected", project=p)["ok"]
     assert not agent_api.op_add_to_change_set(s, b, project=p)["ok"]  # a decided one is not moved
     assert not agent_api.op_propose("rule", {"id": "x", "principle": "y"}, project=p, after=a)["ok"]  # after needs its set
+
+
+def test_a_decision_names_the_person_signed_in_and_a_stale_one_is_refused(tmp_path):
+    p = _project(tmp_path)
+    pid = agent_api.call("propose", {"kind": "guards", "payload": {"rule": "r", "failure_modes": ["pin_drop"]},
+                                     "rationale": "why", "evidence": ["reg.yaml"], "project": p})["id"]
+    rec = agent_api.op_list_proposals(project=p)["items"][0]
+    assert agent_api.decide_proposal(pid, "accepted", project=p, decided_by="person:admin",
+                                     version=rec["version"] + 1)["ok"] is False
+    out = agent_api.decide_proposal(pid, "accepted", project=p, decided_by="person:admin", version=rec["version"])
+    assert out["ok"]
+    assert agent_api.op_list_proposals(project=p)["items"][0]["decided_by"] == "admin"

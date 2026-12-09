@@ -1,0 +1,117 @@
+"""Console sign-in: the first sign-in creates admin/admin, pages and API calls need a session,
+and a decision is attributed to the person signed in."""
+from __future__ import annotations
+
+import http.client
+import threading
+import urllib.parse
+from http.server import ThreadingHTTPServer
+
+import pytest
+
+from conjecture_behaviour_runner import console_auth as ca
+from conjecture_behaviour_runner.ui_server import _make_handler
+
+
+@pytest.fixture()
+def console():
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _make_handler())
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        yield httpd.server_address[1]
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+
+
+def _req(port, method, path, body=None, headers=None):
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    h = {"Host": f"127.0.0.1:{port}", **(headers or {})}
+    if method == "POST":
+        h.setdefault("Origin", f"http://127.0.0.1:{port}")
+    c.request(method, path, body=body, headers=h)
+    r = c.getresponse()
+    return r.status, dict(r.getheaders()), r.read()
+
+
+def _sign_in(port, user="admin", pw="admin"):
+    form = urllib.parse.urlencode({"username": user, "password": pw})
+    return _req(port, "POST", "/login", form, {"Content-Type": "application/x-www-form-urlencoded"})
+
+
+def _cookie(headers):
+    return headers["Set-Cookie"].split(";", 1)[0]
+
+
+def test_passwords_are_hashed_and_checked():
+    h = ca.hash_password("s3cret")
+    assert "s3cret" not in h and h.startswith("scrypt$")
+    assert ca.verify_password("s3cret", h)
+    assert not ca.verify_password("wrong", h)
+    assert not ca.verify_password("s3cret", "garbage")
+
+
+def test_signed_out_page_goes_to_sign_in_and_api_says_401(console):
+    st, h, _ = _req(console, "GET", "/")
+    assert st == 303 and h["Location"] == "/login"
+    st, _, body = _req(console, "GET", "/api/proposals")
+    assert st == 401 and b"sign in first" in body
+    st, _, body = _req(console, "GET", "/login")
+    assert st == 200 and b"Sign in" in body
+    st, _, _ = _req(console, "GET", "/static/conjecture-mark.png")
+    assert st != 401 and st != 303
+
+
+def test_first_sign_in_is_admin_admin_and_a_wrong_password_is_refused(console):
+    st, _, body = _sign_in(console, "admin", "nope")
+    assert st == 401 and b"do not match" in body
+    st, h, _ = _sign_in(console)
+    assert st == 303 and h["Location"] == "/"
+    assert "HttpOnly" in h["Set-Cookie"] and "SameSite=Strict" in h["Set-Cookie"]
+    cookie = _cookie(h)
+    st, _, body = _req(console, "GET", "/api/auth/me", headers={"Cookie": cookie})
+    assert st == 200 and b'"admin"' in body
+    st, _, _ = _req(console, "GET", "/", headers={"Cookie": cookie})
+    assert st == 200
+
+
+def test_sign_out_ends_the_session(console):
+    cookie = _cookie(_sign_in(console)[1])
+    st, h, _ = _req(console, "POST", "/logout", headers={"Cookie": cookie})
+    assert st == 303 and h["Location"] == "/login"
+    st, _, _ = _req(console, "GET", "/api/auth/me", headers={"Cookie": cookie})
+    assert st == 401
+
+
+def test_changing_the_password_signs_the_old_sessions_out(console):
+    cookie = _cookie(_sign_in(console)[1])
+    ca.set_password("admin", "better-one")
+    assert _req(console, "GET", "/api/auth/me", headers={"Cookie": cookie})[0] == 401
+    assert _sign_in(console)[0] == 401
+    assert _sign_in(console, "admin", "better-one")[0] == 303
+
+
+def test_the_session_token_is_not_stored(console):
+    from sqlalchemy import select
+
+    from conjecture_behaviour_runner.store.db import operational
+    from conjecture_behaviour_runner.store.models import ConsoleSession
+
+    token = _cookie(_sign_in(console)[1]).split("=", 1)[1]
+    with operational() as s:
+        stored = [r.token_hash for r in s.scalars(select(ConsoleSession))]
+    assert stored and token not in stored
+
+
+def test_an_expired_session_is_refused():
+    from datetime import timedelta
+
+    from conjecture_behaviour_runner.store.db import operational
+    from conjecture_behaviour_runner.store.models import ConsoleSession
+
+    token = ca.sign_in("admin", "admin")
+    assert ca.session_user(token) == "admin"
+    with operational() as s, s.begin():
+        row = s.get(ConsoleSession, ca._token_hash(token))
+        row.expires_at = ca._now() - timedelta(seconds=1)
+    assert ca.session_user(token) is None

@@ -3417,6 +3417,8 @@ async function asProposals() {
   // The selected project's proposals: each project files its own, beside its project file.
   const r = await fetch('/api/proposals' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(x => x.json()).catch(() => ({ items: [] }));
   const items = (r.items || []).slice().reverse(), open = items.filter(p => p.status === 'proposed');
+  // The version each proposal was read at: a decision on one that changed since is refused.
+  window._asPropVersion = Object.fromEntries((r.items || []).map(p => [p.id, p.version]));
   const f = window._asInboxFilter || 'waiting';
   const shown = items.filter(p => f === 'all' || (f === 'waiting' ? p.status === 'proposed' : p.status !== 'proposed'));
   const pill = (k, l) => '<button type="button" class="' + (f === k ? '' : 'secondary') + '" data-inbox-filter="' + k + '" data-testid="inbox-filter-' + k + '">' + l + '</button>';
@@ -3475,7 +3477,7 @@ async function asProposals() {
   box.querySelectorAll('[data-prop-decide]').forEach(b => b.onclick = async () => {
     b.disabled = true;
     await fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: b.dataset.propId, decision: b.dataset.propDecide, project: window._asProject || '' }) }).then(x => x.json()).catch(() => null);
+      body: JSON.stringify({ id: b.dataset.propId, decision: b.dataset.propDecide, version: (window._asPropVersion || {})[b.dataset.propId], project: window._asProject || '' }) }).then(x => x.json()).catch(() => null);
     asProposals();
   });
   // Applying an accepted proposal: the CLI's service. The preview names the one file and shows the
@@ -3490,7 +3492,7 @@ async function asProposals() {
       + (waiting ? '<button type="button" class="secondary" data-testid="proposal-accept-only" style="margin-top:.3rem">Accept without applying</button>' : '');
       const ao = out.querySelector('[data-testid="proposal-accept-only"]');
       if (ao) ao.onclick = async () => { ao.disabled = true; await fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: id, decision: 'accepted', project: window._asProject || '' }) }).catch(() => null); asProposals(); };
+        body: JSON.stringify({ id: id, decision: 'accepted', version: (window._asPropVersion || {})[id], project: window._asProject || '' }) }).catch(() => null); asProposals(); };
       return; }
     out.innerHTML = '<div style="font-size:12px;margin-top:.4rem">' + (d.creates ? 'Creates ' : 'Changes ') + '<span class="mono">' + escapeHtml(d.file) + '</span></div>'
       + '<pre class="mono" data-testid="proposal-diff" style="font-size:.72rem;color:#27272a;opacity:1;background:#fafafa;border:1px solid #e4e4e7;border-radius:.5rem;padding:.5rem;max-height:20rem;overflow:auto;margin:.3rem 0 0;white-space:pre-wrap">' + escapeHtml(d.diff || '(no change)') + '</pre>'
@@ -3503,7 +3505,7 @@ async function asProposals() {
       // writes exactly that diff (the digest), or nothing and the proposal stays accepted.
       if (waiting) {
         const dec = await fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: id, decision: 'accepted', project: window._asProject || '' }) }).then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
+          body: JSON.stringify({ id: id, decision: 'accepted', version: (window._asPropVersion || {})[id], project: window._asProject || '' }) }).then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
         if (!dec.ok) { out.insertAdjacentHTML('beforeend', '<div style="font-size:12px;margin-top:.3rem">Not accepted: ' + escapeHtml(dec.error || '') + '</div>'); ap.disabled = false; return; }
       }
       const r = await send({ id: id, digest: ap.dataset.digest });

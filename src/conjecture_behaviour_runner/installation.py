@@ -20,8 +20,9 @@ from pathlib import Path
 __all__ = ["home", "database_url", "describe"]
 
 
-def home() -> Path:
-    """The application data directory (created on first use)."""
+def home(create: bool = False) -> Path:
+    """The application data directory. Created only when something is about to be written there:
+    naming it never needs a writable disk (a container whose database is configured may have none)."""
     env = os.environ.get("CONJECTURE_HOME", "").strip()
     if env:
         d = Path(env).expanduser()
@@ -32,13 +33,14 @@ def home() -> Path:
     else:
         d = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "conjecture"
     d = d.resolve()
-    d.mkdir(parents=True, exist_ok=True)
+    if create:
+        d.mkdir(parents=True, exist_ok=True)
     return d
 
 
 def database_url() -> str:
     """The operational database: configured, or the embedded SQLite file in ``home()``."""
-    return os.environ.get("CONJECTURE_DATABASE_URL", "").strip() or f"sqlite:///{home() / 'conjecture.db'}"
+    return os.environ.get("CONJECTURE_DATABASE_URL", "").strip() or f"sqlite:///{home(create=True) / 'conjecture.db'}"
 
 
 def describe() -> dict[str, str]:

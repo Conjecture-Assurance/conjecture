@@ -495,6 +495,28 @@ def _cmd_db(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_user(args: argparse.Namespace) -> int:
+    """Set a console user's password (creates the user if needed). Asks for it twice; with
+    --password-stdin reads one line, for scripts."""
+    import getpass
+
+    from .console_auth import set_password
+    if args.password_stdin:
+        pw = sys.stdin.readline().rstrip("\n")
+    else:
+        pw = getpass.getpass(f"New password for {args.name}: ")
+        if pw != getpass.getpass("Again: "):
+            print("The two passwords differ; nothing changed.", file=sys.stderr)
+            return 2
+    try:
+        set_password(args.name, pw)
+    except ValueError as e:
+        print(f"Nothing changed: {e}", file=sys.stderr)
+        return 2
+    print(f"Password set for {args.name}. Their other sessions are signed out.")
+    return 0
+
+
 def _cmd_evidence(args: argparse.Namespace) -> int:
     """Record a test run as the project's evidence. Writes one file in the console's state folder;
     nothing in the project's repository."""
@@ -573,7 +595,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     p_ui = sub.add_parser(
         "ui",
-        help="The Conjecture console (a local-only web UI on 127.0.0.1:8765; it has no sign-in)",
+        help="The Conjecture console (a local-only web UI on 127.0.0.1:8765; sign in as admin/admin the first time)",
     )
     p_ui.add_argument(
         "--host",
@@ -876,6 +898,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_ev.add_argument("--root", default=".", help="The project's repository, for the commit the run was made at")
     p_ev.add_argument("--commit", default="", help="The commit, when it is not the repository's HEAD")
     p_ev.set_defaults(func=_cmd_evidence)
+    p_us = sub.add_parser("user", help="Console sign-in: password <name> sets a user's password (creates the user if new)")
+    p_us.add_argument("user_cmd", choices=["password"])
+    p_us.add_argument("name")
+    p_us.add_argument("--password-stdin", action="store_true", help="Read the password from one line of stdin")
+    p_us.set_defaults(func=_cmd_user)
     p_db = sub.add_parser("db", help="Conjecture's own database: upgrade")
     p_db.add_argument("db_cmd", choices=["upgrade"])
     p_db.set_defaults(func=_cmd_db)

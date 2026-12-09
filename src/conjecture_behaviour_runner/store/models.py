@@ -161,6 +161,25 @@ class Actor(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class ConsoleUser(Base):
+    """A person who may sign in to the console. Stored as a scrypt hash, never the password."""
+    __tablename__ = "console_users"
+    username: Mapped[str] = mapped_column(String(100), primary_key=True)
+    actor_id: Mapped[str] = mapped_column(String(200), ForeignKey("actors.id"))
+    password_hash: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    password_changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ConsoleSession(Base):
+    """A signed-in browser. Only the token's SHA-256 is kept."""
+    __tablename__ = "console_sessions"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    username: Mapped[str] = mapped_column(String(100), ForeignKey("console_users.username", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class ChangeSet(Base):
     """Proposals that belong together, reviewed as one change in the order they apply."""
     __tablename__ = "change_sets"
