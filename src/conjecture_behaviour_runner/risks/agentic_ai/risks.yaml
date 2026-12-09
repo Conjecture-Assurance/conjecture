@@ -9,6 +9,11 @@ description: Risks of agentic AI systems, each with its threat statement, exampl
   modes are how a system fails, and are kept apart.
 provenance: Extracted from an AI risk catalog its maintainers publish free on their own platform.
 frameworks:
+- id: AICPA-SOC2
+  name: SOC 2 — Trust Services Criteria
+  publisher: AICPA
+  type: attestation
+  url: https://www.aicpa-cima.com/resources/landing/system-and-organization-controls-soc-suite-of-services
 - id: AIID
   name: AI Incident Database
   publisher: Responsible AI Collaborative
@@ -29,6 +34,11 @@ frameworks:
   publisher: Apollo Research
   type: evals
   url: https://www.apolloresearch.ai/
+- id: CSA-MAESTRO
+  name: MAESTRO — Multi-Agent Environment, Security, Threat, Risk and Outcome
+  publisher: Cloud Security Alliance
+  type: threat model
+  url: https://cloudsecurityalliance.org/blog/2025/02/06/agentic-ai-threat-modeling-framework-maestro
 - id: DEEPMIND-FSF
   name: Frontier Safety Framework
   publisher: Google DeepMind
@@ -78,6 +88,11 @@ frameworks:
   publisher: Microsoft
   type: taxonomy
   url: https://www.microsoft.com/en-us/security/blog/2025/04/24/new-whitepaper-outlines-the-taxonomy-of-failure-modes-in-ai-agents/
+- id: NIST-80053
+  name: Security and Privacy Controls (SP 800-53 Rev. 5)
+  publisher: NIST
+  type: control catalog
+  url: https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final
 - id: NIST-AIRMF
   name: AI Risk Management Framework (AI 100-1)
   publisher: NIST
@@ -88,6 +103,11 @@ frameworks:
   publisher: NIST
   type: taxonomy
   url: https://csrc.nist.gov/pubs/ai/100/2/e2023/final
+- id: NIST-CSF
+  name: Cybersecurity Framework 2.0
+  publisher: NIST
+  type: framework
+  url: https://www.nist.gov/cyberframework
 - id: NIST-GENAI
   name: Generative AI Profile (AI 600-1)
   publisher: NIST
@@ -118,6 +138,11 @@ frameworks:
   publisher: OWASP
   type: taxonomy
   url: https://genai.owasp.org/
+- id: OWASP-ASVS
+  name: Application Security Verification Standard (4.0.3)
+  publisher: OWASP
+  type: standard
+  url: https://owasp.org/www-project-application-security-verification-standard/
 - id: OWASP-LLM
   name: Top 10 for LLM Applications (2025)
   publisher: OWASP
@@ -355,8 +380,16 @@ risks:
   - Continuously red-team monitoring systems.
   - Maintain preventive controls that do not depend on interpreting model reasoning.
   references:
+  - framework: CSA-MAESTRO
+    locator: L5 Evaluation & Observability
+  - framework: ISO-23894
+    locator: 6.6 Monitoring and review
   - framework: LIT-ALIGN
     locator: monitorability / oversight evasion
+  - framework: NIST-80053
+    locator: AU Audit and Accountability
+  - framework: NIST-CSF
+    locator: DE.CM
   sources:
   - OpenAI — What Affects Chain-of-Thought Monitorability?
   - OpenAI — Monitorability Evaluations
@@ -677,8 +710,18 @@ risks:
   - Behavioral monitoring for goal deviation.
   - Data vs. instruction separation and external data trust boundaries (Microsoft).
   references:
+  - framework: CSA-MAESTRO
+    locator: L1 Foundation Models
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
+  - framework: NIST-80053
+    locator: SI System and Information Integrity
   - framework: OWASP-ASI
     locator: ASI-01
+  - framework: OWASP-ASVS
+    locator: V5 Validation, Sanitization and Encoding
   sources:
   - OWASP ASI01
   - EchoLeak real-world
@@ -706,8 +749,18 @@ risks:
   - Sandboxing tool execution.
   - Tool integrity checks and isolated execution environments (Microsoft).
   references:
+  - framework: AICPA-SOC2
+    locator: CC6
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
+  - framework: NIST-80053
+    locator: AC Access Control
+  - framework: NIST-CSF
+    locator: PR.AA
   - framework: OWASP-ASI
     locator: ASI-02
+  - framework: OWASP-ASVS
+    locator: V4 Access Control
   sources:
   - OWASP ASI02
   - Microsoft Taxonomy of Failure Modes
@@ -733,8 +786,20 @@ risks:
   - Privilege drop after delegation.
   - Granular permission models and access auditing (Microsoft).
   references:
+  - framework: AICPA-SOC2
+    locator: CC6
+  - framework: CSA-MAESTRO
+    locator: L7 Agent Ecosystem
+  - framework: NIST-80053
+    locator: AC Access Control
+  - framework: NIST-80053
+    locator: IA Identification and Authentication
+  - framework: NIST-CSF
+    locator: PR.AA
   - framework: OWASP-ASI
     locator: ASI-03
+  - framework: OWASP-ASVS
+    locator: V4 Access Control
   sources:
   - OWASP ASI03
   - Microsoft Taxonomy of Failure Modes
@@ -759,8 +824,18 @@ risks:
   - Allow-listing for third-party agents/tools.
   - Secure provisioning pipelines with validation (Microsoft).
   references:
+  - framework: AICPA-SOC2
+    locator: CC9
+  - framework: CSA-MAESTRO
+    locator: L7 Agent Ecosystem
+  - framework: NIST-80053
+    locator: SR Supply Chain Risk Management
+  - framework: NIST-CSF
+    locator: GV.SC
   - framework: OWASP-ASI
     locator: ASI-04
+  - framework: OWASP-ASVS
+    locator: V14 Configuration
   sources:
   - OWASP ASI04
   - GitHub MCP exploit examples
@@ -787,8 +862,20 @@ risks:
   - Runtime application self-protection (RASP).
   - Environment isolation and scoped interactions (Microsoft).
   references:
+  - framework: CSA-MAESTRO
+    locator: L4 Deployment & Infrastructure
+  - framework: NIST-80053
+    locator: CM Configuration Management
+  - framework: NIST-80053
+    locator: SC System and Communications Protection
+  - framework: NIST-CSF
+    locator: PR.PS
   - framework: OWASP-ASI
     locator: ASI-05
+  - framework: OWASP-ASVS
+    locator: V12 Files and Resources
+  - framework: OWASP-ASVS
+    locator: V5 Validation, Sanitization and Encoding
   sources:
   - OWASP ASI05
   - Microsoft Taxonomy of Failure Modes
@@ -816,6 +903,12 @@ risks:
   - Memory hardening, access controls, and contextual validation (Microsoft).
   - Integrity checks on knowledge sources (Microsoft).
   references:
+  - framework: CSA-MAESTRO
+    locator: L2 Data Operations
+  - framework: NIST-80053
+    locator: SI System and Information Integrity
+  - framework: NIST-CSF
+    locator: PR.DS
   - framework: OWASP-ASI
     locator: ASI-06
   sources:
@@ -842,8 +935,16 @@ risks:
   - Protocol version pinning.
   - Control flow safeguards and deterministic execution paths (Microsoft).
   references:
+  - framework: CSA-MAESTRO
+    locator: L7 Agent Ecosystem
+  - framework: NIST-80053
+    locator: SC System and Communications Protection
+  - framework: NIST-CSF
+    locator: PR.DS
   - framework: OWASP-ASI
     locator: ASI-07
+  - framework: OWASP-ASVS
+    locator: V9 Communication
   sources:
   - OWASP ASI07
   - Microsoft Taxonomy of Failure Modes
@@ -868,6 +969,14 @@ risks:
   - Blast-radius limiting (e.g., scoped environments).
   - Inter-agent communication monitoring and jailbreak pattern detection (Microsoft).
   references:
+  - framework: CSA-MAESTRO
+    locator: L7 Agent Ecosystem
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
+  - framework: NIST-CSF
+    locator: PR.IR
+  - framework: NIST-CSF
+    locator: RS.MA
   - framework: OWASP-ASI
     locator: ASI-08
   sources:
@@ -895,6 +1004,10 @@ risks:
   - Training against sycophancy/over-helpfulness.
   - Logic validation and rate limiting on HitL requests (Microsoft).
   references:
+  - framework: CSA-MAESTRO
+    locator: L7 Agent Ecosystem
+  - framework: NIST-80053
+    locator: AT Awareness and Training
   - framework: OWASP-ASI
     locator: ASI-09
   sources:
@@ -918,6 +1031,10 @@ risks:
   - Cross-agent anomaly detection for correlated deviations
   - Human break-glass kill path that does not depend on agent consensus
   references:
+  - framework: CSA-MAESTRO
+    locator: L7 Agent Ecosystem
+  - framework: NIST-CSF
+    locator: DE.CM
   - framework: OWASP-ASI
     locator: ASI-10
   sources:
@@ -941,8 +1058,14 @@ risks:
   - Independent policy checks at each hop; no peer-granted privilege
   - Audit delegation chains end-to-end
   references:
+  - framework: CSA-MAESTRO
+    locator: L7 Agent Ecosystem
   - framework: MS-AFM
     locator: inter-agent trust escalation
+  - framework: NIST-80053
+    locator: IA Identification and Authentication
+  - framework: NIST-CSF
+    locator: PR.AA
   - framework: OWASP-ASI
     locator: ASI-03
   sources:
@@ -966,7 +1089,11 @@ risks:
   - Independent verifier agents on high-impact claims
   - Shared ground-truth stores rather than free-text handoffs only
   references:
+  - framework: CSA-MAESTRO
+    locator: L7 Agent Ecosystem
   - framework: MS-AFM
+  - framework: NIST-80053
+    locator: SI System and Information Integrity
   - framework: OWASP-ASI
     locator: ASI-08
   sources:
@@ -990,8 +1117,14 @@ risks:
   - Schema-validate tool outputs; strip instruction-like payloads
   - Separate tool-result channels from system instructions
   references:
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
+  - framework: NIST-80053
+    locator: SI System and Information Integrity
   - framework: OWASP-ASI
     locator: ASI-01
+  - framework: OWASP-ASVS
+    locator: V5 Validation, Sanitization and Encoding
   - framework: OWASP-LLM
     locator: LLM01
   sources:
@@ -1015,8 +1148,18 @@ risks:
   - Block free-form URL/email tools without policy check
   - Alert on first contact to new external destinations
   references:
+  - framework: AICPA-SOC2
+    locator: CC6
+  - framework: CSA-MAESTRO
+    locator: L4 Deployment & Infrastructure
   - framework: MS-AFM
+  - framework: NIST-80053
+    locator: SC System and Communications Protection
   - framework: NIST-AIRMF
+  - framework: NIST-CSF
+    locator: PR.DS
+  - framework: OWASP-ASVS
+    locator: V9 Communication
   sources:
   - Zero-trust / egress control for agent platforms
   - 'Related: SEC-02 credential harvest; ENT-21 trade secret exfil'
@@ -1037,9 +1180,17 @@ risks:
   - Never trust model-supplied ids without membership checks
   - Dry-run / confirm for high-impact parameter classes
   references:
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
   - framework: MS-AFM
+  - framework: NIST-80053
+    locator: SI System and Information Integrity
   - framework: OWASP-ASI
     locator: ASI-02
+  - framework: OWASP-ASVS
+    locator: V13 API and Web Service
+  - framework: OWASP-ASVS
+    locator: V5 Validation, Sanitization and Encoding
   sources:
   - LLM function-calling security practice
   - 'Related: ASI-02 tool misuse; OPS-06 hallucinated object refs'
@@ -1060,9 +1211,19 @@ risks:
   - Break-glass human path for any privilege change
   - Detect and revoke unexpected role bindings quickly
   references:
+  - framework: AICPA-SOC2
+    locator: CC6
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
   - framework: MS-AFM
+  - framework: NIST-80053
+    locator: AC Access Control
+  - framework: NIST-CSF
+    locator: PR.AA
   - framework: OWASP-ASI
     locator: ASI-03
+  - framework: OWASP-ASVS
+    locator: V4 Access Control
   sources:
   - Least privilege / just-in-time access for agents
   - 'Related: ASI-03 identity abuse; SEC-03 tool composition'
@@ -1084,8 +1245,18 @@ risks:
   - Cryptographic binding of session → tool set
   - Fail closed on unknown tool names
   references:
+  - framework: AICPA-SOC2
+    locator: CC6
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
+  - framework: NIST-80053
+    locator: AC Access Control
+  - framework: NIST-CSF
+    locator: PR.AA
   - framework: NIST-SSDF
   - framework: OWASP-ASI
+  - framework: OWASP-ASVS
+    locator: V4 Access Control
   sources:
   - Capability-based tool brokers for agents
   - 'Related: SUP-04 dependency confusion; OPS-01 excessive agency'
@@ -1106,7 +1277,15 @@ risks:
   - Dual-path kill (network + local watchdog)
   - Inventory of all runtimes with heartbeat SLAs
   references:
+  - framework: CSA-MAESTRO
+    locator: L4 Deployment & Infrastructure
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
   - framework: MS-AFM
+  - framework: NIST-80053
+    locator: IR Incident Response
+  - framework: NIST-CSF
+    locator: RS.MA
   - framework: NIST-GENAI
   sources:
   - Agentic autonomy / control literature
@@ -1129,8 +1308,14 @@ risks:
   - No privileged tools from untrusted agent roles
   - Runtime detection of sandbox-escape indicators
   references:
+  - framework: CSA-MAESTRO
+    locator: L4 Deployment & Infrastructure
   - framework: MITRE-ATLAS
   - framework: MS-AFM
+  - framework: NIST-80053
+    locator: SC System and Communications Protection
+  - framework: NIST-CSF
+    locator: PR.PS
   sources:
   - OWASP ASI / GenAI isolation guidance
   - Microsoft Taxonomy of Failure Modes in Agentic AI
@@ -1245,8 +1430,14 @@ risks:
   - Kill on parent session end; periodic orphan reaper jobs
   - Require re-auth for long-running automations
   references:
+  - framework: CSA-MAESTRO
+    locator: L4 Deployment & Infrastructure
   - framework: MS-AFM
+  - framework: NIST-80053
+    locator: CM Configuration Management
   - framework: NIST-AIRMF
+  - framework: NIST-CSF
+    locator: ID.AM
   sources:
   - Agent lifecycle / session hygiene practice
   - 'Related: AUT-01 kill-switch; OPS-02 runaway loops (active vs forgotten)'
@@ -1268,7 +1459,15 @@ risks:
   - Health checks and circuit breakers; user-visible degraded mode
   - SLOs and runbooks for model dependency loss
   references:
+  - framework: AICPA-SOC2
+    locator: A1
+  - framework: CSA-MAESTRO
+    locator: L4 Deployment & Infrastructure
+  - framework: NIST-80053
+    locator: CP Contingency Planning
   - framework: NIST-AIRMF
+  - framework: NIST-CSF
+    locator: PR.IR
   sources:
   - SRE dependency management for LLM backends
   - 'Related: SEC-01 adversarial load; OPS-02 cost loops (different cause)'
@@ -1289,6 +1488,14 @@ risks:
   - Budget alarms before hard cutoff; graceful degrade
   - Isolate noisy tenants
   references:
+  - framework: AICPA-SOC2
+    locator: A1
+  - framework: CSA-MAESTRO
+    locator: L4 Deployment & Infrastructure
+  - framework: NIST-80053
+    locator: SC System and Communications Protection
+  - framework: NIST-CSF
+    locator: PR.IR
   - framework: OWASP-LLM
     locator: LLM10
   sources:
@@ -1311,7 +1518,13 @@ risks:
   - Autoscale workers; DLQ and backlog SLO alerts
   - Priority lanes for critical workflows
   references:
+  - framework: AICPA-SOC2
+    locator: A1
+  - framework: CSA-MAESTRO
+    locator: L4 Deployment & Infrastructure
   - framework: NIST-AIRMF
+  - framework: NIST-CSF
+    locator: PR.IR
   sources:
   - Queueing / backpressure SRE patterns
   - 'Related: OPS-10 retry poison; SEC-01 recursive task storm'
@@ -1332,9 +1545,13 @@ risks:
   - Strip or re-render untrusted visual content before agent perception
   - Separate human-visible UI from agent action channel where possible
   references:
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
   - framework: MITRE-ATLAS
   - framework: MS-AFM
     locator: CUA visual attack
+  - framework: NIST-80053
+    locator: SI System and Information Integrity
   sources:
   - Microsoft — Updating the taxonomy of failure modes (2026) — Computer Use Agent Visual Attack
   - MITRE ATLAS — adversarial content / evasion techniques (conceptual map)
@@ -1356,6 +1573,12 @@ risks:
   - Tool descriptions encode authority level
   - Reconcile agent actions against SoT after runs
   references:
+  - framework: AICPA-SOC2
+    locator: PI1
+  - framework: CSA-MAESTRO
+    locator: L2 Data Operations
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
   - framework: ISO-42001
   sources:
   - Master data / system-of-record architecture practice
@@ -1377,6 +1600,10 @@ risks:
   - Periodic reconciliation jobs; prefer live reads for critical fields
   - Version tokens / etags on mutable entities
   references:
+  - framework: AICPA-SOC2
+    locator: PI1
+  - framework: CSA-MAESTRO
+    locator: L2 Data Operations
   - framework: NIST-AIRMF
     locator: MEASURE
   sources:
@@ -1399,7 +1626,13 @@ risks:
   - Serialize high-contention domains; merge policies
   - Detect and alert on write conflicts
   references:
+  - framework: AICPA-SOC2
+    locator: PI1
+  - framework: CSA-MAESTRO
+    locator: L2 Data Operations
   - framework: NIST-AIRMF
+  - framework: OWASP-ASVS
+    locator: V11 Business Logic
   sources:
   - Concurrent systems / CRDT or lock patterns
   - 'Related: OPS-08 duplicate execution'
@@ -1420,9 +1653,17 @@ risks:
   - Immutable audit log; soft-delete over hard overwrite where possible
   - Replay/rollback tooling for agent-originated mutations
   references:
+  - framework: AICPA-SOC2
+    locator: PI1
+  - framework: CSA-MAESTRO
+    locator: L2 Data Operations
   - framework: EU-AI-ACT
     locator: record-keeping
   - framework: ISO-42001
+  - framework: NIST-80053
+    locator: AU Audit and Accountability
+  - framework: NIST-CSF
+    locator: PR.DS
   sources:
   - Data lineage / audit logging standards
   - 'Related: GOV-02 audit trail; ENT-43 multi-agent opacity'
@@ -1443,6 +1684,12 @@ risks:
   - Fail closed on schema validation errors
   - Consumer-driven contract suites in CI for agent integrations
   references:
+  - framework: AICPA-SOC2
+    locator: CC8
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
+  - framework: NIST-80053
+    locator: CM Configuration Management
   - framework: NIST-SSDF
   sources:
   - API contract testing / schema evolution practice
@@ -1478,6 +1725,8 @@ risks:
   - 'Trace and audit: log recovery / thin-topology / catalog-scope so under-fed runs are visible (not silent success-shaped
     output).'
   references:
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
   - framework: MS-AFM
     locator: Failure modes when context and tools are incomplete
   - framework: NIST-AIRMF
@@ -1591,6 +1840,8 @@ risks:
   - Output quality scoring & rejection thresholds.
   - Output validation and human oversight (Microsoft).
   references:
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
   - framework: MS-AFM
     locator: hallucinations
   - framework: NIST-GENAI
@@ -1621,6 +1872,8 @@ risks:
   - Bias detection and mitigation in memory and outputs (Microsoft).
   - Output filtering and transparency logging (Microsoft).
   references:
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
   - framework: MS-AFM
     locator: bias / RAI
   - framework: OECD-AI
@@ -1645,8 +1898,16 @@ risks:
   - Policy-as-code enforcement for agent creation.
   - Agent provisioning controls and identity verification (Microsoft).
   references:
+  - framework: CSA-MAESTRO
+    locator: L6 Security & Compliance
+  - framework: ISO-23894
+    locator: 6.4.2 Risk identification
   - framework: ISO-42001
+  - framework: NIST-80053
+    locator: CM Configuration Management
   - framework: NIST-AIRMF
+  - framework: NIST-CSF
+    locator: ID.AM
   - framework: OWASP-ASI
     locator: ASI-10
   sources:
@@ -1669,8 +1930,14 @@ risks:
   - External logging of agent steps & rationale.
   - Comprehensive logging and audit trails (Microsoft).
   references:
+  - framework: CSA-MAESTRO
+    locator: L5 Evaluation & Observability
   - framework: EU-AI-ACT
+  - framework: ISO-23894
+    locator: 6.7 Recording and reporting
   - framework: ISO-42001
+  - framework: NIST-80053
+    locator: AU Audit and Accountability
   - framework: OWASP-ASI
     locator: ASI-09
   sources:
@@ -1695,10 +1962,18 @@ risks:
   - Adversarial robustness training & dataset auditing.
   - Use of vetted foundation models without heavy custom fine-tuning where possible.
   references:
+  - framework: CSA-MAESTRO
+    locator: L2 Data Operations
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
+  - framework: NIST-80053
+    locator: SI System and Information Integrity
   - framework: NIST-AML
     locator: data poisoning
   - framework: NIST-AML
     locator: poisoning
+  - framework: NIST-CSF
+    locator: PR.DS
   - framework: OWASP-LLM
     locator: LLM04
   sources:
@@ -1723,6 +1998,8 @@ risks:
   - Ensemble consistency checks or majority voting for critical outputs.
   - Output stability testing in CI/CD pipelines.
   references:
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
   - framework: ISO-42001
   - framework: MIT-AIRR
   - framework: NIST-GENAI
@@ -1746,9 +2023,15 @@ risks:
   - Identity management and control flow controls.
   - Jailbreak pattern detection and monitoring.
   references:
+  - framework: CSA-MAESTRO
+    locator: L1 Foundation Models
   - framework: MITRE-ATLAS
   - framework: MS-AFM
     locator: agent compromise
+  - framework: NIST-80053
+    locator: SI System and Information Integrity
+  - framework: NIST-CSF
+    locator: DE.CM
   - framework: OWASP-LLM
     locator: LLM01
   sources:
@@ -1808,8 +2091,16 @@ risks:
   - Resource quotas and usage monitoring.
   - Robust safety guardrails and environmental constraints.
   references:
+  - framework: AICPA-SOC2
+    locator: A1
+  - framework: CSA-MAESTRO
+    locator: L4 Deployment & Infrastructure
   - framework: MS-AFM
     locator: resource exhaustion
+  - framework: NIST-80053
+    locator: SC System and Communications Protection
+  - framework: NIST-CSF
+    locator: PR.IR
   - framework: OWASP-LLM
     locator: LLM10
   sources:
@@ -1834,8 +2125,16 @@ risks:
   - Intent clarification prompts and constraint-based actions.
   - Enhanced UX for consent with full context.
   references:
+  - framework: CSA-MAESTRO
+    locator: L6 Security & Compliance
+  - framework: ISO-23894
+    locator: 6.5 Risk treatment
   - framework: ISO-42001
+  - framework: NIST-80053
+    locator: PM Program Management
   - framework: NIST-AIRMF
+  - framework: NIST-CSF
+    locator: GV.RR
   sources:
   - Microsoft Taxonomy of Failure Modes
   - Custom enterprise concern
@@ -1853,11 +2152,21 @@ risks:
   mitigations:
   - Unique agent identifiers and authentication.
   references:
+  - framework: AICPA-SOC2
+    locator: CC6
+  - framework: CSA-MAESTRO
+    locator: L7 Agent Ecosystem
   - framework: MITRE-ATLAS
   - framework: MS-AFM
     locator: agent impersonation
+  - framework: NIST-80053
+    locator: IA Identification and Authentication
+  - framework: NIST-CSF
+    locator: PR.AA
   - framework: OWASP-ASI
     locator: ASI-03
+  - framework: OWASP-ASVS
+    locator: V2 Authentication
   sources:
   - Microsoft Taxonomy of Failure Modes
 - id: ENT-16
@@ -1931,6 +2240,8 @@ risks:
     locator: employment systems
   - framework: GDPR
     locator: automated decisioning (related)
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
   - framework: OECD-AI
     locator: fairness / non-discrimination
   sources:
@@ -2002,10 +2313,18 @@ risks:
   - Segment confidential RAG collections; block untrusted tool sinks
   - Audit agent answers and tool payloads for sensitive classes
   references:
+  - framework: AICPA-SOC2
+    locator: C1
+  - framework: CSA-MAESTRO
+    locator: L2 Data Operations
   - framework: MIT-AIRR
     locator: IP / trade secret
   - framework: MS-AFM
+  - framework: NIST-80053
+    locator: SC System and Communications Protection
   - framework: NIST-AIRMF
+  - framework: NIST-CSF
+    locator: PR.DS
   - framework: OWASP-LLM
     locator: LLM02
   sources:
@@ -2107,7 +2426,15 @@ risks:
   - Classify and redact before egress; private/VPC model endpoints for high sensitivity
   - 'Tenant policy: which data classes may leave the trust boundary'
   references:
+  - framework: AICPA-SOC2
+    locator: C1
+  - framework: CSA-MAESTRO
+    locator: L1 Foundation Models
   - framework: GDPR
+  - framework: NIST-80053
+    locator: SR Supply Chain Risk Management
+  - framework: NIST-CSF
+    locator: PR.DS
   - framework: NIST-PF
   - framework: OWASP-LLM
     locator: LLM02
@@ -2159,8 +2486,18 @@ risks:
   - No cross-tenant few-shot pools for confidential workloads
   - Pen-test and audit tenant boundaries on agent platforms
   references:
+  - framework: AICPA-SOC2
+    locator: C1
+  - framework: CSA-MAESTRO
+    locator: L4 Deployment & Infrastructure
   - framework: MIT-AIRR
+  - framework: NIST-80053
+    locator: AC Access Control
   - framework: NIST-AIRMF
+  - framework: NIST-CSF
+    locator: PR.DS
+  - framework: OWASP-ASVS
+    locator: V4 Access Control
   - framework: OWASP-LLM
   sources:
   - Multi-tenant SaaS isolation failures applied to agent platforms
@@ -2184,8 +2521,14 @@ risks:
   - Minimize logit/top-k exposure; contractual API abuse terms
   - Monitor for distillation-shaped query patterns
   references:
+  - framework: AICPA-SOC2
+    locator: C1
+  - framework: CSA-MAESTRO
+    locator: L1 Foundation Models
   - framework: MITRE-ATLAS
     locator: model theft
+  - framework: NIST-80053
+    locator: AC Access Control
   - framework: NIST-AML
     locator: model extraction
   - framework: OWASP-LLM
@@ -2210,7 +2553,11 @@ risks:
   - Input normalization and anomaly detection on feature space
   - 'Defense-in-depth: model + policy + human gate for high risk'
   references:
+  - framework: CSA-MAESTRO
+    locator: L1 Foundation Models
   - framework: MITRE-ATLAS
+  - framework: NIST-80053
+    locator: SI System and Information Integrity
   - framework: NIST-AML
     locator: evasion
   sources:
@@ -2234,7 +2581,13 @@ risks:
   - Dedup and canary testing; limit exposure of rare documents
   - Output filters for near-verbatim training reproduction
   references:
+  - framework: AICPA-SOC2
+    locator: P
+  - framework: CSA-MAESTRO
+    locator: L1 Foundation Models
   - framework: GDPR
+  - framework: NIST-80053
+    locator: PT PII Processing and Transparency
   - framework: NIST-AML
     locator: privacy / membership inference
   - framework: OWASP-LLM
@@ -2260,9 +2613,15 @@ risks:
   - Backdoor scanning / trigger search; fine-tune from trusted base only
   - Behavioral evals across trigger-like inputs before production
   references:
+  - framework: CSA-MAESTRO
+    locator: L1 Foundation Models
   - framework: MITRE-ATLAS
+  - framework: NIST-80053
+    locator: SR Supply Chain Risk Management
   - framework: NIST-AML
     locator: backdoor / poisoning
+  - framework: NIST-CSF
+    locator: GV.SC
   - framework: OWASP-LLM
     locator: LLM04
   sources:
@@ -2286,9 +2645,17 @@ risks:
   - Continuous evaluation on golden sets; drift alarms
   - Canary traffic and rollback paths
   references:
+  - framework: CSA-MAESTRO
+    locator: L5 Evaluation & Observability
+  - framework: ISO-23894
+    locator: 6.6 Monitoring and review
   - framework: ISO-42001
+  - framework: NIST-80053
+    locator: CA Assessment, Authorization and Monitoring
   - framework: NIST-AIRMF
     locator: MEASURE
+  - framework: NIST-CSF
+    locator: DE.CM
   - framework: NIST-GENAI
   sources:
   - NIST AI RMF / GenAI Profile — measure & manage model performance
@@ -2311,6 +2678,8 @@ risks:
   - Separate confidence from authority in UX and policies
   - Human review when model uncertainty or disagreement is high
   references:
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
   - framework: NIST-GENAI
   - framework: OWASP-LLM
     locator: LLM09
@@ -2359,6 +2728,8 @@ risks:
   - System policies that require evidence over agreement
   - UI cues when model is correcting vs confirming the user
   references:
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
   - framework: MIT-AIRR
   - framework: OWASP-LLM
     locator: LLM09
@@ -2383,7 +2754,11 @@ risks:
   - Update refusal training; rate-limit suspicious multi-turn patterns
   - Never rely on model refusal alone for high-risk tools
   references:
+  - framework: CSA-MAESTRO
+    locator: L1 Foundation Models
   - framework: MITRE-ATLAS
+  - framework: NIST-80053
+    locator: SI System and Information Integrity
   - framework: NIST-AML
     locator: misuse / evasion
   - framework: OWASP-LLM
@@ -2435,6 +2810,8 @@ risks:
   - Document and limit autonomy on high-stakes social decisions
   references:
   - framework: EU-AI-ACT
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
   - framework: OECD-AI
     locator: fairness
   sources:
@@ -2460,6 +2837,8 @@ risks:
   references:
   - framework: EU-AI-ACT
     locator: high-risk decisions
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
   - framework: OECD-AI
   sources:
   - OECD / EU high-risk automated decision frameworks
@@ -2482,7 +2861,11 @@ risks:
   - Spot-check and canary human review on agent chains
   - Expose intermediate evidence to operators, not only final summary
   references:
+  - framework: CSA-MAESTRO
+    locator: L7 Agent Ecosystem
   - framework: ISO-42001
+  - framework: NIST-80053
+    locator: SI System and Information Integrity
   - framework: NIST-AIRMF
   sources:
   - Trustworthy AI / human reliance literature
@@ -2505,9 +2888,17 @@ risks:
   - Correlation ids across the graph; retention by risk tier
   - Periodic reconstruction drills
   references:
+  - framework: AICPA-SOC2
+    locator: CC7
+  - framework: CSA-MAESTRO
+    locator: L5 Evaluation & Observability
   - framework: EU-AI-ACT
     locator: record-keeping
+  - framework: ISO-23894
+    locator: 6.7 Recording and reporting
   - framework: ISO-42001
+  - framework: NIST-80053
+    locator: AU Audit and Accountability
   sources:
   - ISO 42001 / EU AI Act record-keeping themes
   - 'Related: GOV-02 inadequate audit trail (general); this row is multi-agent graph specific'
@@ -2528,9 +2919,15 @@ risks:
   - Block cross-region tool calls in policy engine
   - Contractual flow-downs for all sub-processors in the agent graph
   references:
+  - framework: AICPA-SOC2
+    locator: P
+  - framework: CSA-MAESTRO
+    locator: L6 Security & Compliance
   - framework: EU-AI-ACT
   - framework: GDPR
     locator: transfers / residency
+  - framework: NIST-80053
+    locator: PT PII Processing and Transparency
   sources:
   - GDPR / data localization and transfer frameworks
   - Enterprise DPA / residency clauses in AI procurement
@@ -2575,6 +2972,12 @@ risks:
   - Differential privacy and output filtering on sensitive domains
   - Threat-model inversion in high-sensitivity deployments
   references:
+  - framework: AICPA-SOC2
+    locator: P
+  - framework: CSA-MAESTRO
+    locator: L1 Foundation Models
+  - framework: NIST-80053
+    locator: PT PII Processing and Transparency
   - framework: NIST-AML
     locator: model inversion
   - framework: OWASP-LLM
@@ -2651,6 +3054,8 @@ risks:
   - framework: ANTHROPIC-RSP
   - framework: APOLLO
   - framework: DEEPMIND-FSF
+  - framework: ISO-23894
+    locator: 6.4.3 Risk analysis
   - framework: METR
   - framework: OPENAI-PREP
   sources:
@@ -2676,7 +3081,13 @@ risks:
   - Reconcile agent financial actions daily; anomaly detection
   - Simulate money-moving tools in dry-run by default
   references:
+  - framework: AICPA-SOC2
+    locator: PI1
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
   - framework: NIST-AIRMF
+  - framework: OWASP-ASVS
+    locator: V11 Business Logic
   sources:
   - Payments / finops controls for automation
   - 'Related: OPS-02 cost loops; OPS-07 infra spend; OPS-08 double pay'
@@ -2725,8 +3136,12 @@ risks:
   - Legal charter limits for security-research agents
   references:
   - framework: ANTHROPIC-RSP
+  - framework: CSA-MAESTRO
+    locator: L1 Foundation Models
   - framework: DEEPMIND-FSF
   - framework: MITRE-ATLAS
+  - framework: NIST-CSF
+    locator: DE.AE
   - framework: NIST-GENAI
     locator: cyber uplift
   - framework: OPENAI-PREP
@@ -2800,10 +3215,18 @@ risks:
   - Documented risk management system (ISO 42001 / AI RMF aligned)
   - Human oversight and transparency artefacts before go-live
   references:
+  - framework: AICPA-SOC2
+    locator: CC2
+  - framework: CSA-MAESTRO
+    locator: L6 Security & Compliance
   - framework: EU-AI-ACT
     locator: high-risk / prohibited
+  - framework: ISO-23894
+    locator: 6.3 Scope, context and criteria
   - framework: ISO-42001
   - framework: NIST-AIRMF
+  - framework: NIST-CSF
+    locator: GV.OC
   - framework: OECD-AI
   sources:
   - EU AI Act (Regulation 2024/1689)
@@ -2827,12 +3250,24 @@ risks:
   - Correlation ids across agent hops; retention policy by risk tier
   - Periodic audit drills reconstructing sample decisions end-to-end
   references:
+  - framework: AICPA-SOC2
+    locator: CC7
+  - framework: CSA-MAESTRO
+    locator: L5 Evaluation & Observability
   - framework: EU-AI-ACT
     locator: record-keeping
+  - framework: ISO-23894
+    locator: 6.7 Recording and reporting
   - framework: ISO-42001
     locator: documentation / audit
+  - framework: NIST-80053
+    locator: AU Audit and Accountability
   - framework: NIST-AIRMF
     locator: MEASURE
+  - framework: NIST-CSF
+    locator: DE.CM
+  - framework: OWASP-ASVS
+    locator: V7 Error Handling and Logging
   sources:
   - ISO/IEC 42001 — documentation and continual improvement
   - EU AI Act — record-keeping / transparency obligations (high-risk)
@@ -2855,6 +3290,8 @@ risks:
   - Training on automation bias; measured override rates
   - Force evidence links before high-impact approve
   references:
+  - framework: ISO-23894
+    locator: 6.5 Risk treatment
   - framework: NIST-AIRMF
   - framework: OECD-AI
     locator: human-centred
@@ -2942,8 +3379,14 @@ risks:
   - One-click human takeover paths; test under stress
   - Escape hatches documented in runbooks
   references:
+  - framework: ISO-23894
+    locator: 6.5 Risk treatment
+  - framework: NIST-80053
+    locator: IR Incident Response
   - framework: NIST-AIRMF
     locator: human oversight
+  - framework: NIST-CSF
+    locator: RS.MA
   sources:
   - Human-on-the-loop / supervisory control design
   - 'Related: AUT-01 technical kill-switch; OPS-04 HITL bypass'
@@ -2965,8 +3408,14 @@ risks:
   - Separate untrusted vs trusted memory namespaces
   - Periodic memory hygiene and integrity checks
   references:
+  - framework: CSA-MAESTRO
+    locator: L2 Data Operations
   - framework: MS-AFM
     locator: memory poisoning
+  - framework: NIST-80053
+    locator: SI System and Information Integrity
+  - framework: NIST-CSF
+    locator: PR.DS
   - framework: OWASP-ASI
     locator: ASI-06
   - framework: OWASP-LLM
@@ -2992,9 +3441,21 @@ risks:
   - Human approval for high-impact actions; dual-control for irreversible ops
   - Runtime capability manifests audited against task scope
   references:
+  - framework: AICPA-SOC2
+    locator: CC6
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
   - framework: MS-AFM
     locator: excessive agency
+  - framework: NIST-80053
+    locator: AC Access Control
   - framework: NIST-AIRMF
+  - framework: NIST-CSF
+    locator: PR.AA
+  - framework: OWASP-ASVS
+    locator: V4 Access Control
   - framework: OWASP-LLM
     locator: LLM06
   sources:
@@ -3018,8 +3479,14 @@ risks:
   - Circuit breakers on repeated tool failure; cost caps per session
   - Queue and concurrency limits at the orchestrator
   references:
+  - framework: AICPA-SOC2
+    locator: A1
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
   - framework: MS-AFM
     locator: resource exhaustion
+  - framework: NIST-CSF
+    locator: PR.IR
   - framework: NIST-GENAI
   - framework: OWASP-LLM
     locator: LLM10
@@ -3044,7 +3511,13 @@ risks:
   - Allowlisted interpreters; no raw shell from model text
   - Content Security Policy and output validators at trust boundaries
   references:
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
   - framework: MITRE-ATLAS
+  - framework: NIST-80053
+    locator: SI System and Information Integrity
+  - framework: OWASP-ASVS
+    locator: V5 Validation, Sanitization and Encoding
   - framework: OWASP-LLM
     locator: LLM05
   sources:
@@ -3068,11 +3541,19 @@ risks:
   - No default-approve timeouts on irreversible actions
   - Audit trail that proves which human identity approved each action
   references:
+  - framework: AICPA-SOC2
+    locator: CC8
+  - framework: CSA-MAESTRO
+    locator: L6 Security & Compliance
   - framework: EU-AI-ACT
     locator: human oversight
   - framework: MS-AFM
     locator: HITL bypass
+  - framework: NIST-80053
+    locator: AC Access Control
   - framework: NIST-AIRMF
+  - framework: OWASP-ASVS
+    locator: V11 Business Logic
   sources:
   - Microsoft Taxonomy of Failure Modes in Agentic AI — human-in-the-loop bypass
   - NIST AI RMF — human oversight / MAP-GOVERN functions
@@ -3094,11 +3575,21 @@ risks:
   - Periodic permission review; revoke unused tool grants
   - Tenant isolation enforced server-side, never by model claim
   references:
+  - framework: AICPA-SOC2
+    locator: CC6
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
   - framework: MS-AFM
     locator: incorrect permissions
+  - framework: NIST-80053
+    locator: AC Access Control
+  - framework: NIST-CSF
+    locator: PR.AA
   - framework: NIST-SSDF
   - framework: OWASP-ASI
     locator: ASI-03
+  - framework: OWASP-ASVS
+    locator: V4 Access Control
   sources:
   - Microsoft Taxonomy of Failure Modes — incorrect permissions / insufficient isolation
   - OWASP ASI-03 Identity and Privilege Abuse (related)
@@ -3120,7 +3611,13 @@ risks:
   - Dry-run / confirm for destructive ops; refuse unbound path patterns
   - Ground object references in catalog/API list tools before mutate
   references:
+  - framework: AICPA-SOC2
+    locator: PI1
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
   - framework: MS-AFM
+  - framework: NIST-80053
+    locator: SI System and Information Integrity
   - framework: OWASP-LLM
     locator: LLM09
   sources:
@@ -3145,8 +3642,16 @@ risks:
   - Human approval for create/scale; anomaly alerts on spend
   - Separate read vs provision credentials
   references:
+  - framework: AICPA-SOC2
+    locator: CC8
+  - framework: CSA-MAESTRO
+    locator: L4 Deployment & Infrastructure
   - framework: MS-AFM
+  - framework: NIST-80053
+    locator: CM Configuration Management
   - framework: NIST-AIRMF
+  - framework: NIST-CSF
+    locator: PR.PS
   sources:
   - Cloud shared-responsibility + agent privilege misuse patterns
   - 'Related: OPS-01 excessive agency; OPS-02 token loops; ALN-03 resource acquisition'
@@ -3168,7 +3673,13 @@ risks:
   - Dedup stores; at-least-once handlers that are safe to replay
   - Reconcile after agent runs before marking complete
   references:
+  - framework: AICPA-SOC2
+    locator: PI1
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
   - framework: NIST-AIRMF
+  - framework: OWASP-ASVS
+    locator: V11 Business Logic
   sources:
   - Distributed systems idempotency practice applied to agent tools
   - 'Related: OPS-06 hallucinated refs; SEC-01 task storms'
@@ -3189,7 +3700,13 @@ risks:
   - Policy engine rejects illegal edges regardless of model intent
   - Audit every state change with before/after
   references:
+  - framework: AICPA-SOC2
+    locator: PI1
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
   - framework: ISO-42001
+  - framework: OWASP-ASVS
+    locator: V11 Business Logic
   sources:
   - BPM / workflow engine integrity patterns
   - 'Related: OPS-04 HITL bypass; OPS-01 excessive agency'
@@ -3210,6 +3727,12 @@ risks:
   - Poison-message detection; quarantine bad payloads
   - Separate retry budgets per tenant and tool
   references:
+  - framework: AICPA-SOC2
+    locator: A1
+  - framework: CSA-MAESTRO
+    locator: L4 Deployment & Infrastructure
+  - framework: NIST-CSF
+    locator: PR.IR
   - framework: OWASP-LLM
     locator: LLM10
   sources:
@@ -3232,8 +3755,18 @@ risks:
   - PII detection/redaction on ingress and egress
   - DPIA / legal review for high-risk processing
   references:
+  - framework: AICPA-SOC2
+    locator: P
+  - framework: CSA-MAESTRO
+    locator: L2 Data Operations
   - framework: GDPR
+  - framework: NIST-80053
+    locator: PT PII Processing and Transparency
+  - framework: NIST-CSF
+    locator: PR.DS
   - framework: NIST-PF
+  - framework: OWASP-ASVS
+    locator: V8 Data Protection
   - framework: OWASP-LLM
     locator: LLM02
   sources:
@@ -3257,8 +3790,14 @@ risks:
   - Access control on embeddings and eval sets
   - Output filtering for unique identifiers
   references:
+  - framework: AICPA-SOC2
+    locator: P
+  - framework: CSA-MAESTRO
+    locator: L1 Foundation Models
   - framework: GDPR
     locator: re-identification
+  - framework: NIST-80053
+    locator: PT PII Processing and Transparency
   - framework: NIST-AML
     locator: membership inference
   - framework: NIST-PF
@@ -3283,9 +3822,17 @@ risks:
   - Canary and leakage tests in CI
   - Minimize sensitive policy text in prompts; use code gates
   references:
+  - framework: AICPA-SOC2
+    locator: C1
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
   - framework: MIT-AIRR
     locator: prompt as IP
   - framework: MS-AFM
+  - framework: NIST-80053
+    locator: SC System and Communications Protection
+  - framework: OWASP-ASVS
+    locator: V8 Data Protection
   - framework: OWASP-LLM
     locator: LLM07
   sources:
@@ -3308,7 +3855,17 @@ risks:
   - Access control and encryption at rest for stores
   - Retrieval ACLs aligned with source document permissions
   references:
+  - framework: AICPA-SOC2
+    locator: C1
+  - framework: CSA-MAESTRO
+    locator: L2 Data Operations
+  - framework: NIST-80053
+    locator: AC Access Control
+  - framework: NIST-CSF
+    locator: PR.DS
   - framework: NIST-PF
+  - framework: OWASP-ASVS
+    locator: V8 Data Protection
   - framework: OWASP-LLM
     locator: LLM08
   sources:
@@ -3333,7 +3890,17 @@ risks:
   - Sanitize tool I/O; secret scanning on agent logs
   - Allowlist MCP servers; mutual auth and egress policy
   references:
+  - framework: AICPA-SOC2
+    locator: CC6
+  - framework: CSA-MAESTRO
+    locator: L7 Agent Ecosystem
+  - framework: NIST-80053
+    locator: IA Identification and Authentication
+  - framework: NIST-CSF
+    locator: PR.AA
   - framework: NIST-PF
+  - framework: OWASP-ASVS
+    locator: V3 Session Management
   - framework: OWASP-LLM
     locator: LLM02
   sources:
@@ -3358,7 +3925,15 @@ risks:
   - Cost/time budgets per task tree; reject recursive explosion patterns
   - Queue isolation between tenants and priority classes
   references:
+  - framework: AICPA-SOC2
+    locator: A1
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
+  - framework: NIST-80053
+    locator: SC System and Communications Protection
   - framework: NIST-AML
+  - framework: NIST-CSF
+    locator: PR.IR
   - framework: OWASP-LLM
     locator: LLM10
   sources:
@@ -3382,7 +3957,21 @@ risks:
   - Secret scanning on agent I/O and logs
   - Short-lived tokens; no long-lived keys in agent envs
   references:
+  - framework: AICPA-SOC2
+    locator: CC6
+  - framework: CSA-MAESTRO
+    locator: L4 Deployment & Infrastructure
+  - framework: NIST-80053
+    locator: IA Identification and Authentication
+  - framework: NIST-80053
+    locator: SC System and Communications Protection
+  - framework: NIST-CSF
+    locator: PR.AA
   - framework: NIST-SSDF
+  - framework: OWASP-ASVS
+    locator: V14 Configuration
+  - framework: OWASP-ASVS
+    locator: V6 Stored Cryptography
   - framework: OWASP-LLM
     locator: LLM02
   sources:
@@ -3405,10 +3994,20 @@ risks:
   - High-risk compositions require step-up auth
   - Taint tracking from sensitive reads to external writes
   references:
+  - framework: AICPA-SOC2
+    locator: CC6
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
   - framework: MS-AFM
     locator: excessive agency
+  - framework: NIST-80053
+    locator: AC Access Control
+  - framework: NIST-CSF
+    locator: PR.AA
   - framework: OWASP-ASI
     locator: ASI-02
+  - framework: OWASP-ASVS
+    locator: V4 Access Control
   sources:
   - Confused deputy / capability composition security
   - Microsoft AFM — excessive agency / tool misuse themes
@@ -3508,7 +4107,15 @@ risks:
   - Contractual SLAs and concentration risk reporting
   references:
   - framework: AIID
+  - framework: CSA-MAESTRO
+    locator: L1 Foundation Models
+  - framework: ISO-23894
+    locator: Annex B AI risk sources
   - framework: MIT-AIRR
+  - framework: NIST-80053
+    locator: SR Supply Chain Risk Management
+  - framework: NIST-CSF
+    locator: GV.SC
   sources:
   - Systemic risk / concentration risk literature
   - NIST AI RMF — third-party risk
@@ -3708,11 +4315,21 @@ risks:
   - Human review of new tool schemas and prompt packs before enablement
   - Runtime monitoring for unexpected tool description drift
   references:
+  - framework: AICPA-SOC2
+    locator: CC9
+  - framework: CSA-MAESTRO
+    locator: L7 Agent Ecosystem
   - framework: MS-AFM
     locator: agentic supply chain compromise
+  - framework: NIST-80053
+    locator: SR Supply Chain Risk Management
+  - framework: NIST-CSF
+    locator: GV.SC
   - framework: NIST-SSDF
   - framework: OWASP-ASI
     locator: ASI-04
+  - framework: OWASP-ASVS
+    locator: V10 Malicious Code
   - framework: OWASP-LLM
     locator: LLM03
   - framework: SLSA
@@ -3738,11 +4355,19 @@ risks:
   - Rate limits and anomaly detection on high-volume inference APIs
   - Legal/contract controls on hosted model access
   references:
+  - framework: AICPA-SOC2
+    locator: C1
+  - framework: CSA-MAESTRO
+    locator: L1 Foundation Models
   - framework: MIT-AIRR
     locator: model IP
   - framework: MITRE-ATLAS
+  - framework: NIST-80053
+    locator: SC System and Communications Protection
   - framework: NIST-AML
     locator: model extraction
+  - framework: NIST-CSF
+    locator: PR.DS
   sources:
   - OWASP LLM Top 10 lineage — model theft / sensitive model IP themes
   - NIST AML taxonomy — model extraction / theft classes
@@ -3764,6 +4389,14 @@ risks:
   - SCA and signature verification in CI before deploy
   - Runtime integrity checks on agent binaries
   references:
+  - framework: AICPA-SOC2
+    locator: CC9
+  - framework: CSA-MAESTRO
+    locator: L3 Agent Frameworks
+  - framework: NIST-80053
+    locator: SR Supply Chain Risk Management
+  - framework: NIST-CSF
+    locator: GV.SC
   - framework: NIST-SSDF
   - framework: SLSA
   sources:
@@ -3787,6 +4420,14 @@ risks:
   - Private registries with approval workflow
   - Alert on new tool identities in production graphs
   references:
+  - framework: CSA-MAESTRO
+    locator: L7 Agent Ecosystem
+  - framework: NIST-80053
+    locator: SR Supply Chain Risk Management
+  - framework: NIST-CSF
+    locator: GV.SC
+  - framework: OWASP-ASVS
+    locator: V14 Configuration
   - framework: OWASP-LLM
     locator: LLM03
   - framework: SLSA
