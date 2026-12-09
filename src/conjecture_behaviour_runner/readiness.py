@@ -123,11 +123,20 @@ def status(project: Optional[str] = None, campaigns_store: Any = None) -> dict[s
     rec = plan.get("recommended") or [] if plan.get("ok") else []
     bound = [x for x in rec if x.get("bound")]
     declared = plan.get("checks") or [] if plan.get("ok") else []
+    # The system's own tests, and how many of them are mapped to anything Conjecture names (regime.py).
+    from conjecture_behaviour_runner.regime import inventory
+    own_file = load_project().file
+    reg = inventory(proj, home=own_file is not None and Path(own_file).resolve() == proj.file.resolve())
+    regime = (f" Of the system's own tests, {reg['counts']['mapped']} of {reg['counts']['modules']} modules in the latest "
+              f"full run are mapped to a check, failure mode or rule (test_regime lists the rest)."
+              if reg.get("available") else "")
     items.append(_item("checks_bound", "Checks bound to evidence", bool(declared) and len(bound) >= len(rec),
                        "agent", f"{len(declared)} checks declared; {len(bound)} of the {len(rec)} recommended checks that apply are bound."
-                       + (" Until a check is bound, coverage and established read 0%: no evidence, not failures." if not declared else ""),
+                       + (" Until a check is bound, coverage and established read 0%: no evidence, not failures." if not declared else "")
+                       + regime,
                        "Find the test, scan or review that proves each recommended check and propose the binding; "
-                       "report a check with no evidence as a gap.", "conjecture-adopt", "Findings → Review inbox"))
+                       "report a check with no evidence as a gap. For a module of the system's own tests that is mapped "
+                       "to nothing, propose a mapping when one fits.", "conjecture-adopt", "Findings → Review inbox"))
 
     # Bound tests are judged on a recorded run. The console's own project reads its host's run
     # catalog; another project hands its run over (conjecture evidence record).
