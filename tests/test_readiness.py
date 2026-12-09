@@ -105,3 +105,13 @@ def test_a_check_bound_to_a_test_needs_a_recorded_run_before_it_can_be_establish
     it = _items(status(str(other / "conjecture.yaml")))
     assert it["evidence"]["state"] == "missing" and "no full test run is recorded" in it["evidence"]["detail"]
     assert "conjecture evidence record --project demo" in it["evidence"]["next"]
+
+
+def test_a_part_of_the_engineering_context_with_no_document_is_named(tmp_path, monkeypatch):
+    root = _repo(tmp_path, _DESCRIBED + "engineering_context:\n- {path: AGENTS.md, kind: agent_instructions}\n")
+    (root / "AGENTS.md").write_text("# rules\n", encoding="utf-8")
+    monkeypatch.chdir(root)
+    it = _items(status(str(root / "conjecture.yaml")))["context"]
+    assert it["state"] == "missing" and it["actor"] == "person" and it["route"] == "engineering-context"
+    assert "Engineering governance" in it["detail"] and "Remediation discipline" in it["detail"]
+    assert "Agent instructions" not in it["detail"] and "No constitution rule yet." in it["detail"]

@@ -25,7 +25,8 @@ _WRITES = ("project_file", "failure_mode", "rule", "guards", "verified_by", "ski
 # Where a person does each step in the console, by the label the item names.
 _ROUTES = {"Findings → Review inbox": "proposals", "Assurance campaigns": "campaigns",
            "System under assurance → Overview": "system-under-assurance",
-           "Settings → Projects → Initialize new project": "projects"}
+           "Settings → Projects → Initialize new project": "projects",
+           "Engineering context": "engineering-context"}
 
 
 def _item(key: str, label: str, done: bool, actor: str, detail: str, next_step: str = "",
@@ -101,6 +102,22 @@ def status(project: Optional[str] = None, campaigns_store: Optional[Path] = None
                        else "Every accepted change that writes a file is applied.",
                        "Preview the change and apply it, or reopen the proposal if it should not be.", "",
                        "Findings → Review inbox"))
+
+    # The discipline the system is held to lives in the team's own documents, one or more per part.
+    # A part with no document is said, by name: nothing downstream can cite a rule nobody wrote.
+    have = {c["kind"] for c in proj.context if c.get("exists")}
+    parts = [p for p in proj.context_parts if p.get("key")]
+    empty = [p for p in parts if p["key"] not in have]
+    rules = len(proj.rules)
+    items.append(_item("context", "Engineering context declared", not empty and rules > 0, "person",
+                       (f"No document for: {', '.join(p.get('label') or p['key'] for p in empty)}. " if empty else
+                        "Every part has a document. ")
+                       + (f"{rules} constitution rules." if rules else "No constitution rule yet."),
+                       ("Write down the missing parts, or declare the documents that already hold them under "
+                        "engineering_context in the project file; then an agent proposes constitution rules from them, "
+                        "each with the checks that enforce it." if empty else
+                        "An agent reads the documents and proposes constitution rules, each with the checks that enforce it."),
+                       "conjecture-engineering-context", "Engineering context"))
 
     plan = op_risk_test_plan(project=str(proj.file))
     rec = plan.get("recommended") or [] if plan.get("ok") else []
