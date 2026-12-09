@@ -61,8 +61,13 @@ From knowledge to assurance, in five steps:
 
 - **Knowledge it ships:** the ontology; foundation principles; a conversational pack (53 failure
   modes, plus an anti-pattern and a negative verification scenario); a risk registry for agentic AI
-  mapped to OWASP and NIST; a catalog of checks; and engineering risks, failure modes and
-  construction anti-patterns.
+  (146 risks, cross-referenced to 31 public frameworks: OWASP LLM and Agentic, NIST AI RMF, 800-53
+  and CSF, ISO 42001 and 23894, the EU AI Act, MITRE ATLAS, CSA MAESTRO, MAST and others); a catalog
+  of 33 checks; and engineering risks, failure modes and construction anti-patterns.
+- **Baseline, campaigns and posture:** a person accepts what is being assured as a numbered
+  baseline; a campaign plans what must be established, gathers evidence, executes, assesses and
+  records a decision; posture is where the system stands now. See
+  [Baseline, campaigns and posture](#baseline-campaigns-and-posture).
 - **Your system assurance model:** agents, capabilities, product surfaces, operating boundaries,
   and a stack inventory derived from the repository, with computed freshness.
 - **What applies, and why:** each failure mode, risk and check is applicable, not applicable,
@@ -143,7 +148,7 @@ runnable battery and the known gaps: [docs/MATURITY.md](docs/MATURITY.md).
 | Packs of reusable failure modes (one ships: `conversational_stateful`, 53 modes and 2 related entries) | built |
 | System types and capabilities: a capability decides whether a mode applies | built |
 | Engineering context and a versioned constitution of rules | built |
-| The ontology (146 concepts, typed relations, value domains, relation rules), checked against the code | built |
+| The ontology (156 concepts, typed relations, value domains, relation rules), checked against the code | built |
 | The assurance ladder (named → governed → verified → evidenced) | built |
 | Verdicts: a person's adjudications, append-only | built |
 | Agent doors: one operation catalog over a JSON CLI and an MCP server | built |
@@ -155,7 +160,9 @@ runnable battery and the known gaps: [docs/MATURITY.md](docs/MATURITY.md).
 | Local console (web UI) | built: local use only, see [Console](#the-console) |
 | Optional PostgreSQL store for operational records | built |
 | The scenario language (described paths compiled into scripts) and candidate discovery | experimental |
-| Risks as a registry · waivers · SARIF and eval-result evidence · evidence stamped with its environment (the environments are named; stamping is not built) | proposed |
+| Baseline versions, assurance campaigns (plan, evidence, execute, assess, decide) and the standing posture | built |
+| A risk registry (146 risks, 31 frameworks); waivers, risk acceptances and release decisions | built |
+| SARIF and eval-result evidence · evidence stamped with its environment (the environments are named; stamping is not built) | proposed |
 | Release readiness (gate decision plus residual risk) on one page | proposed |
 | Packs for the other five system types | proposed |
 | Conjecture as an agent other agents can talk to (A2A) | proposed |
@@ -424,6 +431,34 @@ choose from by definition.
 
 ---
 
+## Baseline, campaigns and posture
+
+Four things are kept apart, because they answer different questions:
+
+| | What it is | Question it answers |
+|---|---|---|
+| **Baseline** | A person accepting the declaration (the project file, the documents it binds, its engineering context) as a numbered version, recorded with the Git commit it was accepted at | What are we assuring? |
+| **Posture** | An evaluation, computed now, of the accepted baseline over the whole scope under the project's policy | Where does the system stand? |
+| **Campaign** | An undertaking with its own scope, policy, checks and acceptance rule | What must be established, this time? |
+| **Execution** | An immutable record of what a campaign established, failed and left unproven, under which plan, baseline and software revision | What did we find? |
+
+Posture and campaigns use one evaluator; a campaign is not a special posture, and posture is not a
+campaign. Conjecture always reads the project file as it is on disk; the baseline is what a person
+has accepted of it. Commit the file before accepting it, so the baseline names a revision.
+
+**A campaign moves through six stages, each resting on the one before:** Baseline → Plan → Evidence
+→ Execute → Assess → Decide. A plan is confirmed only against the accepted baseline. Evidence is
+judged eligible or not, and a verification request asks someone for what is missing; a newer valid
+result supersedes an older one on the same line of evidence. An execution goes out of date only
+when something relevant to it changes. A stage whose prerequisite is not met is shown blocked,
+never done.
+
+**A decision never changes a result.** Waivers, risk acceptances and release decisions are recorded
+beside it, naming who had the authority. Release can always be withheld or deferred; it is
+authorised only on a current execution with every included obligation established, unless the
+campaign's stated exception policy (`acceptance.release_exceptions`) lets a waiver or risk
+acceptance cover what is open. The full model: [docs/console-assurance-lifecycle.md](docs/console-assurance-lifecycle.md).
+
 ## Evidence, the ladder and verdicts
 
 The **assurance ladder** shows how far each failure mode has been carried:
@@ -514,9 +549,14 @@ one; the gate never guesses a binding.
 
 Conjecture ships three things a project adopts rather than writes:
 
-- **A risk registry** for agentic AI (`agentic_ai`: about 150 risks, each with its threat, examples,
-  mitigations, references into public frameworks such as OWASP and NIST, and one of Conjecture's four
-  domains: cognition, knowledge, operations, governance).
+- **A risk registry** for agentic AI (`agentic_ai`: 146 risks, each with its threat, examples,
+  mitigations, references into 31 public frameworks, and one of Conjecture's four domains: cognition,
+  knowledge, operations, governance). The frameworks run from OWASP (LLM, Agentic, ASVS), NIST (AI
+  RMF, 800-53, CSF, the generative AI profile) and ISO (42001, 23894) to the EU AI Act, MITRE ATLAS,
+  CSA MAESTRO, the MAST multi-agent failure taxonomy, Microsoft's agentic failure modes, SOC 2 and the
+  frontier-safety frameworks. A framework a risk cites is a reference, not a claim of conformance;
+  MAST's multi-agent failures are cited by risks, and a multi-agent pack of failure modes is not yet
+  written.
 - **A check catalog** (`checks/catalog.yaml`, 33 checks across security, safety and reliability).
   Each says what it **verifies**, the failure modes it **exercises**, the weaknesses it **detects**
   and the risks it **contributes to** — partial assurance, never "covers". It names the kind of
@@ -773,10 +813,12 @@ result = run_script(case_script(case), adapter=my_adapter)   # your adapter fill
 
 ## The console
 
-`conjecture ui` serves a local web console in eight sections: Overview, Context (your system, its
-engineering context and constitution, and proposals), Knowledge (the library, failure modes by
-system type, the method and skills, the vocabulary), Assurance, Findings, Coverage (the ladder and
-verdicts), Settings (integrations and agent access, including an MCP inspector) and Help.
+`conjecture ui` serves a local web console that follows the assurance cycle: **Posture** (where the
+system stands now, against the accepted baseline), **System & Baseline** (the system under assurance,
+its engineering context, adopted knowledge and verification regime, and accepting a baseline),
+**Campaigns** (each campaign a workspace through its six stages), **Review** (every decision waiting
+on a person: proposals, baseline changes, governance), the **Knowledge Library**, **Settings**
+(projects, the project file, integrations and agent access, including an MCP inspector) and **Help**.
 
 It is plain HTML, CSS and JavaScript shipped inside the package (`static/console/`), with no
 framework and no build step: installing Conjecture is still only `pip install`. The page asks the

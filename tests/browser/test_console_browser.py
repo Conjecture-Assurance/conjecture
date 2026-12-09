@@ -273,6 +273,12 @@ def test_the_knowledge_library_filters_by_category_capability_and_relationship_a
     assert not page.errors, page.errors
 
 
+def _settled(page):
+    """Wait until the page has finished reading: no reading line left, so nothing is about to be
+    redrawn under a click (CI is slower than a workstation, and acting mid-redraw is a race)."""
+    page.wait_for_function("!document.querySelector('[data-page-reading], [data-testid=as-reading]')")
+
+
 def test_a_release_decision_is_recorded_in_the_campaign_shown_in_review_and_revoked(console, page):
     base, _ = console
     _sign_in(page, base)
@@ -287,6 +293,7 @@ def test_a_release_decision_is_recorded_in_the_campaign_shown_in_review_and_revo
     page.evaluate(f"asSelectCampaign('{cid}'); location.hash = '#/campaigns'")
     gov = page.locator("[data-testid=campaign-governance]")
     gov.wait_for()
+    _settled(page)
     page.select_option("[data-testid=governance-kind]", "release_decision")
     # Nothing is established in this fixture, so release can be deferred, not authorised.
     page.select_option("[data-testid=governance-release]", "deferred")
@@ -304,6 +311,8 @@ def test_a_release_decision_is_recorded_in_the_campaign_shown_in_review_and_revo
     assert "R. Authority" in page.locator("[data-testid=review-governance]").inner_text()
 
     page.evaluate("location.hash = '#/campaigns'")
+    page.locator("[data-testid=campaign-governance]").wait_for()
+    _settled(page)
     page.locator("[data-testid=campaign-governance] [data-gd-revoke]").click()
     page.fill("[data-gd-by]", "R. Authority")
     page.fill("[data-gd-why]", "new finding")
