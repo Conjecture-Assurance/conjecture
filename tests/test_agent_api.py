@@ -231,7 +231,10 @@ def test_a_test_run_never_writes_into_the_project_it_was_started_from(tmp_path_f
     here = Path.cwd().resolve()
     assert find_project_file() is None, "a test must not resolve the project it was started from"
     assert tmp_path_factory.getbasetemp().resolve() in here.parents
-    assert (here / ".conjecture" / "operations.jsonl").is_file()
+    # Recorded in the installation's database, under this folder; nothing is written into it.
+    from conjecture_behaviour_runner.ledger import operations
+    assert [o["door"] for o in operations()] == ["test"]
+    assert not (here / ".conjecture").exists()
 
 
 def test_a_decision_can_be_reopened_until_it_is_applied(tmp_path):

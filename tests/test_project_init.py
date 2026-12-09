@@ -6,7 +6,6 @@ written; every attempt is recorded as an operation; nothing is committed.
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -31,8 +30,10 @@ def ws(tmp_path, monkeypatch):
 
 
 def _ops(console: Path) -> list[dict]:
-    f = console / ".conjecture" / "operations.jsonl"
-    return [json.loads(x) for x in f.read_text().splitlines()] if f.is_file() else []
+    """The operations recorded for the console's folder, oldest first (the installation's database)."""
+    from conjecture_behaviour_runner.ledger import operations
+    assert Path.cwd().resolve() == console.resolve()
+    return list(reversed(operations(limit=10000)))
 
 
 def test_the_preview_writes_nothing_and_the_authorized_preview_is_what_is_written(ws: Path) -> None:

@@ -9,9 +9,9 @@ Import checks every digest before it writes anything, writes in one transaction,
 relationship, timestamp and actor, and can be run again: a record already present is left as it is.
 A record id that belongs to another project in the target installation is refused, never merged.
 
-Covered today: actors, change sets, proposals and their history. Verdicts, operations, campaigns
-and test runs join the format as they move into the database (slice 2); the manifest lists the
-record types a given export carries.
+Covered today: actors, change sets, proposals and their history, verdicts and operations.
+Campaigns and test runs join the format as they move into the database; the manifest lists the
+record types a given export carries, and an import refuses a type it does not know.
 """
 from __future__ import annotations
 
@@ -24,7 +24,8 @@ from typing import Any
 from sqlalchemy import select
 
 from conjecture_behaviour_runner.store.db import operational
-from conjecture_behaviour_runner.store.models import Actor, ChangeSet, Project, Proposal, ProposalEvent
+from conjecture_behaviour_runner.store.models import (Actor, ChangeSet, OperationEvent, Project, Proposal,
+                                                      ProposalEvent, VerdictEvent)
 
 FORMAT = "conjecture-project-export/1"
 
@@ -38,6 +39,9 @@ _TYPES: dict[str, tuple[type, tuple[str, ...]]] = {
                              "detail")),
     "proposal_events": (ProposalEvent, ("proposal_id", "event", "actor_id", "authenticated", "at", "note",
                                         "detail", "revision")),
+    "verdict_events": (VerdictEvent, ("subject_type", "subject_key", "disposition", "note", "evidence", "decided_by",
+                                      "proposed_by", "at", "actor_id", "revision")),
+    "operation_events": (OperationEvent, ("operation", "door", "actor", "ok", "ms", "args_digest", "at", "actor_id")),
 }
 _TIMES = {"created_at", "opened_at", "proposed_at", "at"}
 
@@ -84,9 +88,15 @@ def export_project(root: Path, to: Path) -> dict[str, Any]:
         sets = list(s.scalars(select(ChangeSet).where(ChangeSet.project_id == proj.id).order_by(ChangeSet.seq)))
         events = list(s.scalars(select(ProposalEvent).where(ProposalEvent.proposal_id.in_(ids))
                                 .order_by(ProposalEvent.at, ProposalEvent.id))) if ids else []
-        actor_ids = ({p.author_id for p in props} | {c.author_id for c in sets} | {e.actor_id for e in events})
+        verdicts = list(s.scalars(select(VerdictEvent).where(VerdictEvent.project_id == proj.id)
+                                  .order_by(VerdictEvent.at, VerdictEvent.id)))
+        ops = list(s.scalars(select(OperationEvent).where(OperationEvent.project_id == proj.id)
+                             .order_by(OperationEvent.at, OperationEvent.id)))
+        actor_ids = ({p.author_id for p in props} | {c.author_id for c in sets} | {e.actor_id for e in events}
+                     | {v.actor_id for v in verdicts if v.actor_id} | {o.actor_id for o in ops if o.actor_id})
         actors = list(s.scalars(select(Actor).where(Actor.id.in_(actor_ids)).order_by(Actor.id))) if actor_ids else []
-        for name, objs in (("actors", actors), ("change_sets", sets), ("proposals", props), ("proposal_events", events)):
+        for name, objs in (("actors", actors), ("change_sets", sets), ("proposals", props), ("proposal_events", events),
+                           ("verdict_events", verdicts), ("operation_events", ops)):
             cols = _TYPES[name][1]
             rows[name] = [{c: _out(getattr(o, c)) for c in cols} for o in objs]
         project = {"slug": proj.slug, "name": proj.name}
@@ -182,6 +192,19 @@ def import_project(src: Path, root: Path) -> dict[str, Any]:
                 counts["proposal_events"]["imported"] += 1
             else:
                 counts["proposal_events"]["already_present"] += 1
+        from conjecture_behaviour_runner.ledger import _operation_key, _verdict_key
+        for name, model, key in (("verdict_events", VerdictEvent, _verdict_key),
+                                 ("operation_events", OperationEvent, _operation_key)):
+            # These carry no id: a record is the same one when its content and its second agree.
+            have = {key({**{c: _out(getattr(r, c)) for c in _TYPES[name][1]}})
+                    for r in s.scalars(select(model).where(model.project_id == proj.id))}
+            for rec in data.get(name, []):
+                if key(rec) in have:
+                    counts[name]["already_present"] += 1
+                    continue
+                s.add(model(**model_kw(name, rec, project_id=proj.id)))
+                have.add(key(rec))
+                counts[name]["imported"] += 1
     _ensure_imported(root)  # then only what the files hold and the export does not
     return {"ok": True, "project": manifest.get("project"), "format": FORMAT, "counts": counts}
 
@@ -197,4 +220,8 @@ def counts(root: Path) -> dict[str, int]:
             "change_sets": s.scalar(select(func.count()).select_from(ChangeSet).where(ChangeSet.project_id == proj.id)),
             "proposal_events": s.scalar(select(func.count()).select_from(ProposalEvent)
                                         .where(ProposalEvent.proposal_id.in_(ids))),
+            "verdict_events": s.scalar(select(func.count()).select_from(VerdictEvent)
+                                       .where(VerdictEvent.project_id == proj.id)),
+            "operation_events": s.scalar(select(func.count()).select_from(OperationEvent)
+                                         .where(OperationEvent.project_id == proj.id)),
         }

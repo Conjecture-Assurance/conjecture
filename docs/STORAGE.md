@@ -195,7 +195,8 @@ held and could not read, beside what the database now holds.
    attribution, proposals, decisions and change sets with provenance and optimistic concurrency,
    project export and import, migration of the existing files. Tested on SQLite and PostgreSQL,
    including concurrent decisions. Conjecture's deployment: one service and a volume.
-2. **The rest of the operational records**: verdicts and operations (they already have tables),
-   then campaigns and recorded test runs, and the artifact store.
+2. **The rest of the operational records**: verdicts and operations (built: always in the
+   installation's database, attributed, a verdict with its revision, files imported once, carried
+   by export and import), then campaigns and recorded test runs, and the artifact store.
 3. **Authentication and authorization**: console sign-in and sessions (built), tokens for agents
    and pipelines, roles for shared consoles.

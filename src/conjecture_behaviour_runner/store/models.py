@@ -133,6 +133,8 @@ class VerdictEvent(Base):
     decided_by: Mapped[str] = mapped_column(String(120))
     proposed_by: Mapped[str | None] = mapped_column(String(120))  # the agent, when a proposal was accepted
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    actor_id: Mapped[str | None] = mapped_column(ForeignKey("actors.id"))  # who decided (c0007)
+    revision: Mapped[dict | None] = mapped_column(JSONType)  # the Git revision it was made at (c0007)
 
 
 class OperationEvent(Base):
@@ -147,6 +149,7 @@ class OperationEvent(Base):
     ms: Mapped[int] = mapped_column(Integer)
     args_digest: Mapped[str] = mapped_column(String(32))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    actor_id: Mapped[str | None] = mapped_column(ForeignKey("actors.id"))  # who ran it, when known (c0007)
 
 
 # ── Operational records (docs/STORAGE.md, slice 1) ─────────────────────────────────────────────

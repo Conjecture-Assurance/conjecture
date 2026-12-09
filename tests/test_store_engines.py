@@ -77,3 +77,15 @@ def test_two_people_deciding_one_proposal_at_once_get_one_decision(tmp_path, mon
             rec = proposal_store.get(repo, pid)
             assert rec["version"] == 2
             assert len([h for h in rec.get("history", []) if h.get("event") in ("accepted", "rejected")]) <= 1
+
+
+def test_every_revision_id_fits_the_version_table():
+    """Alembic keeps the revision id in VARCHAR(32). SQLite does not enforce the length, so a longer
+    id passes every SQLite run and fails the first PostgreSQL upgrade (c0007 did)."""
+    import re
+    from pathlib import Path
+
+    import conjecture_behaviour_runner.store as store
+    versions = Path(store.__file__).parent / "migrations" / "versions"
+    ids = [re.search(r'^revision = "([^"]+)"', f.read_text(), re.M).group(1) for f in versions.glob("c*.py")]
+    assert ids and all(len(i) <= 32 for i in ids), [i for i in ids if len(i) > 32]

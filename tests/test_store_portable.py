@@ -34,6 +34,8 @@ def _history(tmp_path, monkeypatch):
                                         "rationale": "two", "evidence": ["conjecture.yaml"], "project": p,
                                         "change_set": sid, "after": first})["id"]
     agent_api.decide_proposal(first, "accepted", note="fine", project=p, decided_by="person:ana")
+    from conjecture_behaviour_runner import ledger
+    ledger.record_verdict("failure_mode", "x", "confirmed_weakness", note="seen", decided_by="ana", project=p)
     return repo, first, second
 
 
@@ -63,7 +65,12 @@ def test_a_history_moves_to_another_installation_unchanged(tmp_path, monkeypatch
     assert manifest["format"] == portable.FORMAT and manifest["project"]["slug"] == "demo"
     assert manifest["files"]["proposals.jsonl"]["records"] == 2
     assert {f.name for f in out.iterdir()} == {"manifest.json", "actors.jsonl", "change_sets.jsonl",
-                                               "proposals.jsonl", "proposal_events.jsonl"}
+                                               "proposals.jsonl", "proposal_events.jsonl", "verdict_events.jsonl",
+                                               "operation_events.jsonl"}
+    from conjecture_behaviour_runner import ledger
+    verdicts_before = ledger.verdicts(project=str(repo / "conjecture.yaml"))
+    ops_before = ledger.operations(project=str(repo / "conjecture.yaml"))
+    assert verdicts_before and ops_before  # the propose and decide calls were operations
     for i, url in enumerate(_targets(tmp_path)):
         monkeypatch.setenv("CONJECTURE_DATABASE_URL", url)
         moved = _repo(tmp_path / f"elsewhere{i}" / "demo")   # the repository is at another path now
@@ -73,7 +80,12 @@ def test_a_history_moves_to_another_installation_unchanged(tmp_path, monkeypatch
         again = portable.import_project(out, moved)        # repeatable: nothing doubles
         assert again["counts"]["proposals"]["imported"] == 0
         assert again["counts"]["proposal_events"]["imported"] == 0
-        assert portable.counts(moved) == {"proposals": 2, "change_sets": 1, "proposal_events": events_before}
+        held = portable.counts(moved)
+        assert {k: held[k] for k in ("proposals", "change_sets", "proposal_events")} == {
+            "proposals": 2, "change_sets": 1, "proposal_events": events_before}
+        mp = str(moved / "conjecture.yaml")
+        assert ledger.verdicts(project=mp) == verdicts_before and ledger.operations(project=mp) == ops_before
+        assert again["counts"]["verdict_events"]["imported"] == 0 and again["counts"]["operation_events"]["imported"] == 0
 
 
 def test_a_file_changed_after_export_is_refused_and_nothing_is_written(tmp_path, monkeypatch):

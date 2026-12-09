@@ -7,19 +7,23 @@
   succeeded, how long it took. Arguments are not stored, only their digest.
 
 Records are never updated or deleted: a changed mind is a new verdict, and the latest one stands.
-Stored in Conjecture's own database when ``CONJECTURE_DATABASE_URL`` is set, otherwise in JSONL files
-under ``<project>/.conjecture/``.
+They live in the installation's database (docs/STORAGE.md), filed under the project governed by
+the repository they concern, with the actor and, for a verdict, the Git revision. Records written
+before the database (``<project>/.conjecture/verdicts.jsonl`` and ``operations.jsonl``) are imported
+on first use and the files left in place.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import time
+from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 
 __all__ = ["DISPOSITIONS", "SUBJECTS", "record_verdict", "verdicts", "latest_verdicts", "record_operation",
-           "operations"]
+           "operations", "import_files"]
 
 DISPOSITIONS = {
     "confirmed_weakness": "The weakness is real: the system fails this way",
@@ -35,6 +39,8 @@ def _now() -> str:
 
 
 def _dir(project: Optional[str] = None) -> Path:
+    """The console's own state folder (the known projects, recorded test runs). Not where verdicts
+    and operations are kept any more."""
     from conjecture_behaviour_runner.registry import load_project
     p = load_project(Path(project) if project else None)
     d = (p.root if p.file else Path.cwd()) / ".conjecture"
@@ -42,42 +48,131 @@ def _dir(project: Optional[str] = None) -> Path:
     return d
 
 
-def _project_slug(project: Optional[str] = None) -> str:
+def _root(project: Optional[str] = None) -> Path:
+    """The repository the records concern: the project's root, or the working folder when there is
+    no project. Nothing is created there."""
     from conjecture_behaviour_runner.registry import load_project
-    return load_project(Path(project) if project else None).project
+    p = load_project(Path(project) if project else None)
+    return (p.root if p.file else Path.cwd()).resolve()
 
 
-def _db():
-    from conjecture_behaviour_runner.store.db import database_url
-    return database_url()
+def _when(at: Any) -> datetime:
+    if isinstance(at, datetime):
+        return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+    return datetime.fromisoformat(str(at).replace("Z", "+00:00"))
 
 
-def _append(name: str, rec: dict[str, Any], project: Optional[str]) -> None:
-    with (_dir(project) / name).open("a", encoding="utf-8") as f:
-        f.write(json.dumps(rec, default=str) + "\n")
+def _iso(at: datetime) -> str:
+    return _when(at).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _read(name: str, project: Optional[str]) -> list[dict[str, Any]]:
-    f = _dir(project) / name
-    if not f.is_file():
-        return []
-    out = []
-    for line in f.read_text(encoding="utf-8").splitlines():
-        try:
-            out.append(json.loads(line))
-        except ValueError:
+_VERDICT_COLS = ("subject_type", "subject_key", "disposition", "note", "evidence", "decided_by", "proposed_by")
+_OPERATION_COLS = ("operation", "door", "actor", "ok", "ms", "args_digest")
+
+
+def _verdict_out(r) -> dict[str, Any]:
+    return {**{k: getattr(r, k) for k in _VERDICT_COLS}, "at": _iso(r.at), "revision": r.revision}
+
+
+def _operation_out(r) -> dict[str, Any]:
+    return {**{k: getattr(r, k) for k in _OPERATION_COLS}, "at": _iso(r.at)}
+
+
+def _add_verdict(s, pid: int, rec: dict[str, Any], revision: Optional[dict]) -> None:
+    from conjecture_behaviour_runner.proposal_store import _actor
+    from conjecture_behaviour_runner.store.models import VerdictEvent
+    s.add(VerdictEvent(project_id=pid, **{k: rec.get(k) for k in _VERDICT_COLS}, at=_when(rec["at"]),
+                       actor_id=_actor(s, rec.get("decided_by") or "person", "person"), revision=revision))
+
+
+def _add_operation(s, pid: int, rec: dict[str, Any]) -> None:
+    from conjecture_behaviour_runner.proposal_store import _actor
+    from conjecture_behaviour_runner.store.models import OperationEvent
+    s.add(OperationEvent(project_id=pid, **{k: rec.get(k) for k in _OPERATION_COLS}, at=_when(rec["at"]),
+                         actor_id=_actor(s, rec["actor"], "agent") if rec.get("actor") else None))
+
+
+# ── records written before the database ─────────────────────────────────────────────────
+
+_imported: set[str] = set()
+
+
+def _verdict_key(r: dict[str, Any]) -> tuple:
+    return ("v", r.get("subject_type"), r.get("subject_key"), r.get("disposition"), r.get("decided_by"),
+            _iso(_when(r["at"])))
+
+
+def _operation_key(r: dict[str, Any]) -> tuple:
+    return ("o", r.get("operation"), r.get("door"), r.get("args_digest"), int(r.get("ms") or 0),
+            _iso(_when(r["at"])))
+
+
+def import_files(root: Path) -> dict[str, Any]:
+    """Import ``<root>/.conjecture/verdicts.jsonl`` and ``operations.jsonl`` in one transaction.
+    Repeatable: a record already held (same content, same second) is not added again. The files are
+    not touched. Returns what was found, imported and could not be read."""
+    from sqlalchemy import select
+
+    from conjecture_behaviour_runner.proposal_store import _project
+    from conjecture_behaviour_runner.store.db import operational
+    from conjecture_behaviour_runner.store.models import OperationEvent, VerdictEvent
+
+    d = root / ".conjecture"
+    out = {"found": {"verdicts": 0, "operations": 0}, "imported": {"verdicts": 0, "operations": 0},
+           "unreadable": [], "files_kept": True}
+    rows: dict[str, list[dict]] = {}
+    for kind, name in (("verdicts", "verdicts.jsonl"), ("operations", "operations.jsonl")):
+        f = d / name
+        rows[kind] = []
+        if not f.is_file():
             continue
+        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                r = json.loads(line)
+                _when(r["at"])
+                rows[kind].append(r)
+            except (ValueError, KeyError, TypeError):
+                out["unreadable"].append(f"{name}:{i}")
+        out["found"][kind] = len(rows[kind])
+    if not rows["verdicts"] and not rows["operations"]:
+        return out
+    with operational() as s, s.begin():
+        pid = _project(s, root)
+        have = {_verdict_key(_verdict_out(r)) for r in s.scalars(select(VerdictEvent).where(VerdictEvent.project_id == pid))}
+        have |= {_operation_key(_operation_out(r))
+                 for r in s.scalars(select(OperationEvent).where(OperationEvent.project_id == pid))}
+        for r in rows["verdicts"]:
+            if _verdict_key(r) not in have:
+                _add_verdict(s, pid, r, None)
+                have.add(_verdict_key(r))
+                out["imported"]["verdicts"] += 1
+        for r in rows["operations"]:
+            if _operation_key(r) not in have:
+                _add_operation(s, pid, r)
+                have.add(_operation_key(r))
+                out["imported"]["operations"] += 1
     return out
 
 
-def _project_id(s, slug: str) -> int:
-    from conjecture_behaviour_runner.store.models import Project
-    row = s.query(Project).filter_by(slug=slug).one_or_none()
-    if row is None:
-        row = Project(slug=slug, name=slug)
-        s.add(row)
-        s.flush()
-    return row.id
+def _ensure_imported(root: Path) -> None:
+    key = str(root)
+    if key not in _imported:
+        _imported.add(key)
+        import_files(root)
+
+
+@contextmanager
+def _session(project: Optional[str]) -> Iterator[tuple[Any, int, Path]]:
+    """(an open transaction on the installation's database, the project's id, its root)."""
+    from conjecture_behaviour_runner.proposal_store import _project
+    from conjecture_behaviour_runner.store.db import operational
+
+    root = _root(project)
+    _ensure_imported(root)
+    with operational() as s, s.begin():
+        yield s, _project(s, root), root
 
 
 # ── verdicts ─────────────────────────────────────────────────────────────────────────
@@ -94,42 +189,26 @@ def record_verdict(subject_type: str, subject_key: str, disposition: str, *, not
     rec = {"subject_type": subject_type, "subject_key": subject_key, "disposition": disposition,
            "note": note, "evidence": list(evidence or []), "decided_by": decided_by or "person",
            "proposed_by": proposed_by, "at": _now()}
-    if _db():
-        from conjecture_behaviour_runner.store import session
-        from conjecture_behaviour_runner.store.models import VerdictEvent
-        with session() as s:
-            s.add(VerdictEvent(project_id=_project_id(s, _project_slug(project)), **{
-                k: rec[k] for k in ("subject_type", "subject_key", "disposition", "note", "evidence",
-                                    "decided_by", "proposed_by")}))
-            s.commit()
-        rec["store"] = "database"
-    else:
-        _append("verdicts.jsonl", rec, project)
-        rec["store"] = "file"
-    return {"ok": True, **rec}
+    from conjecture_behaviour_runner.proposal_store import provenance
+    with _session(project) as (s, pid, root):
+        rec["revision"] = provenance(root)
+        _add_verdict(s, pid, rec, rec["revision"])
+    return {"ok": True, **rec, "store": "database"}
 
 
 def verdicts(subject_type: str = "", subject_key: str = "", limit: int = 200,
              project: Optional[str] = None) -> list[dict[str, Any]]:
     """Newest first."""
-    if _db():
-        from conjecture_behaviour_runner.store import session
-        from conjecture_behaviour_runner.store.models import Project, VerdictEvent
-        with session() as s:
-            q = s.query(VerdictEvent).join(Project, Project.id == VerdictEvent.project_id).filter(
-                Project.slug == _project_slug(project))
-            if subject_type:
-                q = q.filter(VerdictEvent.subject_type == subject_type)
-            if subject_key:
-                q = q.filter(VerdictEvent.subject_key == subject_key)
-            rows = q.order_by(VerdictEvent.id.desc()).limit(limit).all()
-            return [{"subject_type": r.subject_type, "subject_key": r.subject_key, "disposition": r.disposition,
-                     "note": r.note, "evidence": r.evidence, "decided_by": r.decided_by,
-                     "proposed_by": r.proposed_by, "at": r.at.isoformat()} for r in rows]
-    rows = [r for r in _read("verdicts.jsonl", project)
-            if (not subject_type or r.get("subject_type") == subject_type)
-            and (not subject_key or r.get("subject_key") == subject_key)]
-    return list(reversed(rows))[:limit]
+    from sqlalchemy import select
+
+    from conjecture_behaviour_runner.store.models import VerdictEvent
+    with _session(project) as (s, pid, _):
+        q = select(VerdictEvent).where(VerdictEvent.project_id == pid)
+        if subject_type:
+            q = q.where(VerdictEvent.subject_type == subject_type)
+        if subject_key:
+            q = q.where(VerdictEvent.subject_key == subject_key)
+        return [_verdict_out(r) for r in s.scalars(q.order_by(VerdictEvent.at.desc(), VerdictEvent.id.desc()).limit(limit))]
 
 
 def latest_verdicts(subject_type: str, project: Optional[str] = None) -> dict[str, dict[str, Any]]:
@@ -149,26 +228,17 @@ def record_operation(operation: str, args: dict[str, Any], ok: bool, ms: int, *,
     rec = {"operation": operation, "door": door, "actor": actor or None, "ok": bool(ok), "ms": int(ms),
            "args_digest": digest, "at": _now()}
     try:
-        if _db():
-            from conjecture_behaviour_runner.store import session
-            from conjecture_behaviour_runner.store.models import OperationEvent
-            with session() as s:
-                s.add(OperationEvent(project_id=_project_id(s, _project_slug(project)),
-                                     **{k: rec[k] for k in ("operation", "door", "actor", "ok", "ms", "args_digest")}))
-                s.commit()
-        else:
-            _append("operations.jsonl", rec, project)
+        with _session(project) as (s, pid, _):
+            _add_operation(s, pid, rec)
     except Exception:  # noqa: BLE001
         pass
 
 
 def operations(limit: int = 200, project: Optional[str] = None) -> list[dict[str, Any]]:
-    if _db():
-        from conjecture_behaviour_runner.store import session
-        from conjecture_behaviour_runner.store.models import OperationEvent, Project
-        with session() as s:
-            rows = (s.query(OperationEvent).join(Project, Project.id == OperationEvent.project_id)
-                    .filter(Project.slug == _project_slug(project)).order_by(OperationEvent.id.desc()).limit(limit).all())
-            return [{"operation": r.operation, "door": r.door, "actor": r.actor, "ok": r.ok, "ms": r.ms,
-                     "args_digest": r.args_digest, "at": r.at.isoformat()} for r in rows]
-    return list(reversed(_read("operations.jsonl", project)))[:limit]
+    """Newest first."""
+    from sqlalchemy import select
+
+    from conjecture_behaviour_runner.store.models import OperationEvent
+    with _session(project) as (s, pid, _):
+        q = select(OperationEvent).where(OperationEvent.project_id == pid)
+        return [_operation_out(r) for r in s.scalars(q.order_by(OperationEvent.at.desc(), OperationEvent.id.desc()).limit(limit))]

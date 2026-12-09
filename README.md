@@ -792,7 +792,7 @@ change that. So it is held to this machine:
 A hosted console, with roles and tokens for agents and pipelines, is on the roadmap, not in v1.
 
 **Storage.** Git owns the knowledge (your `conjecture.yaml`, registries, constitution). What
-happens to it (proposals, change sets, decisions and who made them, sign-in) is kept in the
+happens to it (proposals, change sets, decisions, verdicts, the operation log, sign-in) is kept in the
 installation's own database, outside any repository: an embedded SQLite file in the application data
 directory (`~/.local/share/conjecture` on Linux; set `CONJECTURE_HOME` to move it), or PostgreSQL
 when you set `CONJECTURE_DATABASE_URL`. The CLI and the console use the same one. Design:
@@ -807,8 +807,8 @@ export CONJECTURE_DATABASE_URL=postgresql://conjecture:…@localhost/conjecture 
 conjecture registry sync     # apply the Git files to the database (Git stays the authority)
 ```
 
-Verdicts and the operation log still go to JSONL files under `.conjecture/` until they move into
-the database too.
+Verdicts and the operation log are kept there too. Campaigns and recorded test runs still live in
+files under the console's `.conjecture/` folder until they move into the database.
 
 Or, from a clone of this repository, run the console in a container: one service, its database on a
 volume, the console on `127.0.0.1:8765` and your repository mounted read-only:
