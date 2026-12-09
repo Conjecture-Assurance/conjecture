@@ -128,14 +128,21 @@ def _edit(proj, kind: str, pl: dict[str, Any]) -> tuple[Optional[Path], Optional
     if kind == "guards":
         f = _constitution(proj)
         modes = [str(x) for x in pl.get("failure_modes") or []]
-        if f is None or not modes:
-            return f, None, "guards needs a constitution file and at least one failure mode"
+        if f is None:
+            return f, None, "the project declares no constitution: add one under engineering_context (kind: constitution) in conjecture.yaml, then apply this"
+        if not modes:
+            return f, None, "guards names no failure mode"
         return _add_to_item(f, str(pl.get("rule")), "guards", modes)
     if kind == "rule":
         f = _constitution(proj)
         rid = str(pl.get("id") or "")
-        if f is None or not _ID.match(rid) or not pl.get("principle"):
-            return f, None, "a rule needs a constitution file, an id (lower_snake_case) and a principle"
+        # Each refusal names the one thing that is wrong, so a person knows what to do about it.
+        if f is None:
+            return f, None, "the project declares no constitution: add one under engineering_context (kind: constitution) in conjecture.yaml, then apply this"
+        if not _ID.match(rid):
+            return f, None, f"the rule's id {rid!r} is not lower_snake_case"
+        if not pl.get("principle"):
+            return f, None, "the rule states no principle"
         text = f.read_text(encoding="utf-8")
         if _item(text.split("\n"), rid):
             return f, None, f"rule {rid!r} already exists"
@@ -160,8 +167,12 @@ def _edit(proj, kind: str, pl: dict[str, Any]) -> tuple[Optional[Path], Optional
     if kind == "failure_mode":
         f = _registry_file(proj)
         mid = str(pl.get("id") or "")
-        if f is None or not _ID.match(mid) or not (pl.get("name") or pl.get("failure_mode")):
-            return f, None, "a failure mode needs your own registry, an id (lower_snake_case) and a name"
+        if f is None:
+            return f, None, "the project declares no registry of its own: add one under registries in conjecture.yaml, then apply this"
+        if not _ID.match(mid):
+            return f, None, f"the failure mode's id {mid!r} is not lower_snake_case"
+        if not (pl.get("name") or pl.get("failure_mode")):
+            return f, None, "the failure mode has no name"
         if any(m["key"] == mid and m["provenance"] == "local" for m in proj.modes):
             return f, None, f"failure mode {mid!r} already exists"
         text = f.read_text(encoding="utf-8")

@@ -258,3 +258,14 @@ def test_the_first_rule_goes_into_an_empty_constitution(tmp_path):
         (root / "rules.yaml").write_text("title: Ours\n" + empty)
         assert apply_proposal(_accepted(p, "rule", {"id": "first_rule", "principle": "The first one."}), project=p)["ok"]
         assert [r["key"] for r in load_project(root / "conjecture.yaml").rules] == ["first_rule"]
+
+
+def test_a_refused_rule_names_the_one_thing_that_is_wrong(tmp_path):
+    from conjecture_behaviour_runner.apply import apply_proposal
+    p = _project(tmp_path)  # no constitution declared
+    out = apply_proposal(_accepted(p, "rule", {"id": "fine_id", "principle": "Stated."}), project=p)
+    assert not out["ok"] and "declares no constitution" in out["error"]
+    assert "lower_snake_case" not in out["error"] and "principle" not in out["error"]
+    p = _governed_project(tmp_path)
+    out = apply_proposal(_accepted(p, "rule", {"id": "Bad Id", "principle": "Stated."}), project=p)
+    assert not out["ok"] and "not lower_snake_case" in out["error"] and "constitution" not in out["error"]
