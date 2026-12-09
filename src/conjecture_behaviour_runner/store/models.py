@@ -28,6 +28,8 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     root: Mapped[str | None] = mapped_column(String(1000))  # unique index ix_projects_root
+    # Set when the console registered the project: its conjecture.yaml. The console's project list.
+    project_file: Mapped[str | None] = mapped_column(String(1000))
 
 
 class System(Base):

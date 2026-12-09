@@ -253,22 +253,89 @@ def _plan_init(directory: str, project: str, system: str, scope: Optional[dict[s
             "problems": problems, "digest": digest, "pending_proposals": pending}
 
 
+def _register(s, project: str, file: Path) -> None:
+    """Mark ``project`` as one this console knows, governed by ``file``. Its row is found by name, or
+    created; it takes the file's repository as its root unless another project's row holds it."""
+    from sqlalchemy import select
+
+    from .proposal_store import _now
+    from .store.models import Project as Row
+    row = s.scalar(select(Row).where(Row.slug == project))
+    if row is None:
+        row = Row(slug=project, name=project, root=None, created_at=_now())
+        s.add(row)
+    row.project_file = str(file)
+    if row.root is None:
+        try:
+            root = str(load_project(Path(file)).root.resolve())
+        except Exception:  # an unreadable file still registers; its root is learnt when it is read
+            root = None
+        if root and s.scalar(select(Row.id).where(Row.root == root, Row.slug != project)) is None:
+            row.root = root
+    s.flush()
+
+
 def _remember(project: str, file: Path) -> None:
-    """The projects this console knows, by slug: where each one's conjecture.yaml lives."""
-    from .ledger import _dir
-    f = _dir() / KNOWN_PROJECTS
-    known = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
-    known[project] = str(file)
-    f.write_text(json.dumps(known, indent=2, sort_keys=True), encoding="utf-8")
+    """The projects this console knows, by slug: where each one's conjecture.yaml lives. Kept in the
+    installation's database (``projects.project_file``)."""
+    from .store.db import operational
+    _ensure_known_imported()
+    with operational() as s, s.begin():
+        _register(s, project, file)
 
 
 def known_projects() -> dict[str, str]:
+    """Each project this console registered, by name, and the conjecture.yaml that governs it."""
+    from sqlalchemy import select
+
+    from .store.db import operational
+    from .store.models import Project as Row
+    _ensure_known_imported()
+    with operational() as s:
+        return dict(s.execute(select(Row.slug, Row.project_file).where(Row.project_file.is_not(None))
+                              .order_by(Row.slug)).all())
+
+
+_known_imported: set[str] = set()
+
+
+def _ensure_known_imported() -> None:
     from .ledger import _dir
+    key = str(_dir())
+    if key not in _known_imported:
+        _known_imported.add(key)
+        if (_dir() / KNOWN_PROJECTS).is_file():
+            import_known_file()
+
+
+def import_known_file() -> dict[str, Any]:
+    """Import the project list written before the database (``.conjecture/projects.json``) in one
+    transaction. Repeatable: a project the database already registers keeps its entry. The file is
+    not touched."""
+    from sqlalchemy import select
+
+    from .ledger import _dir
+    from .store.db import operational
+    from .store.models import Project as Row
     f = _dir() / KNOWN_PROJECTS
+    out: dict[str, Any] = {"found": 0, "imported": 0, "unreadable": [], "files_kept": True}
     try:
-        return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+        known = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
     except (OSError, ValueError):
-        return {}
+        out["unreadable"].append(str(f))
+        return out
+    if not isinstance(known, dict):
+        out["unreadable"].append(str(f))
+        return out
+    with operational() as s, s.begin():
+        for slug, path in sorted(known.items()):
+            if not (isinstance(slug, str) and _SLUG.match(slug) and isinstance(path, str)):
+                continue
+            out["found"] += 1
+            if s.scalar(select(Row.project_file).where(Row.slug == slug)) is None:
+                _register(s, slug, Path(path))
+                out["imported"] += 1
+    return out
 
 
 def _audit(operation: str, args: dict[str, Any], ok: bool, started: float, door: str) -> None:
@@ -398,12 +465,13 @@ def plan_rename(project: str, to: str) -> dict[str, Any]:
     lines = _PROJECT_LINE.findall(text)
     if len(lines) != 1 or lines[0].strip("'\"") != project:
         problems.append(f"{f}: expected one 'project: {project}' line to change")
-    from .store.db import database_url
-    if database_url() and not problems:
-        from .store import session
+    if not problems:
+        from sqlalchemy import select
+
+        from .store.db import operational
         from .store.models import Project as Row
-        with session() as s:
-            if s.query(Row).filter_by(slug=to).one_or_none() is not None:
+        with operational() as s:
+            if s.scalar(select(Row.id).where(Row.slug == to)) is not None:
                 problems.append(f"the database already holds a project named {to!r}")
     new_text = _PROJECT_LINE.sub(f"project: {to}", text, count=1)
     digest = hashlib.sha256(json.dumps({"file": str(f), "from": project, "to": to, "text": new_text}, sort_keys=True).encode()).hexdigest()
@@ -427,23 +495,18 @@ def rename(project: str, to: str, digest: str, *, door: str) -> dict[str, Any]:
         _audit("project_rename", {"project": project, "to": to, "refused": out["problems"]}, False, started, door)
         return out
     f.write_text(_PROJECT_LINE.sub(f"project: {plan['to']}", f.read_text(encoding="utf-8"), count=1), encoding="utf-8")
-    from .store.db import database_url
-    renamed_row = False
-    if database_url():
-        from .store import session
-        from .store.models import Project as Row
-        with session() as s:
-            row = s.query(Row).filter_by(slug=plan["project"]).one_or_none()
-            if row is not None:
-                row.slug = row.name = plan["to"]
-                s.commit()
-                renamed_row = True
-    from .ledger import _dir
-    kf = _dir() / KNOWN_PROJECTS
-    known = known_projects()
-    known.pop(plan["project"], None)
-    known[plan["to"]] = str(f)
-    kf.write_text(json.dumps(known, indent=2, sort_keys=True), encoding="utf-8")
+    from sqlalchemy import select
+
+    from .store.db import operational
+    from .store.models import Project as Row
+    _ensure_known_imported()
+    with operational() as s, s.begin():
+        row = s.scalar(select(Row).where(Row.slug == plan["project"]))
+        renamed_row = row is not None
+        if row is not None:
+            row.slug = row.name = plan["to"]
+            s.flush()
+        _register(s, plan["to"], f)
     _audit("project_rename", {"project": plan["project"], "to": plan["to"], "file": str(f), "digest": digest}, True, started, door)
     return {"ok": True, "project": plan["to"], "was": plan["project"], "file": str(f), "database_row": renamed_row,
             "note": "conjecture.yaml changed: review it and commit it yourself."}

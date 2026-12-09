@@ -184,9 +184,10 @@ identifier, relationship, timestamp and attribution. It can be run again without
 anything, it reports counts by record type checked against the files, and the files are left in
 place until a person removes them.
 
-Built for proposals and change sets: they are imported on first use, and
-`conjecture store migrate` runs the import on demand and reports what it found, imported, already
-held and could not read, beside what the database now holds.
+Built for proposals and change sets, verdicts and operations, recorded test runs and the console's
+project list: each is imported on first use, and `conjecture store migrate` runs every import on
+demand and reports, per record type, what it found, imported and could not read, beside what the
+database now holds. Campaigns follow.
 
 ## Slices
 
@@ -199,6 +200,8 @@ held and could not read, beside what the database now holds.
    installation's database, attributed, a verdict with its revision, files imported once, carried
    by export and import); recorded test runs and the artifact store (built: a run in the database,
    its JUnit content-addressed under `<home>/artifacts/`, run files imported once, both carried by
-   export and import with the JUnit's digest in the manifest); then the project list and campaigns.
+   export and import with the JUnit's digest in the manifest); the console's project list (built: a
+   registered project's row names its conjecture.yaml, `projects.json` imported once, a rename
+   changes the row and the list together); then campaigns.
 3. **Authentication and authorization**: console sign-in and sessions (built), tokens for agents
    and pipelines, roles for shared consoles.

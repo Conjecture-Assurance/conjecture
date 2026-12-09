@@ -164,6 +164,8 @@ def test_a_rename_is_previewed_then_changes_the_file_and_the_known_projects_toge
     assert load_project(f).project == "demo-runner"
     assert f.read_text().replace("project: demo-runner", "project: demo") == before  # only that line changed
     assert set(pi.known_projects()) == {"demo-runner"}
+    from conjecture_behaviour_runner.ledger import _dir
+    assert not (_dir() / pi.KNOWN_PROJECTS).exists(), "the list is kept in the installation's database"
     assert [o for o in _ops(Path.cwd()) if o.get("operation") == "project_rename" and o.get("ok")]
 
 
@@ -256,3 +258,20 @@ def test_register_with_no_file_offers_a_pending_proposal(tmp_path, monkeypatch):
     assert not plan["ok"]
     assert [p["id"] for p in plan["pending_proposals"]] == ["prop_1_project_file_1"]
     assert "proposed" in plan["problems"][0]
+
+
+def test_a_project_list_kept_as_a_file_is_imported_once_and_the_file_kept(ws: Path) -> None:
+    import json
+
+    from conjecture_behaviour_runner.ledger import _dir
+    f = _initialized(ws)
+    kf = _dir() / pi.KNOWN_PROJECTS
+    kf.parent.mkdir(parents=True, exist_ok=True)
+    kf.write_text(json.dumps({"demo": "/stale/conjecture.yaml", "older": str(ws / "older" / "conjecture.yaml"),
+                              "../bad": "/x"}))
+    out = pi.import_known_file()
+    assert out["found"] == 2 and out["imported"] == 1, out
+    known = pi.known_projects()
+    assert known["demo"] == str(f.resolve()), "the database's entry wins over the file's"
+    assert known["older"] == str(ws / "older" / "conjecture.yaml") and "../bad" not in known
+    assert pi.import_known_file()["imported"] == 0 and kf.is_file()

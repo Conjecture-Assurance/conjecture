@@ -176,3 +176,18 @@ def test_the_export_wins_over_older_proposal_files_in_the_target_repository(tmp_
     portable.import_project(out, moved)
     got = proposal_store.get(moved, first)
     assert got["status"] == "accepted" and got["decided_by"] == "ana"
+
+
+def test_store_migrate_imports_every_record_type_still_kept_as_files(tmp_path, monkeypatch, capsys):
+    from conjecture_behaviour_runner.cli import main
+    monkeypatch.setenv("CONJECTURE_DATABASE_URL", f"sqlite:///{tmp_path / 'a.db'}")
+    repo = _repo(tmp_path / "here" / "demo")
+    d = repo / ".conjecture"
+    d.mkdir()
+    (d / "verdicts.jsonl").write_text(json.dumps({"subject_type": "failure_mode", "subject_key": "x",
+                                                  "disposition": "confirmed_weakness", "decided_by": "ana",
+                                                  "at": "2026-11-01T00:00:00+00:00"}) + "\n")
+    assert main(["store", "migrate", "--project", str(repo / "conjecture.yaml")]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert set(out["from_files"]) >= {"proposals", "verdicts_and_operations", "known_projects", "test_runs"}
+    assert out["now_in_database"]["verdict_events"] == 1

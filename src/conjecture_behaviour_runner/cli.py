@@ -514,9 +514,16 @@ def _cmd_store(args: argparse.Namespace) -> int:
             if args.project or os.environ.get("CONJECTURE_PROJECT") or Path("conjecture.yaml").exists():
                 out["project"] = {"root": str(root()), "records": portable.counts(root())}
         elif args.store_cmd == "migrate":
-            from .proposal_store import import_files
+            from . import ledger, run_records
+            from .project_init import import_known_file
+            from .proposal_store import _slug, import_files
             r = root()
-            out = {"root": str(r), "from_files": import_files(r), "now_in_database": portable.counts(r)}
+            slug = _slug(r)
+            found = {"proposals": import_files(r), "verdicts_and_operations": ledger.import_files(r),
+                     "known_projects": import_known_file()}
+            if slug and run_records._SLUG.match(slug):
+                found["test_runs"] = run_records.import_files(slug)
+            out = {"root": str(r), "from_files": found, "now_in_database": portable.counts(r)}
         elif args.store_cmd == "export":
             if not args.dir:
                 print("Usage: conjecture store export <directory> [--project …]", file=sys.stderr)
