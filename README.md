@@ -629,13 +629,15 @@ conjecture agent                             # the same operations as a JSON CLI
 conjecture agent define --term ratchet
 ```
 
-There are 23 operations: `project`, `survey`, `search_failure_modes`, `list_system_types`,
-`get_failure_mode`, `list_categories`, `list_rules`, `get_rule`, `get_method`, `get_skill`,
-`list_packs`, `list_concepts`, `define`, `propose`, `discovery_contract`, `observe_capability`,
-`observe_surface`, `note_gap`, `risk_test_plan`, `file_scan_results`, `list_proposals`, `coverage`
-and `list_verdicts`. Only `propose` and the three observation tools write a proposal file under
-`.conjecture/proposals/`; `file_scan_results` writes a scan log under `.conjecture/scans/`. None
-of them records a verdict or edits the project.
+There are 35 operations (`conjecture agent` lists them). Most read: the project and `status`,
+`survey`, failure modes, rules, packs, risk registries, the ontology (`define`), the method and its
+skills, the stack inventory, journeys, `risk_test_plan`, coverage and verdicts. Eight write, and
+none of them decides anything: `propose`, `propose_journey`, `open_change_set` and
+`add_to_change_set` file proposals; `observe_capability`, `observe_surface` and `note_gap` file
+discovery observations, which are proposals too; `file_scan_results` keeps a scan log under
+`.conjecture/scans/`. Proposals are kept in the installation's database (proposals written as files
+under `.conjecture/proposals/` before it are imported on first use). None of them records a verdict
+or edits the project.
 
 **Discovery.** The declaration in `conjecture.yaml` is a claim. Ask the coding agent to run
 discovery (`conjecture-discover`): it reads `discovery_contract`, reads the code, and reports each
