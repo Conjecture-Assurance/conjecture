@@ -70,4 +70,8 @@ the person about the steps that are theirs (decide, apply, commit, execute); nev
 - A failure mode is a class of failure, named by what goes wrong — not one incident, not a fix.
 - One proposal per decision, so each can be accepted or rejected on its own.
 - A proposal that replaces one of yours names it in `supersedes`; never leave two live for one decision.
+- Proposals that belong together (a project file and the rules or bindings it makes room for) go in one
+  change set: `open_change_set` with a title saying what the change is, then `propose(change_set=…, after=…)`,
+  where `after` names the proposal that must be applied first. The person then reviews one change, in order.
+  Never rely on filing order or timestamps to say what belongs together.
 - Finish by calling `status` again and telling the person what is now missing and whose it is.

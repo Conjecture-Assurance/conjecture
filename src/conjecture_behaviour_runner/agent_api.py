@@ -16,6 +16,7 @@ Everything is read from the project's own files on this machine. Nothing is sent
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -235,13 +236,15 @@ def _proposal_dir(project: Optional[str] = None) -> Path:
 
 def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[list] = None,
                author: str = "agent", project: Optional[str] = None, supersedes: str = "",
-               _checked: bool = False) -> dict[str, Any]:
+               change_set: str = "", after: str = "", _checked: bool = False) -> dict[str, Any]:
     """File a proposal for a person to accept or reject. Changes nothing else. ``rationale`` says
     why; ``evidence`` names the files or tests it rests on (paths, not their content). When this
     proposal replaces one of yours that is waiting or accepted but not yet applied, name it in
     ``supersedes``: once a person accepts this one, that one is marked superseded, so it is not
-    left looking live. Observations are filed through observe_capability, observe_surface and
-    note_gap, which check them first."""
+    left looking live. Proposals that belong together (a project file and the rules it makes room
+    for) go in one ``change_set`` (open_change_set), and ``after`` names the proposal in that set
+    that must be applied first. Observations are filed through observe_capability, observe_surface
+    and note_gap, which check them first."""
     from conjecture_behaviour_runner.discovery import OBSERVATION_KINDS
     if kind in OBSERVATION_KINDS and not _checked:  # only the checked path files an observation
         return {"ok": False, "error": f"file a {kind} with observe_capability, observe_surface or note_gap"}
@@ -266,12 +269,16 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
         if old.get("status") not in ("proposed", "accepted") or old.get("applied_at"):
             return {"ok": False, "error": f"supersedes: {supersedes} is {old.get('status')}"
                     + (" and applied" if old.get("applied_at") else "") + "; only a waiting or unapplied one is replaced"}
+    why = _check_membership(d, change_set, after)
+    if why:
+        return {"ok": False, "error": why}
     d.mkdir(parents=True, exist_ok=True)
     pid = f"prop_{time.strftime('%Y%m%d%H%M%S')}_{kind}_{len(list(d.glob('*.json'))) + 1}"
     rec = {"id": pid, "kind": kind, "payload": payload, "rationale": rationale,
            "evidence": list(evidence or []), "author": author, "status": "proposed",
            "proposed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-           **({"supersedes": supersedes} if supersedes else {})}
+           **({"supersedes": supersedes} if supersedes else {}),
+           **({"change_set": change_set} if change_set else {}), **({"after": after} if after else {})}
     (d / f"{pid}.json").write_text(json.dumps(rec, indent=2), encoding="utf-8")
     if kind == "project_file" and _project(project).file is None:
         # Before a project exists the console has no Review inbox for it: a person takes the file in by
@@ -414,8 +421,159 @@ def op_list_proposals(status: str = "", project: Optional[str] = None) -> dict[s
         except (OSError, ValueError):
             continue
         if not status or r.get("status") == status:
-            rows.append(r)
-    return {"dir": str(d), "count": len(rows), "items": rows}
+            rows.append({**r, **({"waits_for": w} if (w := waits_for(d, r)) else {})})
+    return {"dir": str(d), "count": len(rows), "items": rows, "change_sets": _change_sets(d),
+            "scope": _review_scope(d)}
+
+
+# ---- Change sets: proposals that belong together, decided in the order they apply ----------------
+# A timestamp cannot group them (one agent files several in a second; two agents interleave), so the
+# agent that knows they belong together says so. A set changes nothing on its own: it orders the
+# review, and ``after`` is enforced where a decision is taken, not only where it is shown.
+
+_WRITING = ("project_file", "failure_mode", "rule", "guards", "verified_by", "skill")
+
+
+def _sets_dir(d: Path) -> Path:
+    return d / "sets"
+
+
+def _read_set(d: Path, sid: str) -> Optional[dict[str, Any]]:
+    if not re.fullmatch(r"set_[A-Za-z0-9_]+", sid or ""):
+        return None
+    f = _sets_dir(d) / f"{sid}.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else None
+    except (OSError, ValueError):
+        return None
+
+
+def _check_membership(d: Path, change_set: str, after: str, self_id: str = "") -> str:
+    """Why ``change_set``/``after`` cannot be recorded, or "" when they can."""
+    if after and not change_set:
+        return "after names a step in a change set: give the change_set too"
+    if change_set and _read_set(d, change_set) is None:
+        return f"change_set: no change set {change_set!r} (open one with open_change_set)"
+    if after:
+        prev = _read_proposal(d, after)
+        if prev is None:
+            return f"after: no proposal {after!r}"
+        if prev.get("change_set") != change_set:
+            return f"after: {after} is not in change set {change_set}"
+        if prev.get("status") in ("rejected", "superseded"):
+            return f"after: {after} is {prev.get('status')}"
+        if self_id and after == self_id:
+            return "after: a proposal cannot wait for itself"
+    return ""
+
+
+def waits_for(d: Path, rec: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """What must happen before ``rec`` can be accepted or applied: its ``after`` step decided (and,
+    when that step writes a file, applied). None when nothing is in the way."""
+    after = rec.get("after")
+    if not after or rec.get("status") not in ("proposed", "accepted"):
+        return None
+    prev = _read_proposal(d, after)
+    if prev is None:
+        return {"id": after, "state": "missing", "reason": f"it follows {after}, which no longer exists"}
+    st = prev.get("status")
+    if st in ("rejected", "superseded"):
+        return {"id": after, "state": st,
+                "reason": f"it follows {after}, which was {st}: it cannot be applied as it stands; reject it, or a "
+                          "replacement can be proposed"}
+    done = st == "applied" or (st == "accepted" and prev.get("kind") not in _WRITING)
+    if done:
+        return None
+    return {"id": after, "state": "waiting",
+            "reason": f"it follows {after}: accept{' and apply' if prev.get('kind') in _WRITING else ''} that one first"}
+
+
+def _set_order(members: list[dict[str, Any]]) -> list[str]:
+    """Members in the order they apply: each after the step it names, otherwise in filing order."""
+    seq = lambda r: int(str(r["id"]).rsplit("_", 1)[-1]) if str(r["id"]).rsplit("_", 1)[-1].isdigit() else 0  # noqa: E731
+    left = sorted(members, key=seq)
+    ids = {r["id"] for r in members}
+    out: list[str] = []
+    while left:
+        ready = [r for r in left if not r.get("after") or r["after"] not in ids or r["after"] in out]
+        nxt = ready[0] if ready else left[0]  # a cycle cannot be recorded; never loop on one
+        out.append(nxt["id"])
+        left.remove(nxt)
+    return out
+
+
+def _change_sets(d: Path) -> list[dict[str, Any]]:
+    sets = []
+    sd = _sets_dir(d)
+    props = []
+    for f in sorted(d.glob("*.json")) if d.is_dir() else []:
+        try:
+            props.append(json.loads(f.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            continue
+    for f in sorted(sd.glob("set_*.json")) if sd.is_dir() else []:
+        try:
+            s = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        members = [r for r in props if r.get("change_set") == s.get("id")]
+        sets.append({**s, "members": _set_order(members)})
+    return sets
+
+
+def _review_scope(d: Path) -> dict[str, Any]:
+    """What this review changes: one project's assurance knowledge, at its root. Says whether that
+    project is Conjecture's own repository, where Conjecture is the system under assurance and these
+    proposals change the rules it is held to, never Conjecture's code or the foundation it ships."""
+    from conjecture_behaviour_runner.workspaces import runtime_dir
+    root = d.parent.parent
+    own = False
+    try:
+        own = any(root.exists() and os.path.samefile(root, p) for p in runtime_dir().parents)
+    except OSError:
+        own = False
+    return {"root": str(root), "is_conjecture_itself": own}
+
+
+def op_open_change_set(title: str, summary: str = "", author: str = "agent",
+                       project: Optional[str] = None) -> dict[str, Any]:
+    """Open a change set: one title for proposals that belong together, so a person reviews them as
+    one change, in the order they apply. File each proposal with propose(change_set=<id>, after=<the
+    proposal it follows>). Changes nothing else."""
+    if not str(title or "").strip():
+        return {"ok": False, "error": "a change set needs a title saying what the change is"}
+    d = _proposal_dir(project)
+    sd = _sets_dir(d)
+    sd.mkdir(parents=True, exist_ok=True)
+    sid = f"set_{time.strftime('%Y%m%d%H%M%S')}_{len(list(sd.glob('set_*.json'))) + 1}"
+    rec = {"id": sid, "title": " ".join(str(title).split()), "summary": summary, "author": author,
+           "opened_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+    (sd / f"{sid}.json").write_text(json.dumps(rec, indent=2), encoding="utf-8")
+    return {"ok": True, "id": sid, "next": "File the proposals with propose(change_set=<id>, after=<the one each follows>)"}
+
+
+def op_add_to_change_set(change_set: str, proposal: str, after: str = "",
+                         project: Optional[str] = None) -> dict[str, Any]:
+    """Put a waiting proposal into a change set, after the step it follows. Organizes the review
+    only: the proposal's content and status are unchanged, and a decided proposal is not moved."""
+    d = _proposal_dir(project)
+    rec = _read_proposal(d, proposal)
+    if rec is None:
+        return {"ok": False, "error": f"no proposal {proposal!r}"}
+    if rec.get("status") != "proposed":
+        return {"ok": False, "error": f"{proposal} is {rec.get('status')}: only a waiting proposal is grouped"}
+    if rec.get("change_set") and rec.get("change_set") != change_set:
+        return {"ok": False, "error": f"{proposal} is already in change set {rec.get('change_set')}"}
+    why = _check_membership(d, change_set, after, self_id=proposal)
+    if why:
+        return {"ok": False, "error": why}
+    rec["change_set"] = change_set
+    if after:
+        rec["after"] = after
+    else:
+        rec.pop("after", None)
+    (d / f"{proposal}.json").write_text(json.dumps(rec, indent=2), encoding="utf-8")
+    return {"ok": True, "id": proposal, "change_set": change_set, "after": after or None}
 
 
 def _read_proposal(d: Path, id: str) -> Optional[dict[str, Any]]:
@@ -471,6 +629,10 @@ def decide_proposal(id: str, decision: str, note: str = "", project: Optional[st
             r.pop(k, None)
         f.write_text(json.dumps(r, indent=2), encoding="utf-8")
         return {"ok": True, "id": id, "status": "proposed", "reopened": True}
+    if decision == "accepted":
+        w = waits_for(_proposal_dir(project), r)
+        if w:
+            return {"ok": False, "error": f"not yet: {w['reason']}", "waits_for": w}
     applied = None
     if decision == "accepted" and r.get("kind") == "verdict":
         # The one proposal kind that applies itself: the record names both who proposed and who decided.
@@ -647,7 +809,13 @@ OPERATIONS: dict[str, dict[str, Any]] = {
                            "evidence": {"type": "array", "items": _S},
                            "author": {"type": "string", "description": "Who proposes (agent and model name)"},
                            "supersedes": {"type": "string", "description": "The id of your earlier proposal this one replaces (waiting, or accepted and not applied)"},
+                           "change_set": {"type": "string", "description": "The change set this belongs to (open_change_set)"},
+                           "after": {"type": "string", "description": "The proposal in the same change set that must be applied before this one"},
                            **_PROJ}},
+    "open_change_set": {"fn": op_open_change_set, "required": ["title"],
+                        "params": {"title": _S, "summary": _S, "author": _S, **_PROJ}},
+    "add_to_change_set": {"fn": op_add_to_change_set, "required": ["change_set", "proposal"],
+                          "params": {"change_set": _S, "proposal": _S, "after": _S, **_PROJ}},
     "discovery_contract": {"fn": op_discovery_contract, "params": {**_PROJ}, "required": []},
     "observe_capability": {"fn": op_observe_capability, "params": _DISCOVERY["observe_capability"],
                            "required": ["capability", "state", "reason"]},
@@ -679,7 +847,7 @@ OPERATIONS: dict[str, dict[str, Any]] = {
 
 
 # The operations that file something for a person to review; every other operation only reads.
-WRITE_OPERATIONS = ("propose", "observe_capability", "observe_surface", "note_gap", "file_scan_results", "propose_journey")
+WRITE_OPERATIONS = ("propose", "open_change_set", "add_to_change_set", "observe_capability", "observe_surface", "note_gap", "file_scan_results", "propose_journey")
 
 
 def description(name: str) -> str:

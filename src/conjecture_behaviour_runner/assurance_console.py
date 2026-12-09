@@ -3383,6 +3383,35 @@ function asDraftsAwaiting(reg) {
     + entries.map(k => '<tr style="border-top:1px solid #f4f4f5"><td><a href="#/mode/' + encodeURIComponent(k.key) + '">' + escapeHtml(k.name) + '</a></td><td>' + escapeHtml(AS_ENTRY_TYPE[k.type] || k.type) + '</td><td class="mono">' + escapeHtml(where(k)) + '</td></tr>').join('')
     + '</table></div>';
 }
+// What this review changes. Conjecture is two things on one screen when the project is its own
+// repository: the tool (its code and the foundation it ships), and a system it assures. Proposals only
+// ever change the second.
+function asReviewScope(sc) {
+  const name = window._asProject || 'this project';
+  return '<p class="muted" data-testid="review-scope" style="font-size:12px;margin:.35rem 0 0"><strong>What this reviews:</strong> changes to the assurance knowledge of '
+    + '<strong>' + escapeHtml(name) + '</strong>: its <span class="mono">conjecture.yaml</span> and the files it names' + (sc.root ? ' under <span class="mono">' + escapeHtml(sc.root) + '</span>' : '')
+    + '. Agents propose; you decide. Accepting records your decision, applying writes the change to that file, and nothing is committed.'
+    + (sc.is_conjecture_itself ? ' <strong>This project is Conjecture\u2019s own repository:</strong> here Conjecture is the system under assurance, and these proposals change the rules and checks it is held to, not how it works.' : '')
+    + ' Changes to Conjecture itself (its code, and the foundation it ships: packs, check catalog, vocabulary) are commits to the Conjecture repository and are not reviewed here.</p>';
+}
+// What a proposal is about, in a line, so a step can be told from its neighbours without opening it.
+function asProposalName(p) {
+  const pl = p.payload || {}, m = s => '<span class="mono">' + escapeHtml(String(s)) + '</span>';
+  if (p.kind === 'rule') return m(pl.id || '') + (pl.principle ? ' \u2014 ' + escapeHtml(pl.principle) : '');
+  if (p.kind === 'failure_mode') return m(pl.id || '') + ' \u2014 ' + escapeHtml(pl.name || pl.failure_mode || '');
+  if (p.kind === 'project_file') return 'A revised ' + m('conjecture.yaml');
+  if (p.kind === 'guards') return m(pl.rule || '') + ' guards ' + (pl.failure_modes || []).map(m).join(', ');
+  if (p.kind === 'verified_by') return m(pl.target || '') + ' is verified by ' + (pl.checks || []).map(m).join(', ');
+  if (p.kind === 'skill') return m(pl.name || '');
+  if (p.kind === 'verdict') return m(pl.subject_key || '') + ': ' + escapeHtml(String(pl.disposition || '').replace(/_/g, ' '));
+  if (p.kind === 'observed_capability') return m(pl.capability || '') + ': ' + escapeHtml(pl.state || '');
+  if (p.kind === 'observed_surface') return m(pl.name || '');
+  return '';
+}
+// A reason names the step it waits for by id; within a set, say its step number.
+function asStepRef(reason) {
+  return String(reason || '').replace(/prop_[A-Za-z0-9_]+/g, id => (window._asStepNo || {})[id] ? 'step ' + window._asStepNo[id] : id);
+}
 async function asProposals() {
   const box = document.getElementById('asProposals');
   // The selected project's proposals: each project files its own, beside its project file.
@@ -3394,19 +3423,20 @@ async function asProposals() {
   let h = '<div class="card" data-testid="review-inbox"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + open.length + ' waiting for a decision</strong> <span class="muted" style="font-size:12px">· ' + items.length + ' in all</span></div>'
     + '<div class="row" style="gap:.35rem">' + pill('waiting', 'Waiting') + pill('decided', 'Decided') + pill('all', 'All') + '</div></div>'
     + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Agents propose through the <span class="mono">propose</span> tool and the discovery tools. Deciding is a person\'s: agents have no accept tool.</p>'
-    + '<p class="muted" data-testid="review-who-and-what" style="font-size:12px;margin:.25rem 0 0"><strong>Who decides:</strong> the Conjecture maintainer. There is one review today, not one per customer; the console has no sign-in, so whoever opens it acts as the maintainer and a decision is recorded as made by a person. <strong>What accepting writes:</strong> the decision, on the proposal. A verdict is then added to the verdict ledger and a journey to the journeys folder; every other kind changes nothing until its file is edited and committed. Nothing here writes knowledge into the registry directly.</p></div>';
+    + asReviewScope(r.scope || {}) + '</div>';
   if (!shown.length) h += '<div class="card"><p class="muted" style="margin:0">' + (items.length ? 'Nothing here under this filter.' : 'No proposals yet. Point a coding agent at this repository with the Conjecture skills or MCP server.') + '</p></div>';
   // A proposal that writes a file is decided on its diff: Preview, then Accept and apply in one step.
   // Verdicts, journeys, host and release criteria are accepted as they are.
   const writes = p => !['verdict', 'journey', 'host', 'release_criteria'].includes(p.kind);
-  h += shown.map(p => { const st = AS_PROPOSAL_STATE[p.status] || [p.status, '#52525b', '#f4f4f5'], tg = AS_PROPOSAL_TARGET[p.kind];
+  const card = (p, step) => { const st = AS_PROPOSAL_STATE[p.status] || [p.status, '#52525b', '#f4f4f5'], tg = AS_PROPOSAL_TARGET[p.kind];
     const canReopen = (p.status === 'accepted' && p.kind !== 'verdict') || p.status === 'rejected';
-    return '<div class="card" data-testid="proposal-' + escapeHtml(p.id) + '"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + escapeHtml(AS_PROPOSAL_KIND[p.kind] || p.kind) + '</strong> ' + asChip(st[0], st[1], st[2])
+    return '<div class="card" data-testid="proposal-' + escapeHtml(p.id) + '"' + (step ? ' style="margin-left:.8rem"' : '') + '><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div>' + (step ? '<span class="muted" style="font-size:12px">Step ' + step + ' \u00b7 </span>' : '') + '<strong>' + escapeHtml(AS_PROPOSAL_KIND[p.kind] || p.kind) + '</strong> ' + asChip(st[0], st[1], st[2])
+      + (asProposalName(p) ? '<div data-testid="proposal-name" style="font-size:13px;margin-top:.15rem">' + asProposalName(p) + '</div>' : '')
       + '<div class="muted" style="font-size:12px">' + escapeHtml(p.author || 'agent') + ' · ' + escapeHtml((p.proposed_at || '').replace('T', ' ').slice(0, 16))
       + (tg ? ' · changes <a href="#/' + tg[0] + '" data-testid="proposal-target">' + escapeHtml(tg[1]) + '</a>' : '') + '</div></div>'
       + '<div class="row" style="gap:.4rem;align-items:center">'
       + (p.status === 'proposed' ? '<button type="button" class="secondary" data-prop-decide="rejected" data-prop-id="' + escapeHtml(p.id) + '">Reject</button>'
-          + (writes(p) ? '<button type="button" data-prop-preview="' + escapeHtml(p.id) + '" data-prop-waiting="1" data-testid="proposal-preview">Preview the change</button>'
+          + (p.waits_for ? '' : writes(p) ? '<button type="button" data-prop-preview="' + escapeHtml(p.id) + '" data-prop-waiting="1" data-testid="proposal-preview">Preview the change</button>'
             : '<button type="button" data-prop-decide="accepted" data-prop-id="' + escapeHtml(p.id) + '">Accept</button>') : '')
       + (canReopen ? '<button type="button" class="secondary" data-prop-decide="reopened" data-prop-id="' + escapeHtml(p.id) + '" data-testid="proposal-reopen">Reopen</button>' : '') + '</div></div>'
       + (p.status === 'accepted' ? '<div class="muted" style="font-size:12px;margin-top:.3rem">' + (p.kind === 'verdict' ? 'Recorded on the verdict ledger, which is append-only: a later verdict supersedes it.'
@@ -3414,6 +3444,7 @@ async function asProposals() {
           : 'Accepted. Preview the change to see the file it writes and the diff, then apply it. Nothing is committed; until it is applied it can be reopened. '
             + '<button type="button" class="secondary" data-prop-preview="' + escapeHtml(p.id) + '" data-testid="proposal-preview" style="margin-top:.3rem">Preview the change</button>'
             + '<div data-prop-diff="' + escapeHtml(p.id) + '"></div>') + '</div>' : '')
+      + (p.waits_for ? '<div data-testid="proposal-waits" style="font-size:12px;margin-top:.3rem">' + (p.waits_for.state === 'waiting' ? 'Waits: ' : 'Blocked: ') + escapeHtml(asStepRef(p.waits_for.reason)) + '</div>' : '')
       + (p.status === 'proposed' && writes(p) ? '<div data-prop-diff="' + escapeHtml(p.id) + '"></div>' : '')
       + (p.supersedes ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Replaces <span class="mono">' + escapeHtml(p.supersedes) + '</span>: accepting this one marks that one superseded.</div>' : '')
       + (p.status === 'superseded' ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Superseded by <span class="mono">' + escapeHtml(p.superseded_by || '') + '</span>, which a person accepted. Nothing of this one is applied.</div>' : '')
@@ -3423,7 +3454,21 @@ async function asProposals() {
       + '<details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:12px">What it proposes</summary><pre class="mono" style="font-size:.72rem;color:#27272a;opacity:1;background:#fafafa;border-radius:.5rem;padding:.5rem;max-height:16rem;overflow:auto;margin:.4rem 0 0">' + escapeHtml((p.kind === 'project_file' || p.kind === 'release_criteria') ? (p.payload || {}).content || '' : JSON.stringify(p.payload, null, 2)) + '</pre></details>'
       + (p.note ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Note: ' + escapeHtml(p.note) + '</div>' : '')
       + ((p.history || []).length ? '<div class="muted" data-testid="proposal-history" style="font-size:12px;margin-top:.3rem">Earlier: ' + p.history.map(x => escapeHtml(x.status) + ' ' + escapeHtml((x.decided_at || '').slice(0, 10)) + (x.note ? ' (' + escapeHtml(x.note) + ')' : '')).join(' · ') + ', then reopened</div>' : '')
-      + '</div>'; }).join('');
+      + '</div>'; };
+  // A change set is one card: its title, then its steps in the order they apply. A set is shown
+  // under a filter when any of its steps is; a proposal in no set is shown on its own.
+  const byId = {}; items.forEach(p => byId[p.id] = p);
+  const sets = (r.change_sets || []).filter(c => c.members.some(id => shown.includes(byId[id])));
+  const inSet = new Set(); (r.change_sets || []).forEach(c => c.members.forEach(id => inSet.add(id)));
+  window._asStepNo = {}; (r.change_sets || []).forEach(c => c.members.forEach((id, i) => window._asStepNo[id] = i + 1));
+  h += sets.map(c => { const ms = c.members.map(id => byId[id]).filter(Boolean), w = ms.filter(p => p.status === 'proposed').length;
+    return '<div class="card" data-testid="change-set-' + escapeHtml(c.id) + '" data-change-set="' + escapeHtml(c.id) + '"><div><strong>' + escapeHtml(c.title) + '</strong> '
+      + asChip(w ? w + ' of ' + ms.length + ' waiting' : 'all ' + ms.length + ' decided', w ? '#1d4ed8' : '#166534', w ? '#eff6ff' : '#f0fdf4')
+      + '<div class="muted" style="font-size:12px">Change set \u00b7 ' + escapeHtml(c.author || 'agent') + ' \u00b7 ' + escapeHtml((c.opened_at || '').replace('T', ' ').slice(0, 16))
+      + ' \u00b7 decide its steps in order; each is previewed on the file as the step before leaves it</div>'
+      + (c.summary ? '<p style="font-size:13px;margin:.4rem 0 0">' + escapeHtml(c.summary) + '</p>' : '') + '</div>'
+      + ms.map((p, i) => card(p, i + 1)).join('') + '</div>'; }).join('');
+  h += shown.filter(p => !inSet.has(p.id)).map(p => card(p, 0)).join('');
   h += asDraftsAwaiting(await asRegistry().catch(() => ({})));
   box.innerHTML = h;
   box.querySelectorAll('[data-inbox-filter]').forEach(b => b.onclick = () => { window._asInboxFilter = b.dataset.inboxFilter; asProposals(); });
@@ -3463,9 +3508,15 @@ async function asProposals() {
       }
       const r = await send({ id: id, digest: ap.dataset.digest });
       if (!r.ok) { out.insertAdjacentHTML('beforeend', '<div style="font-size:12px;margin-top:.3rem">Nothing was written: ' + escapeHtml(r.error || '') + (r.problems ? ' ' + escapeHtml(r.problems.join(' ')) : '') + '</div>'); ap.disabled = false; return; }
-      _asReg = null; asProposals();
+      _asReg = null; window._asNextIn = (ap.closest('[data-change-set]') || {}).dataset ? ap.closest('[data-change-set]').dataset.changeSet : ''; asProposals();
     };
   });
+  // Decided a step: the next step that can be decided opens on its preview.
+  if (window._asNextIn) {
+    const setBox = box.querySelector('[data-change-set="' + window._asNextIn + '"]'); window._asNextIn = '';
+    const nxt = setBox && setBox.querySelector('[data-prop-waiting]');
+    if (nxt) { nxt.click(); nxt.scrollIntoView({ block: 'nearest' }); }
+  }
 }
 
 /* ---- Vocabulary: the ontology, its argument, and each concept's relations and boundaries ---- */

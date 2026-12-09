@@ -51,7 +51,8 @@ def test_mcp_serves_every_operation(tmp_path):
     assert resp[2]["result"]["structuredContent"]["count"] == 1
     ro = {t["name"]: t["annotations"]["readOnlyHint"] for t in resp[1]["result"]["tools"]}
     # Only the operations that file something for a person write; the observation tools are among them.
-    assert sorted(n for n, r in ro.items() if not r) == ["file_scan_results", "note_gap", "observe_capability", "observe_surface", "propose", "propose_journey"]
+    assert sorted(n for n, r in ro.items() if not r) == ["add_to_change_set", "file_scan_results", "note_gap", "observe_capability",
+                                                         "observe_surface", "open_change_set", "propose", "propose_journey"]
 
 
 def _governed_project(tmp_path):
@@ -269,3 +270,62 @@ def test_a_refused_rule_names_the_one_thing_that_is_wrong(tmp_path):
     p = _governed_project(tmp_path)
     out = apply_proposal(_accepted(p, "rule", {"id": "Bad Id", "principle": "Stated."}), project=p)
     assert not out["ok"] and "not lower_snake_case" in out["error"] and "constitution" not in out["error"]
+
+
+def _set_with_project_file_and_rule(tmp_path):
+    """A change set: a project file that declares a constitution, then a rule that needs it."""
+    p = _project(tmp_path)
+    (tmp_path / "rules.yaml").write_text("rules: []\n")
+    s = agent_api.op_open_change_set("First constitution", project=p)["id"]
+    pf = agent_api.op_propose("project_file", {"content": "project: demo\nsystem: demo\nregistries: [reg.yaml]\n"
+                              "engineering_context:\n  - {path: rules.yaml, kind: constitution}\n"},
+                              project=p, change_set=s)["id"]
+    rule = agent_api.op_propose("rule", {"id": "one_owner", "principle": "One decider."}, project=p,
+                                change_set=s, after=pf)["id"]
+    return p, s, pf, rule
+
+
+def test_a_change_set_is_decided_in_the_order_its_steps_apply(tmp_path, monkeypatch):
+    from conjecture_behaviour_runner.apply import apply_proposal
+    from conjecture_behaviour_runner.registry import load_project
+    monkeypatch.setenv("CONJECTURE_WORKSPACE_ROOTS", str(tmp_path))
+    p, s, pf, rule = _set_with_project_file_and_rule(tmp_path)
+    listed = agent_api.op_list_proposals(project=p)
+    assert [c["members"] for c in listed["change_sets"] if c["id"] == s] == [[pf, rule]]
+    waiting = next(r for r in listed["items"] if r["id"] == rule)["waits_for"]
+    assert waiting["id"] == pf and "accept and apply that one first" in waiting["reason"]
+    # Out of order: neither previewed nor accepted, and the reason names the step it waits for.
+    pre = apply_proposal(rule, dry_run=True, project=p)
+    assert not pre["ok"] and pf in pre["error"]
+    dec = agent_api.decide_proposal(rule, "accepted", project=p)
+    assert not dec["ok"] and pf in dec["error"]
+    # In order: the project file, then the rule, each on its own preview.
+    assert agent_api.decide_proposal(pf, "accepted", project=p)["ok"]
+    assert apply_proposal(pf, project=p)["ok"]
+    assert apply_proposal(rule, dry_run=True, project=p)["ok"]
+    assert agent_api.decide_proposal(rule, "accepted", project=p)["ok"]
+    assert apply_proposal(rule, project=p)["ok"]
+    assert [r["key"] for r in load_project(tmp_path / "conjecture.yaml").rules] == ["one_owner"]
+
+
+def test_a_step_after_a_rejected_one_says_it_cannot_apply(tmp_path):
+    p, s, pf, rule = _set_with_project_file_and_rule(tmp_path)
+    assert agent_api.decide_proposal(pf, "rejected", project=p)["ok"]
+    w = next(r for r in agent_api.op_list_proposals(project=p)["items"] if r["id"] == rule)["waits_for"]
+    assert w["state"] == "rejected" and "cannot be applied" in w["reason"]
+    assert agent_api.decide_proposal(rule, "rejected", project=p)["ok"]  # it can still be rejected
+
+
+def test_grouping_waiting_proposals_changes_only_their_order(tmp_path):
+    p = _project(tmp_path)
+    a = agent_api.op_propose("failure_mode", {"id": "a_mode", "name": "A"}, project=p)["id"]
+    b = agent_api.op_propose("failure_mode", {"id": "b_mode", "name": "B"}, project=p)["id"]
+    s = agent_api.op_open_change_set("Two modes", project=p)["id"]
+    assert agent_api.op_add_to_change_set(s, a, project=p)["ok"]
+    assert agent_api.op_add_to_change_set(s, b, after=a, project=p)["ok"]
+    assert not agent_api.op_add_to_change_set(s, a, after=a, project=p)["ok"]  # never waits for itself
+    rec = next(r for r in agent_api.op_list_proposals(project=p)["items"] if r["id"] == b)
+    assert rec["payload"] == {"id": "b_mode", "name": "B"} and rec["status"] == "proposed" and rec["after"] == a
+    assert agent_api.decide_proposal(b, "rejected", project=p)["ok"]
+    assert not agent_api.op_add_to_change_set(s, b, project=p)["ok"]  # a decided one is not moved
+    assert not agent_api.op_propose("rule", {"id": "x", "principle": "y"}, project=p, after=a)["ok"]  # after needs its set

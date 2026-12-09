@@ -211,7 +211,7 @@ def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = N
     the file, the diff and its digest; a ``digest`` given at apply must be that preview's (the console
     always gives one, so a person applies exactly the diff they read). The file must be writable under
     ``workspaces.check_write``. Never commits."""
-    from conjecture_behaviour_runner.agent_api import _proposal_dir
+    from conjecture_behaviour_runner.agent_api import _proposal_dir, waits_for
     from conjecture_behaviour_runner.registry import load_project
     if not re.fullmatch(r"prop_[A-Za-z0-9_]+", id or ""):
         return {"ok": False, "error": "bad proposal id"}
@@ -223,6 +223,11 @@ def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = N
     # only an accepted one is written.
     if rec.get("status") != "accepted" and not (dry_run and rec.get("status") == "proposed"):
         return {"ok": False, "error": f"only an accepted proposal is applied (this one is {rec.get('status')})"}
+    # A step of a change set is previewed and written only after the step it follows, so its diff is
+    # computed against the file as that step leaves it.
+    w = waits_for(pf.parent, rec)
+    if w:
+        return {"ok": False, "error": f"not yet: {w['reason']}", "waits_for": w}
     proj = load_project(Path(project) if project else None)
     before = set(proj.problems)
     f, new, why = _edit(proj, rec.get("kind"), rec.get("payload") or {})

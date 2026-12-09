@@ -624,7 +624,7 @@ conjecture proposals apply <id> --dry-run   # an accepted proposal, written as a
 ```
 
 A proposal that replaces an earlier one names it (`supersedes`); accepting the replacement marks
-the earlier one superseded, so two are never left live for one decision.
+the earlier one superseded, so two are never left live for one decision. Proposals that belong together are filed as one change set, each naming the step it follows; the Review inbox shows the set as one card and refuses a step decided out of order.
 
 **What is missing.** `conjecture status` (the agent's `status` operation, and a card on Posture
 and the system's Overview) lists, from the record, what stands between the project and numbers

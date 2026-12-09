@@ -30,6 +30,10 @@ that discipline, so assurance work starts by reading it.
 5. In every proposal, **cite** the rule id or the document path and section your proposal rests on.
 6. Where the documents state a rule that has no constitution entry, or a constitution rule names no
    check, that is a finding: propose the `rule` or the `verified_by` link.
+   When the project has no constitution yet, open a change set (`open_change_set`): first a revised
+   project file declaring it under `engineering_context`, then each rule with `after` naming that
+   proposal. Where a part (governance, remediation, …) has no document at all, say so to the person:
+   the discipline is the team's to write, not yours to invent.
 
 ## Rules
 
