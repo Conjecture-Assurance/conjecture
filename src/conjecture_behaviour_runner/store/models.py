@@ -178,6 +178,23 @@ class CampaignExecution(Base):
     record: Mapped[dict] = mapped_column(JSONType)
 
 
+class BaselineVersion(Base):
+    """A person's acceptance of the project's declaration: the baseline version it becomes, the
+    digests it accepted (per baseline key, and of the whole), and what changed from the version
+    before. It points at the declaration; it copies nothing (see campaigns.py)."""
+    __tablename__ = "baseline_versions"
+    __table_args__ = (UniqueConstraint("project_id", "version", name="uq_baseline_version"),)
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    declaration_digest: Mapped[str] = mapped_column(String(64))
+    project_file_digest: Mapped[str | None] = mapped_column(String(64))
+    key_digests: Mapped[dict] = mapped_column(JSONType)
+    changed: Mapped[list] = mapped_column(JSONType)
+    accepted_by: Mapped[str] = mapped_column(String(120))
+    accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class TestRun(Base):
     """A test run a project handed the console, read from its JUnit (kept in the artifact store)."""
     __tablename__ = "test_runs"

@@ -156,3 +156,92 @@ def test_campaigns_written_as_files_are_imported_once_and_the_files_kept(tmp_pat
     assert cp.save(f, {**cp.load(f, "release"), "name": "Release 2"})["ok"]
     assert yaml.safe_load((d / "campaign.yaml").read_text())["name"] == "Release", "a change is not written back"
     assert cp.load(f, "release")["name"] == "Release 2"
+
+
+# ── the baseline and the three alignment rules (docs/console-assurance-lifecycle.md §4, §13) ──────
+
+def _declared(tmp_path, body):
+    f = tmp_path / "conjecture.yaml"
+    f.write_text(body)
+    return f, SimpleNamespace(root=tmp_path, file=f, problems=[], categories=[], assessment={},
+                              checks=[{"id": "ck_a", "max_age_stated": False}, {"id": "ck_b", "max_age_stated": False}])
+
+
+BASE = ("project: demo\nsystem: Demo\nprofile: {capabilities: {conversational_interaction: true}}\n"
+        "checks: [{id: ck_a, test: tests/test_a.py}, {id: ck_b, test: tests/test_b.py}]\n")
+
+
+def test_a_baseline_version_is_a_person_accepting_a_change_to_the_declaration(tmp_path):
+    f, proj = _declared(tmp_path, BASE)
+    st = cp.baseline_state(f, proj)
+    assert st["version"] is None and st["pending"] and "profile" in st["changed"]
+    assert not cp.accept_baseline(f, proj, " ")["ok"]
+    r = cp.accept_baseline(f, proj, "A. Owner", now=T0)
+    assert r["ok"] and r["baseline"]["version"] == 1
+    assert not cp.baseline_state(f, proj)["pending"]
+    assert not cp.accept_baseline(f, proj, "A. Owner")["ok"], "nothing changed: no new version"
+    f.write_text(BASE.replace("system: Demo", "system: Demo, renamed"))
+    assert not cp.baseline_state(f, proj)["pending"], "the one-line description is not the baseline"
+    f.write_text(BASE.replace("true}}", "true, modifies_source_code: true}}"))
+    st = cp.baseline_state(f, proj)
+    assert st["pending"] and st["changed"] == ["profile"] and st["version"] == 1
+    assert cp.accept_baseline(f, proj, "A. Owner", now=T0)["baseline"] == {
+        "version": 2, "changed": ["profile"], "accepted": {"by": "A. Owner", "at": T0.isoformat()}}
+    assert [v["version"] for v in cp.baseline_versions(f)] == [2, 1]
+    proj.problems = ["'stak' is not a project-file key"]
+    f.write_text(BASE)
+    assert "problems" in cp.accept_baseline(f, proj, "A. Owner")["error"]
+
+
+def test_rule_1_a_campaign_reference_the_declaration_no_longer_holds_is_a_problem(tmp_path):
+    _, proj = _declared(tmp_path, BASE)
+    camp = {"knowledge": {"exclude": [{"id": "a", "reason": "r"}, {"id": "gone", "reason": "r"}]},
+            "scope": {"domains": ["governance", "astrology"], "lenses": ["security", "vibes"]},
+            "verification": {"checks": ["ck_a", "ck_old"]}}
+    probs = cp.reference_problems(camp, REG, proj)
+    assert len(probs) == 4 and "gone" in probs[0] and "astrology" in probs[1] and "vibes" in probs[2] and "ck_old" in probs[3]
+    assert cp.reference_problems({"knowledge": {"exclude": [{"id": "a"}]}, "verification": {"checks": "all"}}, REG, proj) == []
+
+
+def test_rule_2_a_plan_needs_confirming_again_only_when_what_it_uses_changed(tmp_path):
+    f, proj = _declared(tmp_path, BASE)
+    cp.accept_baseline(f, proj, "A. Owner", now=T0)
+    cp.create(f, {"name": "All checks"}, now=T0)
+    cp.create(f, {"name": "Only A", "verification": {"checks": ["ck_a"]}}, now=T0)
+    for cid in ("all_checks", "only_a"):
+        assert cp.confirm_plan(f, cid, "A. Maintainer", proj=proj, now=T0)["ok"]
+    v = cp.load(f, "only_a")["plan_versions"][0]["baseline"]
+    assert v["version"] == 1 and "check:ck_a" in v["uses"] and "checks" not in v["uses"]
+    # An unrelated change (the system's agents) leaves both confirmed.
+    f.write_text(BASE + "agents: []\n")
+    decl = cp.declaration(proj)
+    assert all(cp.plan_state(cp.load(f, c), decl)["plan_confirmed"] for c in ("all_checks", "only_a"))
+    # A change to check B touches the campaign using every check, not the one using only A.
+    f.write_text(BASE.replace("tests/test_b.py", "tests/test_b2.py") + "agents: []\n")
+    decl = cp.declaration(proj)
+    st = cp.plan_state(cp.load(f, "all_checks"), decl)
+    assert st["plan_confirmed"] is None and st["plan_baseline_changed"] == ["checks"] and st["plan_version"] == 2
+    assert cp.plan_state(cp.load(f, "only_a"), decl)["plan_confirmed"]
+    r = cp.execute(f, "all_checks", proj, REG, _assess({}), now=T0)
+    assert not r["ok"] and "earlier baseline" in r["error"]
+    assert cp.confirm_plan(f, "all_checks", "A. Maintainer", proj=proj, now=T0)["ok"]
+    st = cp.plan_state(cp.load(f, "all_checks"), decl)
+    assert st["plan_confirmed"] and st["plan_version"] == 2 and st["plan_baseline"]["version"] is None, \
+        "confirmed against a declaration not yet accepted as a baseline"
+    # A capability change touches every campaign.
+    f.write_text(BASE.replace("true}}", "false}}"))
+    assert cp.plan_state(cp.load(f, "only_a"), cp.declaration(proj))["plan_baseline_changed"] == ["profile"]
+
+
+def test_rule_3_comparison_separates_the_baseline_from_the_code(tmp_path):
+    f, proj = _declared(tmp_path, BASE)
+    cp.accept_baseline(f, proj, "A. Owner", now=T0)
+    cp.create(f, {"name": "Release", "verification": {"checks": ["ck_a"]}}, now=T0)
+    cp.confirm_plan(f, "release", "A. Maintainer", proj=proj, now=T0)
+    first = cp.execute(f, "release", proj, REG, _assess({}), now=T0)["execution"]
+    assert first["baseline"]["version"] == 1
+    f.write_text(BASE + "agents: []\n")  # a declaration change the plan does not use
+    cmp = cp.execute(f, "release", proj, REG, _assess({}), now=T0 + timedelta(days=1))["execution"]["compared"]
+    assert cmp["baseline_changed"] is True and cmp["code_changed"] is False
+    assert cmp["baseline_version"] == {"before": 1, "after": None}
+    assert cp.compare({"system": {"commit": "x"}}, {"system": {"commit": "y"}})["baseline_changed"] is None

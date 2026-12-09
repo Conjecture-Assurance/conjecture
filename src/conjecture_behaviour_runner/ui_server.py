@@ -681,12 +681,19 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                                "error": f"No project {slug!r} is known to this console."})
                     return
                 cid = path[len("/api/campaigns/"):] if path.startswith("/api/campaigns/") else ""
+                reg = _registry(slug or None)
                 if not cid:
+                    # Each campaign read against the current declaration: its references (rule 1) and
+                    # whether its plan was confirmed against an earlier baseline (rule 2).
                     _json_response(self, 200, {"available": home.file is not None, "project": home.project,
-                                               "campaigns": _cp.list_campaigns(store),
+                                               "baseline": _cp.baseline_state(store, home),
+                                               "campaigns": _cp.list_campaigns(store, home, reg),
                                                "rigor": list(_cp.RIGOR), "triggers": list(_cp.TRIGGERS)})
                     return
-                reg = _registry(slug or None)
+                if cid == "baseline":
+                    _json_response(self, 200, {"ok": True, **_cp.baseline_state(store, home),
+                                               "versions": _cp.baseline_versions(store)})
+                    return
                 if cid == "project":
                     a = _cp.campaign_assessment(home, None, lambda p: assess_project(p, home=is_home))
                     _json_response(self, 200, {"ok": True, "obligations": _cp.obligations(reg, a)})
@@ -699,7 +706,9 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 for k, e in enumerate(ex):
                     e["compared"] = _cp.compare(ex[k + 1], e) if k + 1 < len(ex) else None
                 a = _cp.campaign_assessment(home, c, lambda p: assess_project(p, home=is_home))
-                _json_response(self, 200, {"ok": True, "campaign": {**c, **_cp.plan_state(c), "problems": _cp.check_definition(c)},
+                _json_response(self, 200, {"ok": True, "campaign": {**c, **_cp.plan_state(c, _cp.declaration(home)),
+                                                                    "problems": _cp.check_definition(c),
+                                                                    "reference_problems": _cp.reference_problems(c, reg, home)},
                                            "obligations": _cp.obligations(reg, a, c), "policy": a.get("policy"),
                                            "executions": ex})
                 return
@@ -988,7 +997,8 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
 
                     _json_response(self, 200, journey_agent.validate(str(_read_json_body(self).get("text") or "")))
                     return
-                if path in ("/api/campaigns/create", "/api/campaigns/save", "/api/campaigns/confirm-plan", "/api/campaigns/execute"):
+                if path in ("/api/campaigns/create", "/api/campaigns/save", "/api/campaigns/confirm-plan", "/api/campaigns/execute",
+                            "/api/campaigns/baseline/accept"):
                     # Campaigns are files beside the project file: a definition per campaign, its
                     # confirmed plan versions, and one record per execution. Nothing else is written.
                     from conjecture_behaviour_runner import campaigns as _cp
@@ -1014,7 +1024,10 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                         "evidence_requirements", "acceptance", "schedule")
                             r = _cp.save(store, {**c, **{k: body[k] for k in editable if k in body}})
                     elif path == "/api/campaigns/confirm-plan":
-                        r = _cp.confirm_plan(store, cid, str(body.get("by") or ""))
+                        r = _cp.confirm_plan(store, cid, str(body.get("by") or ""), proj=home)
+                    elif path == "/api/campaigns/baseline/accept":
+                        # A named person accepts the declaration as the next baseline version.
+                        r = _cp.accept_baseline(store, home, str(body.get("by") or ""))
                     else:
                         r = _cp.execute(store, cid, home, _registry(slug or None), lambda p: assess_project(p, home=is_home))
                     _json_response(self, 200 if r.get("ok") else 400, r)

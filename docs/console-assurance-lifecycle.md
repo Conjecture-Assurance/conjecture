@@ -199,9 +199,9 @@ it. Keeping all 86 as pages would only relocate the sprawl.
 
 ## 13. Alignment between the YAML and campaigns
 
-Built: a campaign never copies the YAML; each execution re-reads it and stamps the commit, the
+Built (all three rules, 2026-12-09; see §14 step 1): a campaign never copies the YAML; each execution re-reads it and stamps the commit, the
 project-file digest, the plan and knowledge versions and the capabilities determined that day;
-comparing executions names drift. To build:
+comparing executions names drift. Added:
 
 1. **A campaign's references are checked against the current declaration.** An exclusion or scope id
    that no longer exists is a campaign problem shown beside the campaign.
@@ -212,7 +212,16 @@ comparing executions names drift. To build:
 
 ## 14. Build order
 
-1. Baseline versions and the three alignment rules (§4, §13).
+1. Baseline versions and the three alignment rules (§4, §13). **Built.** `campaigns.BASELINE_KEYS`
+   names the declaration keys that define the baseline (profile, scope, agents, agent registry,
+   formations, packs, registries, risk registries, categories, foundation, checks, assessment);
+   the system's name, its engineering documents and where journeys and reports live are not.
+   `accept_baseline` numbers a person's acceptance (table `baseline_versions`, migration c0011),
+   storing digests only. Rule 1 is `reference_problems`; rule 2 records, on each confirmed plan
+   version, the digests of what the plan uses (every campaign: capabilities, surfaces, adopted
+   knowledge, assessment; plus each check it names, or all checks), and a confirmation is
+   re-asked only when one of those moved; rule 3 is `compare`'s `baseline_changed` and
+   `code_changed`. API: `GET /api/campaigns/baseline`, `POST /api/campaigns/baseline/accept`.
 2. The verification request record and the correlation of returned evidence (§7).
 3. Evidence eligibility beside presence (§6).
 4. The campaign-state function: stage, counts, next action and who owes it (§5).

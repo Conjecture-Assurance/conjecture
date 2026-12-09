@@ -1083,6 +1083,7 @@ function asCampaignStatus(c) {
   if (c.status === 'retired') return asChip('retired', '#52525b', '#f4f4f5');
   if (c.plan_confirmed) return asChip('plan v' + c.plan_version + ' confirmed', '#047857', '#ecfdf5');
   if (c.plan_changed_since_confirmed) return asChip('plan changed · v' + c.plan_version + ' not confirmed', '#b45309', '#fffbeb');
+  if ((c.plan_baseline_changed || []).length) return asChip('confirmed against an earlier baseline', '#b45309', '#fffbeb');
   return asChip('draft', '#52525b', '#f4f4f5');
 }
 // The campaign Posture reads: named on the Posture page.
@@ -1165,8 +1166,11 @@ function asCampaignDetail(d) {
     + go('Acceptance criteria', '#/plan', (c.acceptance || {}).established_min_pct != null ? 'stated' : 'none stated')
     + '<div style="padding:.45rem 0;border-top:1px solid #f4f4f5;font-size:13px" data-testid="campaign-plan-version">Plan version ' + c.plan_version
     + (c.plan_confirmed ? ', confirmed by ' + escapeHtml(c.plan_confirmed.by) + ' on ' + escapeHtml(asWhen(c.plan_confirmed.at))
-      : ' is not confirmed' + (c.plan_changed_since_confirmed ? ': the plan changed after the last confirmed version' : '') + '. <span style="display:inline-flex;gap:.4rem;align-items:center"><input id="asCpBy" data-testid="campaign-confirm-by" placeholder="Your name" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px"><button type="button" class="secondary" data-testid="campaign-confirm" onclick="asCampaignConfirm(\'' + c.id + '\')">Confirm plan</button></span>')
-    + '<span id="asCpMsg" data-testid="campaign-message" style="font-size:12px;margin-left:.4rem"></span></div></div>';
+      : ' is not confirmed' + (c.plan_changed_since_confirmed ? ': the plan changed after the last confirmed version'
+        : (c.plan_baseline_changed || []).length ? ': it was confirmed against an earlier baseline, and what it uses changed (' + escapeHtml(c.plan_baseline_changed.join(', ')) + ')' : '') + '. <span style="display:inline-flex;gap:.4rem;align-items:center"><input id="asCpBy" data-testid="campaign-confirm-by" placeholder="Your name" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px"><button type="button" class="secondary" data-testid="campaign-confirm" onclick="asCampaignConfirm(\'' + c.id + '\')">Confirm plan</button></span>')
+    + '<span id="asCpMsg" data-testid="campaign-message" style="font-size:12px;margin-left:.4rem"></span></div>'
+    + ((c.reference_problems || []).length ? '<div data-testid="campaign-reference-problems" style="padding:.45rem 0;border-top:1px solid #f4f4f5;font-size:13px;color:#b45309">Against the current declaration, ' + c.reference_problems.map(escapeHtml).join('; ') + '.</div>' : '')
+    + '</div>';
   // Now, under this campaign's policy.
   h += '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-now"><div style="font-size:14px;font-weight:600">Under its plan now <span class="muted" style="font-size:12px;font-weight:400">computed from the evidence on record</span></div>'
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.4rem;margin-top:.3rem">'
@@ -1193,7 +1197,7 @@ function asCampaignDetail(d) {
       h += '<div data-testid="campaign-compared" style="margin-top:.5rem"><div style="font-size:13px;font-weight:600">Changes between executions</div><table style="width:100%;font-size:13px;border-collapse:collapse">'
         + [['Newly failing checks', n(cmp.newly_failing_checks)], ['Obligations no longer established', n(cmp.no_longer_established)], ['Newly established obligations', n(cmp.newly_established)],
            ['Evidence no longer sufficiently fresh', n(cmp.newly_stale_checks)], ['Verification coverage', n(cmp.coverage_gained) || n(cmp.coverage_lost) ? '+' + n(cmp.coverage_gained) + ' / −' + n(cmp.coverage_lost) : 'Unchanged'],
-           ['Plan', cmp.plan_changed ? 'changed between them' : 'same version'], ['System', cmp.system_changed ? 'a different commit' : 'same commit']]
+           ['Plan', cmp.plan_changed ? 'changed between them' : 'same version'], ['Baseline', cmp.baseline_changed == null ? 'not recorded' : cmp.baseline_changed ? 'the declaration changed' : 'same declaration'], ['Code', cmp.code_changed ? 'a different commit' : 'same commit']]
           .map(x => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.25rem 0">' + x[0] + '</td><td align="right">' + x[1] + '</td></tr>').join('') + '</table></div>';
     }
     h += '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.5rem" data-testid="campaign-execution-list"><tr class="muted"><th align="left">Executed</th><th align="left">Plan</th><th align="left">System</th><th align="right">Established</th><th align="right">Acceptance</th></tr>'

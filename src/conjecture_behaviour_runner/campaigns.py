@@ -15,6 +15,13 @@ and a drift between them is never confused with a change of plan.
 Campaign execution is not mechanism execution: a mechanism (a test suite, a scanner, an audit)
 produces evidence; a campaign execution reads that evidence through its plan and concludes.
 
+The system's declaration (its ``conjecture.yaml``) has baseline versions: a person accepts a change
+to it and that acceptance is numbered. A version points at the declaration by digest and copies
+nothing. Three rules keep campaigns aligned with it (docs/console-assurance-lifecycle.md §13): a
+campaign's references are checked against the current declaration; a confirmed plan records the
+baseline it was confirmed against and needs confirming again only when something it uses changed;
+and comparing executions separates "baseline changed" from "code changed".
+
 Campaigns and their executions are kept in the installation's database (docs/STORAGE.md), under
 the project they concern. A project is named by ``where``: the path of its ``conjecture.yaml`` (the
 console's own project) or its name (another project the console assures). Campaigns written as
@@ -197,6 +204,156 @@ def check_definition(c: dict[str, Any]) -> list[str]:
     return out
 
 
+# ── the baseline: what the declaration is, and which version of it a person accepted ─────────────
+
+# The project-file keys that define the system under assurance: its capabilities, surfaces and
+# architecture, the knowledge it adopts and its verification regime. A change to any of them is a
+# change of baseline; a change to the others (its name, its engineering documents, where journeys
+# and reports live) is not.
+BASELINE_KEYS = ("profile", "scope", "agents", "agent_registry", "formations", "packs", "registries",
+                 "risk_registries", "categories", "foundation", "checks", "assessment")
+# Of those, what every campaign's obligations are read through: what applies (capabilities,
+# surfaces, adopted knowledge) and how evidence is judged. The checks a campaign uses are added per
+# check (``check:<id>``) when it names them, or as the whole key when it uses them all.
+_USED_BY_EVERY_CAMPAIGN = ("profile", "scope", "packs", "registries", "risk_registries", "categories",
+                           "foundation", "assessment")
+
+
+def _h(v: Any) -> str:
+    return hashlib.sha256(json.dumps(v, sort_keys=True, default=str).encode()).hexdigest()[:12]
+
+
+def _check_ref(x: Any) -> Optional[str]:
+    return str(x.get("id") or x.get("uses") or "") or None if isinstance(x, dict) else (str(x) if x else None)
+
+
+def declaration(proj: Any) -> Optional[dict[str, Any]]:
+    """The baseline-relevant declaration as the project file states it now: a digest per baseline
+    key, one per declared check, and one of the whole. None when the file cannot be read."""
+    f = getattr(proj, "file", None)
+    try:
+        doc = yaml.safe_load(Path(f).read_text(encoding="utf-8")) if f else None
+    except (OSError, yaml.YAMLError):
+        return None
+    if not isinstance(doc, dict):
+        return None
+    keys = {k: _h(doc.get(k)) for k in BASELINE_KEYS}
+    checks = {r: _h(x) for x in doc.get("checks") or [] if (r := _check_ref(x))}
+    return {"digest": _h(keys), "keys": keys, "checks": checks, "project_file_digest": _digest(Path(f))}
+
+
+def _baseline_rows(s: Any, pid: Optional[int]) -> list[Any]:
+    from sqlalchemy import select
+
+    from .store.models import BaselineVersion
+    return [] if pid is None else list(s.scalars(select(BaselineVersion).where(
+        BaselineVersion.project_id == pid).order_by(BaselineVersion.version)))
+
+
+def baseline_versions(where: Optional[Where]) -> list[dict[str, Any]]:
+    """Every accepted baseline version of the project, newest first."""
+    from .store.db import operational
+    if not where:
+        return []
+    with operational() as s:
+        rows = _baseline_rows(s, _pid(s, where, create=False))
+        out = [{"version": r.version, "declaration_digest": r.declaration_digest,
+                "project_file_digest": r.project_file_digest, "changed": list(r.changed or []),
+                "accepted": {"by": r.accepted_by, "at": r.accepted_at.isoformat() if r.accepted_at else None}}
+               for r in rows]
+    return out[::-1]
+
+
+def _accepted(where: Optional[Where]) -> Optional[dict[str, Any]]:
+    from .store.db import operational
+    if not where:
+        return None
+    with operational() as s:
+        rows = _baseline_rows(s, _pid(s, where, create=False))
+        r = rows[-1] if rows else None
+        return None if r is None else {"version": r.version, "digest": r.declaration_digest,
+                                       "keys": dict(r.key_digests or {}),
+                                       "accepted": {"by": r.accepted_by, "at": r.accepted_at.isoformat() if r.accepted_at else None}}
+
+
+def baseline_state(where: Optional[Where], proj: Any) -> dict[str, Any]:
+    """The accepted baseline version, and whether the declaration now differs from it: ``pending``
+    with the keys that changed, waiting for a person to accept them as the next version."""
+    cur, acc = declaration(proj), _accepted(where)
+    if cur is None:
+        return {"available": False, "version": acc and acc["version"], "accepted": acc and acc["accepted"],
+                "pending": False, "changed": [], "declaration_digest": None}
+    changed = [k for k in BASELINE_KEYS if not acc or acc["keys"].get(k) != cur["keys"][k]]
+    pending = acc is None or acc["digest"] != cur["digest"]
+    return {"available": True, "version": acc and acc["version"], "accepted": acc and acc["accepted"],
+            "pending": pending, "changed": changed if pending else [], "declaration_digest": cur["digest"],
+            "project_file_digest": cur["project_file_digest"]}
+
+
+def accept_baseline(where: Where, proj: Any, by: str, *, now: Optional[datetime] = None) -> dict[str, Any]:
+    """A named person accepts the declaration as it stands: it becomes the next baseline version.
+    Refused when nothing baseline-relevant changed, or while the project file has problems."""
+    from .store.db import operational
+    from .store.models import BaselineVersion
+    by = by.strip()
+    if not by:
+        return {"ok": False, "error": "Say who accepts the baseline."}
+    cur = declaration(proj)
+    if cur is None:
+        return {"ok": False, "error": "The project file cannot be read."}
+    probs = [p for p in getattr(proj, "problems", None) or []]
+    if probs:
+        return {"ok": False, "error": "The declaration has problems to resolve first: " + "; ".join(probs[:5]) + "."}
+    with operational() as s, s.begin():
+        pid = _pid(s, where, create=True)
+        rows = _baseline_rows(s, pid)
+        last = rows[-1] if rows else None
+        if last is not None and last.declaration_digest == cur["digest"]:
+            return {"ok": False, "error": f"Baseline version {last.version} already accepts this declaration."}
+        changed = [k for k in BASELINE_KEYS if last is None or (last.key_digests or {}).get(k) != cur["keys"][k]]
+        v = (last.version if last else 0) + 1
+        s.add(BaselineVersion(project_id=pid, version=v, declaration_digest=cur["digest"],
+                              project_file_digest=cur["project_file_digest"], key_digests=cur["keys"],
+                              changed=changed, accepted_by=by[:120], accepted_at=_now(now)))
+    return {"ok": True, "baseline": {"version": v, "changed": changed, "accepted": {"by": by[:120], "at": _now(now).isoformat()}}}
+
+
+def _uses(c: dict[str, Any], decl: dict[str, Any]) -> dict[str, str]:
+    """The digests of what this campaign's plan uses from the declaration (rule 2)."""
+    out = {k: decl["keys"][k] for k in _USED_BY_EVERY_CAMPAIGN}
+    ver = (c.get("verification") or {}).get("checks", "all")
+    if ver == "all":
+        out["checks"] = decl["keys"]["checks"]
+    else:
+        out.update({f"check:{x}": decl["checks"].get(str(x), "") for x in ver or []})
+    return out
+
+
+def reference_problems(c: dict[str, Any], reg: dict[str, Any], proj: Any = None) -> list[str]:
+    """Rule 1: what the campaign names that the current declaration no longer has. An exclusion of
+    an entry, a scope domain or lens, or a check, that does not exist is shown beside the campaign."""
+    from .assessment import LENSES
+    entries = [*(reg.get("failure_modes") or []), *(reg.get("knowledge") or [])]
+    keys = {str(m.get("key")) for m in entries}
+    domains = {str(m.get("domain")) for m in entries if m.get("domain")} | {
+        str(x.get("key")) for x in getattr(proj, "categories", None) or [] if x.get("kind") == "domain"}
+    out = []
+    gone = [str(x.get("id")) for x in (c.get("knowledge") or {}).get("exclude") or [] if str(x.get("id")) not in keys]
+    if gone:
+        out.append(f"it leaves out {', '.join(gone)}, which the knowledge it adopts does not hold")
+    sc = c.get("scope") or {}
+    if bad := [str(d) for d in sc.get("domains") or [] if str(d) not in domains]:
+        out.append(f"its scope names the domain{'s' if len(bad) > 1 else ''} {', '.join(bad)}, which no adopted entry has")
+    if bad := [str(x) for x in sc.get("lenses") or [] if str(x) not in LENSES]:
+        out.append(f"its scope names the lens{'es' if len(bad) > 1 else ''} {', '.join(bad)}; the lenses are {', '.join(LENSES)}")
+    ver = (c.get("verification") or {}).get("checks", "all")
+    if proj is not None and ver != "all":
+        declared = {str(x.get("id")) for x in getattr(proj, "checks", None) or []}
+        if bad := [str(x) for x in ver or [] if str(x) not in declared]:
+            out.append(f"it uses the check{'s' if len(bad) > 1 else ''} {', '.join(bad)}, which the project does not declare")
+    return out
+
+
 # ── reading and writing definitions ──────────────────────────────────────────────────────────
 
 def load(where: Optional[Where], cid: str) -> Optional[dict[str, Any]]:
@@ -214,9 +371,11 @@ def load(where: Optional[Where], cid: str) -> Optional[dict[str, Any]]:
     return copy.deepcopy(c) if isinstance(c, dict) and c.get("format") == FORMAT else None
 
 
-def list_campaigns(where: Optional[Where]) -> list[dict[str, Any]]:
+def list_campaigns(where: Optional[Where], proj: Any = None, reg: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     """Every campaign defined for the project, each with its plan state and its executions' summary.
-    A definition that does not read is skipped, not fatal."""
+    With the project, its plan state reads against the current declaration (rule 2); with the
+    registry too, what it names that the declaration no longer has (rule 1). A definition that does
+    not read is skipped, not fatal."""
     from sqlalchemy import select
 
     from .store.db import operational
@@ -229,22 +388,36 @@ def list_campaigns(where: Optional[Where]) -> list[dict[str, Any]]:
         defs = [] if pid is None else [copy.deepcopy(d) for d in s.scalars(
             select(Campaign.definition).where(Campaign.project_id == pid).order_by(Campaign.campaign_id))]
     out = []
+    decl = declaration(proj) if proj is not None else None
     for c in defs:
         if not (isinstance(c, dict) and c.get("format") == FORMAT):
             continue
         ex = executions(where, c["id"])
-        out.append({**c, **plan_state(c), "problems": check_definition(c), "executions": len(ex),
+        out.append({**c, **plan_state(c, decl), "problems": check_definition(c),
+                    "reference_problems": reference_problems(c, reg, proj) if reg is not None else [],
+                    "executions": len(ex),
                     "latest_execution": ex[0] if ex else None})
     return out
 
 
-def plan_state(c: dict[str, Any]) -> dict[str, Any]:
-    """The current plan's version: confirmed when a person confirmed exactly this content."""
+def plan_state(c: dict[str, Any], decl: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """The current plan's version: confirmed when a person confirmed exactly this content. With the
+    current declaration, whether that confirmation still holds (rule 2): when something the plan
+    uses changed since, it was confirmed against an earlier baseline and needs confirming again.
+    A change the plan does not use leaves it confirmed."""
     d, versions = plan_digest(c), c.get("plan_versions") or []
-    hit = next((v for v in versions if v.get("digest") == d), None)
-    return {"plan_digest": d, "plan_version": hit["version"] if hit else (max([v.get("version", 0) for v in versions] or [0]) + 1),
-            "plan_confirmed": hit.get("confirmed") if hit else None,
-            "plan_changed_since_confirmed": bool(versions) and hit is None}
+    hit = next((v for v in reversed(versions) if v.get("digest") == d), None)
+    moved: list[str] = []
+    if hit and decl is not None and (hit.get("baseline") or {}).get("uses"):
+        then, now = hit["baseline"]["uses"], _uses(c, decl)
+        moved = sorted(k for k in set(then) | set(now) if then.get(k) != now.get(k))
+    return {"plan_digest": d,
+            "plan_version": hit["version"] if hit and not moved else (max([v.get("version", 0) for v in versions] or [0]) + 1),
+            "plan_confirmed": hit.get("confirmed") if hit and not moved else None,
+            "plan_baseline": (hit or {}).get("baseline") and {k: v for k, v in hit["baseline"].items() if k != "uses"},
+            "plan_changed_since_confirmed": bool(versions) and hit is None,
+            # Confirmed against an earlier baseline: what it uses changed since (keys, or check:<id>).
+            "plan_baseline_changed": moved}
 
 
 def save(where: Where, c: dict[str, Any]) -> dict[str, Any]:
@@ -286,24 +459,32 @@ def create(where: Where, raw: dict[str, Any], *, now: Optional[datetime] = None)
     return save(where, c)
 
 
-def confirm_plan(where: Where, cid: str, by: str, *, now: Optional[datetime] = None) -> dict[str, Any]:
+def confirm_plan(where: Where, cid: str, by: str, *, proj: Any = None,
+                 now: Optional[datetime] = None) -> dict[str, Any]:
     """A named person confirms the campaign's current plan. It becomes a numbered version, kept with
-    its content, so every execution can name the plan it ran."""
+    its content, so every execution can name the plan it ran. With the project, the version records
+    the baseline it was confirmed against: the accepted version when the declaration is the accepted
+    one, and the digests of what the plan uses, so a later change to those asks for it again."""
     by = by.strip()
     if not by:
         return {"ok": False, "error": "Say who confirms the plan."}
     c = load(where, cid)
     if c is None:
         return {"ok": False, "error": "No campaign has that id."}
-    st = plan_state(c)
+    decl = declaration(proj) if proj is not None else None
+    st = plan_state(c, decl)
     if st["plan_confirmed"]:
         return {"ok": False, "error": f"Plan version {st['plan_version']} is already confirmed."}
     probs = check_definition(c)
     if probs:
         return {"ok": False, "error": "The plan cannot be confirmed: " + "; ".join(probs) + "."}
-    c.setdefault("plan_versions", []).append({"version": st["plan_version"], "digest": st["plan_digest"],
-                                              "confirmed": {"by": by[:120], "at": _now(now).isoformat()},
-                                              "plan": plan_of(c)})
+    v = {"version": st["plan_version"], "digest": st["plan_digest"],
+         "confirmed": {"by": by[:120], "at": _now(now).isoformat()}, "plan": plan_of(c)}
+    if decl is not None:
+        acc = _accepted(where)
+        v["baseline"] = {"version": acc["version"] if acc and acc["digest"] == decl["digest"] else None,
+                         "declaration_digest": decl["digest"], "uses": _uses(c, decl)}
+    c.setdefault("plan_versions", []).append(v)
     if c.get("status", "draft") == "draft":
         c["status"] = "active"
     return save(where, c)
@@ -422,9 +603,14 @@ def execute(where: Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: A
     c = load(where, cid)
     if c is None:
         return {"ok": False, "error": "No campaign has that id."}
-    st = plan_state(c)
+    decl = declaration(proj)
+    st = plan_state(c, decl)
     if not st["plan_confirmed"]:
+        if st["plan_baseline_changed"]:
+            return {"ok": False, "error": "The plan was confirmed against an earlier baseline and what it uses has "
+                                          f"changed ({', '.join(st['plan_baseline_changed'])}). Confirm it again before executing the campaign."}
         return {"ok": False, "error": "The current plan is not confirmed. Confirm it before executing the campaign."}
+    accepted = _accepted(where) if decl is not None else None
     started = _now(now)
     a = campaign_assessment(proj, c, assess_fn)
     ob = obligations(reg, a, c)
@@ -443,6 +629,11 @@ def execute(where: Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: A
            "policy": dict(a.get("policy") or {}),
            "system": {"project": reg.get("project"), "commit": _git_commit(Path(root)),
                       "project_file_digest": _digest(getattr(proj, "file", None) or (None if isinstance(where, str) else where)), **_characterisation(proj)},
+           # The declaration read, and the accepted baseline version it is (None when not yet accepted).
+           "baseline": None if decl is None else {
+               "declaration_digest": decl["digest"],
+               "version": accepted["version"] if accepted and accepted["digest"] == decl["digest"] else None,
+               "accepted_version": accepted and accepted["version"]},
            "knowledge": {"sources": [{"ref": x.get("ref"), "digest": x.get("digest")} for x in reg.get("context") or []
                                      if x.get("digest")],
                          "entries": len([*(reg.get("failure_modes") or []), *(reg.get("knowledge") or [])])},
@@ -513,9 +704,17 @@ def _changed(b: dict[str, Any], a: dict[str, Any]) -> list[dict[str, Any]]:
     return [{"key": k, "before": b.get(k), "after": a.get(k)} for k in sorted(set(b) | set(a)) if b.get(k) != a.get(k)]
 
 
+def _baseline_moved(before: dict[str, Any], after: dict[str, Any]) -> Optional[bool]:
+    """Whether the declaration differs between two executions; None when either did not record it
+    (an execution from before baselines were kept)."""
+    b, a = (before.get("baseline") or {}).get("declaration_digest"), (after.get("baseline") or {}).get("declaration_digest")
+    return None if not (a and b) else a != b
+
+
 def compare(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
     """What changed between two executions: obligations newly established or no longer established,
-    checks newly failing, evidence gone stale, whether the plan or the system moved between them, and
+    checks newly failing, evidence gone stale, whether the plan, the baseline or the code moved between
+them, and
     the system's drift — capabilities declared, archetypes determined, how much applies."""
     bo, ao = before.get("obligations") or {}, after.get("obligations") or {}
     b_est, a_est = set(bo.get("established_keys") or []), set(ao.get("established_keys") or [])
@@ -523,7 +722,11 @@ def compare(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
     bp, ap = before.get("posture") or {}, after.get("posture") or {}
     return {"against": before.get("id"),
             "plan_changed": before.get("plan_digest") != after.get("plan_digest"),
-            "system_changed": (before.get("system") or {}).get("commit") != (after.get("system") or {}).get("commit"),
+            # Rule 3: the declaration (baseline) and the implementation (commit) move independently.
+            "baseline_changed": _baseline_moved(before, after),
+            "baseline_version": {"before": (before.get("baseline") or {}).get("version"),
+                                 "after": (after.get("baseline") or {}).get("version")},
+            "code_changed": (before.get("system") or {}).get("commit") != (after.get("system") or {}).get("commit"),
             "newly_established": sorted(a_est - b_est), "no_longer_established": sorted(b_est - a_est),
             "newly_failing_checks": sorted(set(ao.get("failing_checks") or []) - set(bo.get("failing_checks") or [])),
             "newly_stale_checks": sorted(set(ao.get("stale_checks") or []) - set(bo.get("stale_checks") or [])),
