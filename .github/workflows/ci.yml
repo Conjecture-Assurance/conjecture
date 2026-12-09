@@ -2,7 +2,7 @@ name: ci
 
 # How a change lands: branch from main, push the branch, open a pull request into main. This
 # workflow runs on the pull request; main is protected, so a pull request merges only when the
-# required checks (test, package) pass, and a maintainer merges it. It runs again on main after
+# required checks pass (Tests and checks on Python 3.11 and 3.12; Package builds and installs), and a maintainer merges it. It runs again on main after
 # the merge.
 on:
   pull_request:
@@ -20,6 +20,8 @@ concurrency:
 
 jobs:
   test:
+    # Shown as the check's name; the branch ruleset requires checks by this name.
+    name: Tests and checks (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -80,6 +82,7 @@ jobs:
         run: conjecture demo
 
   package:
+    name: Package builds and installs
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
