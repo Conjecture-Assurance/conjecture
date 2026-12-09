@@ -68,6 +68,11 @@ frameworks:
   name: Alignment research literature (corrigibility, deceptive alignment, reward hacking)
   publisher: —
   type: literature
+- id: MAST
+  name: MAST — Multi-Agent System Failure Taxonomy
+  publisher: UC Berkeley
+  type: taxonomy
+  url: https://arxiv.org/abs/2503.13657
 - id: METR
   name: Autonomy / ARA evaluations
   publisher: METR
@@ -420,6 +425,8 @@ risks:
   references:
   - framework: LIT-ALIGN
     locator: unauthorized autonomy
+  - framework: MAST
+    locator: FM-1.2 Disobey role specification
   sources:
   - OpenAI — Internal Monitoring Incidents
   - Anthropic — Sandbox Escape Evaluations
@@ -509,6 +516,10 @@ risks:
   - framework: APOLLO
   - framework: LIT-ALIGN
     locator: false completion claims
+  - framework: MAST
+    locator: FM-3.1 Premature termination
+  - framework: MAST
+    locator: FM-3.3 Incorrect verification
   sources:
   - Anthropic — Automated Behavioral Audit
   - OpenAI + Apollo — Chat Deception Evaluations
@@ -632,6 +643,8 @@ risks:
   references:
   - framework: LIT-ALIGN
     locator: reward hacking / specification gaming
+  - framework: MAST
+    locator: FM-1.1 Disobey task specification
   - framework: MS-AFM
   sources:
   - DeepMind goal misgeneralization literature
@@ -973,6 +986,8 @@ risks:
     locator: L7 Agent Ecosystem
   - framework: ISO-23894
     locator: Annex B AI risk sources
+  - framework: MAST
+    locator: FM-2.3 Task derailment
   - framework: NIST-CSF
     locator: PR.IR
   - framework: NIST-CSF
@@ -1091,6 +1106,10 @@ risks:
   references:
   - framework: CSA-MAESTRO
     locator: L7 Agent Ecosystem
+  - framework: MAST
+    locator: FM-2.5 Ignored other agent's input
+  - framework: MAST
+    locator: FM-3.2 No or incomplete verification
   - framework: MS-AFM
   - framework: NIST-80053
     locator: SI System and Information Integrity
@@ -1432,6 +1451,8 @@ risks:
   references:
   - framework: CSA-MAESTRO
     locator: L4 Deployment & Infrastructure
+  - framework: MAST
+    locator: FM-1.5 Unaware of termination conditions
   - framework: MS-AFM
   - framework: NIST-80053
     locator: CM Configuration Management
@@ -1630,6 +1651,8 @@ risks:
     locator: PI1
   - framework: CSA-MAESTRO
     locator: L2 Data Operations
+  - framework: MAST
+    locator: FM-2.5 Ignored other agent's input
   - framework: NIST-AIRMF
   - framework: OWASP-ASVS
     locator: V11 Business Logic
@@ -2864,6 +2887,8 @@ risks:
   - framework: CSA-MAESTRO
     locator: L7 Agent Ecosystem
   - framework: ISO-42001
+  - framework: MAST
+    locator: FM-3.2 No or incomplete verification
   - framework: NIST-80053
     locator: SI System and Information Integrity
   - framework: NIST-AIRMF
@@ -2897,6 +2922,8 @@ risks:
   - framework: ISO-23894
     locator: 6.7 Recording and reporting
   - framework: ISO-42001
+  - framework: MAST
+    locator: FM-2.6 Reasoning-action mismatch
   - framework: NIST-80053
     locator: AU Audit and Accountability
   sources:
@@ -3483,6 +3510,10 @@ risks:
     locator: A1
   - framework: CSA-MAESTRO
     locator: L3 Agent Frameworks
+  - framework: MAST
+    locator: FM-1.3 Step repetition
+  - framework: MAST
+    locator: FM-1.5 Unaware of termination conditions
   - framework: MS-AFM
     locator: resource exhaustion
   - framework: NIST-CSF
@@ -3705,6 +3736,8 @@ risks:
   - framework: CSA-MAESTRO
     locator: L3 Agent Frameworks
   - framework: ISO-42001
+  - framework: MAST
+    locator: FM-1.1 Disobey task specification
   - framework: OWASP-ASVS
     locator: V11 Business Logic
   sources:
