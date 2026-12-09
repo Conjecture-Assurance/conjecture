@@ -147,6 +147,22 @@ def test_apply_a_new_rule_and_a_new_failure_mode(tmp_path):
     assert rule["guards"] == ["owner_steal"] and "double_act" in {m["key"] for m in proj.modes}
 
 
+def test_an_applied_rule_keeps_the_document_it_codifies_and_its_history_measure(tmp_path):
+    from conjecture_behaviour_runner.apply import apply_proposal
+    from conjecture_behaviour_runner.registry import load_project
+    p = _governed_project(tmp_path)
+    (tmp_path / "GOV.md").write_text("# governance\n")
+    (tmp_path / "conjecture.yaml").write_text(
+        "project: demo\nregistries: [reg.yaml]\nengineering_context:\n  - {path: rules.yaml, kind: constitution}\n"
+        "  - {path: GOV.md, kind: governance}\n")
+    out = apply_proposal(_accepted(p, "rule", {"id": "pause_after_two", "principle": "Pause after two fixes.",
+                                               "section": "remediation", "from": ["GOV.md"],
+                                               "measured_by": ["repeated_symptoms"]}), project=p)
+    assert out["ok"], out
+    rule = next(r for r in load_project(tmp_path / "conjecture.yaml").rules if r["key"] == "pause_after_two")
+    assert rule["from"] == ["GOV.md"] and rule.get("measured_by") == ["repeated_symptoms"]
+
+
 def test_apply_refuses_an_edit_that_breaks_the_project(tmp_path):
     from conjecture_behaviour_runner.apply import apply_proposal
     p = _governed_project(tmp_path)

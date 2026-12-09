@@ -133,8 +133,10 @@ def _edit(proj, kind: str, pl: dict[str, Any]) -> tuple[Optional[Path], Optional
         text = f.read_text(encoding="utf-8")
         if _item(text.split("\n"), rid):
             return f, None, f"rule {rid!r} already exists"
-        order = ("version", "domain", "section", "principle", "applicability", "enforcement", "verification",
-                 "enforced_by", "guards", "source_section")
+        # ``from`` names the document the rule codifies and ``measured_by`` the history measure that
+        # evidences a process rule: a rule written without them loses where it came from and its proof.
+        order = ("version", "from", "domain", "section", "principle", "applicability", "enforcement", "verification",
+                 "enforced_by", "measured_by", "guards", "source_section")
         return f, _append_item(text, rid, [(k, pl.get(k)) for k in order]), None
     if kind == "verified_by":
         target, checks = str(pl.get("target") or ""), [str(c) for c in pl.get("checks") or []]
