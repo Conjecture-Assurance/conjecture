@@ -155,6 +155,8 @@ or `conjecture ui`).
 | Conversational systems, the first system type | [docs/conversational-systems.md](docs/conversational-systems.md) |
 | Agents working on or adopting Conjecture; host adapter checklist | [AGENTS.md](AGENTS.md) |
 | The runner's spec and claim | [docs/SPEC.md](docs/SPEC.md) (**optional for a first PR**) |
+| Who decides; how a change reaches `main` | [docs/GOVERNANCE.md](docs/GOVERNANCE.md) |
+| Diagnosing and fixing a defect | [docs/REMEDIATION.md](docs/REMEDIATION.md) |
 
 ## Who adds what
 
