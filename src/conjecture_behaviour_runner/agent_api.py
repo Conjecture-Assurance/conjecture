@@ -234,6 +234,11 @@ def _proposal_dir(project: Optional[str] = None) -> Path:
     return root / ".conjecture" / "proposals"
 
 
+def _root(d: Path) -> Path:
+    """The repository a proposal folder belongs to: the project its records are kept under."""
+    return d.parent.parent
+
+
 def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[list] = None,
                author: str = "agent", project: Optional[str] = None, supersedes: str = "",
                change_set: str = "", after: str = "", _checked: bool = False) -> dict[str, Any]:
@@ -272,14 +277,10 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
     why = _check_membership(d, change_set, after)
     if why:
         return {"ok": False, "error": why}
-    d.mkdir(parents=True, exist_ok=True)
-    pid = f"prop_{time.strftime('%Y%m%d%H%M%S')}_{kind}_{len(list(d.glob('*.json'))) + 1}"
-    rec = {"id": pid, "kind": kind, "payload": payload, "rationale": rationale,
-           "evidence": list(evidence or []), "author": author, "status": "proposed",
-           "proposed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-           **({"supersedes": supersedes} if supersedes else {}),
-           **({"change_set": change_set} if change_set else {}), **({"after": after} if after else {})}
-    (d / f"{pid}.json").write_text(json.dumps(rec, indent=2), encoding="utf-8")
+    from conjecture_behaviour_runner import proposal_store
+    rec = proposal_store.create(_root(d), kind, payload, rationale=rationale, evidence=evidence, author=author,
+                                supersedes=supersedes, change_set=change_set, after=after)
+    pid = rec["id"]
     if kind == "project_file" and _project(project).file is None:
         # Before a project exists the console has no Review inbox for it: a person takes the file in by
         # initializing the project from the proposal, which records them as the one who accepted it.
@@ -288,7 +289,7 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
                f"--dir <repository> --from-proposal {pid} --accepted-by <their name>")
     else:
         nxt = "A person reviews it in the console (Findings → Review inbox) or: conjecture proposals"
-    return {"ok": True, "id": pid, "file": str(d / f"{pid}.json"), "next": nxt}
+    return {"ok": True, "id": pid, "next": nxt}
 
 
 def op_discovery_contract(project: Optional[str] = None) -> dict[str, Any]:
@@ -413,17 +414,12 @@ def op_file_scan_results(sarif: Any, author: str = "", scope: str = "", project:
 
 
 def op_list_proposals(status: str = "", project: Optional[str] = None) -> dict[str, Any]:
+    from conjecture_behaviour_runner import proposal_store
     d = _proposal_dir(project)
-    rows = []
-    for f in sorted(d.glob("*.json")) if d.is_dir() else []:
-        try:
-            r = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if not status or r.get("status") == status:
-            rows.append({**r, **({"waits_for": w} if (w := waits_for(d, r)) else {})})
-    return {"dir": str(d), "count": len(rows), "items": rows, "change_sets": _change_sets(d),
-            "scope": _review_scope(d)}
+    rows = [{**r, **({"waits_for": w} if (w := waits_for(d, r)) else {})}
+            for r in proposal_store.items(_root(d), status)]
+    return {"count": len(rows), "items": rows, "change_sets": _change_sets(d), "scope": _review_scope(d),
+            "store": __import__("conjecture_behaviour_runner.installation", fromlist=["describe"]).describe()["engine"]}
 
 
 # ---- Change sets: proposals that belong together, decided in the order they apply ----------------
@@ -434,18 +430,11 @@ def op_list_proposals(status: str = "", project: Optional[str] = None) -> dict[s
 _WRITING = ("project_file", "failure_mode", "rule", "guards", "verified_by", "skill")
 
 
-def _sets_dir(d: Path) -> Path:
-    return d / "sets"
-
-
 def _read_set(d: Path, sid: str) -> Optional[dict[str, Any]]:
+    from conjecture_behaviour_runner import proposal_store
     if not re.fullmatch(r"set_[A-Za-z0-9_]+", sid or ""):
         return None
-    f = _sets_dir(d) / f"{sid}.json"
-    try:
-        return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else None
-    except (OSError, ValueError):
-        return None
+    return proposal_store.get_set(_root(d), sid)
 
 
 def _check_membership(d: Path, change_set: str, after: str, self_id: str = "") -> str:
@@ -490,8 +479,7 @@ def waits_for(d: Path, rec: dict[str, Any]) -> Optional[dict[str, Any]]:
 
 def _set_order(members: list[dict[str, Any]]) -> list[str]:
     """Members in the order they apply: each after the step it names, otherwise in filing order."""
-    seq = lambda r: int(str(r["id"]).rsplit("_", 1)[-1]) if str(r["id"]).rsplit("_", 1)[-1].isdigit() else 0  # noqa: E731
-    left = sorted(members, key=seq)
+    left = list(members)  # in filing order, as the store returns them
     ids = {r["id"] for r in members}
     out: list[str] = []
     while left:
@@ -503,22 +491,11 @@ def _set_order(members: list[dict[str, Any]]) -> list[str]:
 
 
 def _change_sets(d: Path) -> list[dict[str, Any]]:
-    sets = []
-    sd = _sets_dir(d)
-    props = []
-    for f in sorted(d.glob("*.json")) if d.is_dir() else []:
-        try:
-            props.append(json.loads(f.read_text(encoding="utf-8")))
-        except (OSError, ValueError):
-            continue
-    for f in sorted(sd.glob("set_*.json")) if sd.is_dir() else []:
-        try:
-            s = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        members = [r for r in props if r.get("change_set") == s.get("id")]
-        sets.append({**s, "members": _set_order(members)})
-    return sets
+    from conjecture_behaviour_runner import proposal_store
+    root = _root(d)
+    props = proposal_store.items(root)
+    return [{**c, "members": _set_order([r for r in props if r.get("change_set") == c["id"]])}
+            for c in proposal_store.sets(root)]
 
 
 def _review_scope(d: Path) -> dict[str, Any]:
@@ -542,13 +519,8 @@ def op_open_change_set(title: str, summary: str = "", author: str = "agent",
     proposal it follows>). Changes nothing else."""
     if not str(title or "").strip():
         return {"ok": False, "error": "a change set needs a title saying what the change is"}
-    d = _proposal_dir(project)
-    sd = _sets_dir(d)
-    sd.mkdir(parents=True, exist_ok=True)
-    sid = f"set_{time.strftime('%Y%m%d%H%M%S')}_{len(list(sd.glob('set_*.json'))) + 1}"
-    rec = {"id": sid, "title": " ".join(str(title).split()), "summary": summary, "author": author,
-           "opened_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-    (sd / f"{sid}.json").write_text(json.dumps(rec, indent=2), encoding="utf-8")
+    from conjecture_behaviour_runner import proposal_store
+    sid = proposal_store.open_set(_root(_proposal_dir(project)), " ".join(str(title).split()), summary, author)["id"]
     return {"ok": True, "id": sid, "next": "File the proposals with propose(change_set=<id>, after=<the one each follows>)"}
 
 
@@ -567,23 +539,16 @@ def op_add_to_change_set(change_set: str, proposal: str, after: str = "",
     why = _check_membership(d, change_set, after, self_id=proposal)
     if why:
         return {"ok": False, "error": why}
-    rec["change_set"] = change_set
-    if after:
-        rec["after"] = after
-    else:
-        rec.pop("after", None)
-    (d / f"{proposal}.json").write_text(json.dumps(rec, indent=2), encoding="utf-8")
+    from conjecture_behaviour_runner import proposal_store
+    proposal_store.group(_root(d), proposal, change_set, after)
     return {"ok": True, "id": proposal, "change_set": change_set, "after": after or None}
 
 
 def _read_proposal(d: Path, id: str) -> Optional[dict[str, Any]]:
+    from conjecture_behaviour_runner import proposal_store
     if not re.fullmatch(r"prop_[A-Za-z0-9_]+", id or ""):
         return None
-    f = d / f"{id}.json"
-    try:
-        return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else None
-    except (OSError, ValueError):
-        return None
+    return proposal_store.get(_root(d), id)
 
 
 def mark_superseded(d: Path, rec: dict[str, Any], by: str) -> Optional[str]:
@@ -594,26 +559,35 @@ def mark_superseded(d: Path, rec: dict[str, Any], by: str) -> Optional[str]:
     old = _read_proposal(d, old_id) if old_id else None
     if old is None or old.get("status") not in ("proposed", "accepted") or old.get("applied_at"):
         return None
-    history = list(old.get("history") or [])
-    history.append({k: old.get(k) for k in ("status", "decided_at", "decided_by", "note")})
-    old.update(status="superseded", superseded_by=rec.get("id"), history=history,
-               superseded_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-               note=f"superseded when {by} accepted {rec.get('id')}")
-    (d / f"{old_id}.json").write_text(json.dumps(old, indent=2), encoding="utf-8")
+    from conjecture_behaviour_runner import proposal_store
+    proposal_store.transition(_root(d), old_id, "superseded", "superseded", by=by,
+                              note=f"superseded when {by} accepted {rec.get('id')}", detail={"by": rec.get("id")})
     return old_id
 
 
 def decide_proposal(id: str, decision: str, note: str = "", project: Optional[str] = None,
-                    decided_by: str = "person") -> dict[str, Any]:
-    """A PERSON's decision (console / CLI). Not exposed to agents: approval is not theirs to give."""
+                    decided_by: str = "person", version: Optional[int] = None) -> dict[str, Any]:
+    """A PERSON's decision (console / CLI). Not exposed to agents: approval is not theirs to give.
+    ``version`` is the one the person read; a decision on a proposal that changed since is refused."""
+    from conjecture_behaviour_runner import proposal_store
     if decision not in ("accepted", "rejected", "reopened"):
         return {"ok": False, "error": "decision must be accepted, rejected or reopened"}
     if not re.fullmatch(r"prop_[A-Za-z0-9_]+", id or ""):
         return {"ok": False, "error": "bad proposal id"}
-    f = _proposal_dir(project) / f"{id}.json"
-    if not f.is_file():
+    d = _proposal_dir(project)
+    r = _read_proposal(d, id)
+    if r is None:
         return {"ok": False, "error": f"no proposal {id!r}"}
-    r = json.loads(f.read_text(encoding="utf-8"))
+    seen = r["version"] if version is None else int(version)
+    if seen != r["version"]:
+        return {"ok": False, "error": f"{id} changed since you read it: read it again before deciding", "stale": True}
+
+    def record(event: str, status: str, nt: str) -> Optional[dict[str, Any]]:
+        try:
+            return proposal_store.transition(_root(d), id, event, status, by=decided_by, note=nt, expected_version=seen)
+        except proposal_store.StaleProposal as e:
+            return {"ok": False, "error": str(e), "stale": True}
+
     if decision == "reopened":
         # A decision can be taken back until it has reached a file or the verdict ledger: an applied
         # proposal is undone by reverting its diff, and a verdict stands (verdicts are append-only).
@@ -621,16 +595,14 @@ def decide_proposal(id: str, decision: str, note: str = "", project: Optional[st
             return {"ok": False, "error": f"only an accepted or rejected proposal is reopened (this one is {r.get('status')})"}
         if r.get("kind") == "verdict" and r.get("status") == "accepted":
             return {"ok": False, "error": "an accepted verdict is on the ledger, which is append-only: record a new verdict instead"}
-        history = list(r.get("history") or [])
-        history.append({k: r.get(k) for k in ("status", "decided_at", "decided_by", "note")})
-        r.update(status="proposed", history=history, reopened_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                 reopened_by=decided_by, reopen_note=note)
-        for k in ("decided_at", "decided_by", "note"):
-            r.pop(k, None)
-        f.write_text(json.dumps(r, indent=2), encoding="utf-8")
+        out = record("reopened", "proposed", note)
+        if out and out.get("ok") is False:
+            return out
         return {"ok": True, "id": id, "status": "proposed", "reopened": True}
+    if r.get("status") != "proposed":
+        return {"ok": False, "error": f"{id} is {r.get('status')}: only a waiting proposal is decided (reopen it first)"}
     if decision == "accepted":
-        w = waits_for(_proposal_dir(project), r)
+        w = waits_for(d, r)
         if w:
             return {"ok": False, "error": f"not yet: {w['reason']}", "waits_for": w}
     applied = None
@@ -648,13 +620,13 @@ def decide_proposal(id: str, decision: str, note: str = "", project: Optional[st
         applied = _write_accepted_journey(r.get("payload") or {})
         if not applied.get("ok"):
             return applied
-    r.update(status=decision, decided_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), note=note,
-             decided_by=decided_by)
-    f.write_text(json.dumps(r, indent=2), encoding="utf-8")
-    superseded = mark_superseded(f.parent, r, decided_by) if decision == "accepted" else None
+    out = record(decision, decision, note)
+    if out and out.get("ok") is False:
+        return out
+    superseded = mark_superseded(d, {**r, "status": decision}, decided_by) if decision == "accepted" else None
     return {"ok": True, "id": id, "status": decision, "applied": applied,
             **({"superseded": superseded} if superseded else {}),
-            "next": "Accepted proposals are applied by editing the named files (the console shows the change)."}
+            "next": "Preview an accepted change and apply it (the console shows the diff), then commit it."}
 
 
 def _write_accepted_journey(pl: dict[str, Any]) -> dict[str, Any]:

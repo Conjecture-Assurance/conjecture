@@ -29,7 +29,9 @@ def test_an_agent_can_propose_but_not_decide(tmp_path):
     p = _project(tmp_path)
     out = agent_api.call("propose", {"kind": "guards", "payload": {"rule": "r", "failure_modes": ["pin_drop"]},
                                      "rationale": "why", "evidence": ["reg.yaml"], "project": p})
-    assert out["ok"] and (tmp_path / ".conjecture" / "proposals").is_dir()
+    # Filed in the installation's database, under this project; nothing is written into the repository.
+    assert out["ok"] and agent_api.op_list_proposals(project=p)["count"] == 1
+    assert not (tmp_path / ".conjecture" / "proposals").exists()
     assert "decide_proposal" not in {op["fn"].__name__ for op in agent_api.OPERATIONS.values()}
     assert agent_api.call("propose", {"kind": "anything", "payload": {}, "project": p})["ok"] is False
     assert agent_api.decide_proposal(out["id"], "accepted", project=p)["status"] == "accepted"
@@ -241,20 +243,23 @@ def test_a_decision_can_be_reopened_until_it_is_applied(tmp_path):
     agent_api.decide_proposal(pid, "accepted", note="looks right", project=p)
     back = agent_api.decide_proposal(pid, "reopened", note="second thoughts", project=p)
     assert back["ok"] and back["status"] == "proposed"
-    rec = json.loads((tmp_path / ".conjecture" / "proposals" / f"{pid}.json").read_text())
+    rec = next(r for r in agent_api.op_list_proposals(project=p)["items"] if r["id"] == pid)
     assert rec["status"] == "proposed" and rec["history"][0]["status"] == "accepted" and rec["history"][0]["note"] == "looks right"
     assert "reopen" not in {op["fn"].__name__ for op in agent_api.OPERATIONS.values()}  # a person's act, not an agent's
-    rec["status"] = "applied"
-    (tmp_path / ".conjecture" / "proposals" / f"{pid}.json").write_text(json.dumps(rec))
+    from conjecture_behaviour_runner import proposal_store
+    agent_api.decide_proposal(pid, "accepted", project=p)
+    proposal_store.transition(tmp_path, pid, "applied", "applied", by="person")
     assert agent_api.decide_proposal(pid, "reopened", project=p)["ok"] is False  # applied: revert the change instead
 
 
-def test_the_first_rule_goes_into_an_empty_constitution(tmp_path):
+def test_the_first_rule_goes_into_an_empty_constitution(tmp_path, monkeypatch):
     from conjecture_behaviour_runner.apply import apply_proposal
     from conjecture_behaviour_runner.registry import load_project
     for i, empty in enumerate(("rules: []\n", "rules:\n", "")):
         root = tmp_path / str(i)
         root.mkdir()
+        # Three repositories all named "demo": one installation would rightly refuse the second.
+        monkeypatch.setenv("CONJECTURE_HOME", str(root / "installation"))
         p = _governed_project(root)
         (root / "rules.yaml").write_text("title: Ours\n" + empty)
         assert apply_proposal(_accepted(p, "rule", {"id": "first_rule", "principle": "The first one."}), project=p)["ok"]

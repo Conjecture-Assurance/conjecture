@@ -221,8 +221,9 @@ def test_a_person_initializes_the_project_from_an_agents_proposal(ws: Path, monk
     out = pi.initialize(str(repo), plan["digest"], proposal=pid, decided_by="Jane", door="cli")
     assert out["ok"], out
     assert load_project(repo / "conjecture.yaml").risk_registries == ["agentic_ai"]
-    rec = json.loads((repo / ".conjecture" / "proposals" / f"{pid}.json").read_text())
-    assert (rec["status"], rec["decided_by"]) == ("accepted", "Jane") and rec.get("applied_at")
+    from conjecture_behaviour_runner import proposal_store
+    rec = proposal_store.get(repo, pid)
+    assert (rec["status"], rec["decided_by"], rec["applied_to"]) == ("applied", "Jane", "conjecture.yaml")
     assert pi.known_projects()["demo"] == str((repo / "conjecture.yaml").resolve())
 
 

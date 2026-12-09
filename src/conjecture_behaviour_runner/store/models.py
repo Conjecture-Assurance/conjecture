@@ -20,11 +20,14 @@ class Base(DeclarativeBase):
 
 
 class Project(Base):
+    """A unit of assurance. Its records are keyed by ``id``; ``root`` is the repository that governs
+    it (where its conjecture.yaml lives, or will, before the project is initialized)."""
     __tablename__ = "projects"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     slug: Mapped[str] = mapped_column(String(120), unique=True)
     name: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    root: Mapped[str | None] = mapped_column(String(1000))  # unique index ix_projects_root
 
 
 class System(Base):
@@ -144,3 +147,64 @@ class OperationEvent(Base):
     ms: Mapped[int] = mapped_column(Integer)
     args_digest: Mapped[str] = mapped_column(String(32))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+# ── Operational records (docs/STORAGE.md, slice 1) ─────────────────────────────────────────────
+
+class Actor(Base):
+    """Who did something: a person, a coding agent or an automated mechanism. The id is stable
+    (``<kind>:<name>``), so attribution survives before and after sign-in exists."""
+    __tablename__ = "actors"
+    id: Mapped[str] = mapped_column(String(200), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20))  # person | agent | mechanism
+    name: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ChangeSet(Base):
+    """Proposals that belong together, reviewed as one change in the order they apply."""
+    __tablename__ = "change_sets"
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[str] = mapped_column(String(80), unique=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    summary: Mapped[str | None] = mapped_column(Text)
+    author_id: Mapped[str] = mapped_column(ForeignKey("actors.id"))
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    revision: Mapped[dict] = mapped_column(JSONType, default=dict)
+
+
+class Proposal(Base):
+    """A proposed change to a project's governed knowledge. ``status`` and ``version`` are the
+    current state, kept for queries and optimistic concurrency; the history is ProposalEvent."""
+    __tablename__ = "proposals"
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[str] = mapped_column(String(80), unique=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(40))
+    payload: Mapped[dict] = mapped_column(JSONType, default=dict)
+    rationale: Mapped[str | None] = mapped_column(Text)
+    evidence: Mapped[list] = mapped_column(JSONType, default=list)
+    author_id: Mapped[str] = mapped_column(ForeignKey("actors.id"))
+    proposed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    revision: Mapped[dict] = mapped_column(JSONType, default=dict)  # the Git revision and knowledge digests
+    change_set_id: Mapped[str | None] = mapped_column(ForeignKey("change_sets.id"))
+    after_id: Mapped[str | None] = mapped_column(ForeignKey("proposals.id"))
+    supersedes_id: Mapped[str | None] = mapped_column(ForeignKey("proposals.id"))
+    status: Mapped[str] = mapped_column(String(20), default="proposed", index=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    detail: Mapped[dict] = mapped_column(JSONType, default=dict)  # fields a kind carries beyond these
+
+
+class ProposalEvent(Base):
+    """Append-only: everything that happened to a proposal, who did it, and on what revision."""
+    __tablename__ = "proposal_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    proposal_id: Mapped[str] = mapped_column(ForeignKey("proposals.id", ondelete="CASCADE"), index=True)
+    event: Mapped[str] = mapped_column(String(20))  # proposed grouped accepted rejected reopened superseded applied
+    actor_id: Mapped[str] = mapped_column(ForeignKey("actors.id"))
+    authenticated: Mapped[bool] = mapped_column(Boolean, default=False)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    note: Mapped[str | None] = mapped_column(Text)
+    detail: Mapped[dict] = mapped_column(JSONType, default=dict)
+    revision: Mapped[dict] = mapped_column(JSONType, default=dict)

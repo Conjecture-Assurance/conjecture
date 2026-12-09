@@ -16,7 +16,6 @@ from __future__ import annotations
 import difflib
 import json
 import re
-import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -211,21 +210,22 @@ def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = N
     the file, the diff and its digest; a ``digest`` given at apply must be that preview's (the console
     always gives one, so a person applies exactly the diff they read). The file must be writable under
     ``workspaces.check_write``. Never commits."""
-    from conjecture_behaviour_runner.agent_api import _proposal_dir, waits_for
+    from conjecture_behaviour_runner import proposal_store
+    from conjecture_behaviour_runner.agent_api import _proposal_dir, _read_proposal, _root, waits_for
     from conjecture_behaviour_runner.registry import load_project
     if not re.fullmatch(r"prop_[A-Za-z0-9_]+", id or ""):
         return {"ok": False, "error": "bad proposal id"}
-    pf = _proposal_dir(project) / f"{id}.json"
-    if not pf.is_file():
+    d = _proposal_dir(project)
+    rec = _read_proposal(d, id)
+    if rec is None:
         return {"ok": False, "error": f"no proposal {id!r}"}
-    rec = json.loads(pf.read_text(encoding="utf-8"))
     # A proposal waiting for a decision may be previewed, so the person decides on the diff itself;
     # only an accepted one is written.
     if rec.get("status") != "accepted" and not (dry_run and rec.get("status") == "proposed"):
         return {"ok": False, "error": f"only an accepted proposal is applied (this one is {rec.get('status')})"}
     # A step of a change set is previewed and written only after the step it follows, so its diff is
     # computed against the file as that step leaves it.
-    w = waits_for(pf.parent, rec)
+    w = waits_for(d, rec)
     if w:
         return {"ok": False, "error": f"not yet: {w['reason']}", "waits_for": w}
     proj = load_project(Path(project) if project else None)
@@ -266,6 +266,6 @@ def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = N
         else:
             f.unlink()
         return {"ok": False, "error": "the edit would introduce problems; the file is unchanged", "problems": introduced}
-    rec.update(status="applied", applied_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), applied_to=rel)
-    pf.write_text(json.dumps(rec, indent=2), encoding="utf-8")
+    proposal_store.transition(_root(d), id, "applied", "applied", by=rec.get("decided_by") or "person",
+                              detail={"file": rel, "digest": dg}, expected_version=rec["version"])
     return {"ok": True, "file": rel, "diff": diff, "next": "Review the diff and commit it with the rest of your change."}

@@ -1,6 +1,5 @@
 """The journey agent: code checks a journey against the grammar and the driver, and files only a
 journey that checks; a person accepts it, and acceptance writes it (never over another)."""
-import json
 import sys
 import types
 from pathlib import Path
@@ -90,7 +89,7 @@ def test_only_a_checked_journey_is_filed_and_propose_cannot_bypass_the_check(pro
     assert agent_api.call("propose_journey", {"path": "../escape.yaml", "content": GOOD})["ok"] is False
     ok = agent_api.call("propose_journey", {"path": "case/first.yaml", "content": GOOD, "rationale": "catches X"})
     assert ok["ok"], ok
-    rec = json.loads(Path(ok["file"]).read_text(encoding="utf-8"))
+    rec = next(r for r in agent_api.op_list_proposals()["items"] if r["id"] == ok["id"])
     assert rec["kind"] == "journey" and rec["payload"]["check"]["ok"]
     assert not (proj / "journeys" / "case" / "first.yaml").exists()  # proposing writes no journey
 

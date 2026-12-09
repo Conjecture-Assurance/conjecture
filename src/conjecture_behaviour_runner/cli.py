@@ -466,7 +466,8 @@ def _cmd_gate(args: argparse.Namespace) -> int:
         return 4
 
 
-_STORE_MODULES = ("sqlalchemy", "alembic", "psycopg2")
+# SQLAlchemy and Alembic are required; only the PostgreSQL driver is an extra.
+_STORE_MODULES = ("psycopg2",)
 
 
 def _store_missing(exc: ImportError) -> bool:

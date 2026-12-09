@@ -13,8 +13,21 @@ def database_url() -> Optional[str]:
 
 @lru_cache(maxsize=4)
 def _engine(url: str):
-    from sqlalchemy import create_engine
-    return create_engine(url, pool_pre_ping=True, future=True)
+    from sqlalchemy import create_engine, event
+    if not url.startswith("sqlite"):
+        return create_engine(url, pool_pre_ping=True, future=True)
+    # SQLite, embedded: write-ahead logging (readers never block the writer), foreign keys
+    # enforced, and a busy timeout, so a second writer waits its turn instead of failing.
+    eng = create_engine(url, future=True, connect_args={"timeout": 15})
+
+    @event.listens_for(eng, "connect")
+    def _pragmas(dbapi_conn, _record):  # noqa: ANN001
+        cur = dbapi_conn.cursor()
+        cur.execute("PRAGMA journal_mode=WAL")
+        cur.execute("PRAGMA foreign_keys=ON")
+        cur.execute("PRAGMA busy_timeout=15000")
+        cur.close()
+    return eng
 
 
 def engine(url: Optional[str] = None):
@@ -39,3 +52,20 @@ def upgrade(url: Optional[str] = None, revision: str = "head") -> None:
     cfg.set_main_option("script_location", str(Path(__file__).parent / "migrations"))
     cfg.set_main_option("sqlalchemy.url", (url or database_url() or "").replace("%", "%%"))
     command.upgrade(cfg, revision)
+
+
+_ready: set[str] = set()
+
+
+@contextmanager
+def operational(url: Optional[str] = None) -> Iterator["object"]:
+    """A session on the installation's operational database (``installation.database_url``),
+    migrated to the current schema on first use in this process."""
+    from sqlalchemy.orm import Session
+    from conjecture_behaviour_runner.installation import database_url as installation_url
+    url = url or installation_url()
+    if url not in _ready:
+        upgrade(url)
+        _ready.add(url)
+    with Session(_engine(url)) as s:
+        yield s

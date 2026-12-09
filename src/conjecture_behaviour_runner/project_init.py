@@ -126,26 +126,24 @@ def pending_project_files(directory: str) -> dict[str, Any]:
     target, problems = _target(directory)
     if target is None:
         return {"ok": False, "problems": problems, "items": []}
-    d = target / ".conjecture" / "proposals"
+    from . import proposal_store
     items = []
-    for f in sorted(d.glob("prop_*.json"), reverse=True) if d.is_dir() else []:
-        try:
-            r = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if r.get("kind") == "project_file" and r.get("status") == "proposed":
+    for r in reversed(proposal_store.items(target, "proposed")):
+        if r.get("kind") == "project_file":
             items.append({k: r.get(k) for k in ("id", "author", "proposed_at", "rationale", "evidence")}
                          | {"content": str((r.get("payload") or {}).get("content") or "")})
     return {"ok": True, "repository": str(target), "items": items}
 
 
 def _proposal_file(target: Path, proposal: str) -> tuple[Optional[Path], Optional[dict[str, Any]], str]:
+    """The proposed project file ``proposal`` for the repository ``target``: (its proposal folder,
+    its record, why not)."""
+    from . import proposal_store
     if not re.fullmatch(r"prop_[A-Za-z0-9_]+", proposal or ""):
         return None, None, "bad proposal id"
-    f = target / ".conjecture" / "proposals" / f"{proposal}.json"
-    try:
-        r = json.loads(f.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    f = target / ".conjecture" / "proposals"
+    r = proposal_store.get(target, proposal)
+    if r is None:
         return None, None, f"no proposal {proposal!r} in this repository"
     if r.get("kind") != "project_file":
         return None, None, f"{proposal} is not a project file proposal"
@@ -304,12 +302,14 @@ def initialize(directory: str, digest: str, project: str = "", system: str = "",
     if proposal:
         pf, rec, _ = _proposal_file(target, proposal)
         if pf is not None and rec is not None:
-            now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-            rec.update(status="accepted", decided_at=now, decided_by=str(decided_by).strip(),
-                       note="accepted by initializing the project from it", applied_at=now)
-            pf.write_text(json.dumps(rec, indent=2), encoding="utf-8")
+            from . import proposal_store
             from .agent_api import mark_superseded
-            mark_superseded(pf.parent, rec, str(decided_by).strip())
+            who = str(decided_by).strip()
+            v = proposal_store.transition(target, proposal, "accepted", "accepted", by=who, expected_version=rec["version"],
+                                          note="accepted by initializing the project from it")["version"]
+            proposal_store.transition(target, proposal, "applied", "applied", by=who, expected_version=v,
+                                      detail={"file": PROJECT_FILE})
+            mark_superseded(pf, rec, who)
     _remember(plan["project"], target / PROJECT_FILE)
     _audit("project_initialize", {"repository": str(target), "project": plan["project"], "written": written,
                                   "digest": plan["digest"], **({"proposal": proposal, "decided_by": decided_by} if proposal else {})},

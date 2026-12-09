@@ -260,6 +260,8 @@ class Project:
     knowledge: list[dict[str, Any]] = field(default_factory=list)
     context_parts: list[dict[str, Any]] = field(default_factory=lambda: [dict(p) for p in DEFAULT_CONTEXT_PARTS])
     problems: list[str] = field(default_factory=list)
+    # Not a problem with the files: the operational database could not be read while loading.
+    store_problem: str = ""
     # The problems that name a check which does not exist. They stay in ``problems`` for
     # ``registry check``; a gate reports them as missing evidence rather than distrusting the project.
     dangling: list[str] = field(default_factory=list)
@@ -1242,7 +1244,14 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
                     proj.problems.append(f"profile.capabilities.{k}: true or false (leave it out when not known)")
     proj.profile = prof
     from .discovery import observed_present, observed_present_at
-    seen, at = observed_present(root), observed_present_at(root)
+    # Accepted observations are operational records. The governed knowledge stays readable without
+    # the database: when it cannot be reached, the project loads on its declaration alone and says so.
+    try:
+        seen, at = observed_present(root), observed_present_at(root)
+    except Exception as e:  # noqa: BLE001 — any store failure, reported, never fatal here
+        seen, at = [], {}
+        proj.store_problem = (f"the operational database could not be read ({e.__class__.__name__}), so "
+                              "observations a person accepted are not applied")
     if seen:  # what discovery established, beside the declaration and never written into it
         proj.profile = {**prof, "observed_present": seen, **({"observed_present_at": at} if at else {})}
     proj.scope = _system_scope(cfg.get("scope"), root, proj.problems)

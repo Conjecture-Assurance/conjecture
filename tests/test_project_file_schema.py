@@ -94,5 +94,7 @@ def test_a_repository_inside_another_is_not_the_outer_repositorys_project(tmp_pa
     assert locate_project_file(outer / "vendor")[0] == outer / "conjecture.yaml"  # still found within outer
     monkeypatch.chdir(inner / "app")                                               # an agent in a subfolder
     out = call("propose", {"kind": "project_file", "payload": {"content": "project: inner\nsystem: Inner\n"}, "author": "agent"})
-    assert out["ok"] and (inner / ".conjecture" / "proposals" / f"{out['id']}.json").is_file()
+    from conjecture_behaviour_runner import proposal_store
+    assert out["ok"] and proposal_store.get(inner, out["id"]) is not None     # filed under the inner repository
+    assert proposal_store.items(outer) == []
     assert not (outer / ".conjecture").exists(), "the proposal must not land in the outer project's inbox"

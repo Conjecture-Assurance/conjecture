@@ -94,15 +94,17 @@ def test_every_third_party_import_is_declared_where_it_is_needed():
 
 
 @pytest.mark.parametrize("argv, missing, purge", [
-    (["db", "upgrade"], "alembic", ()),
-    (["registry", "sync"], "sqlalchemy", ("conjecture_behaviour_runner.store.sync",)),
+    (["db", "upgrade"], "psycopg2", ()),
+    (["registry", "sync"], "psycopg2", ("conjecture_behaviour_runner.store.sync",)),
 ])
 def test_a_store_command_without_the_extra_says_how_to_install_it(tmp_path, monkeypatch, capsys,
                                                                    argv, missing, purge):
+    """SQLite needs nothing extra; PostgreSQL needs its driver, and the command says how to get it."""
     from conjecture_behaviour_runner import cli
 
     (tmp_path / "conjecture.yaml").write_text("project: demo\nsystem: Demo\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CONJECTURE_DATABASE_URL", "postgresql+psycopg2://u:p@127.0.0.1:1/x")
     monkeypatch.setitem(sys.modules, missing, None)      # `import <missing>` now raises
     for mod in purge:
         monkeypatch.delitem(sys.modules, mod, raising=False)

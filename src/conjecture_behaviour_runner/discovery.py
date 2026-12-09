@@ -23,7 +23,6 @@ reads, the schema it is held to and the check that follows.
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any, Optional
 
@@ -228,16 +227,9 @@ def contract(project: Optional[str] = None) -> dict[str, Any]:
 # ── reconciliation (code; the observer has no part in it) ─────────────────────────────
 
 def _accepted(root: Path) -> list[dict[str, Any]]:
-    d = root / ".conjecture" / "proposals"
-    out = []
-    for f in sorted(d.glob("*.json")) if d.is_dir() else []:
-        try:
-            r = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if r.get("kind") in OBSERVATION_KINDS:
-            out.append(r)
-    return out
+    """Every observation filed for the project at ``root`` (the callers read the decided ones)."""
+    from conjecture_behaviour_runner import proposal_store
+    return [r for r in proposal_store.items(root) if r.get("kind") in OBSERVATION_KINDS]
 
 
 def observed_present(root: Path) -> list[str]:
