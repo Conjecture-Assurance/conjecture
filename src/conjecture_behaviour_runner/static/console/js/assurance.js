@@ -1489,6 +1489,11 @@ async function asCampaignNew() {
 }
 async function asCampaignsView() {
   const box = document.getElementById('asCampaignsView');
+  // A campaign still on screen from the last visit is read again: say so at once, dimmed and inert,
+  // before the list is fetched. Shown as current, a person could start acting on what is about to
+  // be redrawn (a revoke form opened on it vanished mid-entry).
+  const prev = document.getElementById('campaignsDetail');
+  if (prev && prev.children.length) asReading(prev, 'Reading the campaign\u2026');
   const d = await asCampaigns(), rows = d.campaigns || [];
   if (!d.available) return asNoData(box, d.error || 'No conjecture.yaml found.');
   window._asReg = window._asReg || await asRegistry().catch(() => ({}));
