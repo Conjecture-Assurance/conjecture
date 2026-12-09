@@ -11,6 +11,7 @@
     if (!me || !me.username) return;
     document.getElementById('signedInAs').textContent = 'Signed in as ' + me.username;
     document.getElementById('signedIn').hidden = false;
+    if (me.initial_password) document.getElementById('initialPassword').hidden = false;
   }).catch(function () {});
 })();
 // ── Redesign 11-12 (product design language) ──

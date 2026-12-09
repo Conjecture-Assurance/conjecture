@@ -649,7 +649,7 @@ There is deliberately no accept operation. A person decides in the console, or w
 
 ```bash
 conjecture proposals list
-conjecture proposals accept <id>        # or: reject <id> --note "…"
+conjecture proposals accept <id> --as ana   # asks for ana's console password; or: reject <id> --note "…"
 conjecture proposals apply <id> --dry-run   # an accepted proposal, written as a reviewable diff
 ```
 
@@ -781,8 +781,15 @@ server for everything it shows through the same JSON API agents use; why, and wh
 change, is in [docs/adr/0001](docs/adr/0001-console-frontend-architecture.md).
 
 **Sign-in.** The console asks for a user name and password. The first sign-in to a new
-installation creates `admin` / `admin`; change it with `conjecture user password admin` (the same
-command adds users). A decision made in the console is recorded as made by whoever signed in.
+installation creates `admin` / `admin`, and the console says so until it is changed. **Account**
+(beside Sign out) changes your password and adds another person; `conjecture user password <name>`
+does both from a terminal. A decision made in the console is recorded as made by whoever signed in.
+
+**Agents propose; people decide.** The agent doors (`conjecture agent`, MCP) have no operation that
+accepts, rejects or applies, and what an agent files is recorded as an agent's whatever name it
+gives: it cannot file as a person or as Conjecture's own discovery agent. A decision is made by a
+signed-in person in the console, or from the CLI with `--as <name>` and that person's console
+password (`--accepted-by <name>` likewise when initializing from a proposal).
 
 **Local-only.** The console is a developer tool for your own machine, and signing in does not
 change that. So it is held to this machine:

@@ -40,7 +40,8 @@
     <div class="side-foot">
       <span class="status-pill" id="status"></span>
       <form class="signed-in" method="post" action="/logout" id="signedIn" hidden>
-        <span id="signedInAs"></span> · <button type="submit">Sign out</button>
+        <span id="signedInAs"></span> · <a href="/account" id="accountLink">Account</a> · <button type="submit">Sign out</button>
+        <a href="/account" id="initialPassword" class="initial-password" hidden>Change the initial password</a>
       </form>
     </div>
   </aside>

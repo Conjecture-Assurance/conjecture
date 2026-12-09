@@ -115,3 +115,48 @@ def test_an_expired_session_is_refused():
         row = s.get(ConsoleSession, ca._token_hash(token))
         row.expires_at = ca._now() - timedelta(seconds=1)
     assert ca.session_user(token) is None
+
+
+def _form(port, path, cookie, **fields):
+    return _req(port, "POST", path, urllib.parse.urlencode(fields),
+                {"Content-Type": "application/x-www-form-urlencoded", "Cookie": cookie})
+
+
+def test_the_initial_password_is_flagged_until_it_is_changed(console):
+    import json
+    _, h, _ = _sign_in(console)
+    old = _cookie(h)
+    _, _, body = _req(console, "GET", "/api/auth/me", headers={"Cookie": old})
+    assert json.loads(body)["initial_password"] is True
+    st, _, body = _req(console, "GET", "/account", headers={"Cookie": old})
+    assert st == 200 and b"initial password" in body
+    st, _, body = _form(console, "/account/password", old, current="wrong", new="a-good-pass", again="a-good-pass")
+    assert st == 400 and b"current password is not right" in body
+    st, _, body = _form(console, "/account/password", old, current="admin", new="short", again="short")
+    assert st == 400 and b"at least 8" in body
+    st, h, _ = _form(console, "/account/password", old, current="admin", new="a-good-pass", again="a-good-pass")
+    assert st == 303 and h["Location"].startswith("/account")
+    new = _cookie(h)
+    assert _req(console, "GET", "/api/auth/me", headers={"Cookie": old})[0] == 401, "the old session ended"
+    _, _, body = _req(console, "GET", "/api/auth/me", headers={"Cookie": new})
+    assert json.loads(body) == {"username": "admin", "sign_in_required": True, "initial_password": False}
+    assert _sign_in(console, "admin", "admin")[0] == 401
+
+
+def test_a_signed_in_person_adds_another_who_then_decides_under_their_own_name(console):
+    _, h, _ = _sign_in(console)
+    me = _cookie(h)
+    st, _, body = _form(console, "/account/people", me, username="Ana", password="ana-password")
+    assert st == 200 and b"ana may now sign in" in body
+    st, _, body = _form(console, "/account/people", me, username="ana", password="another-pass")
+    assert st == 400 and b"already signs in" in body
+    assert _sign_in(console, "ana", "ana-password")[0] == 303
+    assert ca.users() == ["admin", "ana"]
+
+
+def test_the_account_page_needs_a_session(console):
+    st, h, _ = _req(console, "GET", "/account")
+    assert st == 303 and h["Location"] == "/login"
+    st, _, _ = _req(console, "POST", "/account/people", urllib.parse.urlencode({"username": "x", "password": "12345678"}),
+                    {"Content-Type": "application/x-www-form-urlencoded"})
+    assert st in (303, 401) and ca.users() == ["admin"]

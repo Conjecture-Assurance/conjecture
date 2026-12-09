@@ -280,8 +280,32 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 self._redirect("/login", ca.clear_cookie_header())
                 return True
             if path == "/api/auth/me" and method == "GET":
-                _json_response(self, 200, {"username": self.user, "sign_in_required": sign_in})
+                _json_response(self, 200, {"username": self.user, "sign_in_required": sign_in,
+                                           "initial_password": bool(sign_in and self.user
+                                                                    and ca.uses_initial_password(self.user))})
                 return True
+            if path.startswith("/account") and sign_in and self.user:
+                if path == "/account" and method == "GET":
+                    self._html(200, ca.account_page(self.user, message="Your password is changed; your other sessions are signed out."
+                                                    if "changed=1" in self.path else ""))
+                    return True
+                if method == "POST" and path in ("/account/password", "/account/people"):
+                    n = max(0, min(int(self.headers.get("Content-Length") or 0), 10_000))
+                    form = {k: v[0] for k, v in _pq(self.rfile.read(n).decode("utf-8", "replace")).items()}
+                    try:
+                        if path == "/account/password":
+                            if form.get("new") != form.get("again"):
+                                raise ValueError("the two new passwords differ")
+                            ca.change_password(self.user, form.get("current", ""), form.get("new", ""))
+                            # every session of this person ended with the change, this one too: start a new one
+                            token = ca.sign_in(self.user, form.get("new", ""))
+                            self._redirect("/account?changed=1", ca.set_cookie_header(token) if token else None)
+                            return True
+                        ca.add_user(form.get("username", ""), form.get("password", ""))
+                        self._html(200, ca.account_page(self.user, message=f"{form.get('username', '').strip().lower()} may now sign in."))
+                    except ValueError as e:
+                        self._html(400, ca.account_page(self.user, error=str(e).capitalize() + "."))
+                    return True
             return False
 
         def log_message(self, fmt: str, *args: Any) -> None:  # quieter default

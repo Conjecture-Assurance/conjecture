@@ -826,9 +826,29 @@ def description(name: str) -> str:
     return " ".join((OPERATIONS[name]["fn"].__doc__ or name).split())
 
 
+def agent_name(author: Any) -> str:
+    """The name an agent gives itself, with any kind it claims removed (``person:ana`` is ``ana``):
+    whatever comes through an agent door is recorded as an agent's, never as a person's or as
+    Conjecture's own. The door decides the kind, not the caller."""
+    who = " ".join(str(author or "").split())
+    while ":" in who and who.split(":", 1)[0].strip().lower() in ("person", "agent", "mechanism", "conjecture"):
+        who = who.split(":", 1)[1].strip()
+    if not who:
+        return ""  # unnamed: an operation that needs a name says so
+    # The bare name: the store records an author as an agent (actor agent:<name>), and with no
+    # kind left to claim, it cannot record one as anything else.
+    return "agent" if who.lower() in ("agent", "person") else who
+
+
 def call(name: str, args: Optional[dict[str, Any]] = None, door: str = "cli") -> dict[str, Any]:
-    """Run one operation and log it (operation, door, outcome, duration)."""
+    """Run one operation from an agent door (the CLI's ``conjecture agent``, MCP) and log it
+    (operation, door, outcome, duration). Agents propose: no operation here decides, and the
+    author of what they file is recorded as an agent, whatever name it states."""
     t0 = time.monotonic()
+    args = dict(args or {})
+    if "author" in args:
+        args["author"] = agent_name(args["author"])
+    args.pop("observer", None)  # who observed is the door's to say: an agent door is the project's agent
     out = _call(name, args)
     from conjecture_behaviour_runner.ledger import record_operation
     record_operation(name, args or {}, out.get("ok") is not False, int((time.monotonic() - t0) * 1000),

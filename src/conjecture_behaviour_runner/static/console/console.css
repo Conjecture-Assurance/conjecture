@@ -461,3 +461,5 @@
 .c-table thead tr { text-align: left; }
 .c-table tbody tr { border-top: 1px solid var(--c-rule); }
 .c-table tbody td:first-child { padding: .25rem 0; }
+.side-foot .signed-in a { color: inherit; }
+.side-foot .signed-in .initial-password { display: block; margin-top: .3rem; color: #b45309; font-weight: 600; }

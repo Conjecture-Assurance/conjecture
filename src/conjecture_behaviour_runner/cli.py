@@ -243,9 +243,15 @@ def _cmd_registry(args: argparse.Namespace) -> int:
                                    ("exclude", getattr(args, "exclude", None) or []),
                                    ("surfaces", [{"name": n} for n in (getattr(args, "surface", None) or [])])) if v} or None
         proposal = getattr(args, "from_proposal", None) or ""
-        if proposal and not (getattr(args, "accepted_by", None) or "").strip():
-            print("--from-proposal needs --accepted-by <your name>: the person who accepts it is recorded", file=sys.stderr)
-            return 2
+        accepted_by = ""
+        if proposal:
+            if not (getattr(args, "accepted_by", None) or "").strip():
+                print("--from-proposal needs --accepted-by <your console user name>: the person who accepts it is recorded",
+                      file=sys.stderr)
+                return 2
+            accepted_by = _person(args.accepted_by, bool(getattr(args, "password_stdin", False)))
+            if accepted_by is None:
+                return 2
         plan = (pi.plan_init(args.dir, project=args.name or "", system=args.system or "", scope=scope, capabilities=caps, proposal=proposal) if args.registry_cmd == "init"
                 else pi.plan_register(args.dir))
         for f in plan.get("files") or []:
@@ -268,7 +274,7 @@ def _cmd_registry(args: argparse.Namespace) -> int:
                 return 1
         out = (pi.initialize(args.dir, plan["digest"], project=args.name or "", system=args.system or "",
                              scope=scope, capabilities=caps, door="cli", proposal=proposal,
-                             decided_by=getattr(args, "accepted_by", None) or "")
+                             decided_by=accepted_by)
                if args.registry_cmd == "init" else pi.register(args.dir, plan["digest"], door="cli"))
         if not out["ok"]:
             print("\n".join(out["problems"]), file=sys.stderr)
@@ -357,6 +363,31 @@ def _cmd_status(args: argparse.Namespace) -> int:
     return 0 if out.get("ready") else 1
 
 
+def _person(name: Optional[str], password_stdin: bool) -> Optional[str]:
+    """A person deciding from the CLI proves who they are with their console password, so a
+    decision is never recorded under a name anyone can type. Returns ``person:<name>``, or None
+    after saying why not."""
+    import getpass
+
+    from .console_auth import check_password
+    name = (name or "").strip()
+    if not name:
+        print("A decision is a person's: name yourself with --as <your console user name>.", file=sys.stderr)
+        return None
+    if password_stdin:
+        pw = sys.stdin.readline().rstrip("\n")
+    elif sys.stdin.isatty():
+        pw = getpass.getpass(f"Console password for {name}: ")
+    else:
+        print("A decision needs your console password: run it in a terminal, or pass --password-stdin.",
+              file=sys.stderr)
+        return None
+    if not check_password(name, pw):
+        print(f"That is not {name}'s console password; nothing was decided.", file=sys.stderr)
+        return None
+    return f"person:{name}"
+
+
 def _cmd_proposals(args: argparse.Namespace) -> int:
     """A person's review of what agents proposed: list, accept, reject."""
     import json
@@ -376,7 +407,11 @@ def _cmd_proposals(args: argparse.Namespace) -> int:
         if not args.id:
             print("Usage: conjecture proposals {accept|reject|reopen} <id> [--note …]", file=sys.stderr)
             return 2
-        out = agent_api.decide_proposal(args.id, {"accept": "accepted", "reject": "rejected", "reopen": "reopened"}[args.action], args.note or "")
+        who = _person(args.as_user, args.password_stdin)
+        if who is None:
+            return 2
+        out = agent_api.decide_proposal(args.id, {"accept": "accepted", "reject": "rejected", "reopen": "reopened"}[args.action],
+                                        args.note or "", decided_by=who)
     print(json.dumps(out, indent=2, default=str))
     return 1 if out.get("ok") is False else 0
 
@@ -879,7 +914,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_ri.add_argument("--from-proposal", default=None, metavar="ID",
                       help="Initialize from the project file a coding agent proposed for this repository")
     p_ri.add_argument("--accepted-by", default=None, metavar="NAME",
-                      help="Who accepts that proposal (required with --from-proposal; recorded on it)")
+                      help="Your console user name: you accept that proposal (required with --from-proposal; "
+                           "your password is asked for, and you are recorded on it)")
+    p_ri.add_argument("--password-stdin", action="store_true", help="read your console password from stdin")
     p_ri.add_argument("--yes", action="store_true", help="Authorize the previewed files without asking")
     p_rr = p_reg_sub.add_parser("register", help="Register an existing project with this installation (writes nothing into the repository)")
     p_rr.add_argument("--dir", default=".")
@@ -909,6 +946,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_pr.add_argument("id", nargs="?", default=None)
     p_pr.add_argument("--note", default=None)
     p_pr.add_argument("--status", default=None)
+    p_pr.add_argument("--as", dest="as_user", default=None, metavar="NAME",
+                      help="accept/reject/reopen: your console user name (your password is asked for)")
+    p_pr.add_argument("--password-stdin", action="store_true", help="read your console password from stdin")
     p_pr.set_defaults(func=_cmd_proposals)
     p_gt = sub.add_parser("gate", help="Release gate for a pipeline: check | requirements. "
                           "Exit 0 met, 1 refuted, 2 usage, 3 insufficient evidence, 4 undecidable")
