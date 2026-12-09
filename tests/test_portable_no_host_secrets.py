@@ -15,6 +15,9 @@ import subprocess
 # own literals does that from its own repository.
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[a-z]{2,})")
 ALLOWED_EMAIL_DOMAINS = {"example.com", "example.org", "example.net", "anthropic.com"}
+# The project's published contacts: one exact address, only in the files that publish it. A domain
+# is not allowed wholesale, so a person's own address at it is still caught.
+PUBLISHED_CONTACTS = {"support@bot0.ai": {"CODE_OF_CONDUCT.md", "SECURITY.md", "tests/test_portable_no_host_secrets.py"}}
 URL_CREDENTIAL = re.compile(r"://([^/\s:@]+):([^/\s@]{4,})@")
 PLACEHOLDER_PASSWORDS = re.compile(r"^(pass|password|\$\{[A-Z_]+(:-[a-z]+)?\}|…|\.\.\.)$")
 IPV4 = re.compile(r"\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b")
@@ -42,7 +45,8 @@ def _private_or_documentation(octets: tuple[int, ...]) -> bool:
 
 def test_no_real_email_address_in_the_tree() -> None:
     hits = [f"{p.relative_to(ROOT)}: {m.group(0)}" for p, t in _tracked_text_files()
-            for m in EMAIL.finditer(t) if m.group(1).lower() not in ALLOWED_EMAIL_DOMAINS]
+            for m in EMAIL.finditer(t) if m.group(1).lower() not in ALLOWED_EMAIL_DOMAINS
+            and str(p.relative_to(ROOT)) not in PUBLISHED_CONTACTS.get(m.group(0).lower(), ())]
     assert not hits, "an email address outside the example domains:\n" + "\n".join(hits)
 
 
