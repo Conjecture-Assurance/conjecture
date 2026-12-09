@@ -77,6 +77,34 @@ A database copy of the Git knowledge (for querying) is derived: rebuilt from the
 
 Adding a project or a user is not a reason to change engine.
 
+## Installation
+
+Conjecture is installed beside the systems it assures, never inside them. Adopting it changes
+nothing in a team's application, database, Compose files or deployment: it reads their repositories
+and their evidence, and owns its own deployment configuration.
+
+| | Native | Docker |
+|---|---|---|
+| Distribution | Python package | Container image |
+| Database | SQLite, embedded | SQLite, embedded |
+| Persistence | The application data directory | The same directory, as a persistent volume |
+| Projects registered by | CLI or console | CLI or console |
+| External database | None | None |
+
+Docker is an optional way to run it, not a dependency. A persistent volume is the container's
+application data directory, so operational history survives a replaced container. The default
+installation is self-contained: one installation, one embedded SQLite database, many registered
+projects. None of these is required: a database server or a container for SQLite, Kubernetes,
+separate storage services, an API server for local CLI use, per-project databases, or a change to
+the client's own infrastructure.
+
+**What changes from today.** Conjecture's `deploy/docker-compose.yml` starts its own PostgreSQL
+container by default; it becomes one service with a volume, PostgreSQL an option. Bot0 runs the
+console as a service in Bot0's own Compose file with `CONJECTURE_DATABASE_URL` on Bot0's database
+server: that is Bot0's choice for working on Conjecture beside it, and moves to Conjecture's own
+configuration. The verdicts, operations and registry rows recorded in those PostgreSQL databases are
+part of the migration.
+
 ## Integrity
 
 - **SQLite runs in WAL mode**, with foreign keys enforced, short transactions and a busy timeout.
@@ -145,7 +173,7 @@ place until a person removes them.
    console), SQLite default with WAL and the integrity settings, the project registry, actors and
    attribution, proposals, decisions and change sets with provenance and optimistic concurrency,
    project export and import, migration of the existing files. Tested on SQLite and PostgreSQL,
-   including concurrent decisions.
+   including concurrent decisions. Conjecture's deployment: one service and a volume.
 2. **The rest of the operational records**: verdicts and operations (they already have tables),
    then campaigns and recorded test runs, and the artifact store.
 3. **Authentication and authorization**: first-run administrator, console sign-in and sessions,
