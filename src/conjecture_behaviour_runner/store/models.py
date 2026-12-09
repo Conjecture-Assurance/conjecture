@@ -198,6 +198,20 @@ class BaselineVersion(Base):
     accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class VerificationRequest(Base):
+    """A campaign's request for evidence it does not produce itself; ``request_id`` is the
+    correlation id returned with the evidence (see verification_requests.py)."""
+    __tablename__ = "verification_requests"
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    campaign_id: Mapped[str] = mapped_column(String(64))
+    request_id: Mapped[str] = mapped_column(String(40), unique=True)
+    status: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    record: Mapped[dict] = mapped_column(JSONType)
+
+
 class TestRun(Base):
     """A test run a project handed the console, read from its JUnit (kept in the artifact store)."""
     __tablename__ = "test_runs"

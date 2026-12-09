@@ -626,13 +626,14 @@ def _cmd_evidence(args: argparse.Namespace) -> int:
     nothing in the project's repository."""
     from .run_records import record
     try:
-        f, rec = record(args.project, Path(args.junit), mode=args.mode, root=Path(args.root), commit=args.commit or None)
+        f, rec = record(args.project, Path(args.junit), mode=args.mode, root=Path(args.root), commit=args.commit or None,
+                        correlation=args.correlation or None)
     except (OSError, ValueError) as e:
         print(f"Not recorded: {e}", file=sys.stderr)
         return 2
     print(json.dumps({"recorded": str(f), "commit": rec.get("commit"), "worktree_dirty": rec.get("worktree_dirty"),
                       "tests_run": rec["tests_run"], "failures": rec["failures"], "errors": rec["errors"],
-                      "modules": len(rec["outcomes"])}, indent=1))
+                      "modules": len(rec["outcomes"]), "correlation_id": rec.get("correlation_id")}, indent=1))
     return 0
 
 
@@ -1009,6 +1010,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_ev.add_argument("--mode", required=True, choices=["full", "scoped"], help="What the run covered: the whole suite, or part of it")
     p_ev.add_argument("--root", default=".", help="The project's repository, for the commit the run was made at")
     p_ev.add_argument("--commit", default="", help="The commit, when it is not the repository's HEAD")
+    p_ev.add_argument("--correlation", default="", help="The verification request this run answers (its id, vr-...)")
     p_ev.set_defaults(func=_cmd_evidence)
     p_so = sub.add_parser("store", help="The operational database: status | migrate (import the files kept before it) "
                                         "| export <dir> | import <dir>, for one project")

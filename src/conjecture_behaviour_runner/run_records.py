@@ -59,10 +59,12 @@ def _project_id(s, project: str) -> int:
 
 
 def record(project: str, junit: Path, *, mode: str, root: Optional[Path] = None,
-           commit: Optional[str] = None) -> tuple[str, dict[str, Any]]:
+           commit: Optional[str] = None, correlation: Optional[str] = None) -> tuple[str, dict[str, Any]]:
     """Record one test run from its JUnit file: the run in the installation's database, the JUnit
     file in its artifact store. The commit is the one stated, or the repository's HEAD at ``root``;
-    a run made on a tree with uncommitted changes says so. Returns the run's name and its record."""
+    a run made on a tree with uncommitted changes says so. With ``correlation``, the run is the
+    evidence returned to that verification request, which must be the project's own and still
+    open. Returns the run's name and its record."""
     from sqlalchemy import select
 
     from . import artifacts
@@ -76,12 +78,19 @@ def record(project: str, junit: Path, *, mode: str, root: Optional[Path] = None,
     if home.file is not None and home.project == project:
         raise ValueError(f"{project} is this console's own project, whose test evidence is its host's run catalog. "
                          "Record from the console's folder, or set CONJECTURE_PROJECT to its project file")
+    if correlation:
+        from . import verification_requests as vr
+        err = vr.check_return(correlation, project)
+        if err:
+            raise ValueError(err)
     root = Path(root or Path.cwd())
     sha = commit or _git(root, "rev-parse", "HEAD")
     status = None if commit else _git(root, "status", "--porcelain", "--", ".")
     src = read_junit(Path(junit), commit=sha, commit_label="explicit" if commit else "asserted")
     rec = run_record_from_junit(src, mode=mode, dirty=None if status is None else bool(status))
     rec["project"] = project
+    if correlation:
+        rec["correlation_id"] = correlation
     art = artifacts.put(Path(junit), "junit")
     _ensure_imported(project)
     stamp = re.sub(r"[^0-9T]", "", rec["ran_at"])[:15] or "run"
@@ -95,6 +104,13 @@ def record(project: str, junit: Path, *, mode: str, root: Optional[Path] = None,
         s.add(TestRun(project_id=pid, name=name, mode=rec["mode"], ran_at=str(rec.get("ran_at") or ""),
                       recorded_at=_now(), commit=rec.get("commit"), record=rec,
                       artifact_path=art["path"], artifact_sha256=art["sha256"]))
+    if correlation:
+        from . import verification_requests as vr
+        vr.return_evidence(correlation, project=project, commit=rec.get("commit"),
+                           provenance={"source": "test_run", "run": name, "mode": rec["mode"],
+                                       "recorded_by": "conjecture evidence record", "junit_sha256": art["sha256"],
+                                       "tests_run": rec.get("tests_run"), "failures": rec.get("failures"),
+                                       "errors": rec.get("errors")})
     return name, rec
 
 

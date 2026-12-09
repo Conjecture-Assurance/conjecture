@@ -47,6 +47,11 @@ def _history(tmp_path, monkeypatch):
     assert cp.create(f, {"name": "Release"})["ok"] and cp.confirm_plan(f, "release", "ana")["ok"]
     proj = SimpleNamespace(root=repo, file=f, assessment={}, checks=[])
     assert cp.execute(f, "release", proj, {"project": "demo"}, lambda p: {"policy": {}, "checks": []})["ok"]
+    proj.problems = []
+    assert cp.accept_baseline(f, proj, "ana")["ok"]
+    from conjecture_behaviour_runner import verification_requests as vr
+    reg = {"project": "demo", "failure_modes": [{"key": "a", "applicability_state": "applicable"}]}
+    assert vr.create(f, "release", proj, reg, lambda p: {"policy": {}, "checks": []}, kind="manual_inspection", by="ana")["ok"]
     return repo, first, second
 
 
@@ -78,7 +83,8 @@ def test_a_history_moves_to_another_installation_unchanged(tmp_path, monkeypatch
     assert {f.name for f in out.iterdir()} == {"manifest.json", "actors.jsonl", "change_sets.jsonl",
                                                "proposals.jsonl", "proposal_events.jsonl", "verdict_events.jsonl",
                                                "operation_events.jsonl", "test_runs.jsonl", "campaigns.jsonl",
-                                               "campaign_executions.jsonl", "artifacts"}
+                                               "campaign_executions.jsonl", "baseline_versions.jsonl",
+                                               "verification_requests.jsonl", "artifacts"}
     from conjecture_behaviour_runner import run_records
     runs_before = run_records.runs("demo")
     assert len(runs_before) == 1 and runs_before[0]["junit"]["path"] in manifest["artifacts"]
@@ -108,6 +114,9 @@ def test_a_history_moves_to_another_installation_unchanged(tmp_path, monkeypatch
         assert run_records.runs("demo") == runs_before and again["counts"]["test_runs"]["imported"] == 0
         assert cp.list_campaigns(moved / "conjecture.yaml") == camps_before
         assert again["counts"]["campaign_executions"]["imported"] == 0
+        from conjecture_behaviour_runner import verification_requests as vr
+        assert held["baseline_versions"] == 1 and len(vr.requests(moved / "conjecture.yaml", "release")) == 1
+        assert again["counts"]["baseline_versions"]["imported"] == 0 and again["counts"]["verification_requests"]["imported"] == 0
         from conjecture_behaviour_runner import artifacts
         assert artifacts.read(runs_before[0]["junit"]) == (tmp_path / "run.xml").read_bytes()
 

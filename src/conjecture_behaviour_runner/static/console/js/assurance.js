@@ -1176,6 +1176,7 @@ function asCampaignDetail(d) {
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.4rem;margin-top:.3rem">'
     + [['Included obligations', ob.included], ['Verification coverage', pct(ob.covered, ob.included)], ['Established', pct(ob.established, ob.included)], ['Failing checks', (ob.failing_checks || []).length]]
       .map(x => '<div><div class="muted" style="font-size:12px">' + x[0] + '</div><div style="font-size:20px;font-weight:700">' + x[1] + '</div></div>').join('') + '</div></div>';
+  h += asVerificationRequests(c, d);
   // Executions and their history.
   h += '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-executions"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:14px;font-weight:600">Executions</div>'
     + '<button type="button" data-testid="campaign-execute" onclick="asCampaignExecute(\'' + c.id + '\')" ' + (c.plan_confirmed ? '' : 'disabled data-tooltip="Confirm the plan first: an execution always names the plan a person confirmed."') + ' style="padding:.35rem .9rem;border-radius:999px;border:1px solid #202124;background:' + (c.plan_confirmed ? '#202124;color:#fff' : '#f4f4f5;color:#a1a1aa') + ';font-size:12px">Execute campaign</button></div>'
@@ -1271,6 +1272,44 @@ async function asCampaignSave(id) {
   m.textContent = 'Saving…';
   const r = await fetch('/api/campaigns/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: asCpBody(body) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
   if (!r.ok) { m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not saved.') + '</span>'; return; }
+  asCampaignsView();
+}
+// Verification requests: what the campaign asked others to verify, and what came back (§7).
+const AS_VR_STATUS = { open: ['open', '#1d4ed8', '#eff6ff'], returned: ['evidence returned', '#047857', '#ecfdf5'],
+  closed: ['closed', '#52525b', '#f4f4f5'], cancelled: ['cancelled', '#52525b', '#f4f4f5'] };
+function asVerificationRequests(c, d) {
+  const reqs = d.verification_requests || [], kinds = d.verification_kinds || [];
+  const label = k => (kinds.find(x => x.key === k) || {}).label || k;
+  const out = (d.obligations || {}).included - (d.obligations || {}).established;
+  let h = '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-verification-requests">'
+    + '<div style="font-size:14px;font-weight:600">Verification requests</div>'
+    + '<div class="muted" style="font-size:12px;margin:.2rem 0 .4rem">Evidence the campaign does not produce itself. Each request carries an id that the returned evidence names.</div>';
+  h += reqs.length ? reqs.map(q => {
+    const st = AS_VR_STATUS[q.status] || [q.status, '#52525b', '#f4f4f5'];
+    const ret = q.returned || [];
+    return '<div style="padding:.45rem 0;border-top:1px solid #f4f4f5;font-size:13px" data-testid="verification-request">'
+      + '<div style="display:flex;justify-content:space-between;gap:.5rem"><span><b>' + escapeHtml(label(q.kind)) + '</b> · ' + q.obligations.length + ' obligation' + (q.obligations.length === 1 ? '' : 's')
+      + (q.assignee ? ' · ' + escapeHtml(q.assignee) : '') + (q.due ? ' · due ' + escapeHtml(q.due) : '') + '</span>' + asChip(st[0], st[1], st[2]) + '</div>'
+      + '<div class="muted" style="font-size:12px">' + escapeHtml(q.id) + ' · requested by ' + escapeHtml((q.requested || {}).by || '') + ' on ' + escapeHtml(asWhen((q.requested || {}).at))
+      + ((q.unbound_obligations || []).length ? ' · ' + q.unbound_obligations.length + ' with no check bound' : '')
+      + (ret.length ? ' · returned ' + ret.length + '×, last from ' + escapeHtml(String((ret[ret.length - 1].provenance || {}).source || '')) : '') + '</div></div>';
+  }).join('') : '<div class="muted" style="font-size:12px">None yet.</div>';
+  if (c.plan_confirmed && out > 0) {
+    h += '<div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.4rem">'
+      + '<select id="asVrKind" data-testid="verification-request-kind" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">' + kinds.map(k => '<option value="' + k.key + '">' + escapeHtml(k.label) + '</option>').join('') + '</select>'
+      + '<input id="asVrAssignee" placeholder="Assignee (optional)" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
+      + '<input id="asVrDue" type="date" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
+      + '<input id="asVrBy" placeholder="Your name" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
+      + '<button type="button" class="secondary" data-testid="verification-request-create" onclick="asVerificationRequest(\'' + c.id + '\')">Request verification of the ' + out + ' outstanding</button>'
+      + '<span id="asVrMsg" style="font-size:12px"></span></div>';
+  }
+  return h + '</div>';
+}
+async function asVerificationRequest(id) {
+  const v = k => (document.getElementById(k) || {}).value || '';
+  const r = await fetch('/api/campaigns/verification-request', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: asCpBody({ id, kind: v('asVrKind'), assignee: v('asVrAssignee'), due: v('asVrDue'), by: v('asVrBy') }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+  if (!r.ok) { const m = document.getElementById('asVrMsg'); if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not requested.') + '</span>'; return; }
   asCampaignsView();
 }
 async function asCampaignConfirm(id) {

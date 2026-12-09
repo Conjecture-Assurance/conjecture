@@ -246,7 +246,20 @@ comparing executions names drift. Added:
    knowledge, assessment; plus each check it names, or all checks), and a confirmation is
    re-asked only when one of those moved (a binding document counts for every campaign); rule 3 is
    `compare`'s `baseline_changed`, `code_changed`, `knowledge_changed` and `context_drift`. API: `GET /api/campaigns/baseline`, `POST /api/campaigns/baseline/accept`.
-2. The verification request record and the correlation of returned evidence (§7).
+2. The verification request record and the correlation of returned evidence (§7). **Built.**
+   `verification_requests.py` (table `verification_requests`, migration c0012). A request needs
+   a confirmed plan. By default it names the campaign's outstanding obligations (included, not
+   established) and the checks that bind them, and lists the obligations no check binds. Its
+   scope is the commit, baseline version and declaration digest, plus the plan version. Kind is
+   one of six. Assignee and due date are optional. Its id (`vr-…`) is the correlation id.
+   Evidence returns under it in two ways. A test run is recorded with
+   `conjecture evidence record --correlation <id>`. An external result is returned with its
+   provenance and an outcome per requested check or obligation, via
+   `POST /api/campaigns/verification-request/return`. Whether the evidence was made at the
+   requested commit is recorded, never assumed. A request answers only within its own project.
+   It is open, then returned; a person closes it, or cancels it with a reason. Returned results
+   are kept, not judged: admissibility is step 3. Project export and import carry requests and
+   baseline versions.
 3. Evidence eligibility beside presence (§6).
 4. The campaign-state function: stage, counts, next action and who owes it (§5).
 5. Navigation and the campaign workspace (§2, §5), with every route resolving (§12).

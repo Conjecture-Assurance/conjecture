@@ -670,6 +670,7 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 # its obligations now (under its own policy) and its executions, each compared with
                 # the one before. Without an id at /api/campaigns/project, the project's own plan.
                 from conjecture_behaviour_runner import campaigns as _cp
+                from conjecture_behaviour_runner import verification_requests as _vr
                 from conjecture_behaviour_runner.assessment import assess_project
                 from conjecture_behaviour_runner.registry import load_project
                 from conjecture_behaviour_runner.registry_api import registry as _registry
@@ -710,7 +711,10 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                                                     "problems": _cp.check_definition(c),
                                                                     "reference_problems": _cp.reference_problems(c, reg, home)},
                                            "obligations": _cp.obligations(reg, a, c), "policy": a.get("policy"),
-                                           "executions": ex})
+                                           "executions": ex,
+                                           # What the campaign has asked others to verify, and what came back.
+                                           "verification_requests": _vr.requests(store, cid),
+                                           "verification_kinds": [{"key": k, "label": _vr.KIND_LABELS[k]} for k in _vr.KINDS]})
                 return
             if path == "/api/assessment":
                 # Declared checks against what is on record, and the adopted risks they bear on.
@@ -998,7 +1002,8 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     _json_response(self, 200, journey_agent.validate(str(_read_json_body(self).get("text") or "")))
                     return
                 if path in ("/api/campaigns/create", "/api/campaigns/save", "/api/campaigns/confirm-plan", "/api/campaigns/execute",
-                            "/api/campaigns/baseline/accept"):
+                            "/api/campaigns/baseline/accept", "/api/campaigns/verification-request",
+                            "/api/campaigns/verification-request/return", "/api/campaigns/verification-request/close"):
                     # Campaigns are files beside the project file: a definition per campaign, its
                     # confirmed plan versions, and one record per execution. Nothing else is written.
                     from conjecture_behaviour_runner import campaigns as _cp
@@ -1028,6 +1033,27 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     elif path == "/api/campaigns/baseline/accept":
                         # A named person accepts the declaration as the next baseline version.
                         r = _cp.accept_baseline(store, home, str(body.get("by") or ""))
+                    elif path == "/api/campaigns/verification-request":
+                        # Ask for evidence the campaign does not produce itself: by default, every
+                        # obligation it includes that is not established yet.
+                        from conjecture_behaviour_runner import verification_requests as _vr
+                        lst = lambda k: [str(x) for x in body.get(k) or []] or None  # noqa: E731
+                        r = _vr.create(store, cid, home, _registry(slug or None), lambda p: assess_project(p, home=is_home),
+                                       kind=str(body.get("kind") or ""), by=str(body.get("by") or ""),
+                                       keys=lst("obligations"), checks=lst("checks"),
+                                       assignee=str(body.get("assignee") or ""), due=str(body.get("due") or ""),
+                                       note=str(body.get("note") or ""))
+                    elif path == "/api/campaigns/verification-request/return":
+                        # Evidence returned under a request's correlation id, with its provenance.
+                        from conjecture_behaviour_runner import verification_requests as _vr
+                        prov = body.get("provenance") if isinstance(body.get("provenance"), dict) else {}
+                        res = body.get("results") if isinstance(body.get("results"), list) else []
+                        r = _vr.return_evidence(str(body.get("request_id") or ""), provenance=prov, results=res,
+                                                commit=str(body.get("commit") or "") or None, where=store)
+                    elif path == "/api/campaigns/verification-request/close":
+                        from conjecture_behaviour_runner import verification_requests as _vr
+                        r = _vr.close(str(body.get("request_id") or ""), str(body.get("by") or ""),
+                                      cancel=bool(body.get("cancel")), reason=str(body.get("reason") or ""), where=store)
                     else:
                         r = _cp.execute(store, cid, home, _registry(slug or None), lambda p: assess_project(p, home=is_home))
                     _json_response(self, 200 if r.get("ok") else 400, r)

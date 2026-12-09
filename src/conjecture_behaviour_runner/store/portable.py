@@ -10,7 +10,7 @@ relationship, timestamp and actor, and can be run again: a record already presen
 A record id that belongs to another project in the target installation is refused, never merged.
 
 Covered: actors, change sets, proposals and their history, verdicts, operations, recorded test
-runs, and campaigns with their executions. A test run's JUnit is carried too, under ``artifacts/``
+runs, campaigns with their executions, baseline versions and verification requests. A test run's JUnit is carried too, under ``artifacts/``
 with its digest in the manifest, and lands in the target installation's artifact store. The
 manifest lists the record types a given export carries, and an import refuses a type it does not
 know.
@@ -26,9 +26,9 @@ from typing import Any
 from sqlalchemy import select
 
 from conjecture_behaviour_runner.store.db import operational
-from conjecture_behaviour_runner.store.models import (Actor, Campaign, CampaignExecution, ChangeSet,
-                                                      OperationEvent, Project, Proposal, ProposalEvent, TestRun,
-                                                      VerdictEvent)
+from conjecture_behaviour_runner.store.models import (Actor, BaselineVersion, Campaign, CampaignExecution,
+                                                      ChangeSet, OperationEvent, Project, Proposal, ProposalEvent,
+                                                      TestRun, VerdictEvent, VerificationRequest)
 
 FORMAT = "conjecture-project-export/1"
 
@@ -49,8 +49,12 @@ _TYPES: dict[str, tuple[type, tuple[str, ...]]] = {
                             "artifact_sha256")),
     "campaigns": (Campaign, ("campaign_id", "definition", "created_at", "updated_at")),
     "campaign_executions": (CampaignExecution, ("campaign_id", "execution_id", "started_at", "record")),
+    "baseline_versions": (BaselineVersion, ("version", "declaration_digest", "project_file_digest", "key_digests",
+                                            "context_digests", "changed", "accepted_by", "accepted_at")),
+    "verification_requests": (VerificationRequest, ("campaign_id", "request_id", "status", "created_at",
+                                                    "updated_at", "record")),
 }
-_TIMES = {"created_at", "opened_at", "proposed_at", "at", "recorded_at", "updated_at"}
+_TIMES = {"created_at", "opened_at", "proposed_at", "at", "recorded_at", "updated_at", "accepted_at"}
 
 
 class ImportRefused(ValueError):
@@ -105,12 +109,17 @@ def export_project(root: Path, to: Path) -> dict[str, Any]:
         camps = list(s.scalars(select(Campaign).where(Campaign.project_id == proj.id).order_by(Campaign.campaign_id)))
         execs = list(s.scalars(select(CampaignExecution).where(CampaignExecution.project_id == proj.id)
                                .order_by(CampaignExecution.campaign_id, CampaignExecution.execution_id)))
+        baselines = list(s.scalars(select(BaselineVersion).where(BaselineVersion.project_id == proj.id)
+                                   .order_by(BaselineVersion.version)))
+        vreqs = list(s.scalars(select(VerificationRequest).where(VerificationRequest.project_id == proj.id)
+                               .order_by(VerificationRequest.created_at, VerificationRequest.request_id)))
         actor_ids = ({p.author_id for p in props} | {c.author_id for c in sets} | {e.actor_id for e in events}
                      | {v.actor_id for v in verdicts if v.actor_id} | {o.actor_id for o in ops if o.actor_id})
         actors = list(s.scalars(select(Actor).where(Actor.id.in_(actor_ids)).order_by(Actor.id))) if actor_ids else []
         for name, objs in (("actors", actors), ("change_sets", sets), ("proposals", props), ("proposal_events", events),
                            ("verdict_events", verdicts), ("operation_events", ops), ("test_runs", test_runs),
-                           ("campaigns", camps), ("campaign_executions", execs)):
+                           ("campaigns", camps), ("campaign_executions", execs),
+                           ("baseline_versions", baselines), ("verification_requests", vreqs)):
             cols = _TYPES[name][1]
             rows[name] = [{c: _out(getattr(o, c)) for c in cols} for o in objs]
         project = {"slug": proj.slug, "name": proj.name}
@@ -259,6 +268,23 @@ def import_project(src: Path, root: Path) -> dict[str, Any]:
             s.add(CampaignExecution(**model_kw("campaign_executions", rec, project_id=proj.id)))
             held.add(k)
             counts["campaign_executions"]["imported"] += 1
+        held_v = set(s.scalars(select(BaselineVersion.version).where(BaselineVersion.project_id == proj.id)))
+        for rec in data.get("baseline_versions", []):
+            if rec["version"] in held_v:
+                counts["baseline_versions"]["already_present"] += 1
+                continue
+            s.add(BaselineVersion(**model_kw("baseline_versions", rec, project_id=proj.id)))
+            held_v.add(rec["version"])
+            counts["baseline_versions"]["imported"] += 1
+        for rec in data.get("verification_requests", []):
+            have = s.scalar(select(VerificationRequest).where(VerificationRequest.request_id == rec["request_id"]))
+            if have is not None and have.project_id != proj.id:
+                raise ImportRefused(f"verification request {rec['request_id']} belongs to another project in this installation")
+            if have is not None:
+                counts["verification_requests"]["already_present"] += 1
+                continue
+            s.add(VerificationRequest(**model_kw("verification_requests", rec, project_id=proj.id)))
+            counts["verification_requests"]["imported"] += 1
         slug = proj.slug
     from conjecture_behaviour_runner import artifacts
     for rel in (manifest.get("artifacts") or {}):
@@ -288,6 +314,10 @@ def counts(root: Path) -> dict[str, int]:
             "campaigns": s.scalar(select(func.count()).select_from(Campaign).where(Campaign.project_id == proj.id)),
             "campaign_executions": s.scalar(select(func.count()).select_from(CampaignExecution)
                                             .where(CampaignExecution.project_id == proj.id)),
+            "baseline_versions": s.scalar(select(func.count()).select_from(BaselineVersion)
+                                          .where(BaselineVersion.project_id == proj.id)),
+            "verification_requests": s.scalar(select(func.count()).select_from(VerificationRequest)
+                                              .where(VerificationRequest.project_id == proj.id)),
         }
 
 

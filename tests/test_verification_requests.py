@@ -1,0 +1,103 @@
+"""Verification requests: a campaign asks for evidence it does not produce itself, and evidence comes
+back under the request's correlation id (docs/console-assurance-lifecycle.md §7)."""
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
+from conjecture_behaviour_runner import campaigns as cp
+from conjecture_behaviour_runner import verification_requests as vr
+
+T0 = datetime(2026, 12, 1, tzinfo=timezone.utc)
+REG = {"project": "demo",
+       "failure_modes": [{"key": "a", "applicability_state": "applicable", "domain": "governance"},
+                         {"key": "b", "applicability_state": "applicable", "domain": "cognition"},
+                         {"key": "c", "applicability_state": "applicable", "domain": "cognition"}]}
+JUNIT = ('<testsuite name="s" tests="1" failures="0" errors="0" timestamp="2026-12-01T00:00:00">'
+         '<testcase classname="tests.test_a" name="test_x" file="tests/test_a.py"/></testsuite>')
+
+
+def _assess(p):
+    return {"policy": dict(p.assessment), "checks": [
+        {"id": "ck_a", "lens": "security", "exercises": ["a"], "state": "passing"},
+        {"id": "ck_b", "lens": "safety", "detects": ["b"], "state": "failing"}]}
+
+
+def _setup(tmp_path, where=None):
+    f = tmp_path / "conjecture.yaml"
+    f.write_text("project: demo\nchecks: [{id: ck_a, test: tests/test_a.py}, {id: ck_b, test: tests/test_b.py}]\n")
+    proj = SimpleNamespace(root=tmp_path, file=f, problems=[], categories=[], assessment={},
+                           checks=[{"id": "ck_a"}, {"id": "ck_b"}])
+    where = where or f
+    cp.create(where, {"name": "Release"}, now=T0)
+    return where, proj
+
+
+def test_a_request_asks_for_what_the_confirmed_plan_has_not_established(tmp_path):
+    where, proj = _setup(tmp_path)
+    r = vr.create(where, "release", proj, REG, _assess, kind="penetration_test", by="A. Owner")
+    assert not r["ok"] and "not confirmed" in r["error"]
+    cp.confirm_plan(where, "release", "A. Maintainer", proj=proj, now=T0)
+    r = vr.create(where, "release", proj, REG, _assess, kind="penetration_test", by="A. Owner",
+                  assignee="External tester", due="2026-12-20", now=T0)
+    q = r["request"]
+    assert r["ok"] and vr.is_request_id(q["id"]) and q["status"] == "open" and q["plan_version"] == 1
+    # a is established (ck_a passes); b fails and c has no check: both are outstanding.
+    assert q["obligations"] == ["b", "c"] and q["checks"] == ["ck_b"] and q["unbound_obligations"] == ["c"]
+    assert q["assignee"] == "External tester" and q["due"] == "2026-12-20"
+    assert set(q["scope"]) == {"commit", "baseline_version", "declaration_digest"}
+    assert [x["id"] for x in vr.requests(where, "release")] == [q["id"]]
+
+
+def test_a_request_is_refused_what_the_campaign_does_not_hold(tmp_path):
+    where, proj = _setup(tmp_path)
+    cp.confirm_plan(where, "release", "A. Maintainer", proj=proj, now=T0)
+    ask = lambda **kw: vr.create(where, "release", proj, REG, _assess, **{"kind": "test", "by": "A", **kw})  # noqa: E731
+    assert "one of" in ask(kind="vibes")["error"]
+    assert "Say who" in ask(by=" ")["error"]
+    assert "YYYY-MM-DD" in ask(due="next week")["error"]
+    assert "does not include z" in ask(keys=["z"])["error"]
+    assert "does not use the check ck_z" in ask(keys=["b"], checks=["ck_z"])["error"]
+    assert ask(keys=["a"])["request"]["checks"] == ["ck_a"], "a named obligation may be re-verified"
+
+
+def test_evidence_returns_under_the_correlation_id_with_its_provenance(tmp_path):
+    where, proj = _setup(tmp_path)
+    cp.confirm_plan(where, "release", "A. Maintainer", proj=proj, now=T0)
+    q = vr.create(where, "release", proj, REG, _assess, kind="penetration_test", by="A. Owner")["request"]
+    assert "source" in vr.return_evidence(q["id"], provenance={}, where=where)["error"]
+    assert "did not ask for a" in vr.return_evidence(
+        q["id"], provenance={"source": "pentest"}, results=[{"obligation": "a", "outcome": "passed"}], where=where)["error"]
+    assert "outcome" in vr.return_evidence(
+        q["id"], provenance={"source": "pentest"}, results=[{"check": "ck_b", "outcome": "fine"}], where=where)["error"]
+    r = vr.return_evidence(q["id"], provenance={"source": "pentest", "by": "Acme Security"}, commit="abc",
+                           results=[{"check": "ck_b", "outcome": "failed", "detail": "tool call escaped its grant"}],
+                           where=where, now=T0)
+    ret = r["request"]["returned"][0]
+    assert r["ok"] and r["request"]["status"] == "returned" and ret["provenance"]["by"] == "Acme Security"
+    assert ret["about_requested_revision"] in (False, None), "a different commit is recorded, never assumed"
+    other = tmp_path / "other"
+    other.mkdir()
+    o_where, _ = _setup(other, where="other")
+    assert not vr.return_evidence(q["id"], provenance={"source": "x"}, where=o_where)["ok"], "only its own project"
+    assert not vr.close(q["id"], "B", where=o_where)["ok"]
+    assert "why" in vr.close(q["id"], "A. Owner", cancel=True, where=where)["error"]
+    assert vr.close(q["id"], "A. Owner", where=where)["request"]["status"] == "closed"
+    assert "closed" in vr.return_evidence(q["id"], provenance={"source": "late"}, where=where)["error"]
+
+
+def test_a_recorded_test_run_answers_the_request_it_names(tmp_path):
+    from conjecture_behaviour_runner import run_records
+    where, proj = _setup(tmp_path, where="acme")
+    cp.confirm_plan(where, "release", "A. Maintainer", proj=proj, now=T0)
+    q = vr.create(where, "release", proj, REG, _assess, kind="test", by="CI")["request"]
+    j = tmp_path / "junit.xml"
+    j.write_text(JUNIT)
+    try:
+        run_records.record("other", j, mode="full", root=tmp_path, commit="abc", correlation=q["id"])
+        raise AssertionError("another project's run must not answer the request")
+    except ValueError as e:
+        assert "No verification request of this project" in str(e)
+    name, rec = run_records.record("acme", j, mode="full", root=tmp_path, commit="abc", correlation=q["id"])
+    assert rec["correlation_id"] == q["id"]
+    got = vr.get(q["id"])
+    assert got["status"] == "returned" and got["returned"][0]["provenance"]["run"] == name
+    assert got["returned"][0]["provenance"]["source"] == "test_run" and got["returned"][0]["commit"] == "abc"
