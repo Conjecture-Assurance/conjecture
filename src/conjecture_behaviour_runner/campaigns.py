@@ -549,11 +549,49 @@ def _bound_keys(check: dict[str, Any]) -> set[str]:
     return out
 
 
-def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+# Evidence and assurance are two measures (docs/console-assurance-lifecycle.md §6). A check's state
+# says whether it has evidence on record and whether that evidence passed the evidence tests
+# (assessment.EVIDENCE_TESTS): passing and failing evidence is eligible, stale and insufficient is
+# present but not eligible, a check not run or awaiting review has none.
+_ELIGIBLE_STATES = ("passing", "failing")
+_PRESENT_STATES = ("passing", "failing", "stale", "insufficient")
+
+
+def _returned_evidence(requests: list[dict[str, Any]], bound: dict[str, set[str]]) -> list[dict[str, Any]]:
+    """Evidence returned to verification requests, one item per obligation it bears on, judged for
+    admissibility: an inconclusive result, or one made at another commit than requested, is present
+    but not eligible."""
+    out = []
+    for q in requests or []:
+        if q.get("status") == "cancelled":
+            continue
+        asked = set(q.get("obligations") or [])
+        for ret in q.get("returned") or []:
+            src = f"request:{q.get('id')} ({(ret.get('provenance') or {}).get('source')})"
+            for r in ret.get("results") or []:
+                keys = ({str(r["obligation"])} if r.get("obligation") else bound.get(str(r.get("check")), set())) & asked
+                reason = ("the result is inconclusive" if r.get("outcome") == "inconclusive"
+                          else "made at another commit than the request asked for" if ret.get("about_requested_revision") is False
+                          else None)
+                for k in keys:
+                    out.append({"key": k, "source": src, "at": ret.get("at"), "eligible": reason is None, "reason": reason,
+                                "outcome": {"passed": "passing", "failed": "failing"}.get(r.get("outcome"))})
+    return out
+
+
+def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optional[dict[str, Any]] = None,
+                requests: Optional[list[dict[str, Any]]] = None) -> dict[str, Any]:
     """The campaign's obligations and how far its evidence establishes them. Applicable knowledge
     entries, less what the project leaves out and what the campaign leaves out (each with its reason),
-    within the campaign's scope; covered when a check the campaign uses binds it; established when
-    such a check passes on its evidence. Without a campaign, the project's own plan."""
+    within the campaign's scope; covered when a check the campaign uses binds it. Without a campaign,
+    the project's own plan.
+
+    Two measures (§6). Evidence: required (the included obligations), present (some evidence on
+    record bears on it: a bound check's run, or a result returned to a verification request),
+    eligible (present and admissible: it passed every evidence test), outstanding (required, not
+    eligible); each present-but-ineligible item says why it does not count. Assurance: failed when
+    eligible evidence fails it, established when eligible evidence passes it and none fails it,
+    unproven otherwise; established + failed + unproven = required."""
     entries = [*(reg.get("failure_modes") or []), *(reg.get("knowledge") or [])]
     state = lambda m: m.get("applicability_state") or "undetermined"  # noqa: E731
     applicable = [m for m in entries if state(m) in ("applicable", "conditionally_applicable")]
@@ -566,21 +604,41 @@ def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optio
     lenses = set(((campaign or {}).get("scope") or {}).get("lenses") or [])
     checks = [c for c in assessment.get("checks") or []
               if c.get("own_verification") or ((ver == "all" or c.get("id") in (ver or [])) and (not lenses or c.get("lens") in lenses))]
-    bound, passing = set(), set()
+    bound: set[str] = set()
+    items: list[dict[str, Any]] = []
+    binds: dict[str, set[str]] = {}
     for c in checks:
         keys = _bound_keys(c)
         bound |= keys
-        if c.get("state") == "passing":
-            passing |= keys
+        binds[str(c.get("id"))] = keys
+        st = c.get("state")
+        if st in _PRESENT_STATES:
+            ok = st in _ELIGIBLE_STATES
+            items += [{"key": k, "source": f"check:{c.get('id')}", "eligible": ok, "outcome": st if ok else None,
+                       "reason": None if ok else str(c.get("basis") or st)} for k in keys]
     inc = {m["key"] for m in included}
+    items = [x for x in [*items, *_returned_evidence(requests or [], binds)] if x["key"] in inc]
+    present = {x["key"] for x in items}
+    eligible = {x["key"] for x in items if x["eligible"]}
+    failed = {x["key"] for x in items if x["eligible"] and x["outcome"] == "failing"}
+    passing = {x["key"] for x in items if x["eligible"] and x["outcome"] == "passing"} - failed
     states = Counter(str(c.get("state")) for c in checks)
     return {"applicable": len(applicable), "undetermined": sum(1 for m in entries if state(m) == "undetermined"),
             "not_applicable": sum(1 for m in entries if state(m) == "not_applicable"),
             "in_scope": len(in_scope), "included": len(inc),
             "left_out_by_project": sorted(project_out & {m["key"] for m in in_scope}),
             "left_out_by_campaign": [{"id": k, "reason": v} for k, v in sorted(camp_out.items())],
-            "covered": len(inc & bound), "established": len(inc & passing),
-            "established_keys": sorted(inc & passing), "covered_keys": sorted(inc & bound),
+            "covered": len(inc & bound), "established": len(passing),
+            "established_keys": sorted(passing), "covered_keys": sorted(inc & bound),
+            # Do we have what we need?
+            "evidence": {"required": len(inc), "present": len(present), "eligible": len(eligible),
+                         "outstanding": len(inc - eligible), "outstanding_keys": sorted(inc - eligible),
+                         # Present but not counted, and why.
+                         "ineligible": sorted(({k: x[k] for k in ("key", "source", "reason")} for x in items if not x["eligible"]),
+                                              key=lambda x: (x["key"], x["source"]))},
+            # What has been established?
+            "assurance": {"established": len(passing), "failed": len(failed), "unproven": len(inc - passing - failed),
+                          "failed_keys": sorted(failed), "unproven_keys": sorted(inc - passing - failed)},
             # What the campaign includes and which declared checks it uses: Posture reads its sections
             # through these, so a campaign's posture is its own and never the whole system's.
             "included_keys": sorted(inc),
@@ -661,7 +719,8 @@ def execute(where: Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: A
     accepted = _accepted(where) if decl is not None else None
     started = _now(now)
     a = campaign_assessment(proj, c, assess_fn)
-    ob = obligations(reg, a, c)
+    from . import verification_requests as vr
+    ob = obligations(reg, a, c, vr.requests(where, cid))
     acc = c.get("acceptance") or {}
     est_pct = _pct(ob["established"], ob["included"])
     verdict = None

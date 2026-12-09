@@ -1173,9 +1173,8 @@ function asCampaignDetail(d) {
     + '</div>';
   // Now, under this campaign's policy.
   h += '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-now"><div style="font-size:14px;font-weight:600">Under its plan now <span class="muted" style="font-size:12px;font-weight:400">computed from the evidence on record</span></div>'
-    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.4rem;margin-top:.3rem">'
-    + [['Included obligations', ob.included], ['Verification coverage', pct(ob.covered, ob.included)], ['Established', pct(ob.established, ob.included)], ['Failing checks', (ob.failing_checks || []).length]]
-      .map(x => '<div><div class="muted" style="font-size:12px">' + x[0] + '</div><div style="font-size:20px;font-weight:700">' + x[1] + '</div></div>').join('') + '</div></div>';
+    + asEvidenceAssurance(ob)
+    + '<div class="muted" style="font-size:12px;margin-top:.3rem">Verification coverage ' + pct(ob.covered, ob.included) + ' · ' + (ob.failing_checks || []).length + ' failing check' + ((ob.failing_checks || []).length === 1 ? '' : 's') + '</div></div>';
   h += asVerificationRequests(c, d);
   // Executions and their history.
   h += '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-executions"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:14px;font-weight:600">Executions</div>'
@@ -1274,13 +1273,28 @@ async function asCampaignSave(id) {
   if (!r.ok) { m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not saved.') + '</span>'; return; }
   asCampaignsView();
 }
+// Two measures (§6): do we have the evidence we need, and what has it established?
+function asEvidenceAssurance(ob) {
+  const ev = ob.evidence || {}, as = ob.assurance || {};
+  const card = (title, sub, rows, tid) => '<div data-testid="' + tid + '" style="border:1px solid #e4e4e7;border-radius:.75rem;padding:.6rem .75rem">'
+    + '<div style="font-size:13px;font-weight:600">' + title + '</div><div class="muted" style="font-size:12px">' + sub + '</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(' + rows.length + ',1fr);gap:.4rem;margin-top:.4rem">'
+    + rows.map(x => '<div><div style="font-size:20px;font-weight:700' + (x[2] ? ';color:' + x[2] : '') + '">' + (x[1] == null ? '—' : x[1]) + '</div><div class="muted" style="font-size:12px">' + x[0] + '</div></div>').join('') + '</div></div>';
+  const inel = ev.ineligible || [];
+  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:.5rem;margin-top:.4rem">'
+    + card('Evidence', 'Do we have what we need?', [['Required', ev.required], ['Present', ev.present], ['Eligible', ev.eligible], ['Outstanding', ev.outstanding, ev.outstanding ? '#b45309' : '']], 'campaign-evidence')
+    + card('Assurance', 'What has been established?', [['Established', as.established, '#047857'], ['Failed', as.failed, as.failed ? '#b91c1c' : ''], ['Unproven', as.unproven]], 'campaign-assurance')
+    + '</div>'
+    + (inel.length ? '<details data-testid="campaign-ineligible" style="font-size:12px;margin-top:.4rem"><summary>' + inel.length + ' piece' + (inel.length === 1 ? '' : 's') + ' of evidence present but not counted</summary>'
+      + inel.map(x => '<div style="padding:.2rem 0"><b>' + escapeHtml(x.key) + '</b> · ' + escapeHtml(x.source) + ': ' + escapeHtml(x.reason || '') + '</div>').join('') + '</details>' : '');
+}
 // Verification requests: what the campaign asked others to verify, and what came back (§7).
 const AS_VR_STATUS = { open: ['open', '#1d4ed8', '#eff6ff'], returned: ['evidence returned', '#047857', '#ecfdf5'],
   closed: ['closed', '#52525b', '#f4f4f5'], cancelled: ['cancelled', '#52525b', '#f4f4f5'] };
 function asVerificationRequests(c, d) {
   const reqs = d.verification_requests || [], kinds = d.verification_kinds || [];
   const label = k => (kinds.find(x => x.key === k) || {}).label || k;
-  const out = (d.obligations || {}).included - (d.obligations || {}).established;
+  const out = ((d.obligations || {}).evidence || {}).outstanding || 0;
   let h = '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-verification-requests">'
     + '<div style="font-size:14px;font-weight:600">Verification requests</div>'
     + '<div class="muted" style="font-size:12px;margin:.2rem 0 .4rem">Evidence the campaign does not produce itself. Each request carries an id that the returned evidence names.</div>';

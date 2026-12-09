@@ -15,7 +15,9 @@ an engineering or QA team, a third-party penetration tester — as a request
 Evidence comes back under the request's id: a test run recorded with it
 (``conjecture evidence record --correlation <id>``), or a result returned to the request with its
 provenance. A returned result is kept on the request as returned; it does not decide anything by
-being returned. Whether it is admissible (eligible) is judged with the rest of the evidence.
+being returned. Whether it is admissible (eligible) is judged with the rest of the evidence, in
+``campaigns.obligations``: an inconclusive result, or one made at another commit than requested, is
+present but not eligible.
 
 A request is ``open`` until evidence is returned, then ``returned``; a person closes it, or cancels
 it with a reason. Requests are kept in the installation's database (``verification_requests``).
@@ -50,14 +52,15 @@ def is_request_id(rid: str) -> bool:
 
 
 def _outstanding(ob: dict[str, Any]) -> list[str]:
-    return sorted(set(ob.get("included_keys") or []) - set(ob.get("established_keys") or []))
+    """Obligations with no eligible evidence yet: what there is to ask for."""
+    return list((ob.get("evidence") or {}).get("outstanding_keys") or [])
 
 
 def create(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: Any, *, kind: str, by: str,
            keys: Optional[list[str]] = None, checks: Optional[list[str]] = None, assignee: str = "",
            due: str = "", note: str = "", now: Optional[datetime] = None) -> dict[str, Any]:
     """Ask for verification of a campaign's obligations. Without ``keys``, every obligation the
-    campaign includes that its evidence does not establish yet; without ``checks``, the campaign's
+    campaign includes that has no eligible evidence yet (outstanding); without ``checks``, the campaign's
     checks that bind those. Refused while the plan is unconfirmed: a request asks for what a
     confirmed plan requires."""
     by = (by or "").strip()
@@ -78,7 +81,7 @@ def create(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn:
     if not st["plan_confirmed"]:
         return {"ok": False, "error": "The campaign's plan is not confirmed. Confirm it before requesting verification."}
     a = cp.campaign_assessment(proj, c, assess_fn)
-    ob = cp.obligations(reg, a, c)
+    ob = cp.obligations(reg, a, c, requests(where, cid))
     included = set(ob["included_keys"])
     keys = sorted({str(k) for k in keys}) if keys else _outstanding(ob)
     if bad := [k for k in keys if k not in included]:

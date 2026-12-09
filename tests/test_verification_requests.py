@@ -40,11 +40,14 @@ def test_a_request_asks_for_what_the_confirmed_plan_has_not_established(tmp_path
                   assignee="External tester", due="2026-12-20", now=T0)
     q = r["request"]
     assert r["ok"] and vr.is_request_id(q["id"]) and q["status"] == "open" and q["plan_version"] == 1
-    # a is established (ck_a passes); b fails and c has no check: both are outstanding.
-    assert q["obligations"] == ["b", "c"] and q["checks"] == ["ck_b"] and q["unbound_obligations"] == ["c"]
+    # a is established (ck_a passes) and b failed (ck_b fails): both have eligible evidence. Only c,
+    # which no check binds, is outstanding.
+    assert q["obligations"] == ["c"] and q["checks"] == [] and q["unbound_obligations"] == ["c"]
+    again = vr.create(where, "release", proj, REG, _assess, kind="test", by="A", keys=["b", "c"])["request"]
+    assert again["checks"] == ["ck_b"] and again["unbound_obligations"] == ["c"], "a failed obligation may be re-verified"
     assert q["assignee"] == "External tester" and q["due"] == "2026-12-20"
     assert set(q["scope"]) == {"commit", "baseline_version", "declaration_digest"}
-    assert [x["id"] for x in vr.requests(where, "release")] == [q["id"]]
+    assert {x["id"] for x in vr.requests(where, "release")} == {q["id"], again["id"]}
 
 
 def test_a_request_is_refused_what_the_campaign_does_not_hold(tmp_path):
@@ -62,7 +65,7 @@ def test_a_request_is_refused_what_the_campaign_does_not_hold(tmp_path):
 def test_evidence_returns_under_the_correlation_id_with_its_provenance(tmp_path):
     where, proj = _setup(tmp_path)
     cp.confirm_plan(where, "release", "A. Maintainer", proj=proj, now=T0)
-    q = vr.create(where, "release", proj, REG, _assess, kind="penetration_test", by="A. Owner")["request"]
+    q = vr.create(where, "release", proj, REG, _assess, kind="penetration_test", by="A. Owner", keys=["b", "c"])["request"]
     assert "source" in vr.return_evidence(q["id"], provenance={}, where=where)["error"]
     assert "did not ask for a" in vr.return_evidence(
         q["id"], provenance={"source": "pentest"}, results=[{"obligation": "a", "outcome": "passed"}], where=where)["error"]
@@ -101,3 +104,30 @@ def test_a_recorded_test_run_answers_the_request_it_names(tmp_path):
     got = vr.get(q["id"])
     assert got["status"] == "returned" and got["returned"][0]["provenance"]["run"] == name
     assert got["returned"][0]["provenance"]["source"] == "test_run" and got["returned"][0]["commit"] == "abc"
+
+
+def test_returned_evidence_is_judged_present_and_eligible_and_counts_in_assurance(tmp_path):
+    where, proj = _setup(tmp_path)
+    cp.confirm_plan(where, "release", "A. Maintainer", proj=proj, now=T0)
+    c = cp.load(where, "release")
+    ob = cp.obligations(REG, _assess(proj), c, vr.requests(where, "release"))
+    assert ob["evidence"] == {**ob["evidence"], "required": 3, "present": 2, "eligible": 2, "outstanding": 1}
+    assert (ob["assurance"]["established"], ob["assurance"]["failed"], ob["assurance"]["unproven"]) == (1, 1, 1)
+    q = vr.create(where, "release", proj, REG, _assess, kind="manual_inspection", by="A")["request"]
+    vr.return_evidence(q["id"], provenance={"source": "QA"}, results=[{"obligation": "c", "outcome": "inconclusive"}], where=where)
+    ob = cp.obligations(REG, _assess(proj), c, vr.requests(where, "release"))
+    assert ob["evidence"]["present"] == 3 and ob["evidence"]["eligible"] == 2, "present is not eligible"
+    assert ob["evidence"]["ineligible"] == [{"key": "c", "source": f"request:{q['id']} (QA)", "reason": "the result is inconclusive"}]
+    vr.return_evidence(q["id"], provenance={"source": "QA"}, results=[{"obligation": "c", "outcome": "passed"}], where=where)
+    ob = cp.obligations(REG, _assess(proj), c, vr.requests(where, "release"))
+    assert ob["evidence"]["outstanding"] == 0 and ob["assurance"]["established"] == 2 and ob["assurance"]["unproven"] == 0
+
+
+def test_a_failing_check_fails_an_obligation_another_check_passes(tmp_path):
+    def both(p):
+        return {"policy": {}, "checks": [{"id": "ck_a", "exercises": ["a"], "state": "passing"},
+                                         {"id": "ck_x", "detects": ["a"], "state": "failing"},
+                                         {"id": "ck_s", "detects": ["b"], "state": "stale", "basis": "passing 40 days old; allowed 7"}]}
+    ob = cp.obligations(REG, both(None))
+    assert ob["assurance"]["failed_keys"] == ["a"] and "a" not in ob["established_keys"]
+    assert ob["evidence"]["ineligible"] == [{"key": "b", "source": "check:ck_s", "reason": "passing 40 days old; allowed 7"}]

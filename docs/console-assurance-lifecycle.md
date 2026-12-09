@@ -260,7 +260,16 @@ comparing executions names drift. Added:
    It is open, then returned; a person closes it, or cancels it with a reason. Returned results
    are kept, not judged: admissibility is step 3. Project export and import carry requests and
    baseline versions.
-3. Evidence eligibility beside presence (§6).
+3. Evidence eligibility beside presence (§6). **Built.** `campaigns.obligations` reports
+   `evidence` (required · present · eligible · outstanding, with each present-but-ineligible item
+   and why) and `assurance` (established · failed · unproven, summing to required). A check's
+   evidence is eligible when it passed every evidence test: passing or failing is eligible,
+   stale or insufficient is present but not, not run is absent. A verification-request result is
+   eligible unless it is inconclusive or was made at a different commit from the one requested.
+   An obligation is failed when eligible evidence fails it, even if another check passes it.
+   That narrows "established" from "a passing check binds it". A request asks by default for the
+   outstanding obligations, not the failed ones. The campaign page shows the two measures as
+   cards.
 4. The campaign-state function: stage, counts, next action and who owes it (§5).
 5. Navigation and the campaign workspace (§2, §5), with every route resolving (§12).
 6. System & Baseline (§10) and Review classes (§9).

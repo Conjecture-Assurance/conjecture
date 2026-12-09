@@ -710,8 +710,8 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 _json_response(self, 200, {"ok": True, "campaign": {**c, **_cp.plan_state(c, _cp.declaration(home)),
                                                                     "problems": _cp.check_definition(c),
                                                                     "reference_problems": _cp.reference_problems(c, reg, home)},
-                                           "obligations": _cp.obligations(reg, a, c), "policy": a.get("policy"),
-                                           "executions": ex,
+                                           "obligations": _cp.obligations(reg, a, c, _vr.requests(store, cid)),
+                                           "policy": a.get("policy"), "executions": ex,
                                            # What the campaign has asked others to verify, and what came back.
                                            "verification_requests": _vr.requests(store, cid),
                                            "verification_kinds": [{"key": k, "label": _vr.KIND_LABELS[k]} for k in _vr.KINDS]})
