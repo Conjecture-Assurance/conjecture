@@ -1,47 +1,38 @@
-# Conjecture with its own PostgreSQL. Your system's repository is mounted read-only; Conjecture
-# reads conjecture.yaml there (Git owns declarative knowledge) and keeps operational records in
-# its database (spec: Git · PostgreSQL · artifacts).
+# Conjecture in a container: one service and one volume. Your system's repository is mounted
+# read-only; Conjecture reads conjecture.yaml there (Git owns the knowledge) and keeps what happens
+# to it (proposals, decisions, sign-in) in its installation's database, an embedded SQLite file on
+# the `conjecture_data` volume (docs/STORAGE.md). No database server is needed.
 #
 #   PROJECT_DIR=/path/to/your/repo docker compose -f deploy/docker-compose.yml up -d
-#   open http://127.0.0.1:8765
+#   open http://127.0.0.1:8765        (first sign-in: admin / admin; then change it:
+#   docker compose -f deploy/docker-compose.yml exec conjecture conjecture user password admin)
 #
 # The project file may sit at the repository root or in its .conjecture/ folder (not both). To edit
 # it from the console, keep it in .conjecture/ and uncomment the writable mount below: only that
 # folder becomes writable. A mounted folder shows the current file after Git replaced it; a single
 # mounted file would stay bound to the old one, so the root layout is read-only in a container.
 #
-# Already run PostgreSQL? Drop the `db` service and set CONJECTURE_DATABASE_URL to your own
-# database (give Conjecture its own database and role).
+# PostgreSQL instead of SQLite: set CONJECTURE_DATABASE_URL to a database and role of Conjecture's
+# own (postgresql+psycopg2://user:password@host:5432/conjecture). Conjecture never creates or changes
+# your database server; it only migrates its own tables, under its own version table.
 services:
-  db:
-    image: postgres:16
-    environment:
-      POSTGRES_USER: conjecture
-      POSTGRES_PASSWORD: ${CONJECTURE_DB_PASSWORD:-conjecture}
-      POSTGRES_DB: conjecture
-    volumes:
-      - conjecture_db:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U conjecture -d conjecture"]
-      interval: 3s
-      retries: 20
   conjecture:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
-    depends_on:
-      db: { condition: service_healthy }
     environment:
-      CONJECTURE_DATABASE_URL: postgresql+psycopg2://conjecture:${CONJECTURE_DB_PASSWORD:-conjecture}@db:5432/conjecture
+      CONJECTURE_HOME: /data
+      # CONJECTURE_DATABASE_URL: postgresql+psycopg2://conjecture:…@your-host:5432/conjecture
       CONJECTURE_PROJECT: /project
       # What Conjecture may do in the mounted repository: read it and register it. To let the console
       # initialize projects and apply accepted changes there, mount it writable and say =writable;
       # each write is still previewed and authorized, and nothing is committed.
       CONJECTURE_WORKSPACE_ROOTS: /project=readable
     volumes:
+      - conjecture_data:/data
       - ${PROJECT_DIR:-.}:/project:ro
       # - ${PROJECT_DIR:-.}/.conjecture:/project/.conjecture
     ports:
       - "127.0.0.1:${CONJECTURE_PORT:-8765}:8765"
 volumes:
-  conjecture_db:
+  conjecture_data:

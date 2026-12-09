@@ -8,7 +8,15 @@ from typing import Iterator, Optional
 
 
 def database_url() -> Optional[str]:
+    """The URL when one is configured, else None. Verdicts and the operation log still use this as
+    their switch between the database and files, until they move into the database (STORAGE.md,
+    slice 2). Everything else uses the installation's database (``_installation_url``)."""
     return os.getenv("CONJECTURE_DATABASE_URL") or None
+
+
+def _installation_url() -> str:
+    from conjecture_behaviour_runner.installation import database_url as installation_url
+    return installation_url()
 
 
 @lru_cache(maxsize=4)
@@ -31,10 +39,7 @@ def _engine(url: str):
 
 
 def engine(url: Optional[str] = None):
-    url = url or database_url()
-    if not url:
-        raise RuntimeError("CONJECTURE_DATABASE_URL is not set")
-    return _engine(url)
+    return _engine(url or _installation_url())
 
 
 @contextmanager
@@ -50,7 +55,7 @@ def upgrade(url: Optional[str] = None, revision: str = "head") -> None:
     from alembic.config import Config
     cfg = Config()
     cfg.set_main_option("script_location", str(Path(__file__).parent / "migrations"))
-    cfg.set_main_option("sqlalchemy.url", (url or database_url() or "").replace("%", "%%"))
+    cfg.set_main_option("sqlalchemy.url", (url or _installation_url()).replace("%", "%%"))
     command.upgrade(cfg, revision)
 
 
@@ -62,8 +67,7 @@ def operational(url: Optional[str] = None) -> Iterator["object"]:
     """A session on the installation's operational database (``installation.database_url``),
     migrated to the current schema on first use in this process."""
     from sqlalchemy.orm import Session
-    from conjecture_behaviour_runner.installation import database_url as installation_url
-    url = url or installation_url()
+    url = url or _installation_url()
     if url not in _ready:
         upgrade(url)
         _ready.add(url)

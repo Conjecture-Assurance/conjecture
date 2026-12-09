@@ -98,8 +98,8 @@ projects. None of these is required: a database server or a container for SQLite
 separate storage services, an API server for local CLI use, per-project databases, or a change to
 the client's own infrastructure.
 
-**What changes from today.** Conjecture's `deploy/docker-compose.yml` starts its own PostgreSQL
-container by default; it becomes one service with a volume, PostgreSQL an option. Bot0 runs the
+**What changes from today.** Conjecture's `deploy/docker-compose.yml` is now one service with a
+volume (`CONJECTURE_HOME=/data`), PostgreSQL an option (done). Bot0 runs the
 console as a service in Bot0's own Compose file with `CONJECTURE_DATABASE_URL` on Bot0's database
 server: that is Bot0's choice for working on Conjecture beside it, and moves to Conjecture's own
 configuration. The verdicts, operations and registry rows recorded in those PostgreSQL databases are
@@ -168,6 +168,13 @@ manifest naming the format version, the project, the export time and a digest pe
 format imports, so a project moves between installations and between SQLite and PostgreSQL.
 Evidence files travel beside it, by the paths and digests the records name.
 
+Built for proposals, change sets, their history and the actors they name
+(`conjecture-project-export/1`, `conjecture store export <dir>` and `conjecture store import <dir>`).
+Import checks every digest and record count before writing, writes in one transaction, keeps every
+id and can be run again; an id that belongs to another project in the target is refused. The
+repository may be at another path in the target installation. Other record types join the format
+as they move into the database.
+
 ## Migration from files
 
 The records written before the database (proposals and change sets under each repository's
@@ -177,9 +184,13 @@ identifier, relationship, timestamp and attribution. It can be run again without
 anything, it reports counts by record type checked against the files, and the files are left in
 place until a person removes them.
 
+Built for proposals and change sets: they are imported on first use, and
+`conjecture store migrate` runs the import on demand and reports what it found, imported, already
+held and could not read, beside what the database now holds.
+
 ## Slices
 
-1. **The database.** Installation resolution (application data directory, shared by CLI and
+1. **The database** (built, except the deployment change). Installation resolution (application data directory, shared by CLI and
    console), SQLite default with WAL and the integrity settings, the project registry, actors and
    attribution, proposals, decisions and change sets with provenance and optimistic concurrency,
    project export and import, migration of the existing files. Tested on SQLite and PostgreSQL,

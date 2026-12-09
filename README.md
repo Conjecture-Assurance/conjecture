@@ -786,18 +786,27 @@ change that. So it is held to this machine:
 
 A hosted console, with roles and tokens for agents and pipelines, is on the roadmap, not in v1.
 
-**Storage.** Without a database, the console reads your Git files, and records (verdicts, the
-operation log) go to JSONL files under `.conjecture/`. With PostgreSQL, Git still owns the knowledge
-and the database holds the operational records:
+**Storage.** Git owns the knowledge (your `conjecture.yaml`, registries, constitution). What
+happens to it (proposals, change sets, decisions and who made them, sign-in) is kept in the
+installation's own database, outside any repository: an embedded SQLite file in the application data
+directory (`~/.local/share/conjecture` on Linux; set `CONJECTURE_HOME` to move it), or PostgreSQL
+when you set `CONJECTURE_DATABASE_URL`. The CLI and the console use the same one. Design:
+[docs/STORAGE.md](docs/STORAGE.md).
 
 ```bash
-export CONJECTURE_DATABASE_URL=postgresql://conjecture:…@localhost/conjecture   # its own database and role
-conjecture db upgrade        # Conjecture's own migration history
+conjecture store status                # where the database is, what this project holds there
+conjecture store migrate               # import proposals still kept as files (repeatable)
+conjecture store export ./history      # this project's history, as versioned files with digests
+conjecture store import ./history      # ...into another installation, SQLite or PostgreSQL
+export CONJECTURE_DATABASE_URL=postgresql://conjecture:…@localhost/conjecture   # optional: PostgreSQL
 conjecture registry sync     # apply the Git files to the database (Git stays the authority)
 ```
 
-Or, from a clone of this repository, run PostgreSQL and the console together (the console on
-`127.0.0.1:8765`, your repository mounted read-only):
+Verdicts and the operation log still go to JSONL files under `.conjecture/` until they move into
+the database too.
+
+Or, from a clone of this repository, run the console in a container: one service, its database on a
+volume, the console on `127.0.0.1:8765` and your repository mounted read-only:
 
 ```bash
 PROJECT_DIR=/path/to/your/repo docker compose -f /path/to/conjecture/deploy/docker-compose.yml up -d

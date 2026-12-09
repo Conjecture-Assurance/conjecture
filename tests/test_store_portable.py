@@ -1,0 +1,124 @@
+"""A project's history exports to files and imports into another installation unchanged — across
+SQLite and PostgreSQL, to a repository at another path; a changed file is refused."""
+from __future__ import annotations
+
+import json
+import os
+
+import pytest
+from sqlalchemy import create_engine, text
+
+from conjecture_behaviour_runner import agent_api, proposal_store
+from conjecture_behaviour_runner.store import db as _db
+from conjecture_behaviour_runner.store import portable
+
+PG = os.environ.get("CONJECTURE_TEST_POSTGRES_URL", "")
+
+
+def _repo(path, name="demo"):
+    path.mkdir(parents=True)
+    (path / "conjecture.yaml").write_text(f"project: {name}\nsystem: demo\n")
+    return path
+
+
+def _history(tmp_path, monkeypatch):
+    monkeypatch.setenv("CONJECTURE_DATABASE_URL", f"sqlite:///{tmp_path / 'a.db'}")
+    repo = _repo(tmp_path / "here" / "demo")
+    p = str(repo / "conjecture.yaml")
+    s = agent_api.call("open_change_set", {"title": "Two rules", "project": p})
+    sid = s.get("id") or s.get("change_set", {}).get("id")
+    first = agent_api.call("propose", {"kind": "guards", "payload": {"rule": "r1", "failure_modes": ["x"]},
+                                       "rationale": "one", "evidence": ["conjecture.yaml"], "project": p,
+                                       "change_set": sid})["id"]
+    second = agent_api.call("propose", {"kind": "guards", "payload": {"rule": "r2", "failure_modes": ["x"]},
+                                        "rationale": "two", "evidence": ["conjecture.yaml"], "project": p,
+                                        "change_set": sid, "after": first})["id"]
+    agent_api.decide_proposal(first, "accepted", note="fine", project=p, decided_by="person:ana")
+    return repo, first, second
+
+
+def _shape(root):
+    keep = ("id", "kind", "payload", "status", "rationale", "change_set", "after", "decided_by", "decided_at",
+            "note", "proposed_at", "version", "history")
+    return [{k: r.get(k) for k in keep} for r in proposal_store.items(root)]
+
+
+def _targets(tmp_path):
+    yield f"sqlite:///{tmp_path / 'b.db'}"
+    if PG:
+        with create_engine(PG).begin() as c:
+            c.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
+        _db._ready.discard(PG)  # the schema is gone: migrate it again on next use
+        yield PG
+
+
+def test_a_history_moves_to_another_installation_unchanged(tmp_path, monkeypatch):
+    repo, first, second = _history(tmp_path, monkeypatch)
+    before = _shape(repo)
+    assert before[0]["decided_by"] == "ana" and before[0]["note"] == "fine" and before[1]["after"] == first
+    events_before = portable.counts(repo)["proposal_events"]
+    assert events_before >= 3  # two proposed, one accepted
+    out = tmp_path / "export"
+    manifest = portable.export_project(repo, out)
+    assert manifest["format"] == portable.FORMAT and manifest["project"]["slug"] == "demo"
+    assert manifest["files"]["proposals.jsonl"]["records"] == 2
+    assert {f.name for f in out.iterdir()} == {"manifest.json", "actors.jsonl", "change_sets.jsonl",
+                                               "proposals.jsonl", "proposal_events.jsonl"}
+    for i, url in enumerate(_targets(tmp_path)):
+        monkeypatch.setenv("CONJECTURE_DATABASE_URL", url)
+        moved = _repo(tmp_path / f"elsewhere{i}" / "demo")   # the repository is at another path now
+        r = portable.import_project(out, moved)
+        assert r["counts"]["proposals"] == {"in_export": 2, "imported": 2, "already_present": 0}
+        assert _shape(moved) == before, url
+        again = portable.import_project(out, moved)        # repeatable: nothing doubles
+        assert again["counts"]["proposals"]["imported"] == 0
+        assert again["counts"]["proposal_events"]["imported"] == 0
+        assert portable.counts(moved) == {"proposals": 2, "change_sets": 1, "proposal_events": events_before}
+
+
+def test_a_file_changed_after_export_is_refused_and_nothing_is_written(tmp_path, monkeypatch):
+    repo, *_ = _history(tmp_path, monkeypatch)
+    out = tmp_path / "export"
+    portable.export_project(repo, out)
+    f = out / "proposals.jsonl"
+    lines = f.read_text().splitlines()
+    rec = json.loads(lines[0])
+    rec["status"] = "applied"
+    f.write_text("\n".join([json.dumps(rec, sort_keys=True)] + lines[1:]) + "\n")
+    monkeypatch.setenv("CONJECTURE_DATABASE_URL", f"sqlite:///{tmp_path / 'b.db'}")
+    moved = _repo(tmp_path / "elsewhere" / "demo")
+    with pytest.raises(portable.ImportRefused, match="digest"):
+        portable.import_project(out, moved)
+    assert portable.counts(moved)["proposals"] == 0
+
+
+def test_an_id_that_belongs_to_another_project_is_refused(tmp_path, monkeypatch):
+    repo, *_ = _history(tmp_path, monkeypatch)
+    out = tmp_path / "export"
+    portable.export_project(repo, out)
+    other = _repo(tmp_path / "other", name="other")      # same installation, a different project
+    with pytest.raises(portable.ImportRefused, match="another project"):
+        portable.import_project(out, other)
+
+
+def test_export_refuses_a_directory_that_is_not_empty(tmp_path, monkeypatch):
+    repo, *_ = _history(tmp_path, monkeypatch)
+    (tmp_path / "busy").mkdir()
+    (tmp_path / "busy" / "x").write_text("x")
+    with pytest.raises(FileExistsError):
+        portable.export_project(repo, tmp_path / "busy")
+
+
+def test_the_cli_exports_and_imports(tmp_path, monkeypatch, capsys):
+    from conjecture_behaviour_runner.cli import main
+
+    repo, *_ = _history(tmp_path, monkeypatch)
+    assert main(["store", "export", str(tmp_path / "exp"), "--project", str(repo / "conjecture.yaml")]) == 0
+    monkeypatch.setenv("CONJECTURE_DATABASE_URL", f"sqlite:///{tmp_path / 'b.db'}")
+    moved = _repo(tmp_path / "elsewhere" / "demo")
+    assert main(["store", "import", str(tmp_path / "exp"), "--project", str(moved / "conjecture.yaml")]) == 0
+    capsys.readouterr()
+    assert main(["store", "status", "--project", str(moved / "conjecture.yaml")]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["project"]["records"]["proposals"] == 2 and out["project"]["root"] == str(moved.resolve())
+    assert main(["store", "import", str(tmp_path / "nowhere"), "--project", str(moved / "conjecture.yaml")]) == 2

@@ -8,6 +8,7 @@ import os
 import pytest
 from sqlalchemy import create_engine, inspect, text
 
+from conjecture_behaviour_runner.store import db as _db
 from conjecture_behaviour_runner.store.db import upgrade
 
 PG = os.environ.get("CONJECTURE_TEST_POSTGRES_URL", "")
@@ -19,6 +20,7 @@ def _engines(tmp_path):
         eng = create_engine(PG)
         with eng.begin() as c:  # a disposable database: start from nothing
             c.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
+        _db._ready.discard(PG)  # the schema is gone: migrate it again on next use
         yield "postgresql", PG
 
 
@@ -39,3 +41,39 @@ def test_json_columns_are_jsonb_on_postgresql():
         kinds = {r[0] for r in c.execute(text(
             "select data_type from information_schema.columns where column_name in ('profile', 'evidence', 'detail')"))}
     assert kinds == {"jsonb"}
+
+
+def test_two_people_deciding_one_proposal_at_once_get_one_decision(tmp_path, monkeypatch):
+    """Both read version 1 and decide together: exactly one decision is recorded, the other is told
+    the proposal changed. On SQLite (WAL, busy timeout) and on PostgreSQL."""
+    import threading
+
+    from conjecture_behaviour_runner import agent_api, proposal_store
+
+    for name, url in _engines(tmp_path):
+        monkeypatch.setenv("CONJECTURE_DATABASE_URL", url)
+        repo = tmp_path / name
+        repo.mkdir()
+        (repo / "conjecture.yaml").write_text(f"project: race-{name}\nsystem: demo\n")
+        p = str(repo / "conjecture.yaml")
+        for _ in range(5):
+            pid = agent_api.call("propose", {"kind": "guards", "payload": {"rule": "r", "failure_modes": ["x"]},
+                                             "rationale": "why", "evidence": ["conjecture.yaml"], "project": p})["id"]
+            go, results = threading.Barrier(2), []
+
+            def decide(decision, who):
+                go.wait()
+                results.append(agent_api.decide_proposal(pid, decision, project=p, decided_by=who, version=1))
+
+            ts = [threading.Thread(target=decide, args=("accepted", "person:ana")),
+                  threading.Thread(target=decide, args=("rejected", "person:bo"))]
+            for t in ts:
+                t.start()
+            for t in ts:
+                t.join()
+            assert sorted(bool(r.get("ok")) for r in results) == [False, True], (name, results)
+            loser = next(r for r in results if not r.get("ok"))
+            assert loser.get("stale"), (name, loser)
+            rec = proposal_store.get(repo, pid)
+            assert rec["version"] == 2
+            assert len([h for h in rec.get("history", []) if h.get("event") in ("accepted", "rejected")]) <= 1

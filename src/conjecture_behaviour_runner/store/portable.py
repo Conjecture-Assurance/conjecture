@@ -1,0 +1,195 @@
+"""A project's operational history, exported to files any tool can read and imported back.
+
+The format (``conjecture-project-export/1``) needs neither a console nor a database to read: a
+directory of JSON Lines files, one per record type, and ``manifest.json`` naming the format, the
+project, when and from where it was exported, and each file's record count and SHA-256. The same
+directory imports into any installation, on SQLite or PostgreSQL (docs/STORAGE.md, Portability).
+
+Import checks every digest before it writes anything, writes in one transaction, keeps every id,
+relationship, timestamp and actor, and can be run again: a record already present is left as it is.
+A record id that belongs to another project in the target installation is refused, never merged.
+
+Covered today: actors, change sets, proposals and their history. Verdicts, operations, campaigns
+and test runs join the format as they move into the database (slice 2); the manifest lists the
+record types a given export carries.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import select
+
+from conjecture_behaviour_runner.store.db import operational
+from conjecture_behaviour_runner.store.models import Actor, ChangeSet, Project, Proposal, ProposalEvent
+
+FORMAT = "conjecture-project-export/1"
+
+# record type -> (model, columns carried). Database-local keys (seq, project_id, event id) are not
+# carried: they mean nothing in another installation.
+_TYPES: dict[str, tuple[type, tuple[str, ...]]] = {
+    "actors": (Actor, ("id", "kind", "name", "created_at")),
+    "change_sets": (ChangeSet, ("id", "title", "summary", "author_id", "opened_at", "revision")),
+    "proposals": (Proposal, ("id", "kind", "payload", "rationale", "evidence", "author_id", "proposed_at",
+                             "revision", "change_set_id", "after_id", "supersedes_id", "status", "version",
+                             "detail")),
+    "proposal_events": (ProposalEvent, ("proposal_id", "event", "actor_id", "authenticated", "at", "note",
+                                        "detail", "revision")),
+}
+_TIMES = {"created_at", "opened_at", "proposed_at", "at"}
+
+
+class ImportRefused(ValueError):
+    pass
+
+
+def _out(v: Any) -> Any:
+    if isinstance(v, datetime):
+        return (v if v.tzinfo else v.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).isoformat()
+    return v
+
+
+def _in(col: str, v: Any) -> Any:
+    return datetime.fromisoformat(v) if col in _TIMES and isinstance(v, str) else v
+
+
+def _sha(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def _project_row(s, root: Path) -> Project:
+    from conjecture_behaviour_runner.proposal_store import _ensure_imported, _project
+    _ensure_imported(root)
+    return s.get(Project, _project(s, root))
+
+
+def export_project(root: Path, to: Path) -> dict[str, Any]:
+    """Write ``root``'s operational history to the directory ``to`` (created; must be empty)."""
+    from conjecture_behaviour_runner.installation import describe
+    from conjecture_behaviour_runner.proposal_store import _ensure_imported, provenance
+
+    root = root.resolve()
+    to.mkdir(parents=True, exist_ok=True)
+    if any(to.iterdir()):
+        raise FileExistsError(f"{to} is not empty: export into a new directory")
+    _ensure_imported(root)
+    rows: dict[str, list[dict]] = {}
+    with operational() as s, s.begin():
+        proj = _project_row(s, root)
+        props = list(s.scalars(select(Proposal).where(Proposal.project_id == proj.id).order_by(Proposal.seq)))
+        ids = [p.id for p in props]
+        sets = list(s.scalars(select(ChangeSet).where(ChangeSet.project_id == proj.id).order_by(ChangeSet.seq)))
+        events = list(s.scalars(select(ProposalEvent).where(ProposalEvent.proposal_id.in_(ids))
+                                .order_by(ProposalEvent.at, ProposalEvent.id))) if ids else []
+        actor_ids = ({p.author_id for p in props} | {c.author_id for c in sets} | {e.actor_id for e in events})
+        actors = list(s.scalars(select(Actor).where(Actor.id.in_(actor_ids)).order_by(Actor.id))) if actor_ids else []
+        for name, objs in (("actors", actors), ("change_sets", sets), ("proposals", props), ("proposal_events", events)):
+            cols = _TYPES[name][1]
+            rows[name] = [{c: _out(getattr(o, c)) for c in cols} for o in objs]
+        project = {"slug": proj.slug, "name": proj.name}
+    files = {}
+    for name, recs in rows.items():
+        f = to / f"{name}.jsonl"
+        f.write_text("".join(json.dumps(r, sort_keys=True, ensure_ascii=False) + "\n" for r in recs), encoding="utf-8")
+        files[f.name] = {"records": len(recs), "sha256": _sha(f)}
+    manifest = {"format": FORMAT, "project": project, "exported_at": _out(datetime.now(timezone.utc)),
+                "source": {"engine": describe()["engine"], "repository": provenance(root)},
+                "record_types": list(rows), "files": files}
+    (to / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return manifest
+
+
+def _read(src: Path) -> tuple[dict, dict[str, list[dict]]]:
+    mf = src / "manifest.json"
+    if not mf.is_file():
+        raise ImportRefused(f"{src} has no manifest.json: not a Conjecture export")
+    manifest = json.loads(mf.read_text(encoding="utf-8"))
+    if manifest.get("format") != FORMAT:
+        raise ImportRefused(f"format {manifest.get('format')!r} is not {FORMAT!r}")
+    out: dict[str, list[dict]] = {}
+    for fname, meta in (manifest.get("files") or {}).items():
+        name = fname.removesuffix(".jsonl")
+        if name not in _TYPES:
+            raise ImportRefused(f"{fname}: a record type this version does not know")
+        f = src / fname
+        if not f.is_file():
+            raise ImportRefused(f"{fname} is listed in the manifest and missing")
+        if _sha(f) != meta.get("sha256"):
+            raise ImportRefused(f"{fname} does not match its digest in the manifest: it changed after export")
+        out[name] = [json.loads(line) for line in f.read_text(encoding="utf-8").splitlines() if line.strip()]
+        if len(out[name]) != meta.get("records"):
+            raise ImportRefused(f"{fname} holds {len(out[name])} records; the manifest says {meta.get('records')}")
+    return manifest, out
+
+
+def import_project(src: Path, root: Path) -> dict[str, Any]:
+    """Import the export in ``src`` as the history of the project governed by ``root``."""
+    manifest, data = _read(src)
+    root = root.resolve()
+    counts = {n: {"in_export": len(data.get(n, [])), "imported": 0, "already_present": 0} for n in _TYPES}
+
+    def model_kw(name: str, rec: dict, **extra) -> dict:
+        cols = _TYPES[name][1]
+        return {**{c: _in(c, rec.get(c)) for c in cols}, **extra}
+
+    with operational() as s, s.begin():
+        proj = _project_row(s, root)
+        for rec in data.get("actors", []):
+            if s.get(Actor, rec["id"]) is None:
+                s.add(Actor(**model_kw("actors", rec)))
+                counts["actors"]["imported"] += 1
+            else:
+                counts["actors"]["already_present"] += 1
+        s.flush()
+        for rec in data.get("change_sets", []):
+            have = s.scalar(select(ChangeSet).where(ChangeSet.id == rec["id"]))
+            if have is not None and have.project_id != proj.id:
+                raise ImportRefused(f"change set {rec['id']} belongs to another project in this installation")
+            if have is None:
+                s.add(ChangeSet(**model_kw("change_sets", rec, project_id=proj.id)))
+                counts["change_sets"]["imported"] += 1
+            else:
+                counts["change_sets"]["already_present"] += 1
+        s.flush()
+        new: set[str] = set()
+        links: list[tuple[Proposal, str | None, str | None]] = []
+        for rec in data.get("proposals", []):
+            have = s.scalar(select(Proposal).where(Proposal.id == rec["id"]))
+            if have is not None and have.project_id != proj.id:
+                raise ImportRefused(f"proposal {rec['id']} belongs to another project in this installation")
+            if have is not None:
+                counts["proposals"]["already_present"] += 1
+                continue
+            # A proposal may follow or supersede one later in the file: link once all exist.
+            p = Proposal(**model_kw("proposals", rec, project_id=proj.id, after_id=None, supersedes_id=None))
+            s.add(p)
+            links.append((p, rec.get("after_id"), rec.get("supersedes_id")))
+            new.add(rec["id"])
+            counts["proposals"]["imported"] += 1
+        s.flush()
+        for p, after, sup in links:
+            p.after_id, p.supersedes_id = after, sup
+        for rec in data.get("proposal_events", []):
+            if rec["proposal_id"] in new:
+                s.add(ProposalEvent(**model_kw("proposal_events", rec)))
+                counts["proposal_events"]["imported"] += 1
+            else:
+                counts["proposal_events"]["already_present"] += 1
+    return {"ok": True, "project": manifest.get("project"), "format": FORMAT, "counts": counts}
+
+
+def counts(root: Path) -> dict[str, int]:
+    """Records the installation holds for the project governed by ``root``."""
+    from sqlalchemy import func
+    with operational() as s, s.begin():
+        proj = _project_row(s, root.resolve())
+        ids = select(Proposal.id).where(Proposal.project_id == proj.id)
+        return {
+            "proposals": s.scalar(select(func.count()).select_from(Proposal).where(Proposal.project_id == proj.id)),
+            "change_sets": s.scalar(select(func.count()).select_from(ChangeSet).where(ChangeSet.project_id == proj.id)),
+            "proposal_events": s.scalar(select(func.count()).select_from(ProposalEvent)
+                                        .where(ProposalEvent.proposal_id.in_(ids))),
+        }

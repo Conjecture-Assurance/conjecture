@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Optional
@@ -495,6 +496,48 @@ def _cmd_db(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_store(args: argparse.Namespace) -> int:
+    """The installation's operational database: where it is, what a project holds, the import of
+    records kept as files before the database, and a project's history moved between installations."""
+    import json
+
+    from . import agent_api
+    from .installation import describe
+    from .store import portable
+
+    def root() -> Path:
+        return agent_api._root(agent_api._proposal_dir(args.project)).resolve()
+
+    try:
+        if args.store_cmd == "status":
+            out = {"installation": describe()}
+            if args.project or os.environ.get("CONJECTURE_PROJECT") or Path("conjecture.yaml").exists():
+                out["project"] = {"root": str(root()), "records": portable.counts(root())}
+        elif args.store_cmd == "migrate":
+            from .proposal_store import import_files
+            r = root()
+            out = {"root": str(r), "from_files": import_files(r), "now_in_database": portable.counts(r)}
+        elif args.store_cmd == "export":
+            if not args.dir:
+                print("Usage: conjecture store export <directory> [--project …]", file=sys.stderr)
+                return 2
+            out = portable.export_project(root(), Path(args.dir))
+        else:  # import
+            if not args.dir:
+                print("Usage: conjecture store import <directory> [--project …]", file=sys.stderr)
+                return 2
+            out = portable.import_project(Path(args.dir), root())
+    except ImportError as exc:
+        if _store_missing(exc):
+            return _explain_store_missing(f"store {args.store_cmd}", exc)
+        raise
+    except (portable.ImportRefused, FileExistsError, ValueError) as e:
+        print(f"Nothing written: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(out, indent=2, default=str))
+    return 0
+
+
 def _cmd_user(args: argparse.Namespace) -> int:
     """Set a console user's password (creates the user if needed). Asks for it twice; with
     --password-stdin reads one line, for scripts."""
@@ -898,6 +941,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_ev.add_argument("--root", default=".", help="The project's repository, for the commit the run was made at")
     p_ev.add_argument("--commit", default="", help="The commit, when it is not the repository's HEAD")
     p_ev.set_defaults(func=_cmd_evidence)
+    p_so = sub.add_parser("store", help="The operational database: status | migrate (import the files kept before it) "
+                                        "| export <dir> | import <dir>, for one project")
+    p_so.add_argument("store_cmd", choices=["status", "migrate", "export", "import"])
+    p_so.add_argument("dir", nargs="?", default=None, help="export: a new directory; import: an export's directory")
+    p_so.add_argument("--project", default=None, help="Path to conjecture.yaml (default: search upward)")
+    p_so.set_defaults(func=_cmd_store)
     p_us = sub.add_parser("user", help="Console sign-in: password <name> sets a user's password (creates the user if new)")
     p_us.add_argument("user_cmd", choices=["password"])
     p_us.add_argument("name")
