@@ -21,9 +21,9 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import json
+import os
 import re
 import uuid
-import os
 from pathlib import Path
 from typing import Any, Optional
 
@@ -92,21 +92,27 @@ def manifests(root: Path, exclude: list[str] | None = None, lockfiles: bool = Fa
     ex = [e.strip("/") for e in exclude or [] if e.strip("/")]
     out: list[tuple[str, str]] = []
 
-    def walk(d: Path, depth: int) -> None:
+    def walk(d: str, prefix: str, depth: int) -> None:
+        # os.scandir and plain strings: a pathlib walk spent seconds on path arithmetic over a large repository
         try:
-            entries = sorted(d.iterdir())
+            with os.scandir(d) as it:
+                entries = sorted(it, key=lambda e: e.name)
         except OSError:
             return
-        for p in entries:
-            rel = p.relative_to(root).as_posix()
-            if any(rel == e or rel.startswith(e + "/") for e in ex):
+        for e in entries:
+            rel = prefix + e.name
+            if any(rel == x or rel.startswith(x + "/") for x in ex):
                 continue
-            if p.is_dir():
-                if depth < _MAX_DEPTH and not p.name.startswith(".") and p.name not in _SKIP_DIRS:
-                    walk(p, depth + 1)
-            elif p.is_file() and (k := _kind(p)) and (lockfiles or k not in LOCKFILE_KINDS):
+            try:
+                is_dir, is_file = e.is_dir(), e.is_file()
+            except OSError:
+                continue
+            if is_dir:
+                if depth < _MAX_DEPTH and not e.name.startswith(".") and e.name not in _SKIP_DIRS:
+                    walk(e.path, rel + "/", depth + 1)
+            elif is_file and (k := _kind(Path(e.name))) and (lockfiles or k not in LOCKFILE_KINDS):
                 out.append((rel, k))
-    walk(root, 0)
+    walk(str(root), "", 0)
     return out
 
 
