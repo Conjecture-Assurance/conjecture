@@ -10,6 +10,6 @@ are not accepted.
 
 ## Reporting
 
-Report conduct that breaks this code to the maintainers at **CONDUCT_CONTACT**. Reports are
+Report conduct that breaks this code to the maintainers at [support@bot0.ai](mailto:support@bot0.ai). Reports are
 handled in confidence. The maintainers decide what to do, from a warning to a permanent ban, as
 the Covenant's enforcement guidelines describe.
