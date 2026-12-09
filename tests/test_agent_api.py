@@ -349,3 +349,18 @@ def test_a_decision_names_the_person_signed_in_and_a_stale_one_is_refused(tmp_pa
     out = agent_api.decide_proposal(pid, "accepted", project=p, decided_by="person:admin", version=rec["version"])
     assert out["ok"]
     assert agent_api.op_list_proposals(project=p)["items"][0]["decided_by"] == "admin"
+
+
+def test_every_proposal_kind_has_one_review_class_and_the_listing_carries_it(tmp_path):
+    # Review (console-assurance-lifecycle §9) classifies by a closed table on the record's kind.
+    assert set(agent_api.REVIEW_CLASS_BY_KIND) == set(agent_api.PROPOSAL_KINDS)
+    assert set(agent_api.REVIEW_CLASS_BY_KIND.values()) <= set(agent_api.REVIEW_CLASSES)
+    proj = tmp_path / "conjecture.yaml"
+    proj.write_text("project: demo\nsystem: demo\n")
+    for kind, payload in (("guards", {"rule": "r", "failure_modes": ["owner_steal"]}),
+                          ("verified_by", {"target": "owner_steal", "checks": ["tests/test_x.py"]})):
+        out = agent_api.call("propose", {"kind": kind, "payload": payload, "rationale": "why",
+                                         "evidence": ["conjecture.yaml"], "project": str(proj)})
+        assert out["ok"], out
+    got = {p["kind"]: p["review_class"] for p in agent_api.op_list_proposals(project=str(proj))["items"]}
+    assert got == {"guards": "knowledge", "verified_by": "baseline"}

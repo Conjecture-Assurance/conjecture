@@ -292,7 +292,13 @@ comparing executions names drift. Added:
    places (readiness routes, agent answers, skills, Help) names the new ones. Incidents sit under
    Posture › Evidence as observed evidence, pending the §15 question. A browser test checks the
    sidebar order and that every view resolves to a section.
-6. System & Baseline (§10) and Review classes (§9).
+6. System & Baseline (§10) and Review classes (§9). **Built.** `agent_api.REVIEW_CLASS_BY_KIND`
+   is the closed table of §9: every proposal kind has one class, and the proposal listing carries
+   it as `review_class`. Review filters by class, with the count waiting in each. Assurance points to
+   Verdicts. Waivers and release decisions join Governance when they exist (step 8). The same cards
+   render where a decision arises: System & Baseline › Baseline lists the baseline-class proposals
+   under the baseline, decided in place. The rest of §10 is the navigation of step 5. A project
+   file history beyond the accepted baseline versions is not built.
 7. Knowledge Library (§11).
 8. Waivers, recorded release decisions and risk acceptances from outside (§8).
 

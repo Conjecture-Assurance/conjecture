@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-__all__ = ["OPERATIONS", "call", "PROPOSAL_KINDS"]
+__all__ = ["OPERATIONS", "call", "PROPOSAL_KINDS", "REVIEW_CLASSES", "REVIEW_CLASS_BY_KIND"]
 
 PROPOSAL_KINDS = {
     "project_file": "A starter or revised conjecture.yaml (payload.content: the YAML text)",
@@ -46,6 +46,18 @@ PROPOSAL_KINDS = {
                "disposition confirmed_weakness|false_positive|inconclusive|verified_mitigation)",
 }
 
+
+# Review classes (console-assurance-lifecycle §9). Review aggregates decisions that keep their own
+# records; the class comes from the record's kind through this closed table, never from its wording.
+# Every proposal kind has exactly one class; a new kind without one fails the test that reads this.
+REVIEW_CLASSES = ("baseline", "knowledge", "assurance", "governance")
+REVIEW_CLASS_BY_KIND = {
+    "project_file": "baseline", "observed_capability": "baseline", "observed_surface": "baseline",
+    "observation_gap": "baseline", "verified_by": "baseline", "host": "baseline", "journey": "baseline",
+    "failure_mode": "knowledge", "rule": "knowledge", "guards": "knowledge", "skill": "knowledge",
+    "verdict": "assurance",
+    "release_criteria": "governance",
+}
 
 def _project(project: Optional[str] = None):
     from conjecture_behaviour_runner.registry import load_project
@@ -430,7 +442,8 @@ def op_file_scan_results(sarif: Any, author: str = "", scope: str = "", project:
 def op_list_proposals(status: str = "", project: Optional[str] = None) -> dict[str, Any]:
     from conjecture_behaviour_runner import proposal_store
     d = _proposal_dir(project)
-    rows = [{**r, **({"waits_for": w} if (w := waits_for(d, r)) else {})}
+    rows = [{**r, "review_class": REVIEW_CLASS_BY_KIND.get(r.get("kind", "")),
+             **({"waits_for": w} if (w := waits_for(d, r)) else {})}
             for r in proposal_store.items(_root(d), status)]
     return {"count": len(rows), "items": rows, "change_sets": _change_sets(d), "scope": _review_scope(d),
             "store": __import__("conjecture_behaviour_runner.installation", fromlist=["describe"]).describe()["engine"]}

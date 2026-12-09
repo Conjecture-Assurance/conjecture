@@ -1308,7 +1308,11 @@ async function asBaselineView() {
     + (vs.length ? vs.map(v => '<div style="padding:.45rem 0;border-top:1px solid #f4f4f5;font-size:13px"><b>v' + v.version + '</b> · '
       + ((v.change || {}).event === 'established' ? 'Baseline established' : 'Baseline revised') + ' <span class="muted" style="font-size:12px">· ' + escapeHtml(v.accepted.by) + ' · ' + escapeHtml(asWhen(v.accepted.at)) + '</span>'
       + change(v.change) + '</div>').join('') : '<div class="muted" style="font-size:12px">No version accepted yet.</div>') + '</div>';
-  box.innerHTML = h;
+  // Baseline proposals are decided here too, where they arise (§9, §10): the same cards as Review.
+  box.innerHTML = h + '<div class="card" style="padding-bottom:.2rem"><div style="font-size:14px;font-weight:600">Baseline changes proposed</div>'
+    + '<div class="muted" style="font-size:12px">Revisions of the project file, observed capabilities and surfaces, gaps, check mappings, host and journeys. Accepting one and applying it changes the declaration; the baseline is then revised here.</div></div>'
+    + '<div id="asBaselineReview"></div>';
+  asProposals({ box: 'asBaselineReview', cls: 'baseline' });
 }
 async function asBaselineAccept() {
   const by = (document.getElementById('asBlBy') || {}).value || '';
@@ -3131,21 +3135,37 @@ function asProposalName(p) {
 function asStepRef(reason) {
   return String(reason || '').replace(/prop_[A-Za-z0-9_]+/g, id => (window._asStepNo || {})[id] ? 'step ' + window._asStepNo[id] : id);
 }
-async function asProposals() {
-  const box = document.getElementById('asProposals');
+// Review (§9): one experience over decisions that keep their own records. A proposal carries its
+// class from the server's closed kind table; the inbox filters on it. The same renderer serves a
+// class where its decisions arise (baseline proposals in System & Baseline), given a box and a class.
+const AS_REVIEW_CLASS = { baseline: 'Baseline', knowledge: 'Knowledge', assurance: 'Assurance', governance: 'Governance' };
+async function asProposals(o) {
+  o = o || {};
+  const box = document.getElementById(o.box || 'asProposals');
+  if (!box) return;
+  const again = () => asProposals(o);
+  // One rendering at a time, so a proposal's controls exist once on the page.
+  const other = document.getElementById(o.box ? 'asProposals' : 'asBaselineReview'); if (other) other.innerHTML = '';
   // The selected project's proposals: each project files its own, beside its project file.
   const r = await fetch('/api/proposals' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(x => x.json()).catch(() => ({ items: [] }));
-  const items = (r.items || []).slice().reverse(), open = items.filter(p => p.status === 'proposed');
+  const all = (r.items || []).slice().reverse(), cls = o.cls || window._asReviewClass || '';
+  const items = all.filter(p => !cls || p.review_class === cls), open = items.filter(p => p.status === 'proposed');
   // The version each proposal was read at: a decision on one that changed since is refused.
   window._asPropVersion = Object.fromEntries((r.items || []).map(p => [p.id, p.version]));
   const f = window._asInboxFilter || 'waiting';
   const shown = items.filter(p => f === 'all' || (f === 'waiting' ? p.status === 'proposed' : p.status !== 'proposed'));
   const pill = (k, l) => '<button type="button" class="' + (f === k ? '' : 'secondary') + '" data-inbox-filter="' + k + '" data-testid="inbox-filter-' + k + '">' + l + '</button>';
-  let h = '<div class="card" data-testid="review-inbox"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + open.length + ' waiting for a decision</strong> <span class="muted" style="font-size:12px">· ' + items.length + ' in all</span></div>'
+  const cpill = (k, l) => { const n = all.filter(p => p.status === 'proposed' && (!k || p.review_class === k)).length;
+    return '<button type="button" class="' + (cls === k ? '' : 'secondary') + '" data-review-class="' + k + '" data-testid="review-class-' + (k || 'all') + '">' + l + (n ? ' \u00b7 ' + n : '') + '</button>'; };
+  const classes = o.cls ? '' : '<div class="row" data-testid="review-classes" style="gap:.35rem;flex-wrap:wrap;margin-bottom:.5rem">' + cpill('', 'All decisions')
+    + Object.keys(AS_REVIEW_CLASS).map(k => cpill(k, AS_REVIEW_CLASS[k])).join('') + '</div>';
+  const note = o.cls ? '' : cls === 'assurance' ? '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Verdicts that stand are in <a href="#/verdicts">Verdicts</a>; a finding is also decided in its campaign.</p>'
+    : cls === 'baseline' ? '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Also decided where they arise: <a href="#/baseline">System &amp; Baseline \u203a Baseline</a>.</p>' : '';
+  let h = '<div class="card" data-testid="' + (o.cls ? 'review-inbox-' + o.cls : 'review-inbox') + '">' + classes + '<div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + open.length + ' waiting for a decision</strong> <span class="muted" style="font-size:12px">· ' + items.length + ' in all</span></div>'
     + '<div class="row" style="gap:.35rem">' + pill('waiting', 'Waiting') + pill('decided', 'Decided') + pill('all', 'All') + '</div></div>'
-    + '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Agents propose through the <span class="mono">propose</span> tool and the discovery tools. Deciding is a person\'s: agents have no accept tool.</p>'
-    + asReviewScope(r.scope || {}) + '</div>';
-  if (!shown.length) h += '<div class="card"><p class="muted" style="margin:0">' + (items.length ? 'Nothing here under this filter.' : 'No proposals yet. Point a coding agent at this repository with the Conjecture skills or MCP server.') + '</p></div>';
+    + (o.cls ? '' : '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Agents propose through the <span class="mono">propose</span> tool and the discovery tools. Deciding is a person\'s: agents have no accept tool.</p>')
+    + (o.cls ? '' : asReviewScope(r.scope || {})) + note + '</div>';
+  if (!shown.length) h += '<div class="card"><p class="muted" style="margin:0">' + (items.length ? 'Nothing here under this filter.' : o.cls ? 'No proposals of this class.' : cls ? 'No proposals of this class yet.' : 'No proposals yet. Point a coding agent at this repository with the Conjecture skills or MCP server.') + '</p></div>';
   // A proposal that writes a file is decided on its diff: Preview, then Accept and apply in one step.
   // Verdicts, journeys, host and release criteria are accepted as they are.
   const writes = p => !['verdict', 'journey', 'host', 'release_criteria'].includes(p.kind);
@@ -3190,14 +3210,15 @@ async function asProposals() {
       + (c.summary ? '<p style="font-size:13px;margin:.4rem 0 0">' + escapeHtml(c.summary) + '</p>' : '') + '</div>'
       + ms.map((p, i) => card(p, i + 1)).join('') + '</div>'; }).join('');
   h += shown.filter(p => !inSet.has(p.id)).map(p => card(p, 0)).join('');
-  h += asDraftsAwaiting(await asRegistry().catch(() => ({})));
+  if (!o.cls && (!cls || cls === 'knowledge')) h += asDraftsAwaiting(await asRegistry().catch(() => ({})));
   box.innerHTML = h;
-  box.querySelectorAll('[data-inbox-filter]').forEach(b => b.onclick = () => { window._asInboxFilter = b.dataset.inboxFilter; asProposals(); });
+  box.querySelectorAll('[data-review-class]').forEach(b => b.onclick = () => { window._asReviewClass = b.dataset.reviewClass; again(); });
+  box.querySelectorAll('[data-inbox-filter]').forEach(b => b.onclick = () => { window._asInboxFilter = b.dataset.inboxFilter; again(); });
   box.querySelectorAll('[data-prop-decide]').forEach(b => b.onclick = async () => {
     b.disabled = true;
     await fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: b.dataset.propId, decision: b.dataset.propDecide, version: (window._asPropVersion || {})[b.dataset.propId], project: window._asProject || '' }) }).then(x => x.json()).catch(() => null);
-    asProposals();
+    again();
   });
   // Applying an accepted proposal: the CLI's service. The preview names the one file and shows the
   // diff; Apply carries that preview's digest, so what is written is what was read.
@@ -3211,7 +3232,7 @@ async function asProposals() {
       + (waiting ? '<button type="button" class="secondary" data-testid="proposal-accept-only" style="margin-top:.3rem">Accept without applying</button>' : '');
       const ao = out.querySelector('[data-testid="proposal-accept-only"]');
       if (ao) ao.onclick = async () => { ao.disabled = true; await fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: id, decision: 'accepted', version: (window._asPropVersion || {})[id], project: window._asProject || '' }) }).catch(() => null); asProposals(); };
+        body: JSON.stringify({ id: id, decision: 'accepted', version: (window._asPropVersion || {})[id], project: window._asProject || '' }) }).catch(() => null); again(); };
       return; }
     out.innerHTML = '<div style="font-size:12px;margin-top:.4rem">' + (d.creates ? 'Creates ' : 'Changes ') + '<span class="mono">' + escapeHtml(d.file) + '</span></div>'
       + '<pre class="mono" data-testid="proposal-diff" style="font-size:.72rem;color:#27272a;opacity:1;background:#fafafa;border:1px solid #e4e4e7;border-radius:.5rem;padding:.5rem;max-height:20rem;overflow:auto;margin:.3rem 0 0;white-space:pre-wrap">' + escapeHtml(d.diff || '(no change)') + '</pre>'
@@ -3229,7 +3250,7 @@ async function asProposals() {
       }
       const r = await send({ id: id, digest: ap.dataset.digest });
       if (!r.ok) { out.insertAdjacentHTML('beforeend', '<div style="font-size:12px;margin-top:.3rem">Nothing was written: ' + escapeHtml(r.error || '') + (r.problems ? ' ' + escapeHtml(r.problems.join(' ')) : '') + '</div>'); ap.disabled = false; return; }
-      _asReg = null; window._asNextIn = (ap.closest('[data-change-set]') || {}).dataset ? ap.closest('[data-change-set]').dataset.changeSet : ''; asProposals();
+      _asReg = null; window._asNextIn = (ap.closest('[data-change-set]') || {}).dataset ? ap.closest('[data-change-set]').dataset.changeSet : ''; again();
     };
   });
   // Decided a step: the next step that can be decided opens on its preview.

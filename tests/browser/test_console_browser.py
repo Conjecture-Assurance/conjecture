@@ -206,3 +206,36 @@ def test_the_navigation_follows_the_assurance_cycle_and_every_view_keeps_a_place
     page.wait_for_selector("[data-testid=baseline-state]")
     assert page.locator("[data-testid=section-campaign]").count() == 0, "no campaign picker outside Posture and Campaigns"
     assert page.locator("[data-testid=section-tab-baseline]").count() == 1
+
+
+def test_review_filters_by_class_and_a_baseline_proposal_is_decided_where_it_arises(console, page):
+    from conjecture_behaviour_runner import agent_api
+
+    base, repo = console
+    pf = str(repo / "conjecture.yaml")
+    for kind, payload in (("guards", {"rule": "r", "failure_modes": ["owner_steal"]}),
+                          ("verified_by", {"target": "owner_steal", "checks": ["tests/test_x.py"]})):
+        assert agent_api.call("propose", {"kind": kind, "payload": payload, "rationale": "why",
+                                          "evidence": ["conjecture.yaml"], "project": pf})["ok"]
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/proposals'")
+    inbox = page.locator("[data-testid=review-inbox]")
+    inbox.wait_for()
+    assert "2 waiting for a decision" in inbox.inner_text()
+    page.locator("[data-testid=review-class-baseline]").click()
+    page.wait_for_timeout(300)
+    assert "1 waiting for a decision" in page.locator("[data-testid=review-inbox]").inner_text()
+    page.locator("[data-testid=review-class-all]").click()
+    page.wait_for_timeout(300)
+
+    page.evaluate("location.hash = '#/baseline'")
+    here = page.locator("[data-testid=review-inbox-baseline]")
+    here.wait_for()
+    assert "1 waiting for a decision" in here.inner_text()
+    assert page.locator("[data-testid=review-inbox]").count() == 0  # rendered once on the page
+    page.locator("#asBaselineReview [data-prop-decide=rejected]").first.click()
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(300)
+    rows = {p["kind"]: p["status"] for p in agent_api.op_list_proposals(project=pf)["items"]}
+    assert rows == {"guards": "proposed", "verified_by": "rejected"}
+    assert not page.errors, page.errors
