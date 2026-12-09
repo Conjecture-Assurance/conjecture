@@ -16,6 +16,7 @@ import hashlib
 import json
 import re
 import uuid
+import os
 from pathlib import Path
 from typing import Any, Optional
 
@@ -174,9 +175,12 @@ def _compose(text: str) -> list[dict[str, Any]]:
     for svc, cfg in ((d.get("services") or {}) if isinstance(d, dict) else {}).items():
         cfg = cfg if isinstance(cfg, dict) else {}
         if cfg.get("build"):
+            # Compose reads `dockerfile` relative to the build context, not to the compose file.
             b = cfg["build"]
+            context = (b.get("context") if isinstance(b, dict) else b) or "."
+            dockerfile = (b.get("dockerfile") if isinstance(b, dict) else None) or "Dockerfile"
             out.append({"eco": "unit", "name": str(svc), "version": "",
-                        "dockerfile": (b.get("dockerfile") if isinstance(b, dict) else None) or "Dockerfile"})
+                        "dockerfile": str(Path(str(context)) / dockerfile)})
         elif cfg.get("image") and "$" not in str(cfg["image"]):
             name, tag = _image(str(cfg["image"]))
             out.append({"eco": "docker", "name": name, "version": tag, "service": str(svc)})
@@ -212,6 +216,8 @@ def scan(root: Path, system: str = "", exclude: list[str] | None = None, now: Op
         except OSError:
             continue
         for item in _READERS[kind](text):
+            if item["eco"] == "unit":  # relative to the compose file's folder -> to the repository
+                item = {**item, "dockerfile": os.path.normpath(Path(rel).parent / item["dockerfile"])}
             key = (item["eco"], item["name"])
             c = comps.get(key)
             if c is None:
@@ -222,8 +228,7 @@ def scan(root: Path, system: str = "", exclude: list[str] | None = None, now: Op
             c["version"] = c["version"] or item["version"]
             c["dev"] = c.get("dev", True) and bool(item.get("dev"))
     # A Dockerfile no compose service builds is still something the project deploys: a unit of its own.
-    built = {(str(Path(s).parent / c.get("dockerfile", "Dockerfile")).lstrip("./") if Path(s).parent != Path(".") else c.get("dockerfile", "Dockerfile"))
-             for (eco, _), c in comps.items() if eco == "unit" for s in c["sources"]}
+    built = {c["dockerfile"] for (eco, _), c in comps.items() if eco == "unit"}
     for rel, kind in found:
         if kind == "dockerfile" and rel not in built:
             n = Path(rel).name

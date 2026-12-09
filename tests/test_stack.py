@@ -96,3 +96,16 @@ def test_initialization_writes_the_stack_with_the_project_and_the_preview_author
     p = load_project(ws / "repo" / "conjecture.yaml")
     assert p.problems == [] and p.stack["path"] == "assurance/stack.cdx.json"
     assert stack.describe(p.root, p.stack["path"])["freshness"]["state"] == "current"
+
+
+def test_a_compose_file_in_a_subfolder_builds_its_dockerfile_from_the_build_context(tmp_path):
+    # deploy/docker-compose.yml with context: .. and dockerfile: deploy/Dockerfile builds
+    # <repo>/deploy/Dockerfile: one unit, not a second one named after the folder.
+    _w(tmp_path / "deploy" / "Dockerfile", "FROM python:3.12-slim\n")
+    _w(tmp_path / "deploy" / "docker-compose.yml", yaml.safe_dump({"services": {
+        "conjecture": {"build": {"context": "..", "dockerfile": "deploy/Dockerfile"}}}}))
+    _w(tmp_path / "tools" / "docker-compose.yml", yaml.safe_dump({"services": {"tool": {"build": "."}}}))
+    _w(tmp_path / "tools" / "Dockerfile", "FROM alpine:3\n")
+    inv = stack.load_dict(stack.scan(tmp_path, "Demo"))
+    units = {c["name"]: c["dockerfile"] for c in inv["components"] if c["type"] == "application"}
+    assert units == {"conjecture": "deploy/Dockerfile", "tool": "tools/Dockerfile"}
