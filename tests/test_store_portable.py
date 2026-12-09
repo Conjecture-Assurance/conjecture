@@ -122,3 +122,23 @@ def test_the_cli_exports_and_imports(tmp_path, monkeypatch, capsys):
     out = json.loads(capsys.readouterr().out)
     assert out["project"]["records"]["proposals"] == 2 and out["project"]["root"] == str(moved.resolve())
     assert main(["store", "import", str(tmp_path / "nowhere"), "--project", str(moved / "conjecture.yaml")]) == 2
+
+
+def test_the_export_wins_over_older_proposal_files_in_the_target_repository(tmp_path, monkeypatch):
+    repo, first, _ = _history(tmp_path, monkeypatch)
+    out = tmp_path / "export"
+    portable.export_project(repo, out)
+    monkeypatch.setenv("CONJECTURE_DATABASE_URL", f"sqlite:///{tmp_path / 'b.db'}")
+    moved = _repo(tmp_path / "elsewhere" / "demo")
+    # The repository still carries the proposal as a file, written before it was decided.
+    d = moved / ".conjecture" / "proposals"
+    d.mkdir(parents=True)
+    rec = json.loads((out / "proposals.jsonl").read_text().splitlines()[0])
+    assert rec["id"] == first
+    (d / f"{first}.json").write_text(json.dumps({"id": first, "kind": rec["kind"], "payload": rec["payload"],
+                                                 "rationale": rec["rationale"], "evidence": rec["evidence"],
+                                                 "proposed_by": "agent", "proposed_at": "2026-12-01T00:00:00Z",
+                                                 "status": "proposed"}))
+    portable.import_project(out, moved)
+    got = proposal_store.get(moved, first)
+    assert got["status"] == "accepted" and got["decided_by"] == "ana"

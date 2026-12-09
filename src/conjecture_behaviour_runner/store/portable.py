@@ -135,8 +135,12 @@ def import_project(src: Path, root: Path) -> dict[str, Any]:
         cols = _TYPES[name][1]
         return {**{c: _in(c, rec.get(c)) for c in cols}, **extra}
 
+    from conjecture_behaviour_runner.proposal_store import _ensure_imported, _project
+
     with operational() as s, s.begin():
-        proj = _project_row(s, root)
+        # Not _project_row: it would first import the repository's proposal files, which can be
+        # older than the export, and import never replaces a record already present.
+        proj = s.get(Project, _project(s, root))
         for rec in data.get("actors", []):
             if s.get(Actor, rec["id"]) is None:
                 s.add(Actor(**model_kw("actors", rec)))
@@ -178,6 +182,7 @@ def import_project(src: Path, root: Path) -> dict[str, Any]:
                 counts["proposal_events"]["imported"] += 1
             else:
                 counts["proposal_events"]["already_present"] += 1
+    _ensure_imported(root)  # then only what the files hold and the export does not
     return {"ok": True, "project": manifest.get("project"), "format": FORMAT, "counts": counts}
 
 
