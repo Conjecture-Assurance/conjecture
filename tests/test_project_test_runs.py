@@ -88,11 +88,11 @@ def test_the_consoles_own_project_is_not_recorded_here(state):
 
 
 def test_another_projects_campaigns_are_kept_by_the_console(state):
-    store = run_records.records_dir("other")
-    r = cp.create(store, {"name": "Release"})
-    assert r["ok"] and (store / "campaigns" / "release" / "campaign.yaml").is_file()
-    assert [c["id"] for c in cp.list_campaigns(store)] == ["release"]
-    assert not (state / "other" / "campaigns").exists()
+    r = cp.create("other", {"name": "Release"})
+    assert r["ok"] and [c["id"] for c in cp.list_campaigns("other")] == ["release"]
+    assert not (state / "other" / "campaigns").exists(), "nothing is written into the assured project"
+    assert not (run_records.records_dir("other") / "campaigns").exists(), "nor into the console's folder"
+    assert cp.list_campaigns("nobody") == []
 
 
 def test_the_cli_records_a_run(state, capsys):
@@ -114,7 +114,7 @@ def test_an_unknown_project_is_never_given_the_home_projects_campaigns(state, mo
     assert _campaign_target("nobody") == (None, None, False)
     assert _campaign_target("gone") == (None, None, False)     # registered, but its project file was deleted
     proj, store, home = _campaign_target("other")
-    assert proj.project == "other" and store == run_records.records_dir("other") and home is False
+    assert proj.project == "other" and store == "other" and home is False
     proj, _, home = _campaign_target("")
     assert proj.project == "home" and home is True
 

@@ -15,8 +15,11 @@ and a drift between them is never confused with a change of plan.
 Campaign execution is not mechanism execution: a mechanism (a test suite, a scanner, an audit)
 produces evidence; a campaign execution reads that evidence through its plan and concludes.
 
-Files live beside the project's ``conjecture.yaml`` (or, for another project the console assures, in
-the folder the console keeps that project's records in):
+Campaigns and their executions are kept in the installation's database (docs/STORAGE.md), under
+the project they concern. A project is named by ``where``: the path of its ``conjecture.yaml`` (the
+console's own project) or its name (another project the console assures). Campaigns written as
+files before the database are imported the first time the project's campaigns are read, from
+beside its project file or from the console's records folder for that project; the files are kept:
     campaigns/<id>/campaign.yaml            the definition and its confirmed plan versions
     campaigns/<id>/executions/<stamp>.json  one execution each
 """
@@ -31,9 +34,11 @@ import subprocess
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Union
 
 import yaml
+
+Where = Union[Path, str]
 
 FORMAT = "conjecture-campaign/2"
 EXECUTION_FORMAT = "conjecture-campaign-execution/1"
@@ -48,11 +53,103 @@ POLICY_FIELDS = {"accept_inferred": bool, "independent_evidence": bool, "live_mo
 _ID = re.compile(r"^[a-z][a-z0-9_]{1,62}$")
 
 
-def _dir(where: Path) -> Path:
-    """The campaigns folder. ``where`` is the project file (campaigns beside it) or, for a project the
-    console keeps records for outside that project's tree, the folder it keeps them in."""
+def _dir(where: Where) -> Path:
+    """The folder campaigns were written to as files, before the database: beside the project file,
+    or, for a project named by its slug, the console's records folder for it."""
+    if isinstance(where, str):
+        from .run_records import records_dir
+        return records_dir(where) / "campaigns"
     where = Path(where)
     return (where.parent if where.suffix in (".yaml", ".yml") else where) / "campaigns"
+
+
+def _pid(s: Any, where: Where, *, create: bool) -> Optional[int]:
+    """The project ``where`` names. Reading never registers one."""
+    from sqlalchemy import select
+
+    from .store.models import Project
+    if isinstance(where, str):
+        from .run_records import _SLUG, _project_id
+        if not _SLUG.match(where):
+            return None
+        if create:
+            return _project_id(s, where)
+        return s.scalar(select(Project.id).where(Project.slug == where))
+    from .ledger import _root
+    from .proposal_store import _find, _project
+    if Path(where).is_file():
+        root = _root(str(where))
+    else:  # a project file not written yet: the repository it would govern
+        parent = Path(where).parent
+        root = (parent.parent if parent.name == ".conjecture" else parent).resolve()
+    return _project(s, root) if create else _find(s, root)
+
+
+_imported: set[str] = set()
+
+
+def _ensure_imported(where: Where) -> None:
+    from .installation import database_url
+    try:
+        d = _dir(where)
+    except ValueError:
+        return
+    key = f"{database_url()}::{d}"
+    if key not in _imported:
+        _imported.add(key)
+        if d.is_dir():
+            import_files(where)
+
+
+def import_files(where: Where) -> dict[str, Any]:
+    """Import the campaigns and executions written as files (see the module docstring) in one
+    transaction. Repeatable: a campaign or execution already held under its id is left as it is.
+    The files are not touched."""
+    from sqlalchemy import select
+
+    from .store.db import operational
+    from .store.models import Campaign, CampaignExecution
+    d = _dir(where)
+    out: dict[str, Any] = {"found": {"campaigns": 0, "executions": 0}, "imported": {"campaigns": 0, "executions": 0},
+                           "unreadable": [], "files_kept": True}
+    defs = sorted(d.glob("*/campaign.yaml")) if d.is_dir() else []
+    if not defs:
+        return out
+    with operational() as s, s.begin():
+        pid = _pid(s, where, create=True)
+        for f in defs:
+            try:
+                c = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+            except (OSError, ValueError, yaml.YAMLError):
+                out["unreadable"].append(str(f))
+                continue
+            if not (isinstance(c, dict) and c.get("format") == FORMAT and _ID.match(str(c.get("id") or ""))):
+                continue
+            cid = c["id"]
+            out["found"]["campaigns"] += 1
+            if s.scalar(select(Campaign.seq).where(Campaign.project_id == pid, Campaign.campaign_id == cid)) is None:
+                s.add(Campaign(project_id=pid, campaign_id=cid, definition=c, created_at=_now(None),
+                               updated_at=_now(None)))
+                out["imported"]["campaigns"] += 1
+            held = set(s.scalars(select(CampaignExecution.execution_id).where(
+                CampaignExecution.project_id == pid, CampaignExecution.campaign_id == cid)))
+            for ef in sorted((f.parent / "executions").glob("*.json")):
+                try:
+                    e = json.loads(ef.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    out["unreadable"].append(str(ef))
+                    continue
+                if not (isinstance(e, dict) and e.get("format") == EXECUTION_FORMAT):
+                    continue
+                eid = str(e.get("id") or ef.stem)[:40]
+                out["found"]["executions"] += 1
+                if eid in held:
+                    continue
+                s.add(CampaignExecution(project_id=pid, campaign_id=cid, execution_id=eid,
+                                        started_at=str(e.get("started_at") or ""), record=e))
+                held.add(eid)
+                out["imported"]["executions"] += 1
+    return out
 
 
 def _now(now: Optional[datetime]) -> datetime:
@@ -102,32 +199,40 @@ def check_definition(c: dict[str, Any]) -> list[str]:
 
 # ── reading and writing definitions ──────────────────────────────────────────────────────────
 
-def _def_file(project_file: Path, cid: str) -> Path:
-    return _dir(project_file) / cid / "campaign.yaml"
+def load(where: Optional[Where], cid: str) -> Optional[dict[str, Any]]:
+    from sqlalchemy import select
 
-
-def load(project_file: Optional[Path], cid: str) -> Optional[dict[str, Any]]:
-    if not project_file or not _ID.match(cid or ""):
+    from .store.db import operational
+    from .store.models import Campaign
+    if not where or not _ID.match(cid or ""):
         return None
-    f = _def_file(project_file, cid)
-    try:
-        c = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
-    except (OSError, ValueError):
-        return None
-    return c if isinstance(c, dict) and c.get("format") == FORMAT else None
+    _ensure_imported(where)
+    with operational() as s:
+        pid = _pid(s, where, create=False)
+        c = None if pid is None else s.scalar(select(Campaign.definition).where(
+            Campaign.project_id == pid, Campaign.campaign_id == cid))
+    return copy.deepcopy(c) if isinstance(c, dict) and c.get("format") == FORMAT else None
 
 
-def list_campaigns(project_file: Optional[Path]) -> list[dict[str, Any]]:
+def list_campaigns(where: Optional[Where]) -> list[dict[str, Any]]:
     """Every campaign defined for the project, each with its plan state and its executions' summary.
-    A definition that does not parse is skipped, not fatal."""
-    if not project_file or not _dir(project_file).is_dir():
+    A definition that does not read is skipped, not fatal."""
+    from sqlalchemy import select
+
+    from .store.db import operational
+    from .store.models import Campaign
+    if not where:
         return []
+    _ensure_imported(where)
+    with operational() as s:
+        pid = _pid(s, where, create=False)
+        defs = [] if pid is None else [copy.deepcopy(d) for d in s.scalars(
+            select(Campaign.definition).where(Campaign.project_id == pid).order_by(Campaign.campaign_id))]
     out = []
-    for f in sorted(_dir(project_file).glob("*/campaign.yaml")):
-        c = load(project_file, f.parent.name)
-        if c is None:
+    for c in defs:
+        if not (isinstance(c, dict) and c.get("format") == FORMAT):
             continue
-        ex = executions(project_file, c["id"])
+        ex = executions(where, c["id"])
         out.append({**c, **plan_state(c), "problems": check_definition(c), "executions": len(ex),
                     "latest_execution": ex[0] if ex else None})
     return out
@@ -142,20 +247,31 @@ def plan_state(c: dict[str, Any]) -> dict[str, Any]:
             "plan_changed_since_confirmed": bool(versions) and hit is None}
 
 
-def save(project_file: Path, c: dict[str, Any]) -> dict[str, Any]:
+def save(where: Where, c: dict[str, Any]) -> dict[str, Any]:
+    from sqlalchemy import select
+
+    from .store.db import operational
+    from .store.models import Campaign
     probs = check_definition(c)
     if probs:
         return {"ok": False, "error": "; ".join(probs).capitalize() + "."}
     c = {"format": FORMAT, **{k: v for k, v in c.items() if k != "format"}}
-    f = _def_file(project_file, c["id"])
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(yaml.safe_dump(c, sort_keys=False, allow_unicode=True, width=110), encoding="utf-8")
+    c = json.loads(json.dumps(c, default=str))  # what the database keeps is plain JSON
+    _ensure_imported(where)
+    with operational() as s, s.begin():
+        pid = _pid(s, where, create=True)
+        row = s.scalar(select(Campaign).where(Campaign.project_id == pid, Campaign.campaign_id == c["id"]))
+        if row is None:
+            s.add(Campaign(project_id=pid, campaign_id=c["id"], definition=c, created_at=_now(None),
+                           updated_at=_now(None)))
+        else:
+            row.definition, row.updated_at = c, _now(None)
     return {"ok": True, "campaign": c}
 
 
-def create(project_file: Path, raw: dict[str, Any], *, now: Optional[datetime] = None) -> dict[str, Any]:
+def create(where: Where, raw: dict[str, Any], *, now: Optional[datetime] = None) -> dict[str, Any]:
     cid = str(raw.get("id") or re.sub(r"[^a-z0-9]+", "_", str(raw.get("name") or "").lower()).strip("_"))[:62]
-    if load(project_file, cid) is not None:
+    if load(where, cid) is not None:
         return {"ok": False, "error": "A campaign with that id exists."}
     c = {"id": cid, "name": str(raw.get("name") or "").strip(), "status": "draft",
          "purpose": str(raw.get("purpose") or "").strip(), "objectives": [str(x) for x in raw.get("objectives") or []],
@@ -167,16 +283,16 @@ def create(project_file: Path, raw: dict[str, Any], *, now: Optional[datetime] =
          "acceptance": raw.get("acceptance") or {},
          "schedule": raw.get("schedule") or {"trigger": "manual"},
          "created_at": _now(now).isoformat(), "plan_versions": []}
-    return save(project_file, c)
+    return save(where, c)
 
 
-def confirm_plan(project_file: Path, cid: str, by: str, *, now: Optional[datetime] = None) -> dict[str, Any]:
+def confirm_plan(where: Where, cid: str, by: str, *, now: Optional[datetime] = None) -> dict[str, Any]:
     """A named person confirms the campaign's current plan. It becomes a numbered version, kept with
     its content, so every execution can name the plan it ran."""
     by = by.strip()
     if not by:
         return {"ok": False, "error": "Say who confirms the plan."}
-    c = load(project_file, cid)
+    c = load(where, cid)
     if c is None:
         return {"ok": False, "error": "No campaign has that id."}
     st = plan_state(c)
@@ -190,7 +306,7 @@ def confirm_plan(project_file: Path, cid: str, by: str, *, now: Optional[datetim
                                               "plan": plan_of(c)})
     if c.get("status", "draft") == "draft":
         c["status"] = "active"
-    return save(project_file, c)
+    return save(where, c)
 
 
 # ── obligations: one computation for the plan page and for every execution ─────────────────────
@@ -299,11 +415,11 @@ def campaign_assessment(proj: Any, campaign: Optional[dict[str, Any]], assess_fn
     return assess_fn(p)
 
 
-def execute(project_file: Path, cid: str, proj: Any, reg: dict[str, Any], assess_fn: Any, *,
+def execute(where: Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: Any, *,
             environment: str = "console", now: Optional[datetime] = None) -> dict[str, Any]:
     """One execution of the campaign's confirmed plan against the evidence on record. Refused while
     the current plan is unconfirmed: an execution always names the plan a person confirmed."""
-    c = load(project_file, cid)
+    c = load(where, cid)
     if c is None:
         return {"ok": False, "error": "No campaign has that id."}
     st = plan_state(c)
@@ -319,14 +435,14 @@ def execute(project_file: Path, cid: str, proj: Any, reg: dict[str, Any], assess
         ok = (est_pct is not None and est_pct >= acc.get("established_min_pct", 0)) and \
              (not acc.get("no_failing_checks") or not ob["failing_checks"])
         verdict = "met" if ok else "not_met"
-    root = getattr(proj, "root", None) or Path(project_file).parent
+    root = getattr(proj, "root", None) or (Path(where).parent if not isinstance(where, str) else Path.cwd())
     rec = {"format": EXECUTION_FORMAT, "campaign": cid, "campaign_name": c.get("name"),
            "id": f"{started.strftime('%Y%m%dT%H%M%SZ')}",
            "started_at": started.isoformat(), "finished_at": _now(None if now is None else now).isoformat(),
            "plan_version": st["plan_version"], "plan_digest": st["plan_digest"],
            "policy": dict(a.get("policy") or {}),
            "system": {"project": reg.get("project"), "commit": _git_commit(Path(root)),
-                      "project_file_digest": _digest(getattr(proj, "file", None) or project_file), **_characterisation(proj)},
+                      "project_file_digest": _digest(getattr(proj, "file", None) or (None if isinstance(where, str) else where)), **_characterisation(proj)},
            "knowledge": {"sources": [{"ref": x.get("ref"), "digest": x.get("digest")} for x in reg.get("context") or []
                                      if x.get("digest")],
                          "entries": len([*(reg.get("failure_modes") or []), *(reg.get("knowledge") or [])])},
@@ -338,33 +454,40 @@ def execute(project_file: Path, cid: str, proj: Any, reg: dict[str, Any], assess
            "obligations": ob,
            "posture": {"established_pct": est_pct, "coverage_pct": _pct(ob["covered"], ob["included"]),
                        "acceptance": verdict}}
-    d = _dir(project_file) / cid / "executions"
-    d.mkdir(parents=True, exist_ok=True)
-    f = d / f"{rec['id']}.json"
-    n = 1
-    while f.exists():
-        n += 1
-        rec["id"] = f"{started.strftime('%Y%m%dT%H%M%SZ')}-{n}"
-        f = d / f"{rec['id']}.json"
-    f.write_text(json.dumps(rec, indent=2, default=str), encoding="utf-8")
-    prior = executions(project_file, cid)
+    from sqlalchemy import select
+
+    from .store.db import operational
+    from .store.models import CampaignExecution
+    rec = json.loads(json.dumps(rec, default=str))  # what the database keeps is plain JSON
+    with operational() as s, s.begin():
+        pid = _pid(s, where, create=True)
+        taken = set(s.scalars(select(CampaignExecution.execution_id).where(
+            CampaignExecution.project_id == pid, CampaignExecution.campaign_id == cid)))
+        n = 1
+        while rec["id"] in taken:
+            n += 1
+            rec["id"] = f"{started.strftime('%Y%m%dT%H%M%SZ')}-{n}"
+        s.add(CampaignExecution(project_id=pid, campaign_id=cid, execution_id=rec["id"],
+                                started_at=rec["started_at"], record=rec))
+    prior = executions(where, cid)
     return {"ok": True, "execution": {**rec, "compared": compare(prior[1], rec) if len(prior) > 1 else None}}
 
 
-def executions(project_file: Optional[Path], cid: str) -> list[dict[str, Any]]:
+def executions(where: Optional[Where], cid: str) -> list[dict[str, Any]]:
     """A campaign's executions, newest first."""
-    if not project_file or not _ID.match(cid or ""):
+    from sqlalchemy import select
+
+    from .store.db import operational
+    from .store.models import CampaignExecution
+    if not where or not _ID.match(cid or ""):
         return []
-    d = _dir(project_file) / cid / "executions"
-    out = []
-    for f in d.glob("*.json") if d.is_dir() else []:
-        try:
-            e = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if e.get("format") == EXECUTION_FORMAT:
-            out.append(e)
-    return sorted(out, key=lambda e: str(e.get("started_at")), reverse=True)
+    _ensure_imported(where)
+    with operational() as s:
+        pid = _pid(s, where, create=False)
+        out = [] if pid is None else [copy.deepcopy(r) for r in s.scalars(select(CampaignExecution.record).where(
+            CampaignExecution.project_id == pid, CampaignExecution.campaign_id == cid))]
+    out = [e for e in out if isinstance(e, dict) and e.get("format") == EXECUTION_FORMAT]
+    return sorted(out, key=lambda e: (str(e.get("started_at")), str(e.get("id"))), reverse=True)
 
 
 def _characterisation(proj: Any) -> dict[str, Any]:

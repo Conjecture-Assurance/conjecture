@@ -9,11 +9,11 @@ Import checks every digest before it writes anything, writes in one transaction,
 relationship, timestamp and actor, and can be run again: a record already present is left as it is.
 A record id that belongs to another project in the target installation is refused, never merged.
 
-Covered today: actors, change sets, proposals and their history, verdicts, operations and recorded
-test runs. A test run's JUnit is carried too, under ``artifacts/`` with its digest in the manifest,
-and lands in the target installation's artifact store. Campaigns join the format as they move into
-the database; the manifest lists the record types a given export carries, and an import refuses a
-type it does not know.
+Covered: actors, change sets, proposals and their history, verdicts, operations, recorded test
+runs, and campaigns with their executions. A test run's JUnit is carried too, under ``artifacts/``
+with its digest in the manifest, and lands in the target installation's artifact store. The
+manifest lists the record types a given export carries, and an import refuses a type it does not
+know.
 """
 from __future__ import annotations
 
@@ -26,8 +26,9 @@ from typing import Any
 from sqlalchemy import select
 
 from conjecture_behaviour_runner.store.db import operational
-from conjecture_behaviour_runner.store.models import (Actor, ChangeSet, OperationEvent, Project, Proposal,
-                                                      ProposalEvent, TestRun, VerdictEvent)
+from conjecture_behaviour_runner.store.models import (Actor, Campaign, CampaignExecution, ChangeSet,
+                                                      OperationEvent, Project, Proposal, ProposalEvent, TestRun,
+                                                      VerdictEvent)
 
 FORMAT = "conjecture-project-export/1"
 
@@ -46,8 +47,10 @@ _TYPES: dict[str, tuple[type, tuple[str, ...]]] = {
     "operation_events": (OperationEvent, ("operation", "door", "actor", "ok", "ms", "args_digest", "at", "actor_id")),
     "test_runs": (TestRun, ("name", "mode", "ran_at", "recorded_at", "commit", "record", "artifact_path",
                             "artifact_sha256")),
+    "campaigns": (Campaign, ("campaign_id", "definition", "created_at", "updated_at")),
+    "campaign_executions": (CampaignExecution, ("campaign_id", "execution_id", "started_at", "record")),
 }
-_TIMES = {"created_at", "opened_at", "proposed_at", "at", "recorded_at"}
+_TIMES = {"created_at", "opened_at", "proposed_at", "at", "recorded_at", "updated_at"}
 
 
 class ImportRefused(ValueError):
@@ -85,6 +88,7 @@ def export_project(root: Path, to: Path) -> dict[str, Any]:
         raise FileExistsError(f"{to} is not empty: export into a new directory")
     _ensure_imported(root)
     _ensure_runs_imported(root)
+    _ensure_campaigns_imported(root)
     rows: dict[str, list[dict]] = {}
     with operational() as s, s.begin():
         proj = _project_row(s, root)
@@ -98,11 +102,15 @@ def export_project(root: Path, to: Path) -> dict[str, Any]:
         ops = list(s.scalars(select(OperationEvent).where(OperationEvent.project_id == proj.id)
                              .order_by(OperationEvent.at, OperationEvent.id)))
         test_runs = list(s.scalars(select(TestRun).where(TestRun.project_id == proj.id).order_by(TestRun.seq)))
+        camps = list(s.scalars(select(Campaign).where(Campaign.project_id == proj.id).order_by(Campaign.campaign_id)))
+        execs = list(s.scalars(select(CampaignExecution).where(CampaignExecution.project_id == proj.id)
+                               .order_by(CampaignExecution.campaign_id, CampaignExecution.execution_id)))
         actor_ids = ({p.author_id for p in props} | {c.author_id for c in sets} | {e.actor_id for e in events}
                      | {v.actor_id for v in verdicts if v.actor_id} | {o.actor_id for o in ops if o.actor_id})
         actors = list(s.scalars(select(Actor).where(Actor.id.in_(actor_ids)).order_by(Actor.id))) if actor_ids else []
         for name, objs in (("actors", actors), ("change_sets", sets), ("proposals", props), ("proposal_events", events),
-                           ("verdict_events", verdicts), ("operation_events", ops), ("test_runs", test_runs)):
+                           ("verdict_events", verdicts), ("operation_events", ops), ("test_runs", test_runs),
+                           ("campaigns", camps), ("campaign_executions", execs)):
             cols = _TYPES[name][1]
             rows[name] = [{c: _out(getattr(o, c)) for c in cols} for o in objs]
         project = {"slug": proj.slug, "name": proj.name}
@@ -233,12 +241,31 @@ def import_project(src: Path, root: Path) -> dict[str, Any]:
             s.add(TestRun(**model_kw("test_runs", rec, project_id=proj.id)))
             held.add(rec["name"])
             counts["test_runs"]["imported"] += 1
+        held = set(s.scalars(select(Campaign.campaign_id).where(Campaign.project_id == proj.id)))
+        for rec in data.get("campaigns", []):
+            if rec["campaign_id"] in held:
+                counts["campaigns"]["already_present"] += 1
+                continue
+            s.add(Campaign(**model_kw("campaigns", rec, project_id=proj.id)))
+            held.add(rec["campaign_id"])
+            counts["campaigns"]["imported"] += 1
+        held = {tuple(k) for k in s.execute(select(CampaignExecution.campaign_id, CampaignExecution.execution_id)
+                                            .where(CampaignExecution.project_id == proj.id))}
+        for rec in data.get("campaign_executions", []):
+            k = (rec["campaign_id"], rec["execution_id"])
+            if k in held:
+                counts["campaign_executions"]["already_present"] += 1
+                continue
+            s.add(CampaignExecution(**model_kw("campaign_executions", rec, project_id=proj.id)))
+            held.add(k)
+            counts["campaign_executions"]["imported"] += 1
         slug = proj.slug
     from conjecture_behaviour_runner import artifacts
     for rel in (manifest.get("artifacts") or {}):
         artifacts.put(src / rel, rel.split("/")[1])  # content-addressed: lands at the same path
     _ensure_imported(root)  # then only what the files hold and the export does not
     _ensure_runs_imported(root, slug)
+    _ensure_campaigns_imported(root, slug)
     return {"ok": True, "project": manifest.get("project"), "format": FORMAT, "counts": counts}
 
 
@@ -258,6 +285,9 @@ def counts(root: Path) -> dict[str, int]:
             "operation_events": s.scalar(select(func.count()).select_from(OperationEvent)
                                          .where(OperationEvent.project_id == proj.id)),
             "test_runs": s.scalar(select(func.count()).select_from(TestRun).where(TestRun.project_id == proj.id)),
+            "campaigns": s.scalar(select(func.count()).select_from(Campaign).where(Campaign.project_id == proj.id)),
+            "campaign_executions": s.scalar(select(func.count()).select_from(CampaignExecution)
+                                            .where(CampaignExecution.project_id == proj.id)),
         }
 
 
@@ -268,3 +298,16 @@ def _ensure_runs_imported(root: Path, slug: str | None = None) -> None:
     slug = slug or _slug(root)
     if slug and run_records._SLUG.match(slug):
         run_records._ensure_imported(slug)
+
+
+def _ensure_campaigns_imported(root: Path, slug: str | None = None) -> None:
+    """Import the project's campaigns still kept as files, once: beside its project file, and in
+    the console's records folder for it (see campaigns)."""
+    from conjecture_behaviour_runner import campaigns, run_records
+    from conjecture_behaviour_runner.proposal_store import _slug
+    for f in (root / "conjecture.yaml", root / ".conjecture" / "conjecture.yaml"):
+        if f.is_file():
+            campaigns._ensure_imported(f)
+    slug = slug or _slug(root)
+    if slug and run_records._SLUG.match(slug):
+        campaigns._ensure_imported(slug)

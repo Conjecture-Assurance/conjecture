@@ -21,16 +21,14 @@ from typing import Any, Optional
 from urllib.parse import parse_qs, unquote, urlparse
 
 
-def _campaign_target(slug: str) -> tuple[Any, Optional[Path], bool]:
-    """The project a campaign request is about, where its campaigns are kept, and whether it is the
-    console's own project. The console's own project keeps them beside its project file; another
-    project it knows, in the folder the console keeps that project's records in. A project it does
+def _campaign_target(slug: str) -> tuple[Any, Any, bool]:
+    """The project a campaign request is about, how its campaigns are found, and whether it is the
+    console's own project. Campaigns are kept in the installation's database: the console's own
+    project is named by its project file, another project it knows by its name. A project it does
     not know (or whose project file is gone) is ``(None, None, False)``: never the home project, whose
     campaigns would otherwise be shown, and changed, as if they were that project's."""
     from conjecture_behaviour_runner.project_init import known_projects
     from conjecture_behaviour_runner.registry import load_project
-    from conjecture_behaviour_runner.run_records import records_dir
-
     home = load_project()
     kp = known_projects() if slug else {}
     if not slug or (slug == home.project and slug not in kp):
@@ -40,7 +38,7 @@ def _campaign_target(slug: str) -> tuple[Any, Optional[Path], bool]:
     proj = load_project(Path(kp[slug]))
     if home.file is not None and proj.file == home.file:
         return home, home.file, True
-    return proj, records_dir(slug), False
+    return proj, slug, False
 
 
 def _proposal_project(slug: str) -> tuple[bool, Optional[str]]:
@@ -952,8 +950,6 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 if path in ("/api/campaigns/create", "/api/campaigns/save", "/api/campaigns/confirm-plan", "/api/campaigns/execute"):
                     # Campaigns are files beside the project file: a definition per campaign, its
                     # confirmed plan versions, and one record per execution. Nothing else is written.
-                    import os as _os
-
                     from conjecture_behaviour_runner import campaigns as _cp
                     from conjecture_behaviour_runner.assessment import assess_project
                     from conjecture_behaviour_runner.registry_api import registry as _registry
@@ -963,12 +959,6 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     home, store, is_home = _campaign_target(slug)
                     if home is None or home.file is None:
                         _json_response(self, 404, {"ok": False, "error": "No conjecture.yaml was found for this project."})
-                        return
-                    writable = store.parent if is_home else store
-                    while not writable.exists() and writable != writable.parent:
-                        writable = writable.parent
-                    if not _os.access(writable, _os.W_OK):
-                        _json_response(self, 403, {"ok": False, "error": "This console may not write where this project's campaigns are kept, so it cannot change a campaign."})
                         return
                     body = {k: v for k, v in body.items() if k != "project"}
                     cid = str(body.get("id") or "")

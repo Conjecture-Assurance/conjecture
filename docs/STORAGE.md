@@ -172,8 +172,9 @@ Built for proposals, change sets, their history and the actors they name
 (`conjecture-project-export/1`, `conjecture store export <dir>` and `conjecture store import <dir>`).
 Import checks every digest and record count before writing, writes in one transaction, keeps every
 id and can be run again; an id that belongs to another project in the target is refused. The
-repository may be at another path in the target installation. Other record types join the format
-as they move into the database.
+repository may be at another path in the target installation. Every operational record type is in
+the format: actors, change sets, proposals and their history, verdicts, operations, recorded test
+runs with their JUnit, and campaigns with their executions.
 
 ## Migration from files
 
@@ -184,10 +185,10 @@ identifier, relationship, timestamp and attribution. It can be run again without
 anything, it reports counts by record type checked against the files, and the files are left in
 place until a person removes them.
 
-Built for proposals and change sets, verdicts and operations, recorded test runs and the console's
-project list: each is imported on first use, and `conjecture store migrate` runs every import on
-demand and reports, per record type, what it found, imported and could not read, beside what the
-database now holds. Campaigns follow.
+Built for every record type: proposals and change sets, verdicts and operations, recorded test
+runs, the console's project list, and campaigns with their executions. Each is imported on first
+use, and `conjecture store migrate` runs every import on demand and reports, per record type, what
+it found, imported and could not read, beside what the database now holds.
 
 ## Slices
 
@@ -202,6 +203,8 @@ database now holds. Campaigns follow.
    its JUnit content-addressed under `<home>/artifacts/`, run files imported once, both carried by
    export and import with the JUnit's digest in the manifest); the console's project list (built: a
    registered project's row names its conjecture.yaml, `projects.json` imported once, a rename
-   changes the row and the list together); then campaigns.
+   changes the row and the list together); campaigns and their executions (built: kept under
+   the project, whichever folder their files were in, imported once, carried by export and
+   import). Slice 2 is built.
 3. **Authentication and authorization**: console sign-in and sessions (built), tokens for agents
    and pipelines, roles for shared consoles.

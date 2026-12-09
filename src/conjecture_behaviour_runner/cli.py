@@ -523,6 +523,10 @@ def _cmd_store(args: argparse.Namespace) -> int:
                      "known_projects": import_known_file()}
             if slug and run_records._SLUG.match(slug):
                 found["test_runs"] = run_records.import_files(slug)
+            from . import campaigns
+            found["campaigns"] = [campaigns.import_files(w) for w in
+                                  [f for f in (r / "conjecture.yaml", r / ".conjecture" / "conjecture.yaml") if f.is_file()]
+                                  + ([slug] if slug and run_records._SLUG.match(slug) else [])]
             out = {"root": str(r), "from_files": found, "now_in_database": portable.counts(r)}
         elif args.store_cmd == "export":
             if not args.dir:

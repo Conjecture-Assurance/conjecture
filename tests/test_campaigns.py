@@ -133,3 +133,26 @@ def test_an_execution_records_the_system_it_read_and_the_next_names_its_drift(tm
     assert cmp["capability_drift"] == [{"key": "modifies_source_code", "before": False, "after": True}]
     assert {"key": "coding_agents", "before": "not_this_type", "after": "implied"} in cmp["archetype_drift"]
     assert cmp["applicability_drift"] == {"before": 3, "after": 3}
+
+
+def test_campaigns_written_as_files_are_imported_once_and_the_files_kept(tmp_path):
+    import json
+
+    import yaml
+    f, proj = _proj(tmp_path)
+    d = tmp_path / "campaigns" / "release"
+    (d / "executions").mkdir(parents=True)
+    old = {"format": cp.FORMAT, "id": "release", "name": "Release", "status": "active", "plan_versions": []}
+    (d / "campaign.yaml").write_text(yaml.safe_dump(old))
+    ex = {"format": cp.EXECUTION_FORMAT, "campaign": "release", "id": "20261101T000000Z",
+          "started_at": "2026-11-01T00:00:00+00:00"}
+    (d / "executions" / "20261101T000000Z.json").write_text(json.dumps(ex))
+    (tmp_path / "campaigns" / "broken").mkdir()
+    (tmp_path / "campaigns" / "broken" / "campaign.yaml").write_text("{")
+    assert [c["id"] for c in cp.list_campaigns(f)] == ["release"]
+    assert cp.executions(f, "release") == [ex]
+    assert cp.import_files(f)["imported"] == {"campaigns": 0, "executions": 0}, "repeatable"
+    assert (d / "campaign.yaml").is_file(), "the files are kept"
+    assert cp.save(f, {**cp.load(f, "release"), "name": "Release 2"})["ok"]
+    assert yaml.safe_load((d / "campaign.yaml").read_text())["name"] == "Release", "a change is not written back"
+    assert cp.load(f, "release")["name"] == "Release 2"

@@ -809,8 +809,9 @@ conjecture registry sync     # apply the Git files to the database (Git stays th
 
 Verdicts, the operation log and recorded test runs are kept there too; the JUnit a run was read
 from is kept in the installation's artifact store (`<home>/artifacts/`), and so is the console's
-list of projects. Campaigns still live in files under its `.conjecture/` folder until they move into
-the database.
+list of projects and every campaign with its executions. Records written as files before the
+database are imported the first time they are read (or by `conjecture store migrate`); the files
+are left in place for you to remove.
 
 Or, from a clone of this repository, run the console in a container: one service, its database on a
 volume, the console on `127.0.0.1:8765` and your repository mounted read-only:

@@ -49,9 +49,9 @@ def _git_state(root: Path, rel: str) -> Optional[str]:
     return "clean" if not line else "untracked" if line.startswith("??") else "modified"
 
 
-def status(project: Optional[str] = None, campaigns_store: Optional[Path] = None) -> dict[str, Any]:
+def status(project: Optional[str] = None, campaigns_store: Any = None) -> dict[str, Any]:
     """The readiness list for the project at ``project`` (a conjecture.yaml path; default: the
-    console's own). ``campaigns_store`` is where its campaigns are kept, when not beside the file."""
+    console's own). ``campaigns_store`` names the project its campaigns are kept under, when not its file."""
     from conjecture_behaviour_runner.agent_api import _proposal_dir, op_list_proposals, op_risk_test_plan
     from conjecture_behaviour_runner.registry import load_project
 
@@ -157,12 +157,11 @@ def status(project: Optional[str] = None, campaigns_store: Optional[Path] = None
 
     from conjecture_behaviour_runner import campaigns as _cp
     if campaigns_store is None:
-        # The console's own project keeps campaigns beside its file; another project, in the folder
-        # the console keeps that project's records in (as the campaigns API does).
-        from conjecture_behaviour_runner.run_records import records_dir
+        # The console's own project is named by its file; another project by its name (as the
+        # campaigns API does). Either way its campaigns are in the installation's database.
         home = load_project()
         same = home.file is not None and Path(home.file).resolve() == proj.file.resolve()
-        campaigns_store = proj.file if same else records_dir(proj.project)
+        campaigns_store = proj.file if same else proj.project
     camps = [c for c in _cp.list_campaigns(campaigns_store) if c.get("status") != "retired"]
     if not camps:
         items.append(_item("campaign", "Campaign executed", False, "person", "No campaign is defined.",

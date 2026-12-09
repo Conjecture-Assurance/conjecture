@@ -40,6 +40,13 @@ def _history(tmp_path, monkeypatch):
     (tmp_path / "run.xml").write_text('<testsuites><testsuite name="p" timestamp="2026-12-01T10:00:00">'
                                       '<testcase classname="tests.test_a" name="t"/></testsuite></testsuites>')
     run_records.record("demo", tmp_path / "run.xml", mode="full", commit="abc")
+    from types import SimpleNamespace
+
+    from conjecture_behaviour_runner import campaigns as cp
+    f = repo / "conjecture.yaml"
+    assert cp.create(f, {"name": "Release"})["ok"] and cp.confirm_plan(f, "release", "ana")["ok"]
+    proj = SimpleNamespace(root=repo, file=f, assessment={}, checks=[])
+    assert cp.execute(f, "release", proj, {"project": "demo"}, lambda p: {"policy": {}, "checks": []})["ok"]
     return repo, first, second
 
 
@@ -70,10 +77,14 @@ def test_a_history_moves_to_another_installation_unchanged(tmp_path, monkeypatch
     assert manifest["files"]["proposals.jsonl"]["records"] == 2
     assert {f.name for f in out.iterdir()} == {"manifest.json", "actors.jsonl", "change_sets.jsonl",
                                                "proposals.jsonl", "proposal_events.jsonl", "verdict_events.jsonl",
-                                               "operation_events.jsonl", "test_runs.jsonl", "artifacts"}
+                                               "operation_events.jsonl", "test_runs.jsonl", "campaigns.jsonl",
+                                               "campaign_executions.jsonl", "artifacts"}
     from conjecture_behaviour_runner import run_records
     runs_before = run_records.runs("demo")
     assert len(runs_before) == 1 and runs_before[0]["junit"]["path"] in manifest["artifacts"]
+    from conjecture_behaviour_runner import campaigns as cp
+    camps_before = cp.list_campaigns(repo / "conjecture.yaml")
+    assert len(camps_before) == 1 and camps_before[0]["executions"] == 1
     from conjecture_behaviour_runner import ledger
     verdicts_before = ledger.verdicts(project=str(repo / "conjecture.yaml"))
     ops_before = ledger.operations(project=str(repo / "conjecture.yaml"))
@@ -95,6 +106,8 @@ def test_a_history_moves_to_another_installation_unchanged(tmp_path, monkeypatch
         assert ledger.verdicts(project=mp) == verdicts_before and ledger.operations(project=mp) == ops_before
         assert again["counts"]["verdict_events"]["imported"] == 0 and again["counts"]["operation_events"]["imported"] == 0
         assert run_records.runs("demo") == runs_before and again["counts"]["test_runs"]["imported"] == 0
+        assert cp.list_campaigns(moved / "conjecture.yaml") == camps_before
+        assert again["counts"]["campaign_executions"]["imported"] == 0
         from conjecture_behaviour_runner import artifacts
         assert artifacts.read(runs_before[0]["junit"]) == (tmp_path / "run.xml").read_bytes()
 

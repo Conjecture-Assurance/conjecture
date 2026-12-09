@@ -154,6 +154,30 @@ class OperationEvent(Base):
     actor_id: Mapped[str | None] = mapped_column(ForeignKey("actors.id"))  # who ran it, when known (c0007)
 
 
+class Campaign(Base):
+    """An assurance campaign: its definition and confirmed plan versions (see campaigns.py)."""
+    __tablename__ = "campaigns"
+    __table_args__ = (UniqueConstraint("project_id", "campaign_id", name="uq_campaign_id"),)
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    campaign_id: Mapped[str] = mapped_column(String(64))
+    definition: Mapped[dict] = mapped_column(JSONType)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class CampaignExecution(Base):
+    """One execution of a campaign's confirmed plan."""
+    __tablename__ = "campaign_executions"
+    __table_args__ = (UniqueConstraint("project_id", "campaign_id", "execution_id", name="uq_campaign_execution"),)
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    campaign_id: Mapped[str] = mapped_column(String(64))
+    execution_id: Mapped[str] = mapped_column(String(40))
+    started_at: Mapped[str | None] = mapped_column(String(40))
+    record: Mapped[dict] = mapped_column(JSONType)
+
+
 class TestRun(Base):
     """A test run a project handed the console, read from its JUnit (kept in the artifact store)."""
     __tablename__ = "test_runs"
