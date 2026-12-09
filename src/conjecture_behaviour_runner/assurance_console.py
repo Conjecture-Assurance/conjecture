@@ -595,6 +595,16 @@ function asLensChecksText(lens) {
     + (l.undetermined ? ' · ' + l.undetermined + ' undetermined' : '') + (l.disputed ? ' · ' + l.disputed + ' disputed' : '')
     + ' · ' + [['failing', 'failing'], ['stale', 'stale'], ['insufficient', 'insufficient evidence'], ['not_run', 'not run'], ['awaiting_review', 'awaiting review']].filter(x => l[x[0]]).map(x => l[x[0]] + ' ' + x[1]).join(' · ');
 }
+// Why there is no snapshot. The snapshot is measured for the console's home project only, so another
+// project is told that, with what it does declare, rather than that something could not be read.
+function asNoSnapshot(reg) {
+  const other = reg && reg.home && reg.project && reg.project !== reg.home;
+  if (!other) return 'No assurance snapshot could be read.';
+  const n = ((reg && reg.failure_modes) || []).length;
+  return (n ? n + ' failure mode' + (n === 1 ? ' is' : 's are') + ' declared; ' : 'No failure mode is declared; ')
+    + 'proof per failure mode is measured for the console\u2019s home project only, not yet for this one.';
+}
+
 function asLensRows(snap, reg, ev, sec) {
   const laws = (snap && snap.laws) || [], sc = ((snap && snap.surface_coverage) || {}).summary || {};
   const regOk = !!reg && reg.available !== false;
@@ -607,7 +617,7 @@ function asLensRows(snap, reg, ev, sec) {
   return [
     ['functional', 'Functional', 'How could intended functionality fail?', laws.length ? 'measured' : 'none',
       laws.length ? laws.length + ' failure modes · ' + sealedN + ' lifecycle-sealed · ' + asNum(fc.any) + ' of ' + asNum(fc.cells) + ' places they apply have proof, full or partial'
-        : snap ? 'No failure mode is declared.' : 'No assurance snapshot could be read.', '#/laws'],
+        : snap ? 'No failure mode is declared.' : asNoSnapshot(reg), '#/laws'],
     ['architectural', 'Architectural', 'How could architectural integrity be violated?', rules.length ? 'measured' : 'none',
       rules.length ? rules.length + ' constitution rules · ' + Object.keys(AS_RULE_CHIP).filter(k => rst[k]).map(k => rst[k] + ' ' + AS_RULE_CHIP[k][0]).join(' · ')
         + (ev && ev.run ? '' : ' · no complete full regression run is recorded, so none is shown as evidenced')
@@ -693,7 +703,7 @@ async function asPostureRender() {
   if (unassessed.length) limits.push(unassessed.map(r => r[1]).join(' and ') + ' not assessed.');
   const risk = axes.find(r => r[0] === 'risk');
   if (risk && risk[3] === 'none') limits.push('Risk allocation not recorded.');
-  if (!snap) limits.push('No assurance snapshot could be read.');
+  if (!snap) limits.push(asNoSnapshot(reg));
 
   const fig = (label, value, sub, extra, testid) => '<div' + (testid ? ' data-testid="' + testid + '"' : '') + ' style="padding:.5rem 0"><div class="muted" style="font-size:12px">' + label + '</div>'
     + '<div style="font-size:24px;font-weight:700;line-height:1.3">' + value + '</div><div class="muted" style="font-size:12px">' + sub + '</div>' + (extra || '') + '</div>';
