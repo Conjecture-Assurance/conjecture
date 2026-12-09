@@ -1,0 +1,307 @@
+# Console redesign: the assurance life cycle
+
+**Status: specification, agreed with Walid 12-09. Nothing built.** We launch when it is done.
+
+The console is organised around the concepts of Conjecture's ontology: ten sections, 53 tab pills,
+67 views and 19 more pages opened from inside them. That is logical for the architecture and hard
+for a person: confirming what is being assured takes four places, reading the result takes four
+sections and thirteen tabs, and two steps of the cycle have no home at all. **The ontology informs
+the product architecture; it does not decide the console's information architecture.**
+
+## 1. The five questions
+
+A person comes to Conjecture to answer:
+
+1. What am I assuring?
+2. What must I establish?
+3. How do I establish it?
+4. What have I established, and what remains unproven?
+5. Can I release this system?
+
+Everything else is reached in the context of one of these.
+
+## 2. Navigation
+
+```
+Project  [Bot0 Platform ▾]
+
+Posture
+
+ASSURANCE
+  System & Baseline
+  Campaigns
+  Review
+
+REFERENCE
+  Knowledge Library
+
+Settings
+Help
+```
+
+There is no permanent campaign selector. A campaign is chosen inside Campaigns, or as a filter on
+Posture.
+
+## 3. The project's standing posture is not a campaign's result
+
+```
+Project:  system baseline · standing requirements · verification regime
+  ├─ Security campaign:    plan · executions · evidence
+  ├─ Release campaign:     plan · executions · evidence
+  └─ Regression campaign:  plan · executions · evidence
+
+Standing posture: relevant, eligible evidence against the current baseline and targets
+```
+
+Campaigns produce evidence and results; the project keeps an assurance posture. A person never
+creates a campaign to learn where the system stands, and the posture never sums old campaign results
+blindly: evidence counts only when it applies to the current baseline, is fresh enough, and bears on
+the project's targets. (Already true in the code: posture is computed at project level, executions
+belong to their campaign.)
+
+## 4. Identities that stay separate
+
+The YAML remains the authoritative declaration of the baseline. Nothing else is maintained beside it.
+
+| Identity | Establishes | Source |
+|----------|-------------|--------|
+| Baseline version | The accepted definition of the system under assurance | Numbered when a person accepts a change to the declaration (capabilities, surfaces, architecture, adopted knowledge, verification regime). Points at the project-file digest it accepted; copies nothing |
+| Project-file digest | The exact declaration | `conjecture.yaml` |
+| Git commit | The exact implementation | the repository |
+| Knowledge version | The assurance knowledge applied | packs and registries, by digest |
+| Plan version | The obligations a campaign adopted | the campaign, confirmed by a person |
+| Execution id | One assessment | the campaign |
+
+A commit does not necessarily change the baseline: a bug fix can leave capabilities, architecture
+and obligations as they were. Accepting a new capability, or changing the verification regime, does
+make a new baseline version.
+
+## 5. A campaign is a workspace with six stages
+
+Header: campaign name · plan state · `Plan v3 · Baseline v7 · Execution #24`.
+
+| Stage | The person's objective | What belongs here |
+|-------|------------------------|-------------------|
+| **Baseline** | Confirm what I am assuring | the baseline version this campaign is bound to; whether it is current (link to System & Baseline) |
+| **Plan** | Decide what must be established | targets, knowledge selected and excluded with reasons, applicability, risk-informed checks, acceptance rule; confirm |
+| **Evidence** | Obtain what is needed | import existing results · request verification · run available mechanisms |
+| **Execute** | Evaluate the evidence | execute against the confirmed plan and the bound baseline; execution history |
+| **Assess** | Understand the results | findings, investigations, verdicts, coverage, evidence quality, drift since the last execution |
+| **Decide** | Determine what to do | remediate, waive, escalate, re-run, record the release decision |
+
+Remediation and re-execution are a loop, not stages: a re-run returns to Evidence, and to Baseline
+when a fix adds a test that must be mapped first. The flow is not rigid: earlier stages can be
+inspected, an established baseline reused, existing evidence imported, and a partial campaign
+executed where its policy allows.
+
+**The stage a campaign is at, its counts and the next action — with who owes it — come from one
+server function**, read from the records below. The page never decides state itself.
+
+## 6. Evidence and assurance are two measures
+
+| Evidence — do we have what we need? | Assurance — what has been established? |
+|-------------------------------------|----------------------------------------|
+| Required | Established |
+| Present | Failed |
+| Eligible (present and admissible) | Unproven |
+| Outstanding | |
+
+*Present* is not *eligible*: evidence can exist and be stale, insufficient, inadmissible or about
+another baseline. The server reports both, and says why each present-but-ineligible item does not
+count. Established + failed + unproven = required. Both are read from the campaign's obligations, the
+computation an execution uses.
+
+## 7. The verification request
+
+A first-class record: Conjecture does not assume it runs every mechanism itself.
+
+| Field | |
+|-------|---|
+| Obligations | what must be verified |
+| Scope and revision | the commit or baseline it applies to |
+| Kind | executable test · scan · architectural review · manual inspection · external penetration test · human assessment |
+| Assignee, due date | optional where an automated mechanism needs neither |
+| Correlation id | returned with the evidence |
+
+```
+Campaign obligations ─► Verification request ─► Conjecture runner | external CI/CD | engineering / QA
+                                                        │
+Returned evidence (provenance · results · correlation id) ─► assessment
+```
+
+## 8. Who decides what
+
+| Decision | Responsibility |
+|----------|----------------|
+| Evidence admissibility | Conjecture |
+| Assurance verdict | Conjecture, adjudicated by a named person |
+| Remediation recommendation | Conjecture |
+| Verification exception or waiver | Authorised assurance authority |
+| Residual business risk acceptance | Risk governance authority — e.g. Bot0's treatment decision |
+| Release authorisation | Authorised release authority |
+
+Conjecture establishes what can be demonstrated; it does not decide whether the resulting risk is
+acceptable. **A failed obligation never becomes established because a risk was accepted or a waiver
+granted**: the assurance result is unchanged, and the governance decision changes how the
+organisation responds to it. Conjecture can record an externally authorised release decision without
+owning the release process.
+
+## 9. Review: one experience, one authoritative record per decision
+
+Proposals, verdicts, waivers and release decisions keep their own records — they differ in meaning,
+authority and life cycle. Review aggregates them, classified by record type and kind (a closed
+mapping, never by wording), and each is also reviewable where it arises: a baseline observation from
+System & Baseline, a finding from its campaign.
+
+| Class | Records |
+|-------|---------|
+| Baseline | proposals of kind `project_file`, `observed_capability`, `observed_surface`, `observation_gap`, `verified_by`, `host`, `journey` |
+| Knowledge | proposals of kind `failure_mode`, `rule`, `guards`, `skill` |
+| Assurance | proposals of kind `verdict`; verdict events; evidence exceptions; remediation |
+| Governance | waivers; release decisions; `release_criteria` proposals; risk acceptances recorded from outside |
+
+## 10. System & Baseline: one workspace
+
+System profile · Capabilities & surfaces · Engineering context · Adopted knowledge · Verification
+regime (existing tests, their mappings, mechanisms, programs, test assets, journeys) · Baseline
+changes (Review, baseline class) · Project file (`conjecture.yaml`, its schema, its history).
+
+The project file is the authoritative declaration of the system, not a setting. The verification
+regime is part of understanding the system. Mechanisms and test assets are project resources;
+campaigns reference them and never own copies.
+
+## 11. Knowledge Library
+
+One searchable library in five categories, with filters by domain, capability, system type,
+knowledge type and relationship, and every entry linking to its neighbours (a failure mode to its
+laws, risks, controls and checks):
+
+| Category | Contents |
+|----------|----------|
+| Model | ontology, domains, layers, relationships |
+| Engineering doctrine | principles, laws, invariants, constraints |
+| Risk knowledge | risks, failure modes, families, anti-patterns |
+| Verification knowledge | controls, mitigations, verification requirements, check definitions |
+| Method | method, techniques, packs, programs |
+
+## 12. What is preserved, and what may change
+
+| Preserved | May change |
+|-----------|-------------|
+| Functionality | Navigation hierarchy |
+| Existing deep links: every `#/<view>` route still resolves | Page composition |
+| View identity and meaning | Tab organisation |
+| Access to the underlying records | Number of visible pages |
+| Authorisation requirements | Entry points |
+
+A page may become a tab, a drawer, a detail view or a filtered view, as long as its route resolves to
+it. Keeping all 86 as pages would only relocate the sprawl.
+
+## 13. Alignment between the YAML and campaigns
+
+Built: a campaign never copies the YAML; each execution re-reads it and stamps the commit, the
+project-file digest, the plan and knowledge versions and the capabilities determined that day;
+comparing executions names drift. To build:
+
+1. **A campaign's references are checked against the current declaration.** An exclusion or scope id
+   that no longer exists is a campaign problem shown beside the campaign.
+2. **A confirmed plan records the baseline version it was confirmed against.** When the baseline
+   changes in a way that touches what the campaign uses, the plan reads "confirmed against an earlier
+   baseline" and needs confirming again; an unrelated change does not.
+3. **Comparison separates "baseline changed" (baseline version) from "code changed" (commit).**
+
+## 14. Build order
+
+1. Baseline versions and the three alignment rules (§4, §13).
+2. The verification request record and the correlation of returned evidence (§7).
+3. Evidence eligibility beside presence (§6).
+4. The campaign-state function: stage, counts, next action and who owes it (§5).
+5. Navigation and the campaign workspace (§2, §5), with every route resolving (§12).
+6. System & Baseline (§10) and Review classes (§9).
+7. Knowledge Library (§11).
+8. Waivers, recorded release decisions and risk acceptances from outside (§8).
+
+## 15. Where every page goes
+
+Generated from the console's own menu definition (`AS_SECTIONS` in `static/console/js/assurance.js`),
+so no page is missing. One open question is marked.
+
+| Today: section › tab | View id | View | Destination |
+|---|---|---|---|
+| Posture › Posture | `posture` | Posture | Posture |
+| Posture › Release readiness | `release-readiness` | Release readiness | Posture › Release readiness; Campaign › Decide |
+| System Under Assurance › Overview | `system-under-assurance` | System under assurance | System & Baseline › Overview |
+| System Under Assurance › System profile | `system-context` | Profile and capabilities | System & Baseline › System profile |
+| System Under Assurance › System map | `system-map` | System map | System & Baseline › Capabilities & surfaces |
+| System Under Assurance › Engineering context | `engineering-context` | Active constitution | System & Baseline › Engineering context |
+| System Under Assurance › Engineering context | `constitution-principles` | Principles | System & Baseline › Engineering context |
+| System Under Assurance › Engineering context | `constitution-constraints` | Constraints | System & Baseline › Engineering context |
+| System Under Assurance › Engineering context | `constitution-remediation` | Remediation protocol | System & Baseline › Engineering context |
+| System Under Assurance › Engineering context | `constitution-verification` | Verification | System & Baseline › Engineering context |
+| System Under Assurance › Engineering context | `constitution-history` | Version history | System & Baseline › Engineering context |
+| Knowledge › Ontology | `vocabulary` | Ontology | Knowledge Library › Model |
+| Knowledge › Layers | `knowledge-layers` | Knowledge layers | Knowledge Library › Model |
+| Knowledge › Relationships & readiness | `knowledge-readiness` | Relationships and readiness | Knowledge Library › Model |
+| Knowledge › Knowledge explorer | `library` | Knowledge explorer | Knowledge Library (search, the library's home) |
+| Knowledge › Principles, laws, invariants & constraints | `bok-laws` | Principles, laws, invariants and constraints | Knowledge Library › Engineering doctrine |
+| Knowledge › Risks & failure modes | `risks` | Risks | Knowledge Library › Risk knowledge |
+| Knowledge › Risks & failure modes | `families` | Families | Knowledge Library › Risk knowledge |
+| Knowledge › Risks & failure modes | `failure-modes` | Failure modes | Knowledge Library › Risk knowledge |
+| Knowledge › Risks & failure modes | `modes-by-type` | By system type | Knowledge Library › Risk knowledge |
+| Knowledge › Risks & failure modes | `laws` | Failure mode table | Knowledge Library › Risk knowledge |
+| Knowledge › Risks & failure modes | `programs` | By program | Knowledge Library › Risk knowledge |
+| Knowledge › Anti-patterns | `anti-patterns` | Construction anti-patterns | Knowledge Library › Risk knowledge |
+| Knowledge › Controls & mitigations | `controls` | Controls | Knowledge Library › Verification knowledge |
+| Knowledge › Controls & mitigations | `mitigations` | Checks per failure mode | Knowledge Library › Verification knowledge |
+| Knowledge › Verification & checks | `verification` | Verification and checks | Knowledge Library › Verification knowledge |
+| Knowledge › Method & techniques | `method` | Method | Knowledge Library › Method |
+| Knowledge › Method & techniques | `techniques` | Techniques | Knowledge Library › Method |
+| Knowledge › Packs | `packs` | Assurance packs | Knowledge Library › Method |
+| Assurance Plan › Overview | `plan` | Assurance plan | Campaign › Plan |
+| Assurance Plan › Campaigns | `campaigns` | Campaigns | Campaigns (list); each opens its workspace |
+| Assurance Plan › Knowledge selection | `adopted-knowledge` | Adopted knowledge | System & Baseline › Adopted knowledge; Campaign › Plan shows its exclusions |
+| Assurance Plan › Applicability (derived) | `applicability` | Applicability | Campaign › Plan; System & Baseline › Capabilities & surfaces (drill-down) |
+| Assurance Plan › Risk-informed checks | `risk-assessment` | Checks and risks | Campaign › Plan |
+| Assurance Mechanisms › Mechanisms | `mechanisms` | Mechanisms | System & Baseline › Verification regime; launched from Campaign › Evidence |
+| Assurance Mechanisms › Programs | `programs` | Assurance programs | System & Baseline › Verification regime |
+| Assurance Mechanisms › Your regime | `regime` | Your regime | System & Baseline › Verification regime |
+| Assurance Mechanisms › Test assets | `test-assets` | Test assets | System & Baseline › Verification regime; referenced from Campaign › Evidence |
+| Assurance Mechanisms › Providers | `providers` | Providers | Settings › Integrations |
+| Evidence › Execution records | `evidence-records` | Execution records | Campaign › Execute (history); Posture drill-down |
+| Evidence › Artifacts | `evidence-artifacts` | Artifacts | Campaign › Evidence; Posture drill-down |
+| Evidence › Artifacts | `run-records` | Regression run records | Campaign › Evidence; Posture drill-down |
+| Evidence › Incidents | `incidents` | Incidents | TO CONFIRM: Knowledge Library › Risk knowledge (reference incidents) or Posture drill-down (real ones) |
+| Evidence › Evidence quality | `evidence-quality` | Evidence quality | Campaign › Assess; Posture drill-down |
+| Evidence › Seal integrity | `program-purity` | Seal integrity | Campaign › Assess; Posture drill-down |
+| Findings › Overview | `findings-stages` | Overview | Campaign › Assess |
+| Findings › Review inbox | `proposals` | Review inbox | Review |
+| Findings › Investigations | `investigations` | Investigations | Campaign › Assess |
+| Findings › Verdicts | `verdicts` | Verdicts | Campaign › Assess; Review › Assurance |
+| Findings › Assurance ladder | `ladder` | Assurance ladder | Posture drill-down |
+| Findings › Assurance gaps | `assurance-gaps` | Assurance gaps | Posture drill-down; Campaign › Assess |
+| Findings › Remediation | `remediation` | Remediation | Campaign › Decide |
+| Findings › Residual exposure | `residual-risk` | Residual exposure | Posture; Campaign › Decide |
+| Coverage › Measures | `coverage-measures` | Coverage measures | Posture drill-down; Campaign › Assess |
+| Coverage › Verification coverage | `verification-coverage` | Verification coverage | Posture drill-down; Campaign › Assess |
+| Coverage › Product surface coverage | `surface-coverage` | Product surface coverage | Posture drill-down; Campaign › Assess |
+| Settings › Projects | `projects` | Projects | Project switcher; Settings › Projects |
+| Settings › Project file | `project-file` | Project file | System & Baseline › Project file |
+| Settings › Project file schema | `project-schema` | Project file schema | System & Baseline › Project file |
+| Settings › Journeys | `journey-setup` | Journeys | System & Baseline › Verification regime |
+| Settings › Registry sources | `registry-sources` | Registry sources | Settings |
+| Settings › Integrations | `integrations` | Integrations | Settings › Integrations |
+| Settings › Agent access | `agent-access` | Tools (MCP) | Settings › Agent access |
+| Settings › Agent access | `skills` | Skills | Settings › Agent access |
+| Settings › Configuration | `admin` | Configuration | Settings |
+| Help › Help | `help` | Help | Help |
+| Help › About | `about` | About Conjecture | Help |
+
+Pages opened from inside a view (19):
+
+| Reached from | View ids | Pages | Destination |
+|---|---|---|---|
+| Posture › domain cards | `domain-cognition, domain-knowledge, domain-operations, domain-governance` | Domain pages | Posture, filtered by domain |
+| Knowledge › Risks & failure modes › By program | `program-authority, program-memory, program-voice, program-laundry, program-antipattern` | Program pages | Knowledge Library › Method › Programs |
+| Assurance Mechanisms › Mechanisms | `architecture-audit, security, seek, run, content` | Mechanism workspaces | System & Baseline › Verification regime › Mechanisms; launched from Campaign › Evidence |
+| Assurance Mechanisms › Test assets | `candidates, journeys, regressions, fixtures` | Test-asset pages | System & Baseline › Verification regime › Test assets |
+| anywhere | `mode` | One failure mode, opened in place | Knowledge Library entry detail, as a drawer wherever it is opened |
