@@ -39,7 +39,11 @@ KIND_LABELS = {"waiver": "Verification waiver", "risk_acceptance": "Risk accepta
 # Who holds the authority for each kind (§8); the record names the person.
 AUTHORITY = {"waiver": "Authorised assurance authority", "risk_acceptance": "Risk governance authority",
              "release_decision": "Authorised release authority"}
-RELEASE = ("authorised", "withheld")
+# Withheld and deferred are always open to the release authority: insufficient evidence is a reason
+# to refuse or defer, never a reason Conjecture stops a person saying so.
+RELEASE = ("authorised", "withheld", "deferred")
+# An exception policy value -> the governance kind that answers an obligation under it.
+_EXCEPTION_KIND = {"waived": "waiver", "risk_accepted": "risk_acceptance"}
 _GID = re.compile(r"^gd-[0-9a-f]{12}$")
 
 
@@ -139,7 +143,32 @@ def record(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn:
             return {"ok": False, "error": "Execute the campaign first: a release decision rests on an execution."}
         from .campaign_state import _execution_current
         current, why = _execution_current(latest, st, ob, decl)
+        relied: dict[str, str] = {}
+        if decision == "authorised":
+            # Release is authorised only on a current execution with every included obligation
+            # established, unless the campaign's stated exception policy covers the rest.
+            if not current:
+                return {"ok": False, "error": f"The last execution is out of date ({why}). Execute the campaign again "
+                                             "before authorising release; withholding or deferring it is always possible."}
+            allowed = {_EXCEPTION_KIND[x] for x in ((c.get("acceptance") or {}).get("release_exceptions") or [])
+                       if x in _EXCEPTION_KIND}
+            answered = responses(decisions(where, cid), today)
+            open_keys = sorted(set(asr["failed_keys"]) | set(asr["unproven_keys"]))
+            for k in open_keys:
+                kinds = sorted({r["kind"] for r in answered.get(k, []) if r["kind"] in allowed})
+                if kinds:
+                    relied[k] = kinds[0]
+            if blocked := [k for k in open_keys if k not in relied]:
+                failed = [k for k in blocked if k in asr["failed_keys"]]
+                msg = (f"Release cannot be authorised with {len(blocked)} included obligation{'s' if len(blocked) > 1 else ''} "
+                       f"{'failed or unproven' if failed and len(failed) < len(blocked) else 'failed' if failed else 'unproven'}"
+                       f" ({', '.join(blocked[:5])}{', …' if len(blocked) > 5 else ''})")
+                msg += (". The campaign's exception policy allows " + " and ".join(sorted(allowed)) + " responses; none covers them."
+                        if allowed else ". The campaign states no exception policy (acceptance.release_exceptions).")
+                return {"ok": False, "error": msg + " The release can be withheld or deferred.", "blocking": blocked}
         rec["decision"] = decision
+        if relied:
+            rec["exceptions_relied_on"] = relied
         rec["conditions"] = _clean(conditions, 2000)
         rec["at_decision"] = {"established": asr["established"], "failed_keys": asr["failed_keys"],
                               "unproven_keys": asr["unproven_keys"],

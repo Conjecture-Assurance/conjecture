@@ -28,6 +28,11 @@ from . import governance as gv
 from . import verification_requests as vr
 
 STAGES = ("baseline", "plan", "evidence", "execute", "assess", "decide")
+# What each stage rests on (Walid, 2026-12-09): a plan is confirmed against an accepted baseline;
+# evidence is gathered and an execution recorded against a confirmed plan; assessment reads a current
+# execution; a decision is taken on an assessment. A stage whose prerequisite is not satisfied never
+# reads as done: it is blocked, naming what it waits for. Records are untouched; only the reading is.
+PREREQUISITE = {"plan": "baseline", "evidence": "plan", "execute": "plan", "assess": "execute", "decide": "assess"}
 STAGE_LABELS = {"baseline": "Baseline", "plan": "Plan", "evidence": "Evidence", "execute": "Execute",
                 "assess": "Assess", "decide": "Decide"}
 OWNERS = ("assurance_owner", "verifier", "release_authority")
@@ -187,9 +192,20 @@ def state(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: 
                            "The campaign's acceptance is met." if verdict == "met"
                            else "The acceptance is not met: remediate and re-run, or decide with the findings open."
                            if verdict == "not_met" else "The plan states no acceptance rule; the decision is a person's."))
+    waits: dict[str, str] = {}
+    for s_ in STAGES[1:]:
+        pre = PREREQUISITE[s_]
+        # A baseline the declaration has moved past still stands until a person accepts or reverts
+        # the change; the plan says so itself when what it uses moved.
+        ok = status[pre] == "done" or (pre == "baseline" and status[pre] == "attention")
+        if not ok and status[s_] in ("done", "attention"):
+            status[s_] = "blocked"
+        if not ok and status[s_] in ("blocked", "upcoming"):
+            waits[s_] = pre
     stage = next((s for s in STAGES if status[s] == "current"), None)
     return {"campaign": cid, "stage": stage,
-            "stages": [{"key": s, "label": STAGE_LABELS[s], "status": status[s], "summary": summary.get(s, "")} for s in STAGES],
+            "stages": [{"key": s, "label": STAGE_LABELS[s], "status": status[s], "summary": summary.get(s, ""),
+                        **({"waits_for": waits[s]} if s in waits else {})} for s in STAGES],
             "next": nxt,
             # The identities in the campaign header: Plan v3 · Baseline v7 · Execution #24.
             "identities": {"plan_version": st["plan_version"], "plan_confirmed": bool(st["plan_confirmed"]),

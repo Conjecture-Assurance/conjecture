@@ -58,6 +58,10 @@ RIGOR = ("strict", "standard", "routine")
 TRIGGERS = ("manual", "before_release", "on_change", "nightly", "weekly")
 # The fields that make up the plan: a change to any of them is a new plan version.
 PLAN_FIELDS = ("scope", "knowledge", "policy", "verification", "evidence_requirements", "acceptance")
+# The campaign's explicit exception policy for release (``acceptance.release_exceptions``): which
+# active governance responses let a release be authorised with an included obligation failed or
+# unproven. Stated by nobody, none does.
+RELEASE_EXCEPTIONS = ("waived", "risk_accepted")
 POLICY_FIELDS = {"accept_inferred": bool, "independent_evidence": bool, "live_model_evaluation": bool,
                  "max_evidence_age_days": int}
 _ID = re.compile(r"^[a-z][a-z0-9_]{1,62}$")
@@ -204,6 +208,10 @@ def check_definition(c: dict[str, Any]) -> list[str]:
     acc = c.get("acceptance") or {}
     if "established_min_pct" in acc and not (isinstance(acc["established_min_pct"], int) and 0 <= acc["established_min_pct"] <= 100):
         out.append("acceptance established_min_pct is a whole number from 0 to 100")
+    if "release_exceptions" in acc:
+        rx = acc["release_exceptions"]
+        if not (isinstance(rx, list) and set(rx) <= set(RELEASE_EXCEPTIONS)):
+            out.append("acceptance release_exceptions lists any of " + ", ".join(RELEASE_EXCEPTIONS))
     return out
 
 
