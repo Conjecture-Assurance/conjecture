@@ -624,6 +624,14 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     return
                 _json_response(self, 200, op_list_proposals(project=pf))
                 return
+            if path == "/api/governance":
+                # Every governance decision of the project, for Review's governance class.
+                from conjecture_behaviour_runner import governance as _gv
+
+                slug = unquote((qs.get("project") or [""])[0])
+                _, store, _ = _campaign_target(slug)
+                _json_response(self, 200, {"ok": True, "items": _gv.decisions(store)})
+                return
             if path == "/api/status":
                 # What is missing before the numbers mean something, and who acts: the agent's status
                 # operation, for the selected project, with its campaigns where the console keeps them.
@@ -671,6 +679,7 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 # the one before. Without an id at /api/campaigns/project, the project's own plan.
                 from conjecture_behaviour_runner import campaigns as _cp
                 from conjecture_behaviour_runner import campaign_state as _cs
+                from conjecture_behaviour_runner import governance as _gv
                 from conjecture_behaviour_runner import verification_requests as _vr
                 from conjecture_behaviour_runner.assessment import assess_project
                 from conjecture_behaviour_runner.registry import load_project
@@ -717,7 +726,12 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                            "verification_requests": _vr.requests(store, cid),
                                            # Its stage, counts, next action and who owes it: decided here, once.
                                            "state": _cs.state(store, cid, home, reg, None, assessment=a),
-                                           "verification_kinds": [{"key": k, "label": _vr.KIND_LABELS[k]} for k in _vr.KINDS]})
+                                           "verification_kinds": [{"key": k, "label": _vr.KIND_LABELS[k]} for k in _vr.KINDS],
+                                           # Waivers, risk acceptances, release decisions: recorded beside the
+                                           # result, never folded into it.
+                                           "governance": _gv.decisions(store, cid),
+                                           "governance_kinds": [{"key": k, "label": _gv.KIND_LABELS[k], "authority": _gv.AUTHORITY[k]}
+                                                                for k in _gv.KINDS]})
                 return
             if path == "/api/assessment":
                 # Declared checks against what is on record, and the adopted risks they bear on.
@@ -1006,7 +1020,8 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     return
                 if path in ("/api/campaigns/create", "/api/campaigns/save", "/api/campaigns/confirm-plan", "/api/campaigns/execute",
                             "/api/campaigns/baseline/accept", "/api/campaigns/verification-request",
-                            "/api/campaigns/verification-request/return", "/api/campaigns/verification-request/close"):
+                            "/api/campaigns/verification-request/return", "/api/campaigns/verification-request/close",
+                            "/api/campaigns/governance", "/api/campaigns/governance/revoke"):
                     # Campaigns are files beside the project file: a definition per campaign, its
                     # confirmed plan versions, and one record per execution. Nothing else is written.
                     from conjecture_behaviour_runner import campaigns as _cp
@@ -1057,6 +1072,20 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                         from conjecture_behaviour_runner import verification_requests as _vr
                         r = _vr.close(str(body.get("request_id") or ""), str(body.get("by") or ""),
                                       cancel=bool(body.get("cancel")), reason=str(body.get("reason") or ""), where=store)
+                    elif path == "/api/campaigns/governance":
+                        # A waiver, risk acceptance or release decision, naming who had the authority.
+                        # Recorded, never applied to the assurance result (§8).
+                        from conjecture_behaviour_runner import governance as _gv
+                        auth = body.get("authority") if isinstance(body.get("authority"), dict) else {}
+                        r = _gv.record(store, cid, home, _registry(slug or None), lambda p: assess_project(p, home=is_home),
+                                       kind=str(body.get("kind") or ""), by=str(body.get("by") or ""), authority=auth,
+                                       about=[str(x) for x in body.get("about") or []], decision=str(body.get("decision") or ""),
+                                       reason=str(body.get("reason") or ""), reference=str(body.get("reference") or ""),
+                                       expires=str(body.get("expires") or ""), conditions=str(body.get("conditions") or ""))
+                    elif path == "/api/campaigns/governance/revoke":
+                        from conjecture_behaviour_runner import governance as _gv
+                        r = _gv.revoke(str(body.get("decision_id") or ""), str(body.get("by") or ""),
+                                       str(body.get("reason") or ""), where=store)
                     else:
                         r = _cp.execute(store, cid, home, _registry(slug or None), lambda p: assess_project(p, home=is_home))
                     _json_response(self, 200 if r.get("ok") else 400, r)

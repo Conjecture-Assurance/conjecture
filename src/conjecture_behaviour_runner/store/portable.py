@@ -27,8 +27,9 @@ from sqlalchemy import select
 
 from conjecture_behaviour_runner.store.db import operational
 from conjecture_behaviour_runner.store.models import (Actor, BaselineVersion, Campaign, CampaignExecution,
-                                                      ChangeSet, OperationEvent, Project, Proposal, ProposalEvent,
-                                                      TestRun, VerdictEvent, VerificationRequest)
+                                                      ChangeSet, GovernanceDecision, OperationEvent, Project,
+                                                      Proposal, ProposalEvent, TestRun, VerdictEvent,
+                                                      VerificationRequest)
 
 FORMAT = "conjecture-project-export/1"
 
@@ -53,6 +54,8 @@ _TYPES: dict[str, tuple[type, tuple[str, ...]]] = {
                                             "context_digests", "changed", "accepted_by", "accepted_at")),
     "verification_requests": (VerificationRequest, ("campaign_id", "request_id", "status", "created_at",
                                                     "updated_at", "record")),
+    "governance_decisions": (GovernanceDecision, ("campaign_id", "decision_id", "kind", "status", "created_at",
+                                                  "updated_at", "record")),
 }
 _TIMES = {"created_at", "opened_at", "proposed_at", "at", "recorded_at", "updated_at", "accepted_at"}
 
@@ -113,13 +116,16 @@ def export_project(root: Path, to: Path) -> dict[str, Any]:
                                    .order_by(BaselineVersion.version)))
         vreqs = list(s.scalars(select(VerificationRequest).where(VerificationRequest.project_id == proj.id)
                                .order_by(VerificationRequest.created_at, VerificationRequest.request_id)))
+        gdecs = list(s.scalars(select(GovernanceDecision).where(GovernanceDecision.project_id == proj.id)
+                               .order_by(GovernanceDecision.created_at, GovernanceDecision.decision_id)))
         actor_ids = ({p.author_id for p in props} | {c.author_id for c in sets} | {e.actor_id for e in events}
                      | {v.actor_id for v in verdicts if v.actor_id} | {o.actor_id for o in ops if o.actor_id})
         actors = list(s.scalars(select(Actor).where(Actor.id.in_(actor_ids)).order_by(Actor.id))) if actor_ids else []
         for name, objs in (("actors", actors), ("change_sets", sets), ("proposals", props), ("proposal_events", events),
                            ("verdict_events", verdicts), ("operation_events", ops), ("test_runs", test_runs),
                            ("campaigns", camps), ("campaign_executions", execs),
-                           ("baseline_versions", baselines), ("verification_requests", vreqs)):
+                           ("baseline_versions", baselines), ("verification_requests", vreqs),
+                           ("governance_decisions", gdecs)):
             cols = _TYPES[name][1]
             rows[name] = [{c: _out(getattr(o, c)) for c in cols} for o in objs]
         project = {"slug": proj.slug, "name": proj.name}
@@ -285,6 +291,15 @@ def import_project(src: Path, root: Path) -> dict[str, Any]:
                 continue
             s.add(VerificationRequest(**model_kw("verification_requests", rec, project_id=proj.id)))
             counts["verification_requests"]["imported"] += 1
+        for rec in data.get("governance_decisions", []):
+            have = s.scalar(select(GovernanceDecision).where(GovernanceDecision.decision_id == rec["decision_id"]))
+            if have is not None and have.project_id != proj.id:
+                raise ImportRefused(f"governance decision {rec['decision_id']} belongs to another project in this installation")
+            if have is not None:
+                counts["governance_decisions"]["already_present"] += 1
+                continue
+            s.add(GovernanceDecision(**model_kw("governance_decisions", rec, project_id=proj.id)))
+            counts["governance_decisions"]["imported"] += 1
         slug = proj.slug
     from conjecture_behaviour_runner import artifacts
     for rel in (manifest.get("artifacts") or {}):
@@ -318,6 +333,8 @@ def counts(root: Path) -> dict[str, int]:
                                           .where(BaselineVersion.project_id == proj.id)),
             "verification_requests": s.scalar(select(func.count()).select_from(VerificationRequest)
                                               .where(VerificationRequest.project_id == proj.id)),
+            "governance_decisions": s.scalar(select(func.count()).select_from(GovernanceDecision)
+                                             .where(GovernanceDecision.project_id == proj.id)),
         }
 
 

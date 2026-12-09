@@ -84,7 +84,7 @@ def test_a_history_moves_to_another_installation_unchanged(tmp_path, monkeypatch
                                                "proposals.jsonl", "proposal_events.jsonl", "verdict_events.jsonl",
                                                "operation_events.jsonl", "test_runs.jsonl", "campaigns.jsonl",
                                                "campaign_executions.jsonl", "baseline_versions.jsonl",
-                                               "verification_requests.jsonl", "artifacts"}
+                                               "verification_requests.jsonl", "governance_decisions.jsonl", "artifacts"}
     from conjecture_behaviour_runner import run_records
     runs_before = run_records.runs("demo")
     assert len(runs_before) == 1 and runs_before[0]["junit"]["path"] in manifest["artifacts"]

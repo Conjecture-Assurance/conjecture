@@ -306,7 +306,23 @@ comparing executions names drift. Added:
    relationship (rests on, undermines, guarded by a rule, verified by a check, read from either
    end), and by knowledge type, domain, source and system type as before. Each row names its
    neighbours and links them.
-8. Waivers, recorded release decisions and risk acceptances from outside (§8).
+8. Waivers, recorded release decisions and risk acceptances from outside (§8). **Built.**
+   `governance.py` (table `governance_decisions`, migration c0013) keeps three kinds. Each names
+   who had the authority (name, role, organisation), who recorded it, a reason, an optional
+   external reference and an optional expiry:
+   - **Waiver:** only for failed or unproven obligations.
+   - **Risk acceptance:** for any included obligation.
+   - **Release decision:** authorised or withheld. It rests on the latest execution and keeps
+     what was failed and unproven then, and whether that execution was current.
+
+   `campaigns.obligations` never reads these records, so a waived failure stays failed. The
+   campaign state reads them only for the response: Assess is answered when every failed
+   obligation has an active waiver or acceptance, and Decide is done when a release decision
+   stands for the current execution. A decision stays in force until a person revokes it, with
+   a reason, or it expires; the record stays either way. API: `POST /api/campaigns/governance`,
+   `POST /api/campaigns/governance/revoke`, `GET /api/governance`. The campaign workspace
+   records and revokes decisions, and Review's Governance class lists them. Export and import
+   carry them.
 
 ## 15. Where every page goes
 

@@ -212,6 +212,21 @@ class VerificationRequest(Base):
     record: Mapped[dict] = mapped_column(JSONType)
 
 
+
+class GovernanceDecision(Base):
+    """A waiver, risk acceptance or release decision about a campaign, naming who had the authority
+    (see governance.py). It never changes an assurance result."""
+    __tablename__ = "governance_decisions"
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    campaign_id: Mapped[str] = mapped_column(String(64))
+    decision_id: Mapped[str] = mapped_column(String(40), unique=True)
+    kind: Mapped[str] = mapped_column(String(30))
+    status: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    record: Mapped[dict] = mapped_column(JSONType)
+
 class TestRun(Base):
     """A test run a project handed the console, read from its JUnit (kept in the artifact store)."""
     __tablename__ = "test_runs"

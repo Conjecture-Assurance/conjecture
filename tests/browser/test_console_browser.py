@@ -271,3 +271,38 @@ def test_the_knowledge_library_filters_by_category_capability_and_relationship_a
     page.wait_for_timeout(300)
     assert "#/mode/" in page.url
     assert not page.errors, page.errors
+
+
+def test_a_release_decision_is_recorded_in_the_campaign_shown_in_review_and_revoked(console, page):
+    base, _ = console
+    _sign_in(page, base)
+    post = ("async ([u, b]) => (await fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'},"
+            " body: JSON.stringify(b)})).json()")
+    cid = page.evaluate(post, ["/api/campaigns/create", {"name": "Release"}])["campaign"]["id"]
+    assert page.evaluate(post, ["/api/campaigns/confirm-plan", {"id": cid, "by": "A. Owner"}])["ok"]
+    assert page.evaluate(post, ["/api/campaigns/execute", {"id": cid}])["ok"]
+    page.evaluate(f"asSelectCampaign('{cid}'); location.hash = '#/campaigns'")
+    gov = page.locator("[data-testid=campaign-governance]")
+    gov.wait_for()
+    page.select_option("[data-testid=governance-kind]", "release_decision")
+    page.fill("[data-testid=asGdAuth]", "R. Authority")
+    page.fill("[data-testid=asGdReason]", "acceptance met")
+    page.fill("[data-testid=asGdBy]", "A. Owner")
+    page.locator("[data-testid=governance-record]").click()
+    row = page.locator("[data-testid=governance-decision]")
+    row.wait_for()
+    assert "Release authorised" in row.inner_text() and "in force" in row.inner_text()
+
+    page.evaluate("location.hash = '#/proposals'")
+    page.locator("[data-testid=review-class-governance]").click()
+    page.locator("[data-testid=review-governance]").wait_for()
+    assert "R. Authority" in page.locator("[data-testid=review-governance]").inner_text()
+
+    page.evaluate("location.hash = '#/campaigns'")
+    page.locator("[data-testid=campaign-governance] [data-gd-revoke]").click()
+    page.fill("[data-gd-by]", "R. Authority")
+    page.fill("[data-gd-why]", "new finding")
+    page.locator("[data-gd-confirm]").click()
+    page.wait_for_timeout(500)
+    assert "revoked" in page.locator("[data-testid=campaign-governance] [data-testid=governance-decision]").inner_text()
+    assert not page.errors, page.errors

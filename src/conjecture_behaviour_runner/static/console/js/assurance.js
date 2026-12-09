@@ -1177,6 +1177,7 @@ function asCampaignDetail(d) {
     + asEvidenceAssurance(ob)
     + '<div class="muted" style="font-size:12px;margin-top:.3rem">Verification coverage ' + pct(ob.covered, ob.included) + ' · ' + (ob.failing_checks || []).length + ' failing check' + ((ob.failing_checks || []).length === 1 ? '' : 's') + '</div></div>';
   h += asVerificationRequests(c, d);
+  h += asGovernance(c, d);
   // Executions and their history.
   h += '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-executions"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:14px;font-weight:600">Executions</div>'
     + '<button type="button" data-testid="campaign-execute" onclick="asCampaignExecute(\'' + c.id + '\')" ' + (c.plan_confirmed ? '' : 'disabled data-tooltip="Confirm the plan first: an execution always names the plan a person confirmed."') + ' style="padding:.35rem .9rem;border-radius:999px;border:1px solid #202124;background:' + (c.plan_confirmed ? '#202124;color:#fff' : '#f4f4f5;color:#a1a1aa') + ';font-size:12px">Execute campaign</button></div>'
@@ -1389,6 +1390,73 @@ function asVerificationRequests(c, d) {
   }
   return h + '</div>';
 }
+// Governance decisions (§8): waivers, risk acceptances and release decisions, each naming who had the
+// authority. Recorded beside the assurance result and never folded into it: a waived failure stays failed.
+const AS_GD_STATUS = d => d.status === 'revoked' ? ['revoked', '#52525b', '#f4f4f5'] : d.active ? ['in force', '#047857', '#ecfdf5'] : ['expired', '#b45309', '#fffbeb'];
+function asGovernanceRow(d, kinds, withRevoke) {
+  const label = (kinds.find(k => k.key === d.kind) || {}).label || d.kind, st = AS_GD_STATUS(d), a = d.authority || {};
+  const subject = d.kind === 'release_decision'
+    ? 'Release ' + escapeHtml(d.decision || '') + ' · execution ' + escapeHtml((d.scope || {}).execution_id || '') + ((d.at_decision || {}).execution_current === false ? ' (not current then)' : '')
+      + ' · ' + ((d.at_decision || {}).failed_keys || []).length + ' failed, ' + ((d.at_decision || {}).unproven_keys || []).length + ' unproven at the time'
+    : escapeHtml(label) + ' · ' + (d.about || []).map(k => escapeHtml(k) + ' <span class="muted">(' + escapeHtml((d.at_decision || {})[k] || '') + ')</span>').join(', ');
+  return '<div style="padding:.45rem 0;border-top:1px solid #f4f4f5;font-size:13px" data-testid="governance-decision">'
+    + '<div style="display:flex;justify-content:space-between;gap:.5rem"><span>' + subject + '</span>' + asChip(st[0], st[1], st[2]) + '</div>'
+    + '<div class="muted" style="font-size:12px">' + escapeHtml(a.name || '') + (a.organisation ? ', ' + escapeHtml(a.organisation) : '') + ' · ' + escapeHtml(a.role || '')
+    + ' · recorded by ' + escapeHtml((d.recorded || {}).by || '') + ' on ' + escapeHtml(asWhen((d.recorded || {}).at)) + (d.expires ? ' · until ' + escapeHtml(d.expires) : '')
+    + (d.reference ? ' · <span class="mono">' + escapeHtml(d.reference) + '</span>' : '') + '</div>'
+    + '<div style="font-size:12px;margin-top:.15rem">' + escapeHtml(d.reason || '') + (d.conditions ? ' <span class="muted">Conditions: ' + escapeHtml(d.conditions) + '</span>' : '') + '</div>'
+    + (d.revoked ? '<div class="muted" style="font-size:12px">Revoked by ' + escapeHtml(d.revoked.by) + ': ' + escapeHtml(d.revoked.reason) + '</div>' : '')
+    + (withRevoke && d.status === 'active' ? '<button type="button" class="secondary" data-gd-revoke="' + escapeHtml(d.id) + '" style="margin-top:.25rem;font-size:12px">Revoke</button>' : '')
+    + '</div>';
+}
+function asGovernance(c, d) {
+  const decs = d.governance || [], kinds = d.governance_kinds || [], ob = d.obligations || {}, asr = ob.assurance || {};
+  const open = (asr.failed_keys || []).concat(asr.unproven_keys || []);
+  const inp = (id, ph, w, val) => '<input id="' + id + '" data-testid="' + id + '" placeholder="' + ph + '"' + (val ? ' value="' + escapeHtml(val) + '"' : '') + ' style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px' + (w ? ';flex:1;min-width:' + w : '') + '">';
+  let h = '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-governance">'
+    + '<div style="font-size:14px;font-weight:600">Governance decisions</div>'
+    + '<div class="muted" style="font-size:12px;margin:.2rem 0 .4rem">Waivers, risk acceptances and release decisions, each naming who had the authority. They change how the organisation responds to the result, never the result: a waived failure is still failed.</div>';
+  h += decs.length ? decs.map(x => asGovernanceRow(x, kinds, true)).join('') : '<div class="muted" style="font-size:12px">None recorded.</div>';
+  h += '<div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.5rem">'
+    + '<select id="asGdKind" data-testid="governance-kind" onchange="asGovernanceKind()" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">' + kinds.map(k => '<option value="' + k.key + '">' + escapeHtml(k.label) + '</option>').join('') + '</select>'
+    + '<span id="asGdAboutBox" style="display:inline-flex;flex:1;min-width:14rem">' + inp('asGdAbout', 'Obligations (comma-separated)', '14rem', open.join(', ')) + '</span>'
+    + '<select id="asGdDecision" data-testid="governance-release" style="display:none;padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px"><option value="authorised">Release authorised</option><option value="withheld">Release withheld</option></select>'
+    + inp('asGdAuth', 'Who decided') + inp('asGdOrg', 'Organisation (optional)') + '</div>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.35rem">' + inp('asGdReason', 'Why', '16rem') + inp('asGdRef', 'Reference (optional)')
+    + '<input id="asGdExpires" type="date" data-tooltip="Expires (optional)" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
+    + inp('asGdBy', 'Your name') + '<button type="button" class="secondary" data-testid="governance-record" onclick="asGovernanceRecord(\'' + c.id + '\')">Record</button>'
+    + '<span id="asGdMsg" style="font-size:12px"></span></div>';
+  return h + '</div>';
+}
+function asGovernanceKind() {
+  const rel = (document.getElementById('asGdKind') || {}).value === 'release_decision';
+  const a = document.getElementById('asGdAboutBox'), dsel = document.getElementById('asGdDecision');
+  if (a) a.style.display = rel ? 'none' : 'inline-flex';
+  if (dsel) dsel.style.display = rel ? '' : 'none';
+}
+async function asGovernanceRecord(id) {
+  const v = k => (document.getElementById(k) || {}).value || '';
+  const r = await fetch('/api/campaigns/governance', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: asCpBody({ id, kind: v('asGdKind'), about: v('asGdAbout').split(',').map(x => x.trim()).filter(Boolean), decision: v('asGdDecision'),
+      authority: { name: v('asGdAuth'), organisation: v('asGdOrg') }, reason: v('asGdReason'), reference: v('asGdRef'), expires: v('asGdExpires'), by: v('asGdBy') }) })
+    .then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+  if (!r.ok) { const m = document.getElementById('asGdMsg'); if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not recorded.') + '</span>'; return; }
+  asCampaignsView();
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-gd-revoke]');
+  if (!b) return;
+  const box = document.createElement('span');
+  box.innerHTML = ' <input data-gd-by placeholder="Your name" style="padding:.2rem .4rem;font-size:12px;border:1px solid #e4e4e7;border-radius:.4rem"> <input data-gd-why placeholder="Why" style="padding:.2rem .4rem;font-size:12px;border:1px solid #e4e4e7;border-radius:.4rem"> <button type="button" class="secondary" data-gd-confirm style="font-size:12px">Revoke it</button> <span data-gd-msg style="font-size:12px"></span>';
+  b.replaceWith(box);
+  box.querySelector('[data-gd-confirm]').onclick = async () => {
+    const r = await fetch('/api/campaigns/governance/revoke', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: asCpBody({ decision_id: b.dataset.gdRevoke, by: box.querySelector('[data-gd-by]').value, reason: box.querySelector('[data-gd-why]').value }) })
+      .then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+    if (!r.ok) { box.querySelector('[data-gd-msg]').innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not revoked.') + '</span>'; return; }
+    if (document.getElementById('asCampaignsView')) asCampaignsView();
+  };
+});
 async function asVerificationRequest(id) {
   const v = k => (document.getElementById(k) || {}).value || '';
   const r = await fetch('/api/campaigns/verification-request', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -3211,6 +3279,15 @@ async function asProposals(o) {
       + ms.map((p, i) => card(p, i + 1)).join('') + '</div>'; }).join('');
   h += shown.filter(p => !inSet.has(p.id)).map(p => card(p, 0)).join('');
   if (!o.cls && (!cls || cls === 'knowledge')) h += asDraftsAwaiting(await asRegistry().catch(() => ({})));
+  // Governance (§9): the waivers, risk acceptances and release decisions on record, decided where
+  // they arise (each campaign's Decide stage) and gathered here.
+  if (!o.cls && cls === 'governance') {
+    const g = await fetch('/api/governance' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(x => x.json()).catch(() => ({ items: [] }));
+    const gk = [{ key: 'waiver', label: 'Verification waiver' }, { key: 'risk_acceptance', label: 'Risk acceptance' }, { key: 'release_decision', label: 'Release decision' }];
+    h += '<div class="card" data-testid="review-governance"><div style="font-size:14px;font-weight:600">Governance decisions on record</div>'
+      + '<div class="muted" style="font-size:12px">Recorded in each campaign\u2019s workspace, with who had the authority. None changes an assurance result.</div>'
+      + ((g.items || []).length ? g.items.map(x => '<div style="font-size:12px;margin-top:.2rem" class="muted">' + escapeHtml(x.campaign) + '</div>' + asGovernanceRow(x, gk, false)).join('') : '<div class="muted" style="font-size:12px;margin-top:.3rem">None recorded.</div>') + '</div>';
+  }
   box.innerHTML = h;
   box.querySelectorAll('[data-review-class]').forEach(b => b.onclick = () => { window._asReviewClass = b.dataset.reviewClass; again(); });
   box.querySelectorAll('[data-inbox-filter]').forEach(b => b.onclick = () => { window._asInboxFilter = b.dataset.inboxFilter; again(); });

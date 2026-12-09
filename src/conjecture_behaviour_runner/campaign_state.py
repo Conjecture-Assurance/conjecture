@@ -12,12 +12,18 @@ asking for a look without blocking), or ``upcoming``. The next action names who 
                       reviews findings and decides
     verifier          returns the evidence a verification request asked for (its assignee, when named)
     release_authority records the release decision (Conjecture records it; it does not own release)
+
+Governance decisions (waivers, risk acceptances, release decisions; governance.py) never change the
+counts. They are read for one thing: whether the organisation has responded. Assess is answered when
+every failed obligation has an active waiver or risk acceptance, and Decide is done when a release
+decision stands for the current execution.
 """
 from __future__ import annotations
 
 from typing import Any, Optional
 
 from . import campaigns as cp
+from . import governance as gv
 from . import verification_requests as vr
 
 STAGES = ("baseline", "plan", "evidence", "execute", "assess", "decide")
@@ -70,6 +76,8 @@ def state(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: 
     latest = ex[0] if ex else None
     ev, asr = ob["evidence"], ob["assurance"]
     open_reqs = [q for q in reqs if q.get("status") == "open"]
+    decs = gv.decisions(where, cid)
+    answered = gv.responses(decs)
     problems = cp.check_definition(c) + cp.reference_problems(c, reg, proj)
     status = {s: "upcoming" for s in STAGES}
     summary: dict[str, str] = {}
@@ -131,13 +139,23 @@ def state(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: 
     # Assess: understand the results.
     lp = (latest or {}).get("posture") or {}
     summary["assess"] = f"{asr['established']} established · {asr['failed']} failed · {asr['unproven']} unproven"
-    if current and asr["failed"]:
-        at("assess", _next(f"Review the {asr['failed']} failed obligation{'s' if asr['failed'] > 1 else ''}", "assurance_owner",
+    # A failed obligation stays failed; a waiver or risk acceptance answers what to do about it.
+    unanswered = [k for k in asr["failed_keys"] if k not in answered]
+    if asr["failed"] and len(unanswered) < asr["failed"]:
+        summary["assess"] += f" · {asr['failed'] - len(unanswered)} failed with a governance response"
+    if current and unanswered:
+        n = len(unanswered)
+        at("assess", _next(f"Review the {n} failed obligation{'s' if n > 1 else ''}" + (" with no response" if n < asr["failed"] else ""),
+                           "assurance_owner",
                            "Eligible evidence fails them: remediate, re-verify, or carry the finding to a decision."))
     elif current:
         status["assess"] = "done"
     # Decide: determine what to do.
-    if current:
+    release = gv.standing_release(decs, (latest or {}).get("id")) if current else None
+    if release is not None:
+        status["decide"] = "done"
+        summary["decide"] = f"release {release['decision']} by {release['authority']['name']}"
+    elif current:
         verdict = lp.get("acceptance")
         summary["decide"] = {"met": "acceptance met", "not_met": "acceptance not met"}.get(verdict, "no acceptance rule stated")
         at("decide", _next("Record the release decision", "release_authority",
@@ -154,4 +172,6 @@ def state(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: 
                            "execution": len(ex), "execution_id": (latest or {}).get("id")},
             "counts": {"evidence": {k: ev[k] for k in ("required", "present", "eligible", "outstanding")},
                        "assurance": {k: asr[k] for k in ("established", "failed", "unproven")},
-                       "open_requests": len(open_reqs), "reference_problems": len(problems)}}
+                       "open_requests": len(open_reqs), "reference_problems": len(problems),
+                       "governance": {k: sum(1 for d in decs if d["kind"] == k and d["active"]) for k in gv.KINDS}},
+            "release": None if release is None else {k: release.get(k) for k in ("id", "decision", "authority", "recorded")}}
