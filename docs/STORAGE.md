@@ -1,7 +1,30 @@
 # Storage: what governs, and what happened
 
-Conjecture is a Git-native assurance system with a transactional operational layer. It is not a
-database application that imports YAML.
+Conjecture is an engineering assurance platform for an organization: one installation, many
+projects. It is Git-native, with a transactional operational layer. It is not a database
+application that imports YAML.
+
+Three boundaries, kept apart:
+
+| Boundary | Is a unit of |
+|---|---|
+| A repository | engineering governance: its knowledge is reviewed, versioned and reverted with its code |
+| A project | assurance: what is assured, against which knowledge, with what result |
+| An installation | operational persistence: one database for every project it serves |
+
+```mermaid
+flowchart TB
+    org["Conjecture installation<br/>one organization · shared identity · many projects"]
+    clients["Console · CLI · Agents and CI/CD"]
+    svc["Application services<br/>authorization · project registry · storage (SQLAlchemy, Alembic)"]
+    db[("Operational records<br/>one SQLite or PostgreSQL database<br/>projects · actors · proposals and decisions · change sets<br/>campaigns and test runs · verdicts · operations")]
+    git["Governed knowledge, in each project's Git repository<br/>conjecture.yaml · constitution · failure modes · checks · journeys"]
+    org --- clients --> svc
+    svc --> db
+    svc --> git
+```
+
+Git governs. The database records what happened. The platform connects the two.
 
 ## Systems of record
 
@@ -11,84 +34,119 @@ database application that imports YAML.
 | Failure modes and applicability | YAML in Git |
 | Check and journey definitions | YAML in Git |
 | Project configuration (`conjecture.yaml`) | YAML in Git |
-| Proposals, decisions and change sets | Operational store |
-| Campaigns and their executions | Operational store |
-| Recorded test runs and their results | Operational store |
-| Verdict ledger and operation log | Operational store |
-| Actors, credentials and sessions | Operational store |
-| Large evidence (JUnit, SARIF, transcripts, logs) | Files, referenced from the store by path and digest |
+| The project registry: which projects, where their repositories are | Operational database |
+| Actors and their permissions | Operational database |
+| Proposals, decisions and change sets | Operational database |
+| Campaigns and their executions | Operational database |
+| Recorded test runs and their results | Operational database |
+| Verdict ledger and operation log | Operational database |
+| Large evidence (JUnit, SARIF, transcripts, logs) | Files in the installation's artifact store, referenced by path and digest |
 
-Git governs: what a project is held to is reviewed, versioned and reverted with its code. The store
-records what happened when that knowledge was applied. A database copy of the Git knowledge (for
-querying) is derived: it is rebuilt from the files and never edited.
+Git is authoritative for governed knowledge; the database is authoritative for operational records.
+A database copy of the Git knowledge (for querying) is derived: rebuilt from the files, never edited.
 
-## The operational store
+## One installation, one database
 
-- **SQLite by default**, with no server to run. **PostgreSQL** is supported through the same models
-  and migrations (SQLAlchemy and Alembic), selected by `CONJECTURE_DATABASE_URL`. Both are tested;
-  portability is not assumed.
-- **Where it lives.** Without `CONJECTURE_DATABASE_URL`, each project's records are in
-  `<project root>/.conjecture/conjecture.db`, beside the project they describe, so a CLI in the
-  repository and a console that knows the project read the same records. With it, one database
-  holds many projects, keyed by project.
-- **Append-only history.** A decision or verdict is never overwritten. Reopening, superseding and
-  correcting add a record that names the one it changes; the current state is computed from the
-  history.
-- **Concurrency.** Identifiers are allocated by the store, not by counting files, and a decision is
-  taken in a transaction that refuses a stale state.
+- **One operational database per installation**, holding every project. A project is separated
+  logically: a persistent `project_id` on every project-scoped record, and authorization on it.
+  No per-project databases, no federation, no multi-tenancy.
+- **SQLite by default; PostgreSQL as the alternative**, implementing the same logical model and the
+  same topology through the same models and migrations (SQLAlchemy and Alembic, required
+  dependencies; the PostgreSQL driver is optional). Both engines are tested; portability is not
+  assumed.
+- **It lives outside every governed repository**, in the installation's application data directory:
+
+  ```
+  <application data>/            ~/.local/share/conjecture on Linux; the OS's application data elsewhere
+    conjecture.db                the operational database (SQLite)
+    artifacts/                   evidence files the records reference
+    backups/
+  ```
+
+  `CONJECTURE_HOME` overrides the directory and `CONJECTURE_DATABASE_URL` the database. In Docker the
+  directory is a persistent volume.
+- **The CLI and the console resolve the same installation**, whatever their working directory. A
+  command never creates a database because of where it was run.
+- **Remote agents and pipelines go through the API**, never by opening the SQLite file. SQLite is
+  never shared across machines or over a network file system.
+
+| Deployment | Engine |
+|---|---|
+| One developer; a local console with several projects; a small team on one server | SQLite |
+| A high-concurrency organization; a distributed or highly available deployment | PostgreSQL |
+
+Adding a project or a user is not a reason to change engine.
+
+## Integrity
+
+- **SQLite runs in WAL mode**, with foreign keys enforced, short transactions and a busy timeout.
+- **Identifiers are allocated by the database**, never by counting files.
+- **Decisions use optimistic concurrency.** A decision names the state it was taken on; a decision
+  on a proposal that changed since is refused, not merged.
+- **History is append-only.** A decision or verdict is never overwritten. Reopening, superseding and
+  correcting add a record that names the one it changes, and the current state is computed from
+  the history.
 
 ## Provenance
 
-Every decision, campaign execution, recorded run and verdict records the repository revision it
-was taken at (commit, and whether the tree was dirty) and the digest of each knowledge file it
-rested on (the project file, the constitution, the registries). A record taken against knowledge
-that has since changed can then say so.
+Every decision, campaign execution, recorded run and verdict records the immutable Git revision it
+was taken at (the commit, and whether the tree was dirty) and the digest of each knowledge file it
+rested on: the project file, the constitution, the registries. A later change to the governing
+knowledge therefore never changes what a historical record meant; a record taken against knowledge
+that has since changed can say so.
+
+## Actors: authentication, authorization and attribution
+
+| Question | Answered by |
+|---|---|
+| Who are you? (authentication) | A credential: a session in a console, the operating-system user for a local CLI, a token for an agent or pipeline |
+| What may you do? (authorization) | The actor's role on the project |
+| Who did this? (attribution) | The actor recorded on each record |
+
+An **actor** is a person, a coding agent or an automated mechanism (a pipeline, a scheduled check),
+with a stable identifier. A proposal names the agent that filed it, its decision the person who took
+it, and a check that later verifies the change the mechanism. Agents never hold the authority to
+decide.
+
+**Attribution is in the schema from the first migration**, before authentication exists: every
+record carries an actor id. Until sign-in arrives the recognized actors are the local operator, the
+CLI's operating-system user, named agents and automated checks, so history never needs a second
+migration to say who did what.
+
+| Deployment | Authentication |
+|---|---|
+| CLI on your own machine | The local execution identity, no sign-in |
+| Console on your own machine | Light: a local account |
+| Shared or hosted console | Required on every page and API, with roles |
+
+**No default credential.** The first administrator is created on first run: by the person at the
+console's first-run page, or with a one-time setup code the console prints to its own terminal.
 
 ## Portability
 
 A project's operational history exports to a documented, versioned format that needs neither a
 console nor a database to read: a directory of JSON Lines files, one per record type, with a
 manifest naming the format version, the project, the export time and a digest per file. The same
-format imports, so history moves between SQLite and PostgreSQL and between installations. Evidence
-files travel beside it, by the paths and digests the records name.
-
-## Actors: authentication, authorization and attribution
-
-Three questions, kept apart:
-
-| Question | Answered by |
-|---|---|
-| Who are you? (authentication) | A credential: a password and session in a console, the local account for the CLI, a token for an agent or a pipeline |
-| What may you do? (authorization) | The actor's role and the deployment's rules |
-| Who did this? (attribution) | The actor recorded on each record |
-
-An **actor** is a person, a coding agent or an automated mechanism (a pipeline, a scheduled check).
-A proposal names the agent that filed it, its decision names the person who took it, and a check
-that later verifies the change names the mechanism. Agents never hold the authority to decide.
-
-| Deployment | Authentication |
-|---|---|
-| CLI on your own machine | The local execution identity (the operating-system user), no sign-in |
-| Console on your own machine | Light: a local account |
-| Shared or hosted console | Required on every page and API, with roles |
-
-**No default credential.** The first administrator is created on first run: by the person, at the
-console's first-run page, or with a one-time setup code the console prints to its own terminal.
+format imports, so a project moves between installations and between SQLite and PostgreSQL.
+Evidence files travel beside it, by the paths and digests the records name.
 
 ## Migration from files
 
-The JSON and JSON Lines records written before the store (proposals and change sets under
-`.conjecture/proposals/`, verdicts and operations under `.conjecture/`, campaigns and test runs under
-the console's state directory) are imported in one transaction that keeps every identifier,
-relationship, timestamp and attribution. It can be run again without duplicating anything, it
-reports counts by record type checked against the files, and the files are left in place until a
-person removes them.
+The records written before the database (proposals and change sets under each repository's
+`.conjecture/proposals/`, verdicts and operations under `.conjecture/`, the console's project list,
+campaigns and test runs under its state directory) are imported in one transaction that keeps every
+identifier, relationship, timestamp and attribution. It can be run again without duplicating
+anything, it reports counts by record type checked against the files, and the files are left in
+place until a person removes them.
 
 ## Slices
 
-1. The store: SQLite default, the operational tables, provenance, export and import, migration of
-   proposals and change sets, tested on SQLite and PostgreSQL, including concurrent decisions.
-2. Verdicts and operations move onto the same default (they already have tables), then campaigns
-   and recorded test runs.
-3. Actors: the actor model on every record, first-run administrator, console sign-in and sessions,
+1. **The database.** Installation resolution (application data directory, shared by CLI and
+   console), SQLite default with WAL and the integrity settings, the project registry, actors and
+   attribution, proposals, decisions and change sets with provenance and optimistic concurrency,
+   project export and import, migration of the existing files. Tested on SQLite and PostgreSQL,
+   including concurrent decisions.
+2. **The rest of the operational records**: verdicts and operations (they already have tables),
+   then campaigns and recorded test runs, and the artifact store.
+3. **Authentication and authorization**: first-run administrator, console sign-in and sessions,
    tokens for agents and pipelines, roles for shared consoles.

@@ -216,6 +216,28 @@ pipeline. It is one point in that assurance, not the whole of it.
 
 ---
 
+## How it is put together
+
+One installation serves an organization: many projects, one operational database, shared identity.
+Each project's assurance knowledge lives in its own Git repository, as YAML that is reviewed and
+versioned with the code. The database records what happened when that knowledge was applied.
+
+```mermaid
+flowchart TB
+    clients["Console · CLI · Agents and CI/CD"]
+    svc["Application services<br/>authorization · project registry · storage"]
+    db[("Operational records — one SQLite or PostgreSQL database<br/>projects · actors · proposals and decisions · change sets<br/>campaigns and test runs · verdicts · operations")]
+    git["Governed knowledge — in each project's Git repository<br/>conjecture.yaml · constitution · failure modes · checks · journeys"]
+    clients --> svc
+    svc --> db
+    svc --> git
+```
+
+Git governs; the database records; the platform connects the two. A repository is a unit of
+engineering governance, a project a unit of assurance, an installation a unit of operational
+persistence. Today the operational records are still files; [docs/STORAGE.md](docs/STORAGE.md) is
+the design moving them into the database, and its status.
+
 ## Install
 
 Conjecture is not published to a package index yet. Install it from a clone:
