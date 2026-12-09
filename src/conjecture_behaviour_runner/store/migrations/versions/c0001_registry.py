@@ -4,7 +4,10 @@ Revision ID: c0001_registry
 """
 import sqlalchemy as sa
 from alembic import op
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects import postgresql
+
+# JSONB on PostgreSQL, JSON elsewhere (SQLite): the same column on either engine.
+JSONB = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
 
 revision = "c0001_registry"
 down_revision = None

@@ -245,18 +245,17 @@ Conjecture is not published to a package index yet. Install it from a clone:
 ```bash
 git clone https://github.com/Conjecture-Assurance/conjecture.git
 cd conjecture
-pip install -e ".[platform]"
+pip install -e .
 ```
 
 The command is `conjecture`. The Python distribution is `conjecture-assurance`. The import name is
 still `conjecture_behaviour_runner`, that of the project's first release; renaming it is planned,
 with the old import name kept working.
 
-Python 3.11 or later. The base install (`pydantic` and `PyYAML`) runs everything except the
-database: the registries, the gate, the vocabulary, skills, proposals, the agent doors, the console
-and behavioural verification. A release gate in CI needs nothing more. The `[platform]` extra adds the
-optional PostgreSQL store (`conjecture db`, `conjecture registry sync`); without it those commands
-say how to install it. The other extras are `[scenarios]` (experimental scenario models),
+Python 3.11 or later. The base install (`pydantic`, `PyYAML`, `SQLAlchemy` and `alembic`) runs
+everything, with SQLite as the operational store: no database server to run. The `[platform]` extra
+adds the PostgreSQL driver, for an installation that uses PostgreSQL instead
+([docs/STORAGE.md](docs/STORAGE.md)). The other extras are `[scenarios]` (experimental scenario models),
 `[deepeval]` (an LLM judge for content evaluation), `[control-plane]` (the conversation-control-plane
 adapter) and `[dev]` (pytest).
 

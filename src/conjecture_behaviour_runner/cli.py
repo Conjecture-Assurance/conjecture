@@ -476,7 +476,7 @@ def _store_missing(exc: ImportError) -> bool:
 
 
 def _explain_store_missing(command: str, exc: ImportError) -> int:
-    print(f"conjecture {command}: the database store needs the [platform] extra "
+    print(f"conjecture {command}: a PostgreSQL database needs the [platform] extra "
           f"(missing {exc.name}). Install it with: pip install 'conjecture-assurance[platform]'",
           file=sys.stderr)
     return 2

@@ -9,7 +9,10 @@ Revision ID: c0004_entry_types_family_detail
 """
 import sqlalchemy as sa
 from alembic import op
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects import postgresql
+
+# JSONB on PostgreSQL, JSON elsewhere (SQLite): the same column on either engine.
+JSONB = sa.JSON().with_variant(postgresql.JSONB(), "postgresql")
 
 revision = "c0004_entry_types_family_detail"
 down_revision = "c0003_verdicts_operations"

@@ -85,7 +85,7 @@ Conjecture is built to be adopted **by a coding agent on a developer's behalf**,
 own law to you: **you propose, a person approves.**
 
 ```bash
-pip install -e <your clone of Conjecture>   # not on a package index yet; + [platform] for the database
+pip install -e <your clone of Conjecture>   # not on a package index yet; + [platform] for PostgreSQL
 conjecture skill install                    # .claude/skills/conjecture-*/SKILL.md — the method's skills (conjecture skill list)
 claude mcp add conjecture -- conjecture mcp # the tools (any MCP client works)
 conjecture agent                            # the same operations as a JSON CLI

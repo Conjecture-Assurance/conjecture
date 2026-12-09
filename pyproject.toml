@@ -32,6 +32,9 @@ dependencies = [
   "pydantic>=2.0",
   # The project file, registries, packs, the vocabulary, criteria and skills are YAML.
   "PyYAML>=6.0",
+  # The operational store: SQLite by default, PostgreSQL through the same models and migrations.
+  "SQLAlchemy>=2.0",
+  "alembic>=1.13",
 ]
 
 [project.optional-dependencies]
@@ -42,8 +45,8 @@ control-plane = ["conversation-control-plane>=0.1.0"]
 scenarios = ["PyYAML>=6.0"]
 # Optional: DeepEval-backed ContentJudge (``contrib.deepeval_judge``).
 deepeval = ["deepeval>=4.0"]
-# Optional: the platform store -- PostgreSQL, SQLAlchemy, Alembic.
-platform = ["SQLAlchemy>=2.0", "alembic>=1.13", "psycopg2-binary>=2.9", "PyYAML>=6.0"]
+# Optional: PostgreSQL as the operational store's engine (SQLite needs nothing extra).
+platform = ["psycopg2-binary>=2.9"]
 
 [project.urls]
 Homepage = "https://github.com/Conjecture-Assurance/conjecture"
