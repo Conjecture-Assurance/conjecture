@@ -52,16 +52,17 @@ def test_a_campaign_walks_the_six_stages_and_says_who_owes_the_next_action(tmp_p
     assert [x["status"] for x in s["stages"]] == ["done", "done", "done", "done", "current", "upcoming"]
     STATES["ck_b"] = "passing"  # remediated: the re-run returns to Execute
     s = _st(f, proj)
-    assert s["stage"] == "execute" and "evidence on record changed" in s["next"]["why"]
+    assert s["stage"] == "execute" and "evidence now changes the outcome of b" in s["next"]["why"]
     cp.execute(f, "release", proj, REG, _assess, now=T0 + timedelta(days=1))
     s = _st(f, proj)
     assert s["stage"] == "decide" and s["next"]["owner"] == "release_authority" and "met" in s["next"]["why"]
     assert s["identities"]["execution"] == 2 and s["counts"]["assurance"] == {"established": 2, "failed": 0, "unproven": 0}
-    # A declaration change the plan does not use leaves it confirmed, but the execution is no longer current.
+    # A declaration change the plan does not use leaves it confirmed, and the execution still speaks
+    # for the campaign: the baseline asks for a look, nothing is re-executed over it.
     f.write_text(f.read_text() + "agents: []\n")
     s = _st(f, proj)
-    assert s["stages"][0]["status"] == "attention" and s["stage"] == "execute"
-    assert "declaration changed" in s["next"]["why"]
+    assert s["stages"][0]["status"] == "attention" and s["stage"] == "decide"
+    assert s["execution_drift"] == {"current": True, "reasons": [], "changed": {}}
 
 
 def test_a_retired_campaign_has_no_next_action(tmp_path):
@@ -72,3 +73,28 @@ def test_a_retired_campaign_has_no_next_action(tmp_path):
     c = cp.load(f, "release")
     cp.save(f, {**c, "status": "retired"})
     assert _st(f, proj)["next"] is None and cs.state(f, "nope", proj, REG, _assess) is None
+
+
+def test_an_execution_goes_out_of_date_only_when_something_relevant_changes(tmp_path):
+    STATES.update(ck_a="passing", ck_b="passing")
+    f = tmp_path / "conjecture.yaml"
+    f.write_text("project: demo\nchecks: [{id: ck_a, test: t_a.py}, {id: ck_b, test: t_b.py}]\n")
+    proj = SimpleNamespace(root=tmp_path, file=f, problems=[], categories=[], assessment={},
+                           checks=[{"id": "ck_a"}, {"id": "ck_b"}])
+    cp.create(f, {"name": "Release"}, now=T0)
+    cp.confirm_plan(f, "release", "A. Maintainer", proj=proj, now=T0)
+    cp.execute(f, "release", proj, REG, _assess, now=T0)
+    assert _st(f, proj)["execution_drift"]["current"]
+    # New evidence that changes no outcome: a later passing run of ck_a, a result returned for a.
+    q = vr.create(f, "release", proj, REG, _assess, kind="test", by="A", keys=["a"])["request"]
+    vr.return_evidence(q["id"], provenance={"source": "ci"}, results=[{"check": "ck_a", "outcome": "passed"}], where=f)
+    assert _st(f, proj)["execution_drift"]["current"], "unrelated evidence does not call for another execution"
+    # An outcome that moves does.
+    STATES["ck_b"] = "failing"
+    d = _st(f, proj)["execution_drift"]
+    assert not d["current"] and d["changed"] == {"no_longer_established": ["b"], "now_failed": ["b"]}
+    STATES["ck_b"] = "passing"
+    # So does a change to the obligations in scope (applicability).
+    reg = {**REG, "failure_modes": [*REG["failure_modes"], {"key": "c", "applicability_state": "applicable", "domain": "cognition"}]}
+    d = cs.state(f, "release", proj, reg, _assess)["execution_drift"]
+    assert not d["current"] and d["changed"]["entered_scope"] == ["c"] and "the obligations in scope changed" in d["reasons"]

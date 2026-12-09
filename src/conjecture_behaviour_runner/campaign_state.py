@@ -42,22 +42,45 @@ def _next(action: str, owner: str, why: str, *, assignee: Optional[str] = None, 
     return out
 
 
-def _execution_current(latest: Optional[dict[str, Any]], st: dict[str, Any], ob: dict[str, Any],
-                       decl: Optional[dict[str, Any]]) -> tuple[bool, str]:
-    """Whether the latest execution still speaks for the campaign: same plan version, same
-    declaration, and the evidence reads the same now as it did then."""
+def execution_drift(latest: Optional[dict[str, Any]], st: dict[str, Any], ob: dict[str, Any]) -> dict[str, Any]:
+    """Whether the latest execution still speaks for the campaign, and if not, exactly what moved.
+
+    An execution goes out of date only when something RELEVANT to what it recorded changed: the plan
+    it ran (a new version, or a change to what the plan uses from the declaration, which unconfirms
+    it), the obligations in scope (applicability), or the outcome of an obligation (established or
+    failed). New evidence that changes no outcome, a change to a part of the declaration the plan does
+    not use, and a new software commit with no new evidence do not: they would only re-record the same
+    evaluation. A moved software revision is reported beside the answer, never as the reason."""
     if latest is None:
-        return False, "the campaign has not been executed"
+        return {"current": False, "reasons": ["the campaign has not been executed"], "changed": {}}
+    reasons: list[str] = []
     if latest.get("plan_version") != st["plan_version"]:
-        return False, f"the last execution ran plan version {latest.get('plan_version')}, not {st['plan_version']}"
-    then = (latest.get("baseline") or {}).get("declaration_digest")
-    if decl is not None and then and then != decl["digest"]:
-        return False, "the declaration changed since the last execution"
+        reasons.append(f"the last execution ran plan version {latest.get('plan_version')}, not {st['plan_version']}")
+    elif not st.get("plan_confirmed") and st.get("plan_baseline_changed"):
+        reasons.append("what the plan uses from the declaration changed: " + ", ".join(st["plan_baseline_changed"]))
     lo = latest.get("obligations") or {}
-    if sorted(lo.get("established_keys") or []) != ob["established_keys"] or \
-            sorted((lo.get("assurance") or {}).get("failed_keys") or []) != ob["assurance"]["failed_keys"]:
-        return False, "the evidence on record changed since the last execution"
-    return True, ""
+    then_inc, now_inc = set(lo.get("included_keys") or []), set(ob.get("included_keys") or [])
+    changed: dict[str, list[str]] = {}
+    if lo.get("included_keys") is not None and then_inc != now_inc:
+        changed["entered_scope"], changed["left_scope"] = sorted(now_inc - then_inc), sorted(then_inc - now_inc)
+        reasons.append("the obligations in scope changed")
+    then_est, now_est = set(lo.get("established_keys") or []), set(ob["established_keys"])
+    then_fail = set((lo.get("assurance") or {}).get("failed_keys") or [])
+    now_fail = set(ob["assurance"]["failed_keys"])
+    moved = {"now_established": sorted(now_est - then_est), "no_longer_established": sorted(then_est - now_est),
+             "now_failed": sorted(now_fail - then_fail), "no_longer_failed": sorted(then_fail - now_fail)}
+    moved = {k: v for k, v in moved.items() if v}
+    if moved:
+        changed.update(moved)
+        reasons.append("the evidence now changes the outcome of " + ", ".join(sorted({k for v in moved.values() for k in v})))
+    return {"current": not reasons, "reasons": reasons, "changed": changed}
+
+
+def _execution_current(latest: Optional[dict[str, Any]], st: dict[str, Any], ob: dict[str, Any],
+                       decl: Optional[dict[str, Any]] = None) -> tuple[bool, str]:
+    """``execution_drift`` as (current, why)."""
+    d = execution_drift(latest, st, ob)
+    return d["current"], "; ".join(d["reasons"])
 
 
 def state(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: Any, *,
@@ -129,7 +152,8 @@ def state(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: 
                                  f"{len(waiting)} open verification request{'s await' if len(waiting) > 1 else ' awaits'} evidence.",
                                  assignee=q.get("assignee") or None, ref=q.get("id")))
     # Execute: evaluate the evidence.
-    current, why = _execution_current(latest, st, ob, decl)
+    drift = execution_drift(latest, st, ob)
+    current, why = drift["current"], "; ".join(drift["reasons"])
     summary["execute"] = (f"{len(ex)} execution{'s' if len(ex) != 1 else ''}" + (", the last up to date" if current else "")) if ex else "not executed"
     if current:
         status["execute"] = "done"
@@ -172,7 +196,11 @@ def state(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: 
                            "baseline_version": bs.get("version"), "baseline_pending": bool(bs.get("pending")),
                            "execution": len(ex), "execution_id": (latest or {}).get("id"),
                            # What is assured (the software) is named apart from what must be (the baseline).
-                           "target_revision": evl.target_revision(proj)},
+                           "target_revision": evl.target_revision(proj),
+                           # The software revision the last execution evaluated: a later commit alone
+                           # does not make it out of date, but the two are shown apart.
+                           "evaluated_revision": ((latest or {}).get("system") or {}).get("commit")},
+            "execution_drift": drift,
             "counts": {"evidence": {k: ev[k] for k in ("required", "present", "eligible", "outstanding")},
                        "assurance": {k: asr[k] for k in ("established", "failed", "unproven")},
                        "open_requests": len(open_reqs), "reference_problems": len(problems),

@@ -1312,7 +1312,9 @@ function asCampaignStages(st) {
   const ids = ['Plan v' + id.plan_version + (id.plan_confirmed ? '' : ' (not confirmed)'),
     id.baseline_version ? 'Baseline v' + id.baseline_version + (id.baseline_pending ? ' (declaration changed)' : '') : 'No baseline accepted',
     id.execution ? 'Execution #' + id.execution : 'Not executed',
-    'target commit ' + (id.target_revision ? id.target_revision.slice(0, 7) : 'unknown')];
+    'target commit ' + (id.target_revision ? id.target_revision.slice(0, 7) : 'unknown')
+      // A newer commit alone does not make the execution out of date; it is shown, not acted on.
+      + (id.evaluated_revision && id.target_revision && id.evaluated_revision !== id.target_revision ? ' (last execution evaluated ' + id.evaluated_revision.slice(0, 7) + ')' : '')];
   const n = st.next;
   return '<div class="muted" style="font-size:12px;margin-top:.35rem" data-testid="campaign-identities">' + ids.map(escapeHtml).join(' · ') + '</div>'
     + '<div data-testid="campaign-stages" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr));gap:.3rem;margin-top:.5rem">'

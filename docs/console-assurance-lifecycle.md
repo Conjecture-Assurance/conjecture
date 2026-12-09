@@ -164,6 +164,15 @@ an exact tie the failure stands. Across lines a standing failure still fails the
 independent mechanisms disagree, the disagreement is a finding, and time does not settle it.
 (`campaigns._supersede`.)
 
+**When an execution goes out of date** (decided 2026-12-09). Only when something relevant to what
+it recorded changed: the plan it ran (a new version, or a change to what the plan uses, which
+unconfirms it), the obligations in scope (applicability), or an obligation's outcome (newly
+established or failed, or no longer). New evidence that changes no outcome, a change to a part of
+the declaration the plan does not use, and a new software commit with no new evidence do not: they
+would re-record the same evaluation. The campaign says which of these moved and for which
+obligations; a newer commit is shown beside the evaluated one, never as the reason.
+(`campaign_state.execution_drift`.)
+
 ## 7. The verification request
 
 A first-class record: Conjecture does not assume it runs every mechanism itself.
