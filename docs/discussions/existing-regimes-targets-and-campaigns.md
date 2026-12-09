@@ -1,6 +1,6 @@
 # Existing test regimes, assurance targets and campaigns
 
-**Status: for discussion. Nothing here is decided.** Once the questions in §5 are settled, the
+**Status: for discussion. §4a is decided (2026-12-09); the rest is not.** Once the questions in §5 are settled, the
 outcome is recorded as an ADR in `docs/adr/` and the ontology and README are updated to match.
 
 ## 1. The idea
@@ -100,6 +100,29 @@ record. The file would shrink to describing the system.
 
 **This is the part that risks thrashing.** It would change what Knowledge selection means, what
 the agents propose into, and what discovery reads. It shouldn't move until §5 is answered.
+
+## 4a. Decided: baseline, targets, campaigns and results (2026-12-09)
+
+Four things, kept apart:
+
+| | What it is | Whose |
+|---|---|---|
+| **Reference baseline** | What Conjecture recommends verifying for a system with these capabilities: the foundation, the packs that apply, and the catalog checks that apply | Conjecture's |
+| **Project targets** | What the organization commits to verifying | The organization's |
+| **Campaign** | An organized effort to verify selected targets: scope, policy, schedule, executions | An execution construct |
+| **Results** | What the evidence establishes | The evidence's |
+
+- **A target** is a verification requirement (the ontology's term: what must be verified) adopted
+  by the project, with its applicable scope and acceptance criteria. No new concept: a target
+  reuses verification requirement.
+- **A campaign is not the source of assurance intent.** Targets belong to the project. A campaign
+  selects some of them and verifies them, and several campaigns may assess the same targets over
+  time.
+- **The reference baseline is something a project is assessed against, not a campaign.** No
+  campaign is created automatically for any project.
+
+This settles questions 4 and 5 below, and it changes question 1: adoption of knowledge and
+targets lives with the project, and a campaign selects from it.
 
 ## 5. Questions to settle
 
