@@ -47,7 +47,7 @@ PROPOSAL_KINDS = {
 }
 
 
-# Review classes (console-assurance-lifecycle §9). Review aggregates decisions that keep their own
+# Review classes (docs/console-assurance-lifecycle.md §9). Review aggregates decisions that keep their own
 # records; the class comes from the record's kind through this closed table, never from its wording.
 # Every proposal kind has exactly one class; a new kind without one fails the test that reads this.
 REVIEW_CLASSES = ("baseline", "knowledge", "assurance", "governance")

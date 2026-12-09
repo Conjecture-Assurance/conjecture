@@ -17,6 +17,9 @@ def _repo(tmp_path: Path) -> Path:
         (tmp_path / d).mkdir(parents=True, exist_ok=True)
     files = {
         "AGENTS.md": "# How we build\n",
+        # The documents the engineering_context example names.
+        "assurance/constitution.yaml": "rules: []\n",
+        "docs/principles.md": "Every write names its tenant.\n",
         "assurance/failure-modes.yaml": ("entries:\n  - {id: refund_without_approval, failure_mode: Refund issued without approval,\n"
                                          "     primary_domain: governance, failure_family: Authority bypass}\n"),
         "assurance/families.yaml": "families: []\n",
