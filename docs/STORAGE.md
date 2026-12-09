@@ -197,6 +197,8 @@ held and could not read, beside what the database now holds.
    including concurrent decisions. Conjecture's deployment: one service and a volume.
 2. **The rest of the operational records**: verdicts and operations (built: always in the
    installation's database, attributed, a verdict with its revision, files imported once, carried
-   by export and import), then campaigns and recorded test runs, and the artifact store.
+   by export and import); recorded test runs and the artifact store (built: a run in the database,
+   its JUnit content-addressed under `<home>/artifacts/`, run files imported once, both carried by
+   export and import with the JUnit's digest in the manifest); then the project list and campaigns.
 3. **Authentication and authorization**: console sign-in and sessions (built), tokens for agents
    and pipelines, roles for shared consoles.

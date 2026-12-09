@@ -152,6 +152,23 @@ class OperationEvent(Base):
     actor_id: Mapped[str | None] = mapped_column(ForeignKey("actors.id"))  # who ran it, when known (c0007)
 
 
+class TestRun(Base):
+    """A test run a project handed the console, read from its JUnit (kept in the artifact store)."""
+    __tablename__ = "test_runs"
+    __table_args__ = (UniqueConstraint("project_id", "name", name="uq_test_run_name"),)
+    __test__ = False  # not a pytest class
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    mode: Mapped[str] = mapped_column(String(20))
+    ran_at: Mapped[str | None] = mapped_column(String(40))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    commit: Mapped[str | None] = mapped_column(String(80))
+    record: Mapped[dict] = mapped_column(JSONType)
+    artifact_path: Mapped[str | None] = mapped_column(String(300))
+    artifact_sha256: Mapped[str | None] = mapped_column(String(64))
+
+
 # ── Operational records (docs/STORAGE.md, slice 1) ─────────────────────────────────────────────
 
 class Actor(Base):

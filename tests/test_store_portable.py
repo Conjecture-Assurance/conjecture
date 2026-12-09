@@ -36,6 +36,10 @@ def _history(tmp_path, monkeypatch):
     agent_api.decide_proposal(first, "accepted", note="fine", project=p, decided_by="person:ana")
     from conjecture_behaviour_runner import ledger
     ledger.record_verdict("failure_mode", "x", "confirmed_weakness", note="seen", decided_by="ana", project=p)
+    from conjecture_behaviour_runner import run_records
+    (tmp_path / "run.xml").write_text('<testsuites><testsuite name="p" timestamp="2026-12-01T10:00:00">'
+                                      '<testcase classname="tests.test_a" name="t"/></testsuite></testsuites>')
+    run_records.record("demo", tmp_path / "run.xml", mode="full", commit="abc")
     return repo, first, second
 
 
@@ -66,13 +70,17 @@ def test_a_history_moves_to_another_installation_unchanged(tmp_path, monkeypatch
     assert manifest["files"]["proposals.jsonl"]["records"] == 2
     assert {f.name for f in out.iterdir()} == {"manifest.json", "actors.jsonl", "change_sets.jsonl",
                                                "proposals.jsonl", "proposal_events.jsonl", "verdict_events.jsonl",
-                                               "operation_events.jsonl"}
+                                               "operation_events.jsonl", "test_runs.jsonl", "artifacts"}
+    from conjecture_behaviour_runner import run_records
+    runs_before = run_records.runs("demo")
+    assert len(runs_before) == 1 and runs_before[0]["junit"]["path"] in manifest["artifacts"]
     from conjecture_behaviour_runner import ledger
     verdicts_before = ledger.verdicts(project=str(repo / "conjecture.yaml"))
     ops_before = ledger.operations(project=str(repo / "conjecture.yaml"))
     assert verdicts_before and ops_before  # the propose and decide calls were operations
     for i, url in enumerate(_targets(tmp_path)):
         monkeypatch.setenv("CONJECTURE_DATABASE_URL", url)
+        monkeypatch.setenv("CONJECTURE_HOME", str(tmp_path / f"home{i}"))  # another installation's artifacts
         moved = _repo(tmp_path / f"elsewhere{i}" / "demo")   # the repository is at another path now
         r = portable.import_project(out, moved)
         assert r["counts"]["proposals"] == {"in_export": 2, "imported": 2, "already_present": 0}
@@ -86,6 +94,9 @@ def test_a_history_moves_to_another_installation_unchanged(tmp_path, monkeypatch
         mp = str(moved / "conjecture.yaml")
         assert ledger.verdicts(project=mp) == verdicts_before and ledger.operations(project=mp) == ops_before
         assert again["counts"]["verdict_events"]["imported"] == 0 and again["counts"]["operation_events"]["imported"] == 0
+        assert run_records.runs("demo") == runs_before and again["counts"]["test_runs"]["imported"] == 0
+        from conjecture_behaviour_runner import artifacts
+        assert artifacts.read(runs_before[0]["junit"]) == (tmp_path / "run.xml").read_bytes()
 
 
 def test_a_file_changed_after_export_is_refused_and_nothing_is_written(tmp_path, monkeypatch):
@@ -102,6 +113,17 @@ def test_a_file_changed_after_export_is_refused_and_nothing_is_written(tmp_path,
     with pytest.raises(portable.ImportRefused, match="digest"):
         portable.import_project(out, moved)
     assert portable.counts(moved)["proposals"] == 0
+
+
+def test_a_junit_changed_after_export_is_refused(tmp_path, monkeypatch):
+    repo, *_ = _history(tmp_path, monkeypatch)
+    out = tmp_path / "export"
+    m = portable.export_project(repo, out)
+    [rel] = m["artifacts"]
+    (out / rel).write_text("<testsuites/>")
+    monkeypatch.setenv("CONJECTURE_DATABASE_URL", f"sqlite:///{tmp_path / 'b.db'}")
+    with pytest.raises(portable.ImportRefused, match="digest"):
+        portable.import_project(out, _repo(tmp_path / "elsewhere" / "demo"))
 
 
 def test_an_id_that_belongs_to_another_project_is_refused(tmp_path, monkeypatch):

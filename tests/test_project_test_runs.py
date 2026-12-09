@@ -59,9 +59,13 @@ def test_a_junit_run_names_every_outcome_by_module(tmp_path):
 
 
 def test_each_check_is_judged_on_its_own_tests_outcome(state):
-    f, rec = run_records.record("other", state / "run.xml", mode="full", commit="abc123")
-    assert f.parent == state / "home" / ".conjecture" / "projects" / "other" / "test-runs"
+    name, rec = run_records.record("other", state / "run.xml", mode="full", commit="abc123")
     assert not any((state / "other").rglob("*.json")), "nothing is written into the assured project"
+    assert not (state / "home" / ".conjecture" / "projects" / "other" / "test-runs").exists()
+    [held] = run_records.runs("other")
+    assert held["file"] == name and held["commit"] == "abc123"
+    from conjecture_behaviour_runner import artifacts
+    assert artifacts.read(held["junit"]) == (state / "run.xml").read_bytes()
     a = assess_project(load_project(state / "other" / "conjecture.yaml"), home=False)
     st = {c["id"]: c["state"] for c in a["checks"]}
     assert st == {"good": "passing", "bad": "failing", "skip": "insufficient", "absent": "insufficient"}
@@ -120,3 +124,26 @@ def test_only_projects_whose_file_can_be_read_are_offered(state, monkeypatch):
     monkeypatch.delenv("CONJECTURE_DATABASE_URL", raising=False)
     _know(state, other=str(state / "other" / "conjecture.yaml"), gone=str(state / "gone" / "conjecture.yaml"))
     assert _registry()["projects"] == ["home", "other"]
+
+
+def test_runs_recorded_as_files_are_imported_once_and_the_files_kept(state):
+    d = state / "home" / ".conjecture" / "projects" / "other" / "test-runs"
+    d.mkdir(parents=True)
+    rec = run_record_from_junit(read_junit(state / "run.xml", commit="old1"), mode="full")
+    (d / "full-20261101T0000.json").write_text(json.dumps({**rec, "project": "other"}), encoding="utf-8")
+    (d / "broken.json").write_text("{", encoding="utf-8")
+    first = run_records.runs("other")
+    assert [r["file"] for r in first] == ["full-20261101T0000"] and first[0]["junit"] is None
+    assert run_records.import_files("other")["imported"] == 0, "repeatable"
+    assert (d / "full-20261101T0000.json").is_file(), "the files are kept"
+    run_records.record("other", state / "run.xml", mode="full", commit="new1")
+    assert {r["commit"] for r in run_records.runs("other")} == {"old1", "new1"}
+
+
+def test_the_same_junit_is_stored_once(state):
+    from conjecture_behaviour_runner import artifacts
+    a = artifacts.put(state / "run.xml", "junit")
+    b = artifacts.put(state / "run.xml", "junit")
+    assert a == b and a["path"].startswith("artifacts/junit/")
+    with pytest.raises(ValueError):
+        artifacts.read({"path": "../etc/passwd", "sha256": a["sha256"]})
