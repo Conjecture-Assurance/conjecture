@@ -345,6 +345,20 @@ def op_stack_inventory(project: Optional[str] = None) -> dict[str, Any]:
     return {"ok": True, "project": proj.project, **d}
 
 
+def op_test_regime(project: Optional[str] = None) -> dict[str, Any]:
+    """The system's own test regime in Conjecture's terms: every test module the latest recorded run
+    ran, its outcome, and the check, failure mode or rule it is mapped to, if any. Propose a mapping
+    for an unmapped module (a revised project file binding it to a check, or a verified_by link),
+    citing the test; one that maps to nothing Conjecture names may be a failure mode to propose."""
+    from conjecture_behaviour_runner.regime import inventory
+    proj = _project(project)
+    if proj.file is None:
+        return {"ok": False, "error": "no conjecture.yaml found"}
+    own = _project(None)
+    return {"ok": True, "project": proj.project,
+            **inventory(proj, home=own.file is not None and own.file == proj.file)}
+
+
 def op_risk_test_plan(lens: str = "", project: Optional[str] = None) -> dict[str, Any]:
     """The assessment plan: every risk the project adopts, with the kinds of evidence that can address
     it, the declared checks that bear on it and their state, and the risks no check covers yet. You run
@@ -795,6 +809,7 @@ OPERATIONS: dict[str, dict[str, Any]] = {
                         "required": ["name", "paths", "reason"]},
     "note_gap": {"fn": op_note_gap, "params": _DISCOVERY["note_gap"], "required": ["subject_type", "subject", "question"]},
     "stack_inventory": {"fn": op_stack_inventory, "params": {**_PROJ}, "required": []},
+    "test_regime": {"fn": op_test_regime, "params": {**_PROJ}, "required": []},
     "risk_test_plan": {"fn": op_risk_test_plan, "required": [],
                        "params": {"lens": {"type": "string", "enum": ["", "security", "safety", "reliability"]}, **_PROJ}},
     "file_scan_results": {"fn": op_file_scan_results, "required": ["sarif", "author", "scope"],

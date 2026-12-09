@@ -529,6 +529,18 @@ def assess_project(proj: Any, *, home: bool) -> dict[str, Any]:
     """``assess`` with what is on record: the latest complete full regression run (the evidence the
     architectural lens reads too) and, for the console's own project, its host's scan reports.
     Another project's test evidence is the runs it recorded itself (``run_records``)."""
+    run, failed = project_run(proj, home=home)
+    host_scans = None
+    if home:
+        from .host_adapter import host_report
+        host_scans = host_report("security_scans")
+    return assess(proj, run, failed, host_scans)
+
+
+def project_run(proj: Any, *, home: bool) -> tuple[Optional[dict[str, Any]], list[str]]:
+    """The run a project's test evidence is read from, and the tests that failed or errored in it:
+    the latest complete full run, from the host's run catalog for the console's own project and
+    from the runs it recorded itself (``run_records``) for another."""
     run, failed = None, []
     if not home and getattr(proj, "file", None) is not None:
         from .run_records import latest_full
@@ -546,8 +558,4 @@ def assess_project(proj: Any, *, home: bool) -> dict[str, Any]:
                     run = {**full, "outcomes": d["outcomes"], "passed": d.get("passed")}
         except Exception:  # no run catalog here: test checks read as not run
             run, failed = None, []
-    host_scans = None
-    if home:
-        from .host_adapter import host_report
-        host_scans = host_report("security_scans")
-    return assess(proj, run, failed, host_scans)
+    return run, failed

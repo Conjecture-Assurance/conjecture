@@ -741,6 +741,23 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 _json_response(self, 200, {"available": True, "project": proj.project,
                                            **_stack.describe(proj.root, proj.stack["path"], proj.stack["exclude"])})
                 return
+            if path == "/api/regime":
+                # The system's own test regime in Conjecture's terms: read from the latest recorded run.
+                from pathlib import Path as _P
+
+                from conjecture_behaviour_runner.project_init import known_projects
+                from conjecture_behaviour_runner.regime import inventory
+                from conjecture_behaviour_runner.registry import load_project
+
+                slug = unquote((qs.get("project") or [""])[0])
+                kp = known_projects()
+                home = slug not in kp
+                proj = load_project(_P(kp[slug])) if not home else load_project()
+                if proj.file is None or (slug and home and slug != proj.project):
+                    _json_response(self, 200, {"available": False, "reason": "no such project"})
+                    return
+                _json_response(self, 200, {"project": proj.project, **inventory(proj, home=home)})
+                return
             if path == "/api/discovery":
                 # The declaration against what a person accepted from discovery: computed, never stated.
                 from pathlib import Path as _P

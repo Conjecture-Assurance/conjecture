@@ -135,7 +135,8 @@ the agents propose into, and what discovery reads. It shouldn't move until §5 i
 Each step is useful on its own and doesn't depend on the later ones. Each is tied to the step of
 the person's path it serves.
 
-1. **The regime inventory (step 3).** From the runs already recorded, list every test module the
+1. **The regime inventory (step 3). Built:** Assurance Mechanisms → Your regime, the agent
+   operation `test_regime`, `regime.py`. From the runs already recorded, list every test module the
    system's own regime ran, and say which are mapped to a check or failure mode and which are not.
    Agents read it and propose mappings for the unmapped ones. A view under Assurance Mechanisms
    shows "your regime in our terms". It needs no change to `conjecture.yaml` or campaigns.

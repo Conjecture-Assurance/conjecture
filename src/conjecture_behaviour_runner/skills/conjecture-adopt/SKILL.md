@@ -54,6 +54,9 @@ the person about the steps that are theirs (decide, apply, commit, execute); nev
    proves it. Propose the bindings as a revised project file (`checks: {uses: <id>, test|scan|review: ...}`),
    one decision per proposal where they could be judged apart, citing each test. A check you find no
    evidence for stays unbound: that is a gap to report, not a binding to invent.
+   `test_regime` lists every test module the latest recorded run ran and what each is mapped to;
+   for one mapped to nothing, propose a mapping when a check, failure mode or rule fits it, and
+   when none does, consider whether it guards a failure mode the knowledge does not name (step 7).
 7. Propose **failure modes** the packs do not cover but the code shows a risk of: id, name, a
    one-sentence definition, domain, family, `requires` (capabilities), and `evidence` (the files).
 8. Propose **links**: `verified_by` from a failure mode or rule to tests that already prove it;

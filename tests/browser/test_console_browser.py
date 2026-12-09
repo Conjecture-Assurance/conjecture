@@ -168,3 +168,21 @@ def test_a_view_moved_to_a_module_renders_its_records_and_escapes_them(console, 
     assert "fm_x" in row and "Confirmed weakness" in row and "ana" in row and "<b>bold</b> claim" in row
     assert page.locator("[data-testid=verdicts] b").count() == 0, "server text is never markup"
     assert not page.errors
+
+
+def test_your_regime_shows_every_module_and_what_it_is_mapped_to(console, page, monkeypatch):
+    base, repo = console
+    from conjecture_behaviour_runner import assessment
+    run = {"file": "full-1", "ran_at": "2026-12-09T10:00:00Z", "commit": "abc", "mode": "full",
+           "outcomes": {"tests.test_grants": {"passed": 4}, "tests.test_<b>x</b>": {"passed": 1}}}
+    monkeypatch.setattr(assessment, "project_run", lambda proj, home: (run, []))
+    f = repo / "conjecture.yaml"
+    f.write_text(f.read_text() + "\nchecks:\n  - {uses: tool_grants_enforced, test: tests/test_grants.py}\n")
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/regime'")
+    page.wait_for_selector("[data-testid=regime-counts]")
+    assert "1 of 2" in page.locator("[data-testid=regime-counts]").inner_text()
+    assert page.locator("[data-testid=regime] tr[data-mapped=yes]").count() == 1
+    assert "Mapped to nothing" in page.locator("[data-testid=regime] tr[data-mapped=no]").inner_text()
+    assert page.locator("[data-testid=regime] b").count() == 0, "server text is never markup"
+    assert not page.errors

@@ -3394,6 +3394,7 @@ const AS_SECTIONS = [
   { key: 'assurance', label: 'Assurance Mechanisms', icon: '◈', lead: 'Configure and apply the mechanisms that execute your assurance plan.', tabs: [
     { label: 'Mechanisms', views: [['mechanisms', 'Mechanisms']] },
     { label: 'Programs', views: [['programs', 'Assurance programs']] },
+    { label: 'Your regime', views: [['regime', 'Your regime']] },
     { label: 'Test assets', views: [['test-assets', 'Test assets']] },
     { label: 'Providers', views: [['providers', 'Providers']] }] },
   { key: 'evidence', label: 'Evidence', icon: '◉', lead: 'Inspect observations and artifacts supporting or refuting assurance claims.', tabs: [
