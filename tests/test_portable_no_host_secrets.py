@@ -27,7 +27,7 @@ def _tracked_text_files():
     except (OSError, subprocess.CalledProcessError):
         paths = [p for p in ROOT.rglob("*") if p.is_file()]
     for p in paths:
-        if p.is_file() and "__pycache__" not in p.parts and p.name != "MANIFEST.yaml":
+        if p.is_file() and "__pycache__" not in p.parts:
             try:
                 yield p, p.read_text(encoding="utf-8")
             except UnicodeDecodeError:

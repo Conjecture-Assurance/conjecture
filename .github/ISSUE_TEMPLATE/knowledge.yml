@@ -1,0 +1,30 @@
+name: Knowledge contribution
+description: Propose a failure mode, a risk, a check or a pack for the foundation Conjecture ships.
+labels: [knowledge]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What you are proposing
+      options: [Failure mode, Risk register entry, Check (catalog), Assurance pack, Correction to an existing entry]
+    validations: {required: true}
+  - type: textarea
+    id: entry
+    attributes:
+      label: The entry
+      description: >-
+        A failure mode is a class of failure named by what goes wrong, with a one-sentence definition
+        and the capabilities a system needs to suffer it. A check says what it establishes and how
+        (test, scan or review). See CONTRIBUTING.md, "Contributing knowledge".
+    validations: {required: true}
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Where this has been seen, or the source it comes from (a framework, a paper, an incident write-up). No evidence, no entry.
+    validations: {required: true}
+  - type: textarea
+    id: overlap
+    attributes:
+      label: Overlap with existing entries
+      description: Which existing entries come closest, and why this is not one of them.
