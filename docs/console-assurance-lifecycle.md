@@ -299,7 +299,13 @@ comparing executions names drift. Added:
    render where a decision arises: System & Baseline › Baseline lists the baseline-class proposals
    under the baseline, decided in place. The rest of §10 is the navigation of step 5. A project
    file history beyond the accepted baseline versions is not built.
-7. Knowledge Library (§11).
+7. Knowledge Library (§11). **Built.** The five categories are the library's tabs (step 5). The
+   Explorer filters by category through a closed table on knowledge type: Engineering doctrine,
+   Risk knowledge and Verification knowledge hold entries, while Model and Method are pages it
+   links to. It also filters by the capability an entry needs (`requires`, `requires_any`), by
+   relationship (rests on, undermines, guarded by a rule, verified by a check, read from either
+   end), and by knowledge type, domain, source and system type as before. Each row names its
+   neighbours and links them.
 8. Waivers, recorded release decisions and risk acceptances from outside (§8).
 
 ## 15. Where every page goes

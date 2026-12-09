@@ -239,3 +239,35 @@ def test_review_filters_by_class_and_a_baseline_proposal_is_decided_where_it_ari
     rows = {p["kind"]: p["status"] for p in agent_api.op_list_proposals(project=pf)["items"]}
     assert rows == {"guards": "proposed", "verified_by": "rejected"}
     assert not page.errors, page.errors
+
+
+def test_the_knowledge_library_filters_by_category_capability_and_relationship_and_links_neighbours(console, page):
+    base, _ = console
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/library'")
+    res = page.locator("[data-testid=lib-results]")
+    res.wait_for()
+    page.wait_for_timeout(300)
+    total = int(res.inner_text().split(" of ")[1].split()[0])
+
+    page.locator("[data-testid=asLibC-doctrine]").click()
+    page.wait_for_timeout(200)
+    doctrine = page.locator("[data-testid=lib-results]").inner_text()
+    assert int(doctrine.split(" of ")[0]) < total and "Principle" in doctrine
+    page.locator("[data-testid=asLibC-all]").click()
+
+    page.locator("[data-testid=asLibR-undermines]").click()
+    page.wait_for_timeout(200)
+    assert page.locator("[data-testid=lib-neighbours]").first.is_visible()
+    assert "Undermin" in page.locator("[data-testid=lib-results]").inner_text()
+    page.locator("[data-testid=asLibR-all]").click()
+
+    page.locator("[data-testid=lib-capabilities] button").nth(1).click()
+    page.wait_for_timeout(200)
+    assert int(page.locator("[data-testid=lib-results]").inner_text().split(" of ")[0]) < total
+    # a neighbour link opens that entry
+    page.locator("[data-testid=asLibK-all]").click()
+    page.locator("[data-testid=lib-neighbours] a").first.click()
+    page.wait_for_timeout(300)
+    assert "#/mode/" in page.url
+    assert not page.errors, page.errors

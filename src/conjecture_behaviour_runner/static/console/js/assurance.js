@@ -1504,7 +1504,7 @@ function asSuaIntake(reg, dv, stk, pk) {
   return '<div class="card" data-testid="sua-intake"><strong style="font-size:15px">What this system brought in</strong>'
     + '<p class="muted" style="font-size:12px;margin:.2rem 0 .3rem">Everything Conjecture read from this project: declared in conjecture.yaml, ingested from the files it names, or observed by discovery. ' + own + ' knowledge entries are the project’s own.</p>'
     + '<table style="width:100%;font-size:13px;border-collapse:collapse">' + rows.join('') + '</table>'
-    + '<p class="muted" data-testid="sua-in-foundation" style="font-size:12px;margin:.5rem 0 0">Not brought in: Conjecture’s foundation, ' + found + ' entries, is part of every assessment and is shown under Knowledge.</p></div>';
+    + '<p class="muted" data-testid="sua-in-foundation" style="font-size:12px;margin:.5rem 0 0">Not brought in: Conjecture’s foundation, ' + found + ' entries, is part of every assessment and is shown in the Knowledge Library.</p></div>';
 }
 // System under assurance: described once, referenced by every campaign.
 // What is missing before the numbers mean something, and who acts next: computed by the same
@@ -2887,7 +2887,7 @@ async function asJourneySetup() {
   h += '<div class="card"><strong>How an agent writes one</strong><ol style="font-size:13px;margin:.4rem 0 0;padding-left:1.2rem">'
     + '<li>The agent reads <span class="mono">journey_contract</span> and follows the <span class="mono">conjecture-author-journey</span> skill.</li>'
     + '<li>It checks its draft with <span class="mono">validate_journey</span>, then files it with <span class="mono">propose_journey</span>, which refuses a journey that does not check.</li>'
-    + '<li>You accept or reject it in System Under Assurance → Proposals. An accepted journey is written into the journeys folder when the console may write there.</li>'
+    + '<li>You accept or reject it in Review. An accepted journey is written into the journeys folder when the console may write there.</li>'
     + '<li>You run it from the command line with its budget. To read a run, the agent follows <span class="mono">conjecture-read-journey-run</span>.</li></ol>'
     + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">Any agent connected through Settings → Agent access (MCP) can do this.</p></div>';
   h += '<div class="card"><strong>Rules a journey is checked against</strong><ul style="font-size:12px;margin:.3rem 0 0;padding-left:1.1rem">' + (c.rules || []).map(r => '<li>' + escapeHtml(r) + '</li>').join('') + '</ul></div>';
@@ -3007,7 +3007,7 @@ async function asModesByType() {
   // Reusable knowledge only: which type this system is, and on what evidence, is determined under
   // System Under Assurance, not claimed here.
   let h = '<div class="card" data-testid="modes-by-type"><strong>Failure modes by system type</strong><div class="muted" style="font-size:13px;margin-top:.3rem">'
-    + 'Which kinds of agentic system each failure mode can occur in. Which type this system is, and the evidence for it, is on System Under Assurance <a href="#/system-under-assurance" data-testid="modes-by-type-sua" style="color:#52525b;text-decoration:none">›</a> '
+    + 'Which kinds of agentic system each failure mode can occur in. Which type this system is, and the evidence for it, is on System &amp; Baseline <a href="#/system-under-assurance" data-testid="modes-by-type-sua" style="color:#52525b;text-decoration:none">›</a> '
     + '(' + here + ' of ' + modes.length + ' failure modes apply to it' + (unknown ? ', ' + unknown + ' undecided' : '') + ').</div></div>';
   h += Object.entries(tx.system_types || {}).map(([k, t]) => {
     const ms = modes.filter(m => (m.system_types || []).includes(k)), open = _asTypeOpen === k;
@@ -3788,14 +3788,47 @@ async function asProjectPicker() {
     catch (e) { s.fail(String(e)); }
   };
 }
+// The Knowledge Library's categories (console-assurance-lifecycle §11), by knowledge type: a closed
+// table, so an entry's category is never read from its wording. A type not listed has none.
+const AS_LIBRARY_CATEGORIES = [['doctrine', 'Engineering doctrine'], ['risk', 'Risk knowledge'], ['verification', 'Verification knowledge']];
+const AS_LIBRARY_CATEGORY_OF = {
+  principle: 'doctrine', law: 'doctrine', invariant: 'doctrine', contextual_constraint: 'doctrine', constitution: 'doctrine',
+  architectural_pattern: 'doctrine', engineering_practice: 'doctrine',
+  risk: 'risk', failure_mode: 'risk', failure_family: 'risk', hazard: 'risk', threat: 'risk', vulnerability: 'risk', exploit: 'risk',
+  accepted_behaviour: 'risk', anti_pattern: 'risk',
+  control: 'verification', mitigation: 'verification', verification_requirement: 'verification', negative_verification_scenario: 'verification', check: 'verification' };
+const asLibCategory = tk => AS_LIBRARY_CATEGORY_OF[tk] || '';
+const asLibCategoryLabel = k => (AS_LIBRARY_CATEGORIES.find(c => c[0] === k) || [k, k])[1];
+// A relation read from either end: the entry's own (outgoing) and the ones pointing at it (incoming).
+const AS_LIB_REL = { rests_on: ['Rests on', 'Supports'], undermines: ['Undermines', 'Undermined by'], verified_by: ['Verified by', 'Verifies'], guards: ['Guarded by', 'Guards'] };
+const asLibRelLabel = t => (AS_LIB_REL[t] || [asHumanize(t)])[0];
+function asLibLinks(m) {
+  const out = (m.relations || []).filter(r => r && r.to), inc = (m.related_from || []).filter(r => r && r.from);
+  const checks = m.verified_by || [], rules = m.rules || [];
+  const relTypes = Array.from(new Set([...out, ...inc].map(r => r.type).concat(checks.length ? ['verified_by'] : [], rules.length ? ['guards'] : [])));
+  return { key: m.key, req: (m.requires || []).concat(m.requires_any || []), out, inc, checks, rules, relTypes };
+}
+// An entry's neighbours, linked: what it rests on or undermines, what points at it, its rules and checks.
+function asLibNeighbours(i, nameOf) {
+  const link = k => '<a href="#/mode/' + encodeURIComponent(k) + '">' + escapeHtml(nameOf[k] || asHumanize(k)) + '</a>';
+  const groups = {};
+  (i.out || []).forEach(r => { const l = (AS_LIB_REL[r.type] || [asHumanize(r.type)])[0]; (groups[l] = groups[l] || []).push(link(r.to)); });
+  (i.inc || []).forEach(r => { const l = (AS_LIB_REL[r.type] || [null, asHumanize(r.type) + ' (from)'])[1]; (groups[l] = groups[l] || []).push(link(r.from)); });
+  if ((i.rules || []).length) groups['Guarded by'] = (groups['Guarded by'] || []).concat(i.rules.map(r => escapeHtml(asHumanize(typeof r === 'string' ? r : (r.key || '')))));
+  if ((i.checks || []).length) groups['Verified by'] = (groups['Verified by'] || []).concat(i.checks.map(c => '<span class="mono">' + escapeHtml(typeof c === 'string' ? c : (c.id || c.key || '')) + '</span>'));
+  const ks = Object.keys(groups);
+  if (!ks.length) return '';
+  return '<div data-testid="lib-neighbours" style="font-size:12px;margin-top:.15rem">' + ks.map(l => '<span class="muted">' + escapeHtml(l) + ':</span> '
+    + groups[l].slice(0, 6).join(', ') + (groups[l].length > 6 ? ' <span class="muted">+' + (groups[l].length - 6) + '</span>' : '')).join(' \u00b7 ') + '</div>';
+}
 async function asLibrary() {
   const box = document.getElementById('asLibrary'), reg = await asRegistry();
   if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
   const fam = {}; (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { fam[c.key] = c.label; });
   const items = [];
-  (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', tk: 'failure_mode', types: m.system_types || [], name: m.name, domain: m.domain, text: m.definition || '', href: '#/mode/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance), prov: m.provenance, scope: m.scope, spec: m.specific_to || [] }));
+  (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', tk: 'failure_mode', types: m.system_types || [], name: m.name, domain: m.domain, text: m.definition || '', href: '#/mode/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance), prov: m.provenance, scope: m.scope, spec: m.specific_to || [], ...asLibLinks(m) }));
   (reg.categories || []).filter(c => c.kind === 'family').forEach(c => items.push({ type: 'Failure family', tk: 'failure_family', name: c.label, domain: c.parent, text: c.definition || '', href: '#/families', meta: c.status || '', prov: c.provenance === 'derived' ? 'local' : c.provenance, scope: c.scope }));
-  (reg.knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || k.type, tk: k.type, types: k.system_types || [], spec: k.specific_to || [], name: k.name, domain: k.domain, text: k.definition || '', href: '#/mode/' + encodeURIComponent(k.key), meta: '', prov: k.provenance, scope: k.scope }));
+  (reg.knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || k.type, tk: k.type, types: k.system_types || [], spec: k.specific_to || [], name: k.name, domain: k.domain, text: k.definition || '', href: '#/mode/' + encodeURIComponent(k.key), meta: '', prov: k.provenance, scope: k.scope, ...asLibLinks(k) }));
   (reg.constitution || []).forEach(r => items.push({ type: 'Constitution rule · ' + (AS_SECTION_LABEL[r.section] || r.section), tk: 'constitution', name: asHumanize(r.key), domain: r.domain, text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version, prov: 'local', scope: null }));
   // Whose knowledge a row is: the project's own registry, or a library pack it adopts. Without this
   // a project's own, implementation-level modes read as the library's general knowledge.
@@ -3804,6 +3837,12 @@ async function asLibrary() {
   const defining = k => ((((reg.taxonomy || {}).system_types || {})[k] || {}).defining_capabilities) || [];
   const scopeLabel = sc => ({ foundational: 'Foundational', capability_specific: 'Capability-specific', architecture_specific: 'Architecture-specific', implementation_specific: 'Implementation-specific' })[sc] || 'Undetermined';
   const st = window._asLib || (window._asLib = { q: '', type: '', dom: '', ctx: '', src: '', spec: false });
+  st.cat = st.cat || ''; st.cap = st.cap || ''; st.rel = st.rel || '';
+  const nameOf = {}; items.forEach(i => { if (i.key) nameOf[i.key] = i.name; });
+  const caps = Array.from(new Set(items.flatMap(i => i.req || []))).sort();
+  const rels = Array.from(new Set(items.flatMap(i => i.relTypes || []))).sort();
+  if (st.cap && !caps.includes(st.cap)) st.cap = '';
+  if (st.rel && !rels.includes(st.rel)) st.rel = '';
   const types = Array.from(new Set(items.map(i => i.tk)));
   const ontoDef = {}; (((await asOntologyData()) || {}).concepts || []).forEach(c => { ontoDef[c.key] = c.definition || ''; });
   // A filter the list no longer offers (a type renamed, a domain with no entries left) would hide
@@ -3815,6 +3854,14 @@ async function asLibrary() {
   const nOwn = items.filter(i => srcKind(i.prov) === 'own').length, nFound = items.filter(i => srcKind(i.prov) === 'foundation').length;
   const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + escapeHtml(label) + '</button>';
   box.innerHTML = asSystemTypeCards(reg, st, items) + '<div class="card"><input class="as-field" id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" >'
+    // The library's categories (§11): three hold entries and filter here; Model and Method are pages.
+    + '<div data-testid="lib-categories" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Category</span>' + btn('asLibC', '', 'All', !st.cat)
+      + AS_LIBRARY_CATEGORIES.map(([k, l]) => btn('asLibC', k, l + ' · ' + items.filter(i => asLibCategory(i.tk) === k).length, st.cat === k)).join('')
+      + '<span class="muted" style="font-size:12px;margin-left:.3rem">and the <a href="#/vocabulary">Model</a> and <a href="#/method">Method</a> pages</span></div>'
+    + (caps.length ? '<div data-testid="lib-capabilities" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Needs capability</span>' + btn('asLibK', '', 'Any', !st.cap)
+      + caps.map(c => btn('asLibK', c, asHumanize(c) + ' · ' + items.filter(i => (i.req || []).includes(c)).length, st.cap === c)).join('') + '</div>' : '')
+    + (rels.length ? '<div data-testid="lib-relationships" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Relationship</span>' + btn('asLibR', '', 'Any', !st.rel)
+      + rels.map(r => btn('asLibR', r, asLibRelLabel(r) + ' · ' + items.filter(i => (i.relTypes || []).includes(r)).length, st.rel === r)).join('') + '</div>' : '')
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Knowledge type</span>' + btn('asLibT', '', 'All types', !st.type) + '</div>'
     + '<div data-testid="lib-type-groups" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.35rem .9rem;margin-top:.35rem">'
     + AS_KNOWLEDGE_GROUPS.concat([['Not in the ontology', types.filter(t => !(t in ontoDef))]])
@@ -3825,32 +3872,32 @@ async function asLibrary() {
     + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All · ' + items.length, !st.src) + (nFound ? btn('asLibS', 'foundation', 'Foundation · Conjecture · ' + nFound, st.src === 'foundation') : '') + (hasLib || st.src === 'library' ? btn('asLibS', 'library', 'Packs · ' + (items.length - nOwn - nFound), st.src === 'library') : '') + btn('asLibS', 'own', 'Target system · ' + (reg.project || 'this project') + ' · ' + nOwn, st.src === 'own') + (hasLib ? '' : '<span class="muted" data-testid="asLibS-none" style="font-size:12px">no pack adopted: everything outside the foundation is the target system’s own</span>') + '</div>'
     + (st.ctx ? '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">' + escapeHtml((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx) + '</span>' + btn('asLibF', '', 'Everything that fits', !st.spec) + btn('asLibF', 'spec', 'Specific to this type', st.spec) + '</div>' : '')
     // An axis the entries do not record is not offered as an empty filter; it is named here instead.
-    + '<p class="muted" data-testid="lib-axes" style="font-size:12px;margin:.45rem 0 0">Filters here: knowledge type, primary domain, provenance and system type (the list above). Discovery lens, boundary kind, observation scope and risk are not recorded on entries, so they are not offered.</p></div>'
+    + '<p class="muted" data-testid="lib-axes" style="font-size:12px;margin:.45rem 0 0">Filters here: category, needed capability, relationship, knowledge type, primary domain, provenance and system type (the list above). Discovery lens, boundary kind and observation scope are not recorded on entries, so they are not offered.</p></div>'
     + '<div class="card" id="asLibRes" data-testid="lib-results"></div>';
   const render = () => {
     const q = st.q.trim().toLowerCase();
-    const rows = items.filter(i => (!st.ctx || (i.types || []).includes(st.ctx)) && (!st.type || i.tk === st.type) && (!st.dom || i.domain === st.dom) && (!st.src || srcKind(i.prov) === st.src) && (!st.spec || !st.ctx || (i.spec || []).includes(st.ctx)) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q)));
+    const rows = items.filter(i => (!st.cat || asLibCategory(i.tk) === st.cat) && (!st.cap || (i.req || []).includes(st.cap)) && (!st.rel || (i.relTypes || []).includes(st.rel)) && (!st.ctx || (i.types || []).includes(st.ctx)) && (!st.type || i.tk === st.type) && (!st.dom || i.domain === st.dom) && (!st.src || srcKind(i.prov) === st.src) && (!st.spec || !st.ctx || (i.spec || []).includes(st.ctx)) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q)));
     if (!rows.length && st.src === 'library' && !items.some(i => srcKind(i.prov) === 'library')) {
       document.getElementById('asLibRes').innerHTML = '<div style="font-size:13px">This project adopts no library pack, so every entry here is its own. <a href="#/packs">See the packs</a> it could adopt.</div>';
       return;
     }
     // The specific-to-type explanation holds only when that filter alone emptied the list; with a
     // knowledge-type, domain, source or search filter on, the general message names every filter.
-    if (!rows.length && st.spec && st.ctx && !(st.q.trim() || st.type || st.dom || st.src)) {
+    if (!rows.length && st.spec && st.ctx && !(st.q.trim() || st.type || st.dom || st.src || st.cat || st.cap || st.rel)) {
       const dc = defining(st.ctx);
       document.getElementById('asLibRes').innerHTML = '<div style="font-size:13px">' + (dc.length ? 'No failure mode here needs ' + escapeHtml(dc.map(asHumanize).join(' or ').toLowerCase()) + ', the capability that makes a system this type. The ones that fit only do not rule it out.' : 'This type has no defining capability of its own, so nothing is specific to it.') + '</div>';
       return;
     }
     if (!rows.length) {
-      const on = [st.q.trim() && 'search "' + st.q.trim() + '"', st.type && 'type ' + asTypeLabel(st.type), st.dom && 'domain ' + ((AS_DIMS[st.dom] || {}).label || st.dom),
+      const on = [st.q.trim() && 'search "' + st.q.trim() + '"', st.cat && 'category ' + asLibCategoryLabel(st.cat), st.cap && 'capability ' + asHumanize(st.cap), st.rel && 'relationship ' + asLibRelLabel(st.rel), st.type && 'type ' + asTypeLabel(st.type), st.dom && 'domain ' + ((AS_DIMS[st.dom] || {}).label || st.dom),
         st.src && 'source ' + st.src, st.ctx && 'system type ' + ((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx) + (st.spec ? ' (specific to it)' : '')].filter(Boolean);
       document.getElementById('asLibRes').innerHTML = '<div style="font-size:13px" data-testid="lib-empty">No entry matches ' + escapeHtml(on.join(' and ')) + '. <button type="button" class="secondary" id="asLibClearAll">Clear filters</button></div>';
-      document.getElementById('asLibClearAll').onclick = () => { Object.assign(st, { q: '', type: '', dom: '', ctx: '', src: '', spec: false }); asLibrary(); };
+      document.getElementById('asLibClearAll').onclick = () => { Object.assign(st, { q: '', type: '', dom: '', ctx: '', src: '', spec: false, cat: '', cap: '', rel: '' }); asLibrary(); };
       return;
     }
     document.getElementById('asLibRes').innerHTML = '<div class="muted" style="font-size:12px;margin-bottom:.4rem">' + rows.length + ' of ' + items.length + '</div><table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="muted" style="font-size:12px"><th align="left">Definition</th><th align="left">Type</th><th align="left">Domain</th><th align="left">Source</th><th align="left">Scope</th></tr>'
       + rows.slice(0, 200).map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.35rem 0"><a href="' + i.href + '" style="color:inherit;text-decoration:none;font-weight:600">' + escapeHtml(i.name) + '</a>'
-        + (i.text ? '<div class="muted" style="font-size:12px">' + escapeHtml(i.text.length > 180 ? i.text.slice(0, 180) + '…' : i.text) + '</div>' : '') + '</td><td style="white-space:nowrap;font-size:12px">' + escapeHtml(i.type) + '</td><td class="muted" style="font-size:12px">' + escapeHtml(i.domain ? ((AS_DIMS[i.domain] || {}).label || i.domain) : 'Cross-domain') + '</td>'
+        + (i.text ? '<div class="muted" style="font-size:12px">' + escapeHtml(i.text.length > 180 ? i.text.slice(0, 180) + '…' : i.text) + '</div>' : '') + asLibNeighbours(i, nameOf) + '</td><td style="white-space:nowrap;font-size:12px">' + escapeHtml(i.type) + '</td><td class="muted" style="font-size:12px">' + escapeHtml(i.domain ? ((AS_DIMS[i.domain] || {}).label || i.domain) : 'Cross-domain') + '</td>'
         + '<td style="white-space:nowrap;font-size:12px" data-testid="lib-source-' + srcKind(i.prov) + '">' + (srcKind(i.prov) === 'own' ? asChip(srcLabel(i.prov), '#fff', '#202124') : asChip(srcLabel(i.prov), '#52525b', '#f4f4f5')) + '</td><td class="muted" style="white-space:nowrap;font-size:12px">' + (i.type.startsWith('Rule') ? '—' : escapeHtml(scopeLabel(i.scope))) + '</td></tr>').join('') + '</table>';
   };
   render();
@@ -3858,6 +3905,9 @@ async function asLibrary() {
   qi.oninput = () => { st.q = qi.value; render(); };
   box.querySelectorAll('.asLibCtx').forEach(b => { b.onclick = () => { const c = b.getAttribute('data-c'); if (!items.some(i => (i.types || []).includes(c))) return; st.ctx = st.ctx === c ? '' : c; asLibrary(); }; });
   const clr = document.getElementById('asLibCtxClear'); if (clr) clr.onclick = e => { e.preventDefault(); st.ctx = ''; asLibrary(); };
+  box.querySelectorAll('.asLibC').forEach(b => { b.onclick = () => { st.cat = b.getAttribute('data-v'); asLibrary(); }; });
+  box.querySelectorAll('.asLibK').forEach(b => { b.onclick = () => { st.cap = b.getAttribute('data-v'); asLibrary(); }; });
+  box.querySelectorAll('.asLibR').forEach(b => { b.onclick = () => { st.rel = b.getAttribute('data-v'); asLibrary(); }; });
   box.querySelectorAll('.asLibT').forEach(b => { b.onclick = () => { st.type = b.getAttribute('data-v'); asLibrary(); }; });
   box.querySelectorAll('.asLibD').forEach(b => { b.onclick = () => { st.dom = b.getAttribute('data-v'); asLibrary(); }; });
   box.querySelectorAll('.asLibS').forEach(b => { b.onclick = () => { st.src = b.getAttribute('data-v'); asLibrary(); }; });
@@ -3890,7 +3940,7 @@ async function asApplicability() {
   const entries = [...(reg.failure_modes || []).map(m => Object.assign({ _kind: 'Failure mode' }, m)), ...(reg.knowledge || []).map(k => Object.assign({ _kind: AS_ENTRY_TYPE[k.type] || k.type || 'Entry' }, k))];
   const prov = {}; entries.forEach(m => { prov[m.provenance] = (prov[m.provenance] || 0) + 1; });
   // Determined from Context (the profile) and Knowledge (packs and registry); reached from both, authored in neither.
-  let h = '<p class="muted" data-testid="applicability-derived" style="font-size:12px;margin:0 0 .5rem">Determined from the system profile under System Under Assurance and the knowledge under Knowledge. Nothing here is authored; change those to change it.</p>'
+  let h = '<p class="muted" data-testid="applicability-derived" style="font-size:12px;margin:0 0 .5rem">Determined from the system profile under System &amp; Baseline and the knowledge in the Knowledge Library. Nothing here is authored; change those to change it.</p>'
     + '<div class="card"><strong>Knowledge available</strong> <span class="muted" style="font-size:12px">adopted or the project\'s own. Available is not applicable</span><table style="width:100%;font-size:13px;margin-top:.4rem;border-collapse:collapse">'
     + Object.entries(prov).map(([k, v]) => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(k === 'local' ? 'Your own registry' : 'Pack ' + String(k).replace('pack:', '')) + '</td><td>' + v + ' entries</td></tr>').join('')
     + '</table><p class="muted" style="font-size:12px;margin:.4rem 0 0">Packs installed: ' + ((pk.installed || []).map(i => escapeHtml(i.title)).join(', ') || 'none') + '; adopted: ' + ((pk.adopted || []).map(escapeHtml).join(', ') || 'none') + '. <a href="#/adopted-knowledge">Adopted knowledge</a></p></div>';
