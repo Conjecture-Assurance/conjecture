@@ -670,6 +670,7 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 # its obligations now (under its own policy) and its executions, each compared with
                 # the one before. Without an id at /api/campaigns/project, the project's own plan.
                 from conjecture_behaviour_runner import campaigns as _cp
+                from conjecture_behaviour_runner import campaign_state as _cs
                 from conjecture_behaviour_runner import verification_requests as _vr
                 from conjecture_behaviour_runner.assessment import assess_project
                 from conjecture_behaviour_runner.registry import load_project
@@ -714,6 +715,8 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                            "policy": a.get("policy"), "executions": ex,
                                            # What the campaign has asked others to verify, and what came back.
                                            "verification_requests": _vr.requests(store, cid),
+                                           # Its stage, counts, next action and who owes it: decided here, once.
+                                           "state": _cs.state(store, cid, home, reg, None, assessment=a),
                                            "verification_kinds": [{"key": k, "label": _vr.KIND_LABELS[k]} for k in _vr.KINDS]})
                 return
             if path == "/api/assessment":

@@ -1144,6 +1144,7 @@ function asCampaignDetail(d) {
   let h = '<div class="muted" style="font-size:11px;letter-spacing:.05em;text-transform:uppercase">Campaign</div>'
     + '<div style="font-size:17px;font-weight:700;margin-top:.2rem" data-testid="campaign-name">' + escapeHtml(c.name) + '</div>'
     + '<div style="margin-top:.2rem" data-testid="campaign-status">' + asCampaignStatus(c) + '</div>'
+    + asCampaignStages(d.state)
     + (c.purpose ? '<div style="font-size:13px;margin-top:.4rem">' + escapeHtml(c.purpose) + '</div>' : '')
     + ((c.objectives || []).length ? '<ul style="font-size:12px;margin:.3rem 0;padding-left:1.1rem">' + c.objectives.map(o => '<li>' + escapeHtml(o) + '</li>').join('') + '</ul>' : '')
     + ((c.problems || []).length ? '<div style="font-size:12px;color:#92400e;margin-top:.3rem">' + c.problems.map(escapeHtml).join('; ') + '</div>' : '')
@@ -1273,6 +1274,27 @@ async function asCampaignSave(id) {
   if (!r.ok) { m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not saved.') + '</span>'; return; }
   asCampaignsView();
 }
+// The six stages, the identities and the next action, as the server decided them (§5). The page
+// renders the answer; it never works out the stage itself.
+const AS_STAGE_COLOURS = { done: ['#047857', '#ecfdf5', '✓'], current: ['#fff', '#202124', '●'], attention: ['#b45309', '#fffbeb', '!'], upcoming: ['#71717a', '#f4f4f5', ''] };
+const AS_OWNER = { assurance_owner: 'Assurance owner', verifier: 'Verifier', release_authority: 'Release authority' };
+function asCampaignStages(st) {
+  if (!st || !(st.stages || []).length) return '';
+  const id = st.identities || {};
+  const ids = ['Plan v' + id.plan_version + (id.plan_confirmed ? '' : ' (not confirmed)'),
+    id.baseline_version ? 'Baseline v' + id.baseline_version + (id.baseline_pending ? ' (declaration changed)' : '') : 'No baseline accepted',
+    id.execution ? 'Execution #' + id.execution : 'Not executed'];
+  const n = st.next;
+  return '<div class="muted" style="font-size:12px;margin-top:.35rem" data-testid="campaign-identities">' + ids.map(escapeHtml).join(' · ') + '</div>'
+    + '<div data-testid="campaign-stages" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr));gap:.3rem;margin-top:.5rem">'
+    + st.stages.map(x => { const c = AS_STAGE_COLOURS[x.status] || AS_STAGE_COLOURS.upcoming;
+      return '<div data-testid="campaign-stage-' + x.key + '" data-status="' + x.status + '" data-tooltip="' + escapeHtml(x.summary || '') + '" style="border-radius:.5rem;padding:.3rem .45rem;background:' + c[1] + ';color:' + c[0] + ';font-size:12px;font-weight:600">'
+        + (c[2] ? c[2] + ' ' : '') + escapeHtml(x.label) + '<div style="font-weight:400;font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escapeHtml(x.summary || '') + '</div></div>'; }).join('')
+    + '</div>'
+    + (n ? '<div data-testid="campaign-next" style="margin-top:.45rem;padding:.45rem .6rem;border:1px solid #e4e4e7;border-radius:.6rem;font-size:13px">'
+      + '<b>Next: ' + escapeHtml(n.action) + '</b> <span class="muted" style="font-size:12px">· ' + escapeHtml(AS_OWNER[n.owner] || n.owner) + (n.assignee ? ' (' + escapeHtml(n.assignee) + ')' : '') + '</span>'
+      + '<div class="muted" style="font-size:12px">' + escapeHtml(n.why) + '</div></div>' : '');
+}
 // Two measures (§6): do we have the evidence we need, and what has it established?
 function asEvidenceAssurance(ob) {
   const ev = ob.evidence || {}, as = ob.assurance || {};
@@ -1365,6 +1387,9 @@ async function asCampaignsView() {
   document.getElementById('campaignsList').innerHTML = rows.map(x => asRow(x.id === sel, 'check', x.name, '<span class="muted" style="display:block;font-size:12px">' + escapeHtml(asCampaignSub(x)) + '</span><span style="display:block;margin-top:.15rem">' + asCampaignStatus(x) + '</span>', null, 'campaign-row', x.id)).join('');
   document.querySelectorAll('#campaignsList .asMdRow').forEach(b => { b.onclick = () => asSelectCampaign(b.getAttribute('data-k'), asCampaignsView); });
   const det = document.getElementById('campaignsDetail');
+  // No campaign selected is a real state (Posture then reads the project's own plan): ask for one
+  // rather than drawing the project's plan as if it were a campaign.
+  if (!sel) { det.innerHTML = '<div class="muted" data-testid="campaign-none-selected" style="font-size:13px">Select a campaign to see its stages, evidence and next action.</div>'; return; }
   asReading(det, 'Reading the campaign\u2026');
   const cd = await asCampaignData(sel);
   window._asCpDetail = cd.ok ? cd : null;

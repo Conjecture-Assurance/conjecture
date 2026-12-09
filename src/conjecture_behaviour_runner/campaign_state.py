@@ -1,0 +1,157 @@
+"""Where a campaign stands: its stage, its counts, the next action and who owes it.
+
+A campaign moves through six stages — Baseline, Plan, Evidence, Execute, Assess, Decide
+(docs/console-assurance-lifecycle.md §5) — and loops: a re-run returns to Evidence, and to Baseline
+when a fix changes the declaration. Which stage it is at is read from its records, here, once; the
+console renders the answer and never decides state itself.
+
+Each stage is ``done``, ``current`` (where the next action is), ``attention`` (done before, now
+asking for a look without blocking), or ``upcoming``. The next action names who owes it, by role:
+
+    assurance_owner   accepts the baseline, confirms the plan, requests verification, executes,
+                      reviews findings and decides
+    verifier          returns the evidence a verification request asked for (its assignee, when named)
+    release_authority records the release decision (Conjecture records it; it does not own release)
+"""
+from __future__ import annotations
+
+from typing import Any, Optional
+
+from . import campaigns as cp
+from . import verification_requests as vr
+
+STAGES = ("baseline", "plan", "evidence", "execute", "assess", "decide")
+STAGE_LABELS = {"baseline": "Baseline", "plan": "Plan", "evidence": "Evidence", "execute": "Execute",
+                "assess": "Assess", "decide": "Decide"}
+OWNERS = ("assurance_owner", "verifier", "release_authority")
+
+
+def _next(action: str, owner: str, why: str, *, assignee: Optional[str] = None, ref: Optional[str] = None) -> dict[str, Any]:
+    out = {"action": action, "owner": owner, "why": why}
+    if assignee:
+        out["assignee"] = assignee
+    if ref:
+        out["ref"] = ref
+    return out
+
+
+def _execution_current(latest: Optional[dict[str, Any]], st: dict[str, Any], ob: dict[str, Any],
+                       decl: Optional[dict[str, Any]]) -> tuple[bool, str]:
+    """Whether the latest execution still speaks for the campaign: same plan version, same
+    declaration, and the evidence reads the same now as it did then."""
+    if latest is None:
+        return False, "the campaign has not been executed"
+    if latest.get("plan_version") != st["plan_version"]:
+        return False, f"the last execution ran plan version {latest.get('plan_version')}, not {st['plan_version']}"
+    then = (latest.get("baseline") or {}).get("declaration_digest")
+    if decl is not None and then and then != decl["digest"]:
+        return False, "the declaration changed since the last execution"
+    lo = latest.get("obligations") or {}
+    if sorted(lo.get("established_keys") or []) != ob["established_keys"] or \
+            sorted((lo.get("assurance") or {}).get("failed_keys") or []) != ob["assurance"]["failed_keys"]:
+        return False, "the evidence on record changed since the last execution"
+    return True, ""
+
+
+def state(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: Any, *,
+          assessment: Optional[dict[str, Any]] = None) -> Optional[dict[str, Any]]:
+    """The campaign's stage, its counts, the next action and who owes it. None for no such campaign.
+    ``assessment``: the campaign's assessment when the caller has it already, so it is not run twice."""
+    c = cp.load(where, cid)
+    if c is None:
+        return None
+    decl = cp.declaration(proj)
+    st = cp.plan_state(c, decl)
+    bs = cp.baseline_state(where, proj)
+    reqs = vr.requests(where, cid)
+    a = assessment if assessment is not None else cp.campaign_assessment(proj, c, assess_fn)
+    ob = cp.obligations(reg, a, c, reqs)
+    ex = cp.executions(where, cid)
+    latest = ex[0] if ex else None
+    ev, asr = ob["evidence"], ob["assurance"]
+    open_reqs = [q for q in reqs if q.get("status") == "open"]
+    problems = cp.check_definition(c) + cp.reference_problems(c, reg, proj)
+    status = {s: "upcoming" for s in STAGES}
+    summary: dict[str, str] = {}
+    nxt: Optional[dict[str, Any]] = None
+
+    def at(stage: str, n: dict[str, Any]) -> None:
+        nonlocal nxt
+        if nxt is None:
+            status[stage], nxt = "current", n
+
+    # Baseline: what is being assured.
+    if bs.get("version") is None:
+        summary["baseline"] = "no baseline accepted yet"
+        at("baseline", _next("Accept the baseline", "assurance_owner",
+                             "Nothing has been accepted as the system under assurance yet."))
+    else:
+        status["baseline"] = "attention" if bs.get("pending") else "done"
+        summary["baseline"] = f"v{bs['version']}" + (" · the declaration changed since" if bs.get("pending") else "")
+    # Plan: what must be established.
+    if c.get("status") == "retired":
+        return {"campaign": cid, "stage": None, "stages": [], "next": None, "retired": True}
+    if problems:
+        summary["plan"] = f"{len(problems)} problem{'s' if len(problems) > 1 else ''}"
+        at("plan", _next("Resolve the plan's problems", "assurance_owner", problems[0]))
+    elif not st["plan_confirmed"]:
+        moved = st.get("plan_baseline_changed") or []
+        summary["plan"] = f"v{st['plan_version']} not confirmed"
+        at("plan", _next("Confirm the plan again" if moved else "Confirm the plan", "assurance_owner",
+                         f"What it uses changed since it was confirmed: {', '.join(moved)}." if moved
+                         else "An execution always names a plan a person confirmed."))
+    else:
+        status["plan"] = "done"
+        summary["plan"] = f"v{st['plan_version']} confirmed by {st['plan_confirmed'].get('by')}"
+    # Evidence: obtain what is needed.
+    summary["evidence"] = f"{ev['eligible']} of {ev['required']} eligible · {ev['outstanding']} outstanding"
+    if ev["outstanding"] == 0:
+        status["evidence"] = "done" if status["plan"] == "done" else status["evidence"]
+    elif nxt is None:
+        waiting = [q for q in open_reqs if set(q.get("obligations") or []) & set(ev["outstanding_keys"])]
+        asked = set().union(*[set(q.get("obligations") or []) for q in waiting]) if waiting else set()
+        unasked = sorted(set(ev["outstanding_keys"]) - asked)
+        if unasked:
+            at("evidence", _next(f"Request verification of {len(unasked)} outstanding obligation{'s' if len(unasked) > 1 else ''}",
+                                 "assurance_owner", "No eligible evidence is on record for them, and no open request asks for it."))
+        else:
+            q = waiting[0]
+            at("evidence", _next("Return the requested evidence", "verifier",
+                                 f"{len(waiting)} open verification request{'s await' if len(waiting) > 1 else ' awaits'} evidence.",
+                                 assignee=q.get("assignee") or None, ref=q.get("id")))
+    # Execute: evaluate the evidence.
+    current, why = _execution_current(latest, st, ob, decl)
+    summary["execute"] = (f"{len(ex)} execution{'s' if len(ex) != 1 else ''}" + (", the last up to date" if current else "")) if ex else "not executed"
+    if current:
+        status["execute"] = "done"
+    else:
+        if latest is not None and status["execute"] == "upcoming" and nxt is not None:
+            status["execute"] = "attention"
+        at("execute", _next("Execute the campaign", "assurance_owner", why[:1].upper() + why[1:] + "."))
+    # Assess: understand the results.
+    lp = (latest or {}).get("posture") or {}
+    summary["assess"] = f"{asr['established']} established · {asr['failed']} failed · {asr['unproven']} unproven"
+    if current and asr["failed"]:
+        at("assess", _next(f"Review the {asr['failed']} failed obligation{'s' if asr['failed'] > 1 else ''}", "assurance_owner",
+                           "Eligible evidence fails them: remediate, re-verify, or carry the finding to a decision."))
+    elif current:
+        status["assess"] = "done"
+    # Decide: determine what to do.
+    if current:
+        verdict = lp.get("acceptance")
+        summary["decide"] = {"met": "acceptance met", "not_met": "acceptance not met"}.get(verdict, "no acceptance rule stated")
+        at("decide", _next("Record the release decision", "release_authority",
+                           "The campaign's acceptance is met." if verdict == "met"
+                           else "The acceptance is not met: remediate and re-run, or decide with the findings open."
+                           if verdict == "not_met" else "The plan states no acceptance rule; the decision is a person's."))
+    stage = next((s for s in STAGES if status[s] == "current"), None)
+    return {"campaign": cid, "stage": stage,
+            "stages": [{"key": s, "label": STAGE_LABELS[s], "status": status[s], "summary": summary.get(s, "")} for s in STAGES],
+            "next": nxt,
+            # The identities in the campaign header: Plan v3 · Baseline v7 · Execution #24.
+            "identities": {"plan_version": st["plan_version"], "plan_confirmed": bool(st["plan_confirmed"]),
+                           "baseline_version": bs.get("version"), "baseline_pending": bool(bs.get("pending")),
+                           "execution": len(ex), "execution_id": (latest or {}).get("id")},
+            "counts": {"evidence": {k: ev[k] for k in ("required", "present", "eligible", "outstanding")},
+                       "assurance": {k: asr[k] for k in ("established", "failed", "unproven")},
+                       "open_requests": len(open_reqs), "reference_problems": len(problems)}}

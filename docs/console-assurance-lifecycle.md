@@ -270,7 +270,15 @@ comparing executions names drift. Added:
    That narrows "established" from "a passing check binds it". A request asks by default for the
    outstanding obligations, not the failed ones. The campaign page shows the two measures as
    cards.
-4. The campaign-state function: stage, counts, next action and who owes it (§5).
+4. The campaign-state function: stage, counts, next action and who owes it (§5). **Built.**
+   `campaign_state.state` reads every record: baseline, plan, definition and reference problems,
+   evidence measures, open requests, executions. Each stage is done, current, attention or
+   upcoming, with a one-line summary. The one next action names its owner (assurance owner,
+   verifier with the assignee, or release authority) and why. An execution is current only
+   when it ran the current plan version against the current declaration and the evidence
+   still reads as it did. Otherwise Execute comes back: this is the loop. The campaign detail
+   carries it as `state`. The page renders the strip, the identities (Plan v · Baseline v ·
+   Execution #) and the next action, and decides nothing itself.
 5. Navigation and the campaign workspace (§2, §5), with every route resolving (§12).
 6. System & Baseline (§10) and Review classes (§9).
 7. Knowledge Library (§11).
