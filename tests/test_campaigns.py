@@ -27,7 +27,7 @@ def _assess(states):
 def _proj(tmp_path):
     f = tmp_path / "conjecture.yaml"
     f.write_text("project: demo\n")
-    return f, SimpleNamespace(root=tmp_path, assessment={"accept_inferred": False},
+    return f, SimpleNamespace(root=tmp_path, file=f, problems=[], categories=[], assessment={"accept_inferred": False},
                               checks=[{"id": "ck_a", "max_age_stated": False}, {"id": "ck_b", "max_age_stated": True, "max_age_days": 3}])
 
 
@@ -60,9 +60,11 @@ def test_two_campaigns_against_one_system_are_independent(tmp_path):
 
 
 def test_a_plan_is_confirmed_by_a_person_and_a_change_is_a_new_version(tmp_path):
-    f, _ = _proj(tmp_path)
+    f, proj = _proj(tmp_path)
     cp.create(f, {"name": "Release"}, now=T0)
     assert not cp.confirm_plan(f, "release", " ")["ok"]
+    assert "Accept the baseline first" in cp.confirm_plan(f, "release", "A. Maintainer", now=T0)["error"]
+    cp.accept_baseline(f, proj, "A. Owner", now=T0)
     r = cp.confirm_plan(f, "release", "A. Maintainer", now=T0)
     assert r["ok"] and r["campaign"]["status"] == "active"
     st = cp.plan_state(cp.load(f, "release"))
@@ -89,6 +91,7 @@ def test_executions_record_their_versions_and_are_compared(tmp_path):
     f, proj = _proj(tmp_path)
     cp.create(f, {"name": "Release", "policy": {"rigor": "strict", "max_evidence_age_days": 5},
                   "acceptance": {"established_min_pct": 50}}, now=T0)
+    cp.accept_baseline(f, proj, "A. Owner", now=T0)
     cp.confirm_plan(f, "release", "A. Maintainer", now=T0)
     first = cp.execute(f, "release", proj, REG, _assess({"ck_b": "passing"}), now=T0)["execution"]
     assert first["plan_version"] == 1 and first["system"]["project_file_digest"]
@@ -124,6 +127,7 @@ def test_an_execution_records_the_system_it_read_and_the_next_names_its_drift(tm
     f, proj = _proj(tmp_path)
     proj.profile = {"capabilities": {"conversational_interaction": True, "modifies_source_code": False}}
     cp.create(f, {"name": "Release"}, now=T0)
+    cp.accept_baseline(f, proj, "A. Owner", now=T0)
     cp.confirm_plan(f, "release", "A. Maintainer", now=T0)
     first = cp.execute(f, "release", proj, REG, _assess({}), now=T0)["execution"]
     assert first["system"]["capabilities"]["modifies_source_code"] is False
@@ -250,10 +254,13 @@ def test_rule_2_a_plan_needs_confirming_again_only_when_what_it_uses_changed(tmp
     assert cp.plan_state(cp.load(f, "only_a"), decl)["plan_confirmed"]
     r = cp.execute(f, "all_checks", proj, REG, _assess({}), now=T0)
     assert not r["ok"] and "earlier baseline" in r["error"]
+    refused = cp.confirm_plan(f, "all_checks", "A. Maintainer", proj=proj, now=T0)
+    assert not refused["ok"] and "changed since Baseline v1" in refused["error"]
+    cp.accept_baseline(f, proj, "A. Owner", now=T0)
     assert cp.confirm_plan(f, "all_checks", "A. Maintainer", proj=proj, now=T0)["ok"]
     st = cp.plan_state(cp.load(f, "all_checks"), decl)
-    assert st["plan_confirmed"] and st["plan_version"] == 2 and st["plan_baseline"]["version"] is None, \
-        "confirmed against a declaration not yet accepted as a baseline"
+    assert st["plan_confirmed"] and st["plan_version"] == 2 and st["plan_baseline"]["version"] == 2, \
+        "a plan is confirmed against the accepted baseline, never an unaccepted declaration"
     # A capability change touches every campaign.
     f.write_text(BASE.replace("true}}", "false}}"))
     assert cp.plan_state(cp.load(f, "only_a"), cp.declaration(proj))["plan_baseline_changed"] == ["profile"]

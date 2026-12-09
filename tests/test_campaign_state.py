@@ -82,6 +82,7 @@ def test_an_execution_goes_out_of_date_only_when_something_relevant_changes(tmp_
     proj = SimpleNamespace(root=tmp_path, file=f, problems=[], categories=[], assessment={},
                            checks=[{"id": "ck_a"}, {"id": "ck_b"}])
     cp.create(f, {"name": "Release"}, now=T0)
+    cp.accept_baseline(f, proj, "A. Owner", now=T0)
     cp.confirm_plan(f, "release", "A. Maintainer", proj=proj, now=T0)
     cp.execute(f, "release", proj, REG, _assess, now=T0)
     assert _st(f, proj)["execution_drift"]["current"]

@@ -591,12 +591,20 @@ def confirm_plan(where: Where, cid: str, by: str, *, proj: Any = None,
     probs = check_definition(c)
     if probs:
         return {"ok": False, "error": "The plan cannot be confirmed: " + "; ".join(probs) + "."}
+    # Stage dependency: a plan is confirmed against an accepted baseline, and against the declaration
+    # as accepted, so what it was confirmed against is never a set of unaccepted edits.
+    acc = _accepted(where)
+    if acc is None:
+        return {"ok": False, "error": "Accept the baseline first: a plan is confirmed against an accepted baseline."}
+    if decl is not None and acc["digest"] != decl["digest"]:
+        return {"ok": False, "error": f"The declaration changed since Baseline v{acc['version']}. Accept the change as a new "
+                                      "baseline version, or revert it, before confirming the plan."}
     v = {"version": st["plan_version"], "digest": st["plan_digest"],
          "confirmed": {"by": by[:120], "at": _now(now).isoformat()}, "plan": plan_of(c)}
     if decl is not None:
-        acc = _accepted(where)
-        v["baseline"] = {"version": acc["version"] if acc and acc["digest"] == decl["digest"] else None,
-                         "declaration_digest": decl["digest"], "uses": _uses(c, decl)}
+        v["baseline"] = {"version": acc["version"], "declaration_digest": decl["digest"], "uses": _uses(c, decl)}
+    else:
+        v["baseline"] = {"version": acc["version"]}
     c.setdefault("plan_versions", []).append(v)
     if c.get("status", "draft") == "draft":
         c["status"] = "active"

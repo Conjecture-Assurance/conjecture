@@ -279,6 +279,9 @@ def test_a_release_decision_is_recorded_in_the_campaign_shown_in_review_and_revo
     post = ("async ([u, b]) => (await fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'},"
             " body: JSON.stringify(b)})).json()")
     cid = page.evaluate(post, ["/api/campaigns/create", {"name": "Release"}])["campaign"]["id"]
+    # A plan is confirmed against an accepted baseline: without one the confirmation is refused.
+    assert not page.evaluate(post, ["/api/campaigns/confirm-plan", {"id": cid, "by": "A. Owner"}])["ok"]
+    page.evaluate(post, ["/api/campaigns/baseline/accept", {"by": "A. Owner"}])
     assert page.evaluate(post, ["/api/campaigns/confirm-plan", {"id": cid, "by": "A. Owner"}])["ok"]
     assert page.evaluate(post, ["/api/campaigns/execute", {"id": cid}])["ok"]
     page.evaluate(f"asSelectCampaign('{cid}'); location.hash = '#/campaigns'")

@@ -1449,10 +1449,11 @@ async function asVerificationRequest(id) {
   if (!r.ok) { const m = document.getElementById('asVrMsg'); if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not requested.') + '</span>'; return; }
   asCampaignsView();
 }
-async function asCampaignConfirm(id) {
-  const by = (document.getElementById('asCpBy') || {}).value || '';
+async function asCampaignConfirm(id, sfx) {
+  sfx = sfx || '';
+  const by = (document.getElementById('asCpBy' + sfx) || {}).value || '';
   const r = await fetch('/api/campaigns/confirm-plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: asCpBody({ id, by }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
-  if (!r.ok) { const m = document.getElementById('asCpMsg'); if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not confirmed.') + '</span>'; return; }
+  if (!r.ok) { const m = document.getElementById('asCpMsg' + sfx); if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not confirmed.') + '</span>'; return; }
   asCampaignsView();
 }
 async function asCampaignExecute(id) {
@@ -1720,6 +1721,15 @@ async function asPlan() {
   if (po.max_evidence_age_days) said.push('evidence at most ' + po.max_evidence_age_days + ' days old unless a check says otherwise');
   const missing = ['independent_evidence', 'live_model_evaluation', 'max_evidence_age_days'].filter(k => !(k in po));
   const acc = c.acceptance || {};
+  // What moves a draft plan forward, here where the plan is read: a plan is confirmed against the
+  // accepted baseline, so without one (or with the declaration changed since) the way on is the baseline.
+  const idn = (cd.state || {}).identities || {};
+  const confirmHtml = c.plan_confirmed ? ''
+    : idn.baseline_version == null ? '<div data-testid="plan-confirm-needs-baseline" style="font-size:12px;margin-top:.3rem">A plan is confirmed against an accepted baseline, and none is accepted yet. <a href="#/baseline" style="color:inherit">Accept the baseline ›</a></div>'
+    : idn.baseline_pending ? '<div data-testid="plan-confirm-needs-baseline" style="font-size:12px;margin-top:.3rem">The declaration changed since Baseline v' + idn.baseline_version + '. Accept the change as a new baseline version, or revert it, before confirming. <a href="#/baseline" style="color:inherit">Review the change ›</a></div>'
+    : '<div style="display:flex;gap:.4rem;align-items:center;margin-top:.35rem"><input id="asCpByPlan" data-testid="plan-confirm-by" placeholder="Your name" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
+      + '<button type="button" class="secondary" data-testid="plan-confirm" onclick="asCampaignConfirm(\'' + c.id + '\', \'Plan\')">Confirm plan against Baseline v' + idn.baseline_version + '</button>'
+      + '<span id="asCpMsgPlan" style="font-size:12px"></span></div>';
   const parts = [
     ['System under assurance', '#/system-under-assurance', caps || (prof.types || []).length ? 'Declared: ' + (prof.types || []).length + ' system types, ' + caps + ' capabilities' : 'No system profile is declared', !!caps],
     ['Scope', '#/campaigns', ((c.scope || {}).description || 'Every applicable obligation') + ' · ' + ob.in_scope + ' obligations in scope', true],
@@ -1728,11 +1738,11 @@ async function asPlan() {
     ['Assurance policy', '#/campaigns', (AS_RIGOR[pol.rigor] ? AS_RIGOR[pol.rigor] + ': ' : '') + said.join('; ') + (missing.length ? '. Not stated by this campaign or the project: ' + missing.map(k => asHumanize(k).toLowerCase()).join(', ') : ''), !missing.length],
     ['Verification bindings', '#/risk-assessment', ob.checks + ' of ' + checks.length + ' declared checks used · ' + ob.covered + ' obligations bound', !!ob.checks],
     ['Acceptance criteria', '#/campaigns', acc.established_min_pct != null ? 'At least ' + acc.established_min_pct + '% established' + (acc.no_failing_checks ? ', no failing check' : '') : 'None stated', acc.established_min_pct != null],
-    ['Confirmed plan version', '#/campaigns', c.plan_confirmed ? 'Version ' + c.plan_version + ', confirmed by ' + c.plan_confirmed.by + ' on ' + asWhen(c.plan_confirmed.at) : 'Version ' + c.plan_version + ' is not confirmed' + (c.plan_changed_since_confirmed ? ': the plan changed after the last confirmed version' : ''), !!c.plan_confirmed],
+    ['Confirmed plan version', '#/campaigns', c.plan_confirmed ? 'Version ' + c.plan_version + ', confirmed by ' + c.plan_confirmed.by + ' on ' + asWhen(c.plan_confirmed.at) : 'Version ' + c.plan_version + ' is not confirmed' + (c.plan_changed_since_confirmed ? ': the plan changed after the last confirmed version' : ''), !!c.plan_confirmed, confirmHtml],
   ];
   h += '<div class="card" data-testid="plan-parts">' + asCardHead('What the plan sets out', parts.filter(x => x[3]).length + ' of ' + parts.length + ' recorded', '')
     + parts.map(x => '<div data-testid="plan-part" style="display:flex;justify-content:space-between;align-items:flex-start;gap:.8rem;padding:.5rem 0;border-top:1px solid #f4f4f5"><div><strong style="font-size:13px">'
-      + '<a href="' + x[1] + '" style="color:inherit;text-decoration:none">' + escapeHtml(x[0]) + ' <span class="muted">›</span></a></strong><div class="muted" style="font-size:12px">' + escapeHtml(x[2]) + '</div></div>'
+      + '<a href="' + x[1] + '" style="color:inherit;text-decoration:none">' + escapeHtml(x[0]) + ' <span class="muted">›</span></a></strong><div class="muted" style="font-size:12px">' + escapeHtml(x[2]) + '</div>' + (x[4] || '') + '</div>'
       + '<span style="flex:none">' + (x[3] ? asChip('Recorded', '#047857', '#ecfdf5') : asChip('Incomplete', '#52525b', '#f4f4f5')) + '</span></div>').join('') + '</div>';
   box.innerHTML = h;
 }

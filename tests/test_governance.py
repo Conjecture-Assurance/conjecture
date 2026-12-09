@@ -13,7 +13,6 @@ BOSS = {"name": "R. Authority", "organisation": "Acme"}
 
 def _ready(tmp_path):
     where, proj = _setup(tmp_path)
-    cp.accept_baseline(where, proj, "A. Owner", now=T0)
     cp.confirm_plan(where, "release", "A. Maintainer", proj=proj, now=T0)
     return where, proj
 

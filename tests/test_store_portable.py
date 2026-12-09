@@ -44,11 +44,10 @@ def _history(tmp_path, monkeypatch):
 
     from conjecture_behaviour_runner import campaigns as cp
     f = repo / "conjecture.yaml"
-    assert cp.create(f, {"name": "Release"})["ok"] and cp.confirm_plan(f, "release", "ana")["ok"]
-    proj = SimpleNamespace(root=repo, file=f, assessment={}, checks=[])
-    assert cp.execute(f, "release", proj, {"project": "demo"}, lambda p: {"policy": {}, "checks": []})["ok"]
-    proj.problems = []
+    proj = SimpleNamespace(root=repo, file=f, assessment={}, checks=[], problems=[])
     assert cp.accept_baseline(f, proj, "ana")["ok"]
+    assert cp.create(f, {"name": "Release"})["ok"] and cp.confirm_plan(f, "release", "ana")["ok"]
+    assert cp.execute(f, "release", proj, {"project": "demo"}, lambda p: {"policy": {}, "checks": []})["ok"]
     from conjecture_behaviour_runner import verification_requests as vr
     reg = {"project": "demo", "failure_modes": [{"key": "a", "applicability_state": "applicable"}]}
     assert vr.create(f, "release", proj, reg, lambda p: {"policy": {}, "checks": []}, kind="manual_inspection", by="ana")["ok"]

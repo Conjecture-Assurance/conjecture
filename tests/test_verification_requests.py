@@ -28,6 +28,8 @@ def _setup(tmp_path, where=None):
                            checks=[{"id": "ck_a"}, {"id": "ck_b"}])
     where = where or f
     cp.create(where, {"name": "Release"}, now=T0)
+    # A plan is confirmed against an accepted baseline (stage dependency).
+    assert cp.accept_baseline(where, proj, "A. Owner", now=T0)["ok"]
     return where, proj
 
 
