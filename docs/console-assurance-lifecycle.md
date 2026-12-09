@@ -279,7 +279,19 @@ comparing executions names drift. Added:
    still reads as it did. Otherwise Execute comes back: this is the loop. The campaign detail
    carries it as `state`. The page renders the strip, the identities (Plan v · Baseline v ·
    Execution #) and the next action, and decides nothing itself.
-5. Navigation and the campaign workspace (§2, §5), with every route resolving (§12).
+5. Navigation and the campaign workspace (§2, §5), with every route resolving (§12). **Built.**
+   The sidebar follows the cycle: Posture; Assurance (System & Baseline, Campaigns, Review);
+   Reference (Knowledge Library); Settings and Help. `AS_SECTIONS` places every existing view as
+   §15 lists, and one view may sit in several sections (release readiness in Posture and in a
+   campaign's Decide stage); a view keeps the section it was opened from when that section holds
+   it. The campaign picker left the sidebar: it sits in the section bar of Posture and Campaigns,
+   the only places that read a campaign. Campaigns lists the campaigns; opening one gives its
+   workspace (stage strip, identities, next action), and each stage box links to that stage's
+   first view. The accepted baseline has its own view (`baseline`, System & Baseline › Baseline)
+   with the change since the previous version and the accept action. Copy that named old menu
+   places (readiness routes, agent answers, skills, Help) names the new ones. Incidents sit under
+   Posture › Evidence as observed evidence, pending the §15 question. A browser test checks the
+   sidebar order and that every view resolves to a section.
 6. System & Baseline (§10) and Review classes (§9).
 7. Knowledge Library (§11).
 8. Waivers, recorded release decisions and risk acceptances from outside (§8).

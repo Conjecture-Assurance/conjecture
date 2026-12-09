@@ -62,8 +62,8 @@ the person about the steps that are theirs (decide, apply, commit, execute); nev
 8. Propose **links**: `verified_by` from a failure mode or rule to tests that already prove it;
    `guards` from a rule to the failure modes it prevents. Cite each path.
 9. If the repository has its own driver or quality tooling, propose the `host` block.
-10. Tell the person how many proposals you filed and where to review them (console: Findings →
-    Review inbox, or `conjecture proposals`). When they ask, apply accepted ones with
+10. Tell the person how many proposals you filed and where to review them (console: Review, or
+    `conjecture proposals`). When they ask, apply accepted ones with
     `conjecture proposals apply <id> --dry-run`, show the diff, then apply. Never accept one yourself.
     Then follow `conjecture-assess-risks` to run the checks and file the evidence.
 

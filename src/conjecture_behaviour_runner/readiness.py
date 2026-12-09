@@ -23,8 +23,8 @@ _WRITES = ("project_file", "failure_mode", "rule", "guards", "verified_by", "ski
 
 
 # Where a person does each step in the console, by the label the item names.
-_ROUTES = {"Findings → Review inbox": "proposals", "Assurance campaigns": "campaigns",
-           "System under assurance → Overview": "system-under-assurance",
+_ROUTES = {"Review": "proposals", "Campaigns": "campaigns",
+           "System & Baseline → Overview": "system-under-assurance",
            "Settings → Projects → Initialize new project": "projects",
            "Engineering context": "engineering-context"}
 
@@ -76,7 +76,7 @@ def status(project: Optional[str] = None, campaigns_store: Any = None) -> dict[s
                        "agent", f"{stated} capabilities stated, {len(raw.get('packs') or [])} packs, "
                        f"{len(raw.get('risk_registries') or [])} risk registries.",
                        "Propose a revised project file that states the capabilities, packs and risk registries.",
-                       "conjecture-adopt", "Findings → Review inbox"))
+                       "conjecture-adopt", "Review"))
 
     git = _git_state(proj.root, rel)
     if git is None:
@@ -96,12 +96,12 @@ def status(project: Optional[str] = None, campaigns_store: Any = None) -> dict[s
     unapplied = [p for p in props if p.get("status") == "accepted" and p.get("kind") in _WRITES and not p.get("applied_at")]
     items.append(_item("decided", "Proposals decided", not waiting, "person",
                        f"{len(waiting)} waiting for a decision." if waiting else "None waiting.",
-                       "Preview each change and accept or reject it.", "", "Findings → Review inbox"))
+                       "Preview each change and accept or reject it.", "", "Review"))
     items.append(_item("applied", "Accepted changes applied", not unapplied, "person",
                        f"{len(unapplied)} accepted but not applied: {', '.join(p['id'] for p in unapplied)}." if unapplied
                        else "Every accepted change that writes a file is applied.",
                        "Preview the change and apply it, or reopen the proposal if it should not be.", "",
-                       "Findings → Review inbox"))
+                       "Review"))
 
     # The discipline the system is held to lives in the team's own documents, one or more per part.
     # A part with no document is said, by name: nothing downstream can cite a rule nobody wrote.
@@ -136,7 +136,7 @@ def status(project: Optional[str] = None, campaigns_store: Any = None) -> dict[s
                        + regime,
                        "Find the test, scan or review that proves each recommended check and propose the binding; "
                        "report a check with no evidence as a gap. For a module of the system's own tests that is mapped "
-                       "to nothing, propose a mapping when one fits.", "conjecture-adopt", "Findings → Review inbox"))
+                       "to nothing, propose a mapping when one fits.", "conjecture-adopt", "Review"))
 
     # Bound tests are judged on a recorded run. The console's own project reads its host's run
     # catalog; another project hands its run over (conjecture evidence record).
@@ -154,7 +154,7 @@ def status(project: Optional[str] = None, campaigns_store: Any = None) -> dict[s
                            else ("No check is bound to a test yet." if not tested else
                                  f"{len(tested)} checks are bound to tests, but no full test run is recorded, so each reads as not run."),
                            ("Bind checks to tests first." if not tested else
-                            f"Run the suite with JUnit output and record it (in CI, or by hand): {cmd}."), "", "Assurance campaigns"))
+                            f"Run the suite with JUnit output and record it (in CI, or by hand): {cmd}."), "", "Campaigns"))
 
     from conjecture_behaviour_runner.discovery import reconcile
     dv = reconcile(proj)
@@ -162,7 +162,7 @@ def status(project: Optional[str] = None, campaigns_store: Any = None) -> dict[s
                        f"{dv.get('accepted', 0)} observations accepted, {dv.get('pending', 0)} waiting."
                        + (" Every system type rests on the declaration alone." if not dv.get("accepted") else ""),
                        "Read the implementation and file what it shows, with evidence.", "conjecture-discover",
-                       "System under assurance → Overview"))
+                       "System & Baseline → Overview"))
 
     from conjecture_behaviour_runner import campaigns as _cp
     if campaigns_store is None:
@@ -174,7 +174,7 @@ def status(project: Optional[str] = None, campaigns_store: Any = None) -> dict[s
     camps = [c for c in _cp.list_campaigns(campaigns_store) if c.get("status") != "retired"]
     if not camps:
         items.append(_item("campaign", "Campaign executed", False, "person", "No campaign is defined.",
-                           "Define a campaign, confirm its plan and execute it.", "", "Assurance campaigns"))
+                           "Define a campaign, confirm its plan and execute it.", "", "Campaigns"))
     else:
         mtime = proj.file.stat().st_mtime
         stale = []
@@ -194,7 +194,7 @@ def status(project: Optional[str] = None, campaigns_store: Any = None) -> dict[s
                     stale.append(f"{c['name']}: last executed before the project file changed")
         items.append(_item("campaign", "Campaign executed on the current project", not stale, "person",
                            "; ".join(stale) + "." if stale else f"{len(camps)} campaign(s) executed since the project last changed.",
-                           "Confirm the plan and execute the campaign again.", "", "Assurance campaigns"))
+                           "Confirm the plan and execute the campaign again.", "", "Campaigns"))
 
     missing = [i for i in items if i["state"] == "missing"]
     unknown = [i for i in items if i["state"] == "unknown"]

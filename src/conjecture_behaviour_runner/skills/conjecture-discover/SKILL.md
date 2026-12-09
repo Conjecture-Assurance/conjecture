@@ -54,7 +54,7 @@ them yourself.
    person you are working with can answer, ask them, then report what they told you as an
    observation that cites the files they pointed you to.
 7. Tell the person how many observations you filed, which disagree with the declaration, and the
-   gaps; they review them in the console (Findings → Review inbox).
+   gaps; they review them in the console (Review).
 
 ## Rules
 

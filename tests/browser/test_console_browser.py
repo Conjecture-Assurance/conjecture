@@ -186,3 +186,23 @@ def test_your_regime_shows_every_module_and_what_it_is_mapped_to(console, page, 
     assert "Mapped to nothing" in page.locator("[data-testid=regime] tr[data-mapped=no]").inner_text()
     assert page.locator("[data-testid=regime] b").count() == 0, "server text is never markup"
     assert not page.errors
+
+
+def test_the_navigation_follows_the_assurance_cycle_and_every_view_keeps_a_place(console, page):
+    # docs/console-assurance-lifecycle.md §2, §12: the sidebar is Posture · System & Baseline ·
+    # Campaigns · Review · Knowledge Library · Settings · Help; every #/<view> still resolves to a
+    # section and tab; a campaign is chosen inside Campaigns or as a filter on Posture, not in the sidebar.
+    base, _ = console
+    _sign_in(page, base)
+    sections = page.eval_on_selector_all("#appNav button[data-section]", "els => els.map(e => e.dataset.section)")
+    assert sections == ["posture", "system", "campaigns", "review", "library", "settings", "help"]
+    assert page.locator("#appNav [data-testid=campaign-picker]").count() == 0
+    # 'mode' opens in place wherever it is reached; 'surface-map' is an old address that redirects.
+    unplaced = page.evaluate("() => window.ASSURANCE_VIEWS.filter(v => !['mode', 'surface-map'].includes(v) && !asLocate(v))")
+    assert not unplaced, unplaced
+    page.evaluate("location.hash = '#/campaigns'")
+    page.wait_for_selector("[data-testid=section-campaign] [data-testid=campaign-picker]")
+    page.evaluate("location.hash = '#/baseline'")
+    page.wait_for_selector("[data-testid=baseline-state]")
+    assert page.locator("[data-testid=section-campaign]").count() == 0, "no campaign picker outside Posture and Campaigns"
+    assert page.locator("[data-testid=section-tab-baseline]").count() == 1

@@ -288,7 +288,7 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
                "Settings → Projects → Initialize new project (Preview offers it), or: conjecture registry init "
                f"--dir <repository> --from-proposal {pid} --accepted-by <their name>")
     else:
-        nxt = "A person reviews it in the console (Findings → Review inbox) or: conjecture proposals"
+        nxt = "A person reviews it in the console (Review) or: conjecture proposals"
     return {"ok": True, "id": pid, "next": nxt}
 
 

@@ -1065,13 +1065,13 @@ async function asCampaignPicker() {
   const sel = document.getElementById('asCampaignSel');
   if (!sel) return;
   const d = await asCampaigns(), list = d.campaigns || [], id = asSelectedCampaign(list);
-  sel.innerHTML = '<option value="">No campaign selected</option>' + list.map(c => '<option value="' + escapeHtml(c.id) + '"' + (c.id === id ? ' selected' : '') + '>' + escapeHtml(c.name) + '</option>').join('');
+  sel.innerHTML = '<option value="">' + escapeHtml(sel.getAttribute('data-none') || 'No campaign selected') + '</option>' + list.map(c => '<option value="' + escapeHtml(c.id) + '"' + (c.id === id ? ' selected' : '') + '>' + escapeHtml(c.name) + '</option>').join('');
   sel.onchange = () => { asSelectCampaign(sel.value); window.assuranceShow(window._appView || 'posture'); };
 }
 // Shown where a page needs a campaign and none is selected.
 function asNeedsCampaign(box, what) {
   box.innerHTML = '<div class="card" data-testid="needs-campaign"><div style="font-size:15px;font-weight:600">No campaign selected</div>'
-    + '<p class="muted" style="font-size:13px;margin:.3rem 0 .6rem">' + what + ' Select a campaign in the sidebar, or create one: a campaign sets the scope, knowledge, policy and checks, and its confirmed plan is what ' + 'the evidence is read through.</p>'
+    + '<p class="muted" style="font-size:13px;margin:.3rem 0 .6rem">' + what + ' Select a campaign in Campaigns, or create one: a campaign sets the scope, knowledge, policy and checks, and its confirmed plan is what ' + 'the evidence is read through.</p>'
     + '<a href="#/campaigns" data-testid="needs-campaign-go" style="font-size:13px;color:#202124;text-decoration:none">Assurance campaigns <span class="muted">›</span></a></div>';
 }
 const AS_RIGOR = { strict: 'Strict', standard: 'Standard', routine: 'Routine' };
@@ -1274,9 +1274,53 @@ async function asCampaignSave(id) {
   if (!r.ok) { m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not saved.') + '</span>'; return; }
   asCampaignsView();
 }
+// Baseline versions (§4): the accepted declaration, whether the project file now differs from it,
+// and a person accepting it. The page shows the server's reading; it computes nothing.
+const AS_BL_KEY = k => k.startsWith('binding:') ? 'binding document ' + k.slice(8) : k.replace(/_/g, ' ');
+async function asBaselineView() {
+  const box = document.getElementById('asBaselineView');
+  if (!box) return;
+  const d = await fetch('/api/campaigns/baseline' + asCpQ()).then(r => r.json()).catch(() => ({ ok: false }));
+  if (!d.ok) return asNoData(box, d.error || 'The baseline could not be read.');
+  const list = (xs, label) => (xs || []).length ? '<div style="font-size:12px;margin-top:.2rem"><span class="muted">' + label + ':</span> ' + xs.map(k => escapeHtml(AS_BL_KEY(k))).join(', ') + '</div>' : '';
+  const change = c => !c ? '' : c.event === 'established' ? list(c.contents, 'Initial contents')
+    : list(c.added, 'Added') + list(c.changed, 'Changed') + list(c.removed, 'Removed');
+  let h = '<div class="card" data-testid="baseline-state"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap">'
+    + '<div><div style="font-size:16px;font-weight:700">' + (d.version ? 'Baseline v' + d.version : 'No baseline accepted yet') + '</div>'
+    + (d.accepted ? '<div class="muted" style="font-size:12px">Accepted by ' + escapeHtml(d.accepted.by) + ' on ' + escapeHtml(asWhen(d.accepted.at)) + '</div>' : '') + '</div>'
+    + (d.pending ? asChip(d.version ? 'the declaration changed' : 'not established', '#b45309', '#fffbeb') : d.available ? asChip('the declaration is the accepted one', '#047857', '#ecfdf5') : '') + '</div>';
+  if (!d.available) h += '<div class="muted" style="font-size:13px;margin-top:.4rem">The project file cannot be read.</div>';
+  if (d.pending) {
+    h += '<div data-testid="baseline-pending" style="margin-top:.6rem;padding:.55rem .7rem;border:1px solid #e4e4e7;border-radius:.6rem">'
+      + '<div style="font-size:13px;font-weight:600">' + (d.change && d.change.event === 'established' ? 'Establish the baseline' : 'Revise the baseline to v' + ((d.version || 0) + 1)) + '</div>'
+      + change(d.change)
+      + '<div class="muted" style="font-size:12px;margin-top:.3rem">Accepting records your name; a campaign plan that uses what changed will ask to be confirmed again.</div>'
+      + '<div style="display:flex;gap:.4rem;align-items:center;margin-top:.4rem"><input id="asBlBy" data-testid="baseline-accept-by" placeholder="Your name" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
+      + '<button type="button" data-testid="baseline-accept" onclick="asBaselineAccept()" style="padding:.35rem .9rem;border-radius:999px;border:1px solid #202124;background:#202124;color:#fff;font-size:12px">Accept</button>'
+      + '<span id="asBlMsg" style="font-size:12px"></span></div></div>';
+  }
+  const cd = d.context_drift;
+  if (cd && (cd.added.length + cd.changed.length + cd.removed.length)) h += '<div data-testid="baseline-context-drift" style="margin-top:.6rem;font-size:13px"><b>Context drift</b> <span class="muted" style="font-size:12px">· context documents changed since this baseline; they are not part of it and invalidate nothing</span>'
+    + list(cd.added, 'Added') + list(cd.changed, 'Changed') + list(cd.removed, 'Removed') + '</div>';
+  h += '</div>';
+  const vs = d.versions || [];
+  h += '<div class="card" data-testid="baseline-versions"><div style="font-size:14px;font-weight:600">History</div>'
+    + (vs.length ? vs.map(v => '<div style="padding:.45rem 0;border-top:1px solid #f4f4f5;font-size:13px"><b>v' + v.version + '</b> · '
+      + ((v.change || {}).event === 'established' ? 'Baseline established' : 'Baseline revised') + ' <span class="muted" style="font-size:12px">· ' + escapeHtml(v.accepted.by) + ' · ' + escapeHtml(asWhen(v.accepted.at)) + '</span>'
+      + change(v.change) + '</div>').join('') : '<div class="muted" style="font-size:12px">No version accepted yet.</div>') + '</div>';
+  box.innerHTML = h;
+}
+async function asBaselineAccept() {
+  const by = (document.getElementById('asBlBy') || {}).value || '';
+  const r = await fetch('/api/campaigns/baseline/accept', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: asCpBody({ by }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+  if (!r.ok) { const m = document.getElementById('asBlMsg'); if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not accepted.') + '</span>'; return; }
+  asBaselineView();
+}
 // The six stages, the identities and the next action, as the server decided them (§5). The page
 // renders the answer; it never works out the stage itself.
 const AS_STAGE_COLOURS = { done: ['#047857', '#ecfdf5', '✓'], current: ['#fff', '#202124', '●'], attention: ['#b45309', '#fffbeb', '!'], upcoming: ['#71717a', '#f4f4f5', ''] };
+// Where each stage's work is done: Baseline in System & Baseline, the rest in the campaign's stage tabs.
+const AS_STAGE_VIEW = { baseline: 'baseline', plan: 'plan', evidence: 'evidence-artifacts', execute: 'evidence-records', assess: 'findings-stages', decide: 'remediation' };
 const AS_OWNER = { assurance_owner: 'Assurance owner', verifier: 'Verifier', release_authority: 'Release authority' };
 function asCampaignStages(st) {
   if (!st || !(st.stages || []).length) return '';
@@ -1288,8 +1332,8 @@ function asCampaignStages(st) {
   return '<div class="muted" style="font-size:12px;margin-top:.35rem" data-testid="campaign-identities">' + ids.map(escapeHtml).join(' · ') + '</div>'
     + '<div data-testid="campaign-stages" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr));gap:.3rem;margin-top:.5rem">'
     + st.stages.map(x => { const c = AS_STAGE_COLOURS[x.status] || AS_STAGE_COLOURS.upcoming;
-      return '<div data-testid="campaign-stage-' + x.key + '" data-status="' + x.status + '" data-tooltip="' + escapeHtml(x.summary || '') + '" style="border-radius:.5rem;padding:.3rem .45rem;background:' + c[1] + ';color:' + c[0] + ';font-size:12px;font-weight:600">'
-        + (c[2] ? c[2] + ' ' : '') + escapeHtml(x.label) + '<div style="font-weight:400;font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escapeHtml(x.summary || '') + '</div></div>'; }).join('')
+      return '<a href="#/' + (AS_STAGE_VIEW[x.key] || 'campaigns') + '" data-testid="campaign-stage-' + x.key + '" data-status="' + x.status + '" data-tooltip="' + escapeHtml(x.summary || '') + '" style="text-decoration:none;border-radius:.5rem;padding:.3rem .45rem;background:' + c[1] + ';color:' + c[0] + ';font-size:12px;font-weight:600">'
+        + (c[2] ? c[2] + ' ' : '') + escapeHtml(x.label) + '<div style="font-weight:400;font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escapeHtml(x.summary || '') + '</div></a>'; }).join('')
     + '</div>'
     + (n ? '<div data-testid="campaign-next" style="margin-top:.45rem;padding:.45rem .6rem;border:1px solid #e4e4e7;border-radius:.6rem;font-size:13px">'
       + '<b>Next: ' + escapeHtml(n.action) + '</b> <span class="muted" style="font-size:12px">· ' + escapeHtml(AS_OWNER[n.owner] || n.owner) + (n.assignee ? ' (' + escapeHtml(n.assignee) + ')' : '') + '</span>'
@@ -1380,16 +1424,20 @@ async function asCampaignsView() {
     + (window._asCpNew ? '<div data-testid="campaign-new-form" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem"><input id="asCpNewName" data-testid="campaign-new-name" placeholder="Campaign name" style="flex:1;min-width:12rem;padding:.35rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
       + '<select id="asCpNewRigor" style="font-size:13px">' + opt(AS_RIGOR) + '</select><select id="asCpNewTrigger" style="font-size:13px">' + opt(AS_TRIGGER) + '</select>'
       + '<button type="button" data-testid="campaign-create" onclick="asCampaignNew()" style="padding:.35rem .9rem;border-radius:999px;border:1px solid #202124;background:#202124;color:#fff;font-size:13px">Create draft</button><span id="asCpNewMsg" style="font-size:12px"></span></div>' : '')
-    + (rows.length ? '<div style="margin-top:.6rem">' + asMasterDetailShell('campaigns', 4) + '</div>' : '<p class="muted" data-testid="campaigns-none" style="font-size:13px;margin:.6rem 0 0">No campaign is defined yet. A campaign is one assurance undertaking against this system: create one, set its plan, confirm it, then execute it.</p>')
+    // A selected campaign opens as its workspace, the full width; with none selected, the list.
+    + (rows.length ? (sel ? '<div style="margin-top:.6rem"><a href="#/campaigns" data-testid="campaign-all" onclick="asSelectCampaign(\'\', asCampaignsView);return false" class="muted" style="font-size:12px;text-decoration:none">‹ All campaigns</a>'
+        + '<div id="campaignsDetail" data-testid="campaigns-detail" style="margin-top:.4rem"></div></div>'
+      : '<div id="campaignsList" data-testid="campaigns-list" style="margin-top:.6rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(18rem,1fr));gap:.5rem"></div>') : '<p class="muted" data-testid="campaigns-none" style="font-size:13px;margin:.6rem 0 0">No campaign is defined yet. A campaign is one assurance undertaking against this system: create one, set its plan, confirm it, then execute it.</p>')
     + '</div>';
   box.innerHTML = h;
   if (!rows.length) return;
-  document.getElementById('campaignsList').innerHTML = rows.map(x => asRow(x.id === sel, 'check', x.name, '<span class="muted" style="display:block;font-size:12px">' + escapeHtml(asCampaignSub(x)) + '</span><span style="display:block;margin-top:.15rem">' + asCampaignStatus(x) + '</span>', null, 'campaign-row', x.id)).join('');
+  const lst = document.getElementById('campaignsList');
+  if (lst) lst.innerHTML = rows.map(x => asRow(x.id === sel, 'check', x.name, '<span class="muted" style="display:block;font-size:12px">' + escapeHtml(asCampaignSub(x)) + '</span><span style="display:block;margin-top:.15rem">' + asCampaignStatus(x) + '</span>', null, 'campaign-row', x.id)).join('');
   document.querySelectorAll('#campaignsList .asMdRow').forEach(b => { b.onclick = () => asSelectCampaign(b.getAttribute('data-k'), asCampaignsView); });
   const det = document.getElementById('campaignsDetail');
-  // No campaign selected is a real state (Posture then reads the project's own plan): ask for one
-  // rather than drawing the project's plan as if it were a campaign.
-  if (!sel) { det.innerHTML = '<div class="muted" data-testid="campaign-none-selected" style="font-size:13px">Select a campaign to see its stages, evidence and next action.</div>'; return; }
+  // No campaign selected is a real state (Posture then reads the project's own plan): the list asks
+  // for one rather than drawing the project's plan as if it were a campaign.
+  if (!sel || !det) { if (lst) lst.insertAdjacentHTML('beforebegin', '<div class="muted" data-testid="campaign-none-selected" style="font-size:12px;margin-top:.5rem">Open a campaign to work through its stages.</div>'); return; }
   asReading(det, 'Reading the campaign\u2026');
   const cd = await asCampaignData(sel);
   window._asCpDetail = cd.ok ? cd : null;
@@ -2448,7 +2496,7 @@ function asCtxOverview(reg, sc, dv, rows, ag, accessLabel) {
       + '<div data-testid="discovery-summary" style="display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;margin-top:.4rem">'
       + [['agrees', 'Agreements', '#047857'], ['discrepancy', 'Discrepancies', '#b91c1c'], ['undeclared', 'Undeclared', '#18181b'], ['unobserved', 'Not observed', '#b45309']].map(x => '<div><div style="font-size:20px;font-weight:700;color:' + x[2] + '">' + (x[0] === 'unobserved' ? total - seen : n(x[0])) + '</div><div class="muted" style="font-size:12px">' + x[1] + '</div></div>').join('') + '</div>'
       + (dv.pending ? '<div style="margin-top:.4rem">' + asChip(dv.pending + ' waiting for review', '#1d4ed8', '#eff6ff') + '</div>' : '')
-      + '<p data-testid="discovery-independence" class="muted" style="font-size:12px;margin:.5rem 0 0">' + (!dv.accepted ? 'Run discovery with a coding agent (the <span class="mono">conjecture-discover</span> skill) and review what it files under Findings → Review inbox.'
+      + '<p data-testid="discovery-independence" class="muted" style="font-size:12px;margin:.5rem 0 0">' + (!dv.accepted ? 'Run discovery with a coding agent (the <span class="mono">conjecture-discover</span> skill) and review what it files under Review.'
         : dv.independent ? 'Includes observations by Conjecture\'s own discovery agent, independent of the project.' : 'Observed by the project\'s own agent: evidence, not independent verification.') + '</p>';
     if ((dv.undeclared_surfaces || []).length) h += '<div data-testid="discovery-undeclared-surfaces" style="font-size:12px;margin-top:.45rem"><strong>Found in the code, under no declared surface:</strong> ' + dv.undeclared_surfaces.map(x => escapeHtml(x.name)).join(' · ') + '</div>';
     if ((dv.gaps || []).length) h += '<div data-testid="discovery-gaps" style="font-size:12px;margin-top:.45rem"><strong>Not settled:</strong><ul style="margin:.2rem 0 0">' + dv.gaps.map(g => '<li>' + escapeHtml(g.subject) + ': ' + escapeHtml(g.question) + '</li>').join('') + '</ul></div>';
@@ -2820,7 +2868,7 @@ async function asJourneySetup() {
   h += '<div class="card" data-testid="journey-settings">' + asCardHead('This project’s settings', 'where each comes from', '')
     + '<table style="font-size:13px;border-collapse:collapse">' + row('Journeys folder', st.dir) + row('Runs folder', st.runs_dir, 'on the machine that runs them') + row('Driver', st.driver)
     + '<tr><td style="padding:.25rem .8rem .25rem 0;white-space:nowrap">Default budget</td><td class="mono" style="font-size:12px;padding-right:1rem">' + (st.budget ? st.budget.llm_calls + ' model calls · ' + st.budget.seconds + ' s' : '—') + '</td><td class="muted" style="font-size:12px">' + escapeHtml((st.budget || {}).source || '') + ' · conjecture.yaml (journeys.budget)</td></tr></table>'
-    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">Set them in Settings → Project file; the environment is read when the file says nothing.</p></div>';
+    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">Set them in System &amp; Baseline → Project file; the environment is read when the file says nothing.</p></div>';
   const ms = Object.entries(drv.maneuvers || {});
   const group = where => ms.filter(([, m]) => (m.runs_in || 'api') === where);
   const table = list => '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.3rem">' + list.map(([n, m]) => '<tr style="border-top:1px solid #f4f4f5"><td class="mono" style="padding:.3rem .5rem .3rem 0;vertical-align:top;white-space:nowrap">' + escapeHtml(n) + '</td><td style="padding:.3rem .5rem;vertical-align:top">' + escapeHtml(m.description || '') + '</td><td style="vertical-align:top;white-space:nowrap">' + (m.writes ? asChip('writes', '#92400e', '#fffbeb') : asChip('reads', '#166534', '#f0fdf4')) + '</td></tr>').join('') + '</table>';
@@ -3440,71 +3488,52 @@ async function asMcp() {
    Primary navigation = engineering objective; tab = related activity; domain = filter; a pack adds
    knowledge and programs into these, never new sidebar entries. Every view id and route is kept. */
 const AS_SECTIONS = [
-  { key: 'posture', label: 'Posture', icon: '▦', lead: 'The current assurance standing, computed from knowledge, evidence, findings and coverage. Nothing here is authored.', tabs: [
+  // The console follows the assurance cycle (docs/console-assurance-lifecycle.md §2): where the system
+  // stands (Posture), what is assured (System & Baseline), the undertakings that establish it
+  // (Campaigns, each a workspace of six stages), the decisions waiting on a person (Review), and the
+  // reference knowledge everything draws on (Knowledge Library). A page may sit in more than one
+  // place; it keeps its address (#/<view>) wherever it is reached from.
+  { key: 'posture', label: 'Posture', icon: '▦', lead: 'Where the system stands now: relevant, eligible evidence against the current baseline. Nothing here is authored; filter by a campaign to see its standing.', tabs: [
     { label: 'Posture', views: [['posture', 'Posture']] },
     // Readiness is a standing of the whole system, read from the measures; it is not a measure itself.
-    { label: 'Release readiness', views: [['release-readiness', 'Release readiness']] }] },
-  { key: 'context', label: 'System Under Assurance', icon: '☷', lead: 'Define the system being assessed, its architecture, capabilities, boundaries, operating conditions and engineering doctrine.', tabs: [
+    { label: 'Release readiness', views: [['release-readiness', 'Release readiness']] },
+    { label: 'Coverage', group: 'Drill down', views: [['coverage-measures', 'Coverage measures'], ['verification-coverage', 'Verification coverage'], ['surface-coverage', 'Product surface coverage']] },
+    { label: 'Ladder & gaps', views: [['ladder', 'Assurance ladder'], ['assurance-gaps', 'Assurance gaps']] },
+    { label: 'Residual exposure', views: [['residual-risk', 'Residual exposure']] },
+    // Incidents are adverse events observed in this system's operation: its evidence, not reference knowledge.
+    { label: 'Evidence', views: [['evidence-records', 'Execution records'], ['evidence-artifacts', 'Artifacts'], ['run-records', 'Regression run records'], ['evidence-quality', 'Evidence quality'], ['program-purity', 'Seal integrity'], ['incidents', 'Incidents']] }] },
+  { key: 'system', label: 'System & Baseline', icon: '☷', group: 'Assurance', lead: 'The system under assurance as accepted: its profile, capabilities and surfaces, engineering context, adopted knowledge and verification regime. The project file is its authoritative declaration; a baseline version is a person accepting it.', tabs: [
     { label: 'Overview', views: [['system-under-assurance', 'System under assurance']] },
     { label: 'System profile', views: [['system-context', 'Profile and capabilities']] },
-    { label: 'System map', views: [['system-map', 'System map']] },
+    { label: 'Capabilities & surfaces', views: [['system-map', 'System map'], ['applicability', 'Applicability']] },
     { label: 'Engineering context', views: [['engineering-context', 'Active constitution'], ['constitution-principles', 'Principles'], ['constitution-constraints', 'Constraints'], ['constitution-remediation', 'Remediation protocol'], ['constitution-verification', 'Verification'], ['constitution-history', 'Version history']] },
-    ] },
-  { key: 'knowledge', label: 'Knowledge', icon: '▥', lead: 'Explore reusable and system-specific engineering knowledge.', tabs: [
-    { label: 'Ontology', group: 'Semantic foundation', views: [['vocabulary', 'Ontology']] },
-    { label: 'Layers', group: 'Body of knowledge', views: [['knowledge-layers', 'Knowledge layers']] },
-    { label: 'Relationships & readiness', views: [['knowledge-readiness', 'Relationships and readiness']] },
-    { label: 'Knowledge explorer', views: [['library', 'Knowledge explorer']] },
-    { label: 'Principles, laws, invariants & constraints', views: [['bok-laws', 'Principles, laws, invariants and constraints']] },
-    { label: 'Risks & failure modes', views: [['risks', 'Risks'], ['families', 'Families'], ['failure-modes', 'Failure modes'], ['modes-by-type', 'By system type'], ['laws', 'Failure mode table'], ['programs', 'By program']] },
-    { label: 'Anti-patterns', views: [['anti-patterns', 'Construction anti-patterns']] },
-    { label: 'Controls & mitigations', views: [['controls', 'Controls'], ['mitigations', 'Checks per failure mode']] },
-    { label: 'Verification & checks', views: [['verification', 'Verification and checks']] },
-    { label: 'Method & techniques', views: [['method', 'Method'], ['techniques', 'Techniques']] },
-    { label: 'Packs', group: 'Knowledge composition', views: [['packs', 'Assurance packs']] }] },
-  // What must be established: the knowledge selected, the obligations that apply, the policy evidence
-  // is judged by, and the baseline the dashboard reads against.
-  { key: 'plan', label: 'Assurance Plan', icon: '▧', lead: 'What must be established, under which campaign and policy. A campaign is one assurance undertaking against the system: its scope, knowledge, policy, checks and acceptance, in a plan a person confirms, executed as often as it needs.', tabs: [
-    { label: 'Overview', views: [['plan', 'Assurance plan']] },
+    { label: 'Adopted knowledge', views: [['adopted-knowledge', 'Adopted knowledge']] },
+    // Mechanisms and test assets are the project's resources: campaigns reference them, never own copies.
+    { label: 'Verification regime', views: [['regime', 'Your regime'], ['mechanisms', 'Mechanisms'], ['programs', 'Assurance programs'], ['test-assets', 'Test assets'], ['journey-setup', 'Journeys']] },
+    { label: 'Baseline', views: [['baseline', 'Baseline versions']] },
+    { label: 'Project file', views: [['project-file', 'Project file'], ['project-schema', 'Project file schema']] }] },
+  { key: 'campaigns', label: 'Campaigns', icon: '▧', group: 'Assurance', lead: 'Assurance undertakings against the system. Each is a workspace: confirm its baseline and plan, obtain the evidence, execute, assess the results and decide. The stage tabs read the campaign selected here.', tabs: [
     { label: 'Campaigns', views: [['campaigns', 'Campaigns']] },
-    { label: 'Knowledge selection', views: [['adopted-knowledge', 'Adopted knowledge']] },
-    { label: 'Applicability (derived)', views: [['applicability', 'Applicability']] },
-    // Risk-informed assurance directs the plan; it is not an execution mechanism.
-    { label: 'Risk-informed checks', views: [['risk-assessment', 'Checks and risks']] }] },
-  // How assurance is checked, one tab per technique. Lenses and domains are not tabs here: Posture
-  // answers how assured the system is by lens and domain; elsewhere they are filters.
-  { key: 'assurance', label: 'Assurance Mechanisms', icon: '◈', lead: 'Configure and apply the mechanisms that execute your assurance plan.', tabs: [
-    { label: 'Mechanisms', views: [['mechanisms', 'Mechanisms']] },
-    { label: 'Programs', views: [['programs', 'Assurance programs']] },
-    { label: 'Your regime', views: [['regime', 'Your regime']] },
-    { label: 'Test assets', views: [['test-assets', 'Test assets']] },
-    { label: 'Providers', views: [['providers', 'Providers']] }] },
-  { key: 'evidence', label: 'Evidence', icon: '◉', lead: 'Inspect observations and artifacts supporting or refuting assurance claims.', tabs: [
-    { label: 'Execution records', views: [['evidence-records', 'Execution records']] },
-    { label: 'Artifacts', views: [['evidence-artifacts', 'Artifacts'], ['run-records', 'Regression run records']] },
-    { label: 'Incidents', views: [['incidents', 'Incidents']] },
-    { label: 'Evidence quality', views: [['evidence-quality', 'Evidence quality']] },
-    // Whether a seal claim is honest is a property of the evidence behind it.
-    { label: 'Seal integrity', views: [['program-purity', 'Seal integrity']] }] },
-  { key: 'findings', label: 'Findings', icon: '⌕', lead: 'Investigate, adjudicate and structurally resolve weaknesses.', tabs: [
-    { label: 'Overview', views: [['findings-stages', 'Overview']] },
+    { label: 'Plan', group: 'Selected campaign', views: [['plan', 'Assurance plan'], ['risk-assessment', 'Checks and risks'], ['applicability', 'Applicability'], ['adopted-knowledge', 'Knowledge selection']] },
+    { label: 'Evidence', views: [['evidence-artifacts', 'Artifacts'], ['run-records', 'Regression run records'], ['mechanisms', 'Run a mechanism'], ['test-assets', 'Test assets']] },
+    { label: 'Execute', views: [['evidence-records', 'Execution records']] },
+    { label: 'Assess', views: [['findings-stages', 'Findings'], ['investigations', 'Investigations'], ['verdicts', 'Verdicts'], ['evidence-quality', 'Evidence quality'], ['program-purity', 'Seal integrity'], ['assurance-gaps', 'Assurance gaps'], ['coverage-measures', 'Coverage measures'], ['verification-coverage', 'Verification coverage'], ['surface-coverage', 'Product surface coverage']] },
+    { label: 'Decide', views: [['remediation', 'Remediation'], ['residual-risk', 'Residual exposure'], ['release-readiness', 'Release readiness']] }] },
+  { key: 'review', label: 'Review', icon: '⌕', group: 'Assurance', lead: 'The decisions waiting on a person: proposals from agents and people, and verdicts. Each keeps its own record; each is also reviewable where it arises.', tabs: [
     { label: 'Review inbox', views: [['proposals', 'Review inbox']] },
-    { label: 'Investigations', views: [['investigations', 'Investigations']] }, { label: 'Verdicts', views: [['verdicts', 'Verdicts']] }, { label: 'Assurance ladder', views: [['ladder', 'Assurance ladder']] }, { label: 'Assurance gaps', views: [['assurance-gaps', 'Assurance gaps']] },
-    { label: 'Remediation', views: [['remediation', 'Remediation']] },
-    // What stays exposed after the findings are treated.
-    { label: 'Residual exposure', views: [['residual-risk', 'Residual exposure']] }] },
-  { key: 'coverage', label: 'Coverage', icon: '▤', lead: 'Understand what is proven, unproven and exposed.', tabs: [
-    // One tab per measure that has a view of its own; every other measure is named, with its reason, on Measures.
-    { label: 'Measures', views: [['coverage-measures', 'Coverage measures']] },
-    { label: 'Verification coverage', views: [['verification-coverage', 'Verification coverage']] },
-    { label: 'Product surface coverage', views: [['surface-coverage', 'Product surface coverage']] }] },
-  { key: 'settings', label: 'Settings', icon: '⚙', lead: 'Where this project\'s knowledge comes from, the tools that contribute evidence, and the console.', footer: true, tabs: [
+    { label: 'Verdicts', views: [['verdicts', 'Verdicts']] }] },
+  { key: 'library', label: 'Knowledge Library', icon: '▥', group: 'Reference', lead: 'The assurance knowledge everything draws on: the model, engineering doctrine, risk knowledge, verification knowledge and method.', tabs: [
+    { label: 'Explorer', views: [['library', 'Knowledge explorer']] },
+    { label: 'Model', views: [['vocabulary', 'Ontology'], ['knowledge-layers', 'Knowledge layers'], ['knowledge-readiness', 'Relationships and readiness']] },
+    { label: 'Engineering doctrine', views: [['bok-laws', 'Principles, laws, invariants and constraints']] },
+    { label: 'Risk knowledge', views: [['risks', 'Risks'], ['failure-modes', 'Failure modes'], ['families', 'Families'], ['modes-by-type', 'By system type'], ['laws', 'Failure mode table'], ['anti-patterns', 'Construction anti-patterns']] },
+    { label: 'Verification knowledge', views: [['controls', 'Controls'], ['mitigations', 'Checks per failure mode'], ['verification', 'Verification and checks']] },
+    { label: 'Method', views: [['method', 'Method'], ['techniques', 'Techniques'], ['packs', 'Assurance packs'], ['programs', 'Programs']] }] },
+  { key: 'settings', label: 'Settings', icon: '⚙', lead: 'The projects this console assures, where knowledge comes from, the tools that contribute evidence, and the console.', footer: true, tabs: [
     { label: 'Projects', views: [['projects', 'Projects']] },
-    { label: 'Project file', views: [['project-file', 'Project file']] },
-    { label: 'Project file schema', views: [['project-schema', 'Project file schema']] },
-    { label: 'Journeys', views: [['journey-setup', 'Journeys']] },
-    { label: 'Registry sources', views: [['registry-sources', 'Registry sources']] }, { label: 'Integrations', views: [['integrations', 'Integrations']] },
+    { label: 'Integrations', views: [['integrations', 'Integrations'], ['providers', 'Providers']] },
     { label: 'Agent access', views: [['agent-access', 'Tools (MCP)'], ['skills', 'Skills']] },
+    { label: 'Registry sources', views: [['registry-sources', 'Registry sources']] },
     { label: 'Configuration', views: [['admin', 'Configuration']] }] },
   { key: 'help', label: 'Help', icon: '?', lead: 'How to use the console.', footer: true, tabs: [{ label: 'Help', views: [['help', 'Help']] }, { label: 'About', views: [['about', 'About Conjecture']] }] },
 ];
@@ -3517,10 +3546,10 @@ const asSec = key => AS_SECTIONS.find(s => s.key === key);
 // A mechanism's workspace (and an asset's page) opens inside the tab that lists it.
 const AS_WORKSPACE_VIEWS = { 'architecture-audit': 'Mechanisms', security: 'Mechanisms', seek: 'Mechanisms', run: 'Mechanisms', candidates: 'Test assets', journeys: 'Test assets', content: 'Mechanisms', regressions: 'Test assets', fixtures: 'Test assets' };
 function asLocate(view) {
-  if (AS_WORKSPACE_VIEWS[view]) { const a = asSec('assurance'); return { sec: a, tab: a.tabs.find(t => t.label === AS_WORKSPACE_VIEWS[view]) }; }
+  if (AS_WORKSPACE_VIEWS[view]) { const a = asSec('system'); return { sec: a, tab: a.tabs.find(t => t.label === 'Verification regime') }; }
   // A domain page is a view of posture: it is reached from Posture's domain cards.
   if (AS_DOMAIN_VIEWS[view]) return { sec: asSec('posture'), tab: asSec('posture').tabs[0] };
-  if (AS_PROGRAM_VIEWS.includes(view)) { const k = asSec('knowledge'); return { sec: k, tab: k.tabs.find(t => t.views.some(v => v[0] === 'programs')) }; }
+  if (AS_PROGRAM_VIEWS.includes(view)) { const k = asSec('library'); return { sec: k, tab: k.tabs.find(t => t.views.some(v => v[0] === 'programs')) }; }
   // A view reached from two sections (Applicability) stays in the one it was reached from; a failure
   // mode opened in place keeps the section and tab it was opened from.
   const prev = AS_SECTIONS.find(s => s.key === window._asLastSection);
@@ -3554,7 +3583,14 @@ function asRenderSection(view) {
     if (pg) { pg.style.display = 'none'; lead = [...pg.querySelectorAll('.view-lead')].map(l => l.textContent.trim()).filter(Boolean).join(' '); }
   }
   if (lead) h += '<div data-testid="section-page-lead" class="muted" style="font-size:13px;line-height:1.5;margin-top:.55rem;max-width:62rem">' + escapeHtml(lead) + '</div>';
+  // There is no permanent campaign selector: a campaign is chosen inside Campaigns, where the stage
+  // tabs read it, or as a filter on Posture (§2).
+  const pick = sec.key === 'campaigns' ? ['Campaign', 'No campaign selected'] : sec.key === 'posture' ? ['Filter by campaign', 'None: the project\u2019s own standing'] : null;
+  if (pick) h += '<div data-testid="section-campaign" style="display:flex;align-items:center;gap:.5rem;margin-top:.55rem"><label for="asCampaignSel" class="muted" style="font-size:12px">' + pick[0] + '</label>'
+    + '<select id="asCampaignSel" data-testid="campaign-picker" data-none="' + escapeHtml(pick[1]) + '" style="padding:.3rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px;max-width:22rem"><option value="">' + escapeHtml(pick[1]) + '</option></select>'
+    + (sec.key === 'campaigns' && tab.label !== 'Campaigns' ? '<a href="#/campaigns" class="muted" style="font-size:12px;text-decoration:none">All campaigns ›</a>' : '') + '</div>';
   bar.innerHTML = h + '</div>';
+  if (pick) asCampaignPicker();
 }
 // Projects: initialize a new project or register an existing one, through the same service as the
 // command line. Preview writes nothing; Authorize sends the preview's digest, so what is written is
@@ -4673,6 +4709,7 @@ function asShowPage(v) {
   if (v === 'risks') return asRisks();
   if (v === 'failure-modes') return asFailureModes();
   if (v === 'campaigns') return asCampaignsView();
+  if (v === 'baseline') return asBaselineView();
   if (v === 'system-under-assurance') return asSuaView();
   if (v === 'knowledge-readiness') return asKnowledgeReadiness();
   if (v === 'mechanisms') return asMechanisms();
