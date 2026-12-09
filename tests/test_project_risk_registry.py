@@ -35,3 +35,22 @@ def test_an_id_in_two_adopted_registries_is_a_problem(tmp_path):
     shared = load_risk_registry("agentic_ai")["risks"][0]["id"]
     proj = _project(tmp_path, "[agentic_ai, .conjecture/risks/own]", risk_id=shared)
     assert any(f"risk {shared} is in both" in p for p in proj.problems), proj.problems
+
+
+def test_each_entry_kind_is_a_concept_of_the_ontology():
+    from conjecture_behaviour_runner.assessment import ENTRY_KINDS, load_risk_registry
+    from conjecture_behaviour_runner.ontology import concepts
+    assert set(ENTRY_KINDS) <= {c["key"] for c in concepts()}
+    reg = load_risk_registry("agentic_ai")
+    assert not reg["problems"], reg["problems"]
+    assert {r.get("entry_kind") for r in reg["risks"]} <= set(ENTRY_KINDS)
+
+
+def test_an_entry_kind_outside_the_ontology_is_a_problem(tmp_path):
+    d = tmp_path / ".conjecture" / "risks" / "own"
+    d.mkdir(parents=True)
+    (d / "risks.yaml").write_text(REG.replace("level: High}", "level: High, entry_kind: incident}"))
+    (tmp_path / "conjecture.yaml").write_text("project: demo\nsystem: demo\nrisk_registries: [.conjecture/risks/own]\n")
+    from conjecture_behaviour_runner.assessment import load_risk_registry
+    reg = load_risk_registry(".conjecture/risks/own", tmp_path)
+    assert any("entry_kind 'incident'" in p for p in reg["problems"]), reg["problems"]

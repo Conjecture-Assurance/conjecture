@@ -42,6 +42,11 @@ CHECK_STATES = {
     "awaiting_review": "A person's review, not yet recorded",
 }
 DOMAINS = ("cognition", "knowledge", "operations", "governance")
+
+#: The kinds of thing a risk registry's entry may be: concepts of the ontology (knowledge/ontology.yaml).
+#: ``failure_mode`` marks an entry that reads as a way the system fails; it becomes a failure mode in
+#: Conjecture's sense only when a pack states it as the law it breaks.
+ENTRY_KINDS = ("risk", "threat", "hazard", "vulnerability", "failure_mode")
 # The order in which one catalog entry's bindings combine: the worst binding decides.
 _WORST = ("failing", "stale", "not_run", "awaiting_review", "passing")
 # Severities a scan finding must be at or above to fail a check, when it is still open.
@@ -133,6 +138,12 @@ def _read_registry(name: str, f: Path, cw_file: Path) -> dict[str, Any]:
     if doms:
         for c in sorted({r.get("category") for r in risks if r.get("category") not in doms and r["id"] not in by_risk}):
             problems.append(f"risk registry {name}: category {c!r} has no domain in the crosswalk")
+    # An entry may say what kind of thing it is, in the ontology's words: a registry mixes risks with
+    # threats, hazards, vulnerabilities and ways a system fails. A label outside that set is a problem.
+    for r in risks:
+        k = r.get("entry_kind")
+        if k and k not in ENTRY_KINDS:
+            problems.append(f"risk registry {name}: {r['id']} entry_kind {k!r} is not one of {', '.join(ENTRY_KINDS)}")
     risks = [{**r, "domain": by_risk.get(r["id"]) or doms.get(r.get("category")) or ""} for r in risks]
     for cat, kinds in (cw.get("evidence_kinds") or {}).items():
         for k in kinds or []:
