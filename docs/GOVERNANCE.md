@@ -32,9 +32,11 @@ changes with that project's person's acceptance. See *Who adds what* in CONTRIBU
 
 - The maintainer merges. A change lands through a branch and a pull request that passes CI, as
   CONTRIBUTING.md describes.
-- **Standing exception (from 2026-12-08, until the pull-request pipeline is in place):** the
-  maintainer works on `main` directly. Agents commit there; they do not push, open pull requests
-  or merge unless the maintainer says so for that change.
+- Contributors and their agents always work through a pull request. An agent never pushes, opens
+  a pull request or merges unless the person it works for says so for that change.
+- **Standing exception, the maintainer's only (from 2026-12-08, until the pull-request pipeline is
+  in place):** the maintainer works on `main` directly, and agents working for the maintainer
+  commit there without pushing.
 - History that has been pushed is never rewritten.
 - The repository is private. Its history names the internals of the system it was extracted from,
   so making it public is the maintainer's decision alone, taken after that history is dealt with.

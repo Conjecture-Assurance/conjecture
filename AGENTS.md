@@ -39,6 +39,46 @@ and apps with single-writer ownership + entity pins. Not pure creative chat.
 
 ---
 
+## Working on Conjecture: what every coding agent must do
+
+Conjecture assures agentic engineering, so its own development holds to the discipline it asks of
+others. This section binds any agent working on this repository, whoever runs it. Who decides is in
+[docs/GOVERNANCE.md](docs/GOVERNANCE.md); how a defect is fixed is in
+[docs/REMEDIATION.md](docs/REMEDIATION.md).
+
+**Design integrity.**
+- A new concept is a row in the ontology registry before it is code or prose; `conjecture ontology
+  check` stays clean. Use the registry's words; do not coin a parallel term.
+- A decision has one owner. Change the owner; never add a second place that overrules it.
+- Foundation (the package's `knowledge/`, `packs/` and `risks/`, the check catalog) changes only by a proposal the
+  maintainer accepts. A project's knowledge is the project's.
+
+**Laws and invariants.** Respect the non-negotiables below (fail closed, cognition is not
+execution, no phrase lists for meaning). When a law blocks what you were about to do, do not route
+around it: say so, and propose changing the law if it is wrong.
+
+**No silent workarounds.**
+- Do not soften a check, widen an allow-list, skip a test or catch an error to make CI green.
+- A fallback keeps the meaning of the path it stands in for, or it is not allowed.
+- Not knowing is reported as not knowing; it is never left out or filled with a default.
+
+**Evidence before claiming completion.**
+- Run the tests (`pytest`) and, for a change you can see, the command or console view it affects.
+- Report what you verified and how. "Done" means the case that was reported now behaves, not that
+  the function you changed did.
+- A fix lands with a test that calls the code and fails without the fix. Pinning your own source
+  text is not such a test.
+
+**What you may change.**
+- Change code, tests and documentation in this repository, one concept per change, with a commit
+  that says why.
+- Do not hand-edit generated files (`docs/ontology.md`); edit their source and regenerate.
+- Do not accept, reject or edit a proposal or verdict: those are a person's decisions.
+- Do not commit host-private material (another system's goldens, transcripts or internal names).
+- Do not push, merge or publish; the maintainer does.
+
+---
+
 ## Adopting Conjecture in someone's repository (start here if that is your task)
 
 Conjecture is built to be adopted **by a coding agent on a developer's behalf**, and it applies its
