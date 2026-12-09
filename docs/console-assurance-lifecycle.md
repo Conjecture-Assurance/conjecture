@@ -156,6 +156,14 @@ another baseline. The server reports both, and says why each present-but-ineligi
 count. Established + failed + unproven = required. Both are read from the campaign's obligations, the
 computation an execution uses.
 
+**Precedence and supersession** (decided 2026-12-09). A line of evidence is what a result is
+evidence of: a check (its runs and any result returned for it) or an obligation assessed directly.
+Within a line the newest eligible result stands; earlier ones are superseded, kept, and shown with
+what replaced them. An ineligible result supersedes nothing; a result with no time ranks oldest; on
+an exact tie the failure stands. Across lines a standing failure still fails the obligation: when
+independent mechanisms disagree, the disagreement is a finding, and time does not settle it.
+(`campaigns._supersede`.)
+
 ## 7. The verification request
 
 A first-class record: Conjecture does not assume it runs every mechanism itself.

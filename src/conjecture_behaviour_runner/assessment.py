@@ -428,7 +428,9 @@ def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: l
               "completeness": _ev(tool in latest["tools"], f"{tool} ran in {latest['name']}"),
               "sufficiency": _ev(True, "no open finding at critical, high or error" if not blocking else f"{len(blocking)} open at critical, high or error")}
         st, basis = ("failing", f"{len(blocking)} open high-severity finding(s) in {latest['name']}") if blocking else ("passing", f"no open high-severity finding in {latest['name']}")
-    out = {"state": st, "basis": basis, "evidence": ev}
+    # When the evidence was observed: what a later result on the same check supersedes it by.
+    observed = (run or {}).get("ran_at") if check["kind"] == "test" else latest.get("at")
+    out = {"state": st, "basis": basis, "evidence": ev, **({"observed_at": observed} if observed else {})}
     if st == "passing" and ev["freshness"]["ok"] is False or st == "failing" and ev["freshness"]["ok"] is False:
         return {**out, "state": "stale", "last": st, "basis": f"{st} {ev['freshness']['says']}: {basis}"}
     if st == "passing":

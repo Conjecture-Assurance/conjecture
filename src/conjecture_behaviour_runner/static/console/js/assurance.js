@@ -1337,7 +1337,10 @@ function asEvidenceAssurance(ob) {
     + card('Assurance', 'What has been established?', [['Established', as.established, '#047857'], ['Failed', as.failed, as.failed ? '#b91c1c' : ''], ['Unproven', as.unproven]], 'campaign-assurance')
     + '</div>'
     + (inel.length ? '<details data-testid="campaign-ineligible" style="font-size:12px;margin-top:.4rem"><summary>' + inel.length + ' piece' + (inel.length === 1 ? '' : 's') + ' of evidence present but not counted</summary>'
-      + inel.map(x => '<div style="padding:.2rem 0"><b>' + escapeHtml(x.key) + '</b> · ' + escapeHtml(x.source) + ': ' + escapeHtml(x.reason || '') + '</div>').join('') + '</details>' : '');
+      + inel.map(x => '<div style="padding:.2rem 0"><b>' + escapeHtml(x.key) + '</b> · ' + escapeHtml(x.source) + ': ' + escapeHtml(x.reason || '') + '</div>').join('') + '</details>' : '')
+    // Earlier results a newer one on the same check (or the same direct assessment) replaced: kept, not counted.
+    + ((ev.superseded || []).length ? '<details data-testid="campaign-superseded" style="font-size:12px;margin-top:.3rem"><summary>' + ev.superseded.length + ' earlier result' + (ev.superseded.length === 1 ? '' : 's') + ' superseded by a newer one</summary>'
+      + ev.superseded.map(x => '<div style="padding:.2rem 0"><b>' + escapeHtml(x.key) + '</b> · ' + escapeHtml(x.source) + ' (' + escapeHtml(x.outcome || '') + (x.at ? ', ' + escapeHtml(asWhen(x.at)) : '') + ') superseded by ' + escapeHtml(x.by) + '</div>').join('') + '</details>' : '');
 }
 // Verification requests: what the campaign asked others to verify, and what came back (§7).
 const AS_VR_STATUS = { open: ['open', '#1d4ed8', '#eff6ff'], returned: ['evidence returned', '#047857', '#ecfdf5'],

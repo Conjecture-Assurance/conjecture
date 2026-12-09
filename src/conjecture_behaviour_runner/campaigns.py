@@ -622,6 +622,33 @@ _ELIGIBLE_STATES = ("passing", "failing")
 _PRESENT_STATES = ("passing", "failing", "stale", "insufficient")
 
 
+# Evidence precedence and supersession (docs/console-assurance-lifecycle.md §6).
+#
+#   line        what a result is evidence of: a check ("check:<id>", its own runs and any result
+#               returned for it) or an obligation directly ("direct:<key>", a returned result naming
+#               the obligation rather than a check).
+#   within a    the newest eligible result stands; the earlier ones are superseded, kept and reported
+#   line        with what superseded them. An ineligible result (inconclusive, stale, made at another
+#               revision) supersedes nothing. A result with no time ranks oldest; on an exact tie the
+#               failure stands.
+#   across      a standing failure on any line fails the obligation: independent mechanisms that
+#   lines       disagree are a finding, and time does not settle it.
+def _supersede(items: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The items that stand, and the eligible ones superseded within their line (with ``by``)."""
+    rank = lambda x: (str(x.get("at") or ""), x.get("outcome") == "failing")  # noqa: E731
+    best: dict[tuple[str, str], dict[str, Any]] = {}
+    for x in items:
+        if x["eligible"]:
+            k = (x["key"], x["line"])
+            if k not in best or rank(x) > rank(best[k]):
+                best[k] = x
+    standing = [x for x in items if not x["eligible"] or best[(x["key"], x["line"])] is x]
+    superseded = [{"key": x["key"], "source": x["source"], "at": x.get("at"), "outcome": x["outcome"],
+                   "by": best[(x["key"], x["line"])]["source"]}
+                  for x in items if x["eligible"] and best[(x["key"], x["line"])] is not x]
+    return standing, superseded
+
+
 def _returned_evidence(requests: list[dict[str, Any]], bound: dict[str, set[str]]) -> list[dict[str, Any]]:
     """Evidence returned to verification requests, one item per obligation it bears on, judged for
     admissibility: an inconclusive result, or one made at another commit than requested, is present
@@ -639,7 +666,8 @@ def _returned_evidence(requests: list[dict[str, Any]], bound: dict[str, set[str]
                           else "made at another commit than the request asked for" if ret.get("about_requested_revision") is False
                           else None)
                 for k in keys:
-                    out.append({"key": k, "source": src, "at": ret.get("at"), "eligible": reason is None, "reason": reason,
+                    line = f"check:{r['check']}" if r.get("check") else f"direct:{k}"
+                    out.append({"key": k, "source": src, "at": ret.get("at"), "line": line, "eligible": reason is None, "reason": reason,
                                 "outcome": {"passed": "passing", "failed": "failing"}.get(r.get("outcome"))})
     return out
 
@@ -655,8 +683,9 @@ def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optio
     record bears on it: a bound check's run, or a result returned to a verification request),
     eligible (present and admissible: it passed every evidence test), outstanding (required, not
     eligible); each present-but-ineligible item says why it does not count. Assurance: failed when
-    eligible evidence fails it, established when eligible evidence passes it and none fails it,
-    unproven otherwise; established + failed + unproven = required."""
+    standing eligible evidence fails it, established when standing eligible evidence passes it and
+    none fails it, unproven otherwise; established + failed + unproven = required. What stands is
+    decided by ``_supersede``: the newest eligible result per line."""
     entries = [*(reg.get("failure_modes") or []), *(reg.get("knowledge") or [])]
     state = lambda m: m.get("applicability_state") or "undetermined"  # noqa: E731
     applicable = [m for m in entries if state(m) in ("applicable", "conditionally_applicable")]
@@ -679,11 +708,13 @@ def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optio
         st = c.get("state")
         if st in _PRESENT_STATES:
             ok = st in _ELIGIBLE_STATES
-            items += [{"key": k, "source": f"check:{c.get('id')}", "eligible": ok, "outcome": st if ok else None,
+            items += [{"key": k, "source": f"check:{c.get('id')}", "line": f"check:{c.get('id')}", "at": c.get("observed_at"),
+                       "eligible": ok, "outcome": st if ok else None,
                        "reason": None if ok else str(c.get("basis") or st)} for k in keys]
     inc = {m["key"] for m in included}
     items = [x for x in [*items, *_returned_evidence(requests or [], binds)] if x["key"] in inc]
     present = {x["key"] for x in items}
+    items, superseded = _supersede(items)
     eligible = {x["key"] for x in items if x["eligible"]}
     failed = {x["key"] for x in items if x["eligible"] and x["outcome"] == "failing"}
     passing = {x["key"] for x in items if x["eligible"] and x["outcome"] == "passing"} - failed
@@ -700,7 +731,9 @@ def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optio
                          "outstanding": len(inc - eligible), "outstanding_keys": sorted(inc - eligible),
                          # Present but not counted, and why.
                          "ineligible": sorted(({k: x[k] for k in ("key", "source", "reason")} for x in items if not x["eligible"]),
-                                              key=lambda x: (x["key"], x["source"]))},
+                                              key=lambda x: (x["key"], x["source"])),
+                         # Eligible results a newer one on the same line replaced: kept, not counted.
+                         "superseded": sorted(superseded, key=lambda x: (x["key"], x["source"]))},
             # What has been established?
             "assurance": {"established": len(passing), "failed": len(failed), "unproven": len(inc - passing - failed),
                           "failed_keys": sorted(failed), "unproven_keys": sorted(inc - passing - failed)},
