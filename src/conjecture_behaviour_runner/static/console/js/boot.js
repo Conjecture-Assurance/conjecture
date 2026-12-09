@@ -2,6 +2,14 @@
 // the server knows (GET /api/console/bootstrap), which fill every [data-boot] slot on the page.
 window.ASSURANCE_VIEWS = ['posture', 'domain-cognition', 'domain-knowledge', 'domain-operations', 'domain-governance', 'bok-laws', 'incidents', 'run-records', 'mitigations', 'regressions', 'fixtures', 'residual-risk', 'release-readiness', 'integrations', 'risk-assessment', 'about', 'families', 'packs', 'system-context', 'engineering-context', 'constitution-principles', 'constitution-constraints', 'constitution-remediation', 'constitution-verification', 'constitution-history', 'registry-sources', 'library', 'applicability', 'adopted-knowledge', 'knowledge-layers', 'findings-stages', 'investigations', 'coverage-measures', 'mode', 'remediation', 'proposals', 'ladder', 'modes-by-type', 'agent-access', 'skills', 'method', 'vocabulary', 'projects', 'system-map', 'surface-map', 'verification-coverage', 'surface-coverage', 'programs', 'assurance-gaps', 'anti-patterns', 'controls', 'verification', 'project-file', 'project-schema', 'journey-setup', 'plan', 'risks', 'failure-modes', 'campaigns', 'system-under-assurance', 'verdicts', 'knowledge-readiness', 'mechanisms', 'test-assets', 'providers', 'evidence-records', 'evidence-artifacts', 'evidence-quality'];
 window.CONSOLE_BOOT = {};
+// Stage B bridge (ADR 0001): the views that have moved to ES modules (js/main.js registers them).
+// Modules run after the classic scripts, so a view named here waits for them. Removed when the
+// last view has moved.
+window.ConsoleViews = (function () {
+  let loaded;
+  const ready = new Promise(function (resolve) { loaded = resolve; });
+  return { names: ['verdicts'], render: {}, ready: ready, loaded: loaded };
+})();
 window.bootValue = function (key) {
   const v = window.CONSOLE_BOOT[key];
   return v === undefined || v === null ? '' : String(v);

@@ -153,3 +153,18 @@ def test_signing_out_returns_to_the_sign_in_page(console, page):
     page.wait_for_url(base + "/login")
     page.goto(base + "/#/proposals")
     assert urlparse(page.url).path == "/login"  # a redirect keeps the #fragment; the page is sign-in
+
+
+def test_a_view_moved_to_a_module_renders_its_records_and_escapes_them(console, page):
+    """Stage B: the Verdicts view is an ES module reached through the bridge."""
+    base, repo = console
+    from conjecture_behaviour_runner import ledger
+    ledger.record_verdict("failure_mode", "fm_x", "confirmed_weakness", note="<b>bold</b> claim",
+                          decided_by="ana", project=str(repo / "conjecture.yaml"))
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/verdicts'")
+    page.wait_for_selector("[data-testid=verdicts] tbody tr")
+    row = page.locator("[data-testid=verdicts] tbody tr").first.inner_text()
+    assert "fm_x" in row and "Confirmed weakness" in row and "ana" in row and "<b>bold</b> claim" in row
+    assert page.locator("[data-testid=verdicts] b").count() == 0, "server text is never markup"
+    assert not page.errors

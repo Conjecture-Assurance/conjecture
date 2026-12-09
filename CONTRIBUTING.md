@@ -157,7 +157,7 @@ or `conjecture ui`).
 | The runner's spec and claim | [docs/SPEC.md](docs/SPEC.md) (**optional for a first PR**) |
 | Who decides; how a change reaches `main` | [docs/GOVERNANCE.md](docs/GOVERNANCE.md) |
 | Diagnosing and fixing a defect | [docs/REMEDIATION.md](docs/REMEDIATION.md) |
-| Changing the console (front end in `src/conjecture_behaviour_runner/static/console/`; browser tests in `tests/browser`, `pip install -e .[browser]` then `playwright install chromium`) | [docs/adr/0001-console-frontend-architecture.md](docs/adr/0001-console-frontend-architecture.md) |
+| Changing the console (front end in `src/conjecture_behaviour_runner/static/console/`; browser tests in `tests/browser`, `pip install -e .[browser]` then `playwright install chromium`; lint and type check with `npm install` then `npm run check`, Node for development only) | [docs/adr/0001-console-frontend-architecture.md](docs/adr/0001-console-frontend-architecture.md) |
 
 ## Who adds what
 

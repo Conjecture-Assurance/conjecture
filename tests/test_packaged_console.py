@@ -17,7 +17,9 @@ PROBE = r"""
 import io, json, re, sys
 from conjecture_behaviour_runner import ui_server
 shell = ui_server._html_page().decode()
-assets = re.findall(r'(?:src|href)="/static/console/([^"]+)"', shell)
+referenced = re.findall(r'(?:src|href)="/static/console/([^"]+)"', shell)
+d = ui_server._console_dir()
+assets = sorted({*referenced, *(p.relative_to(d).as_posix() for p in d.rglob("*") if p.suffix in (".css", ".js"))})
 class H:
     def __init__(self): self.wfile, self.code = io.BytesIO(), None
     def send_response(self, c): self.code = c
@@ -26,7 +28,7 @@ class H:
 served = {}
 for a in assets:
     h = H(); ok = ui_server._serve_console_asset(h, a); served[a] = (ok, h.code, len(h.wfile.getvalue()))
-print(json.dumps({"file": ui_server.__file__, "assets": served}))
+print(json.dumps({"file": ui_server.__file__, "assets": served, "referenced": referenced}))
 """
 
 
@@ -51,5 +53,9 @@ def test_the_installed_wheel_serves_the_console(tmp_path):
     assert r.returncode == 0, r.stderr[-1500:]
     out = json.loads(r.stdout.strip().splitlines()[-1])
     assert out["file"].startswith(str(target)), out["file"]
-    assert set(out["assets"]) == {"console.css", "js/boot.js", "js/shell.js", "js/legacy.js", "js/assurance.js"}
+    console = ROOT / "src" / "conjecture_behaviour_runner" / "static" / "console"
+    shipped = {p.relative_to(console).as_posix() for p in console.rglob("*") if p.suffix in (".css", ".js")}
+    assert set(out["referenced"]) <= shipped
+    assert "js/main.js" in shipped and "js/views/evidence/verdicts.js" in shipped
+    assert set(out["assets"]) == shipped, "every stylesheet and module in the source is in the wheel"
     assert all(ok and code == 200 and size > 0 for ok, code, size in out["assets"].values()), out["assets"]

@@ -1441,17 +1441,6 @@ function asWholeKnowledgeWire() {
   document.querySelectorAll('.asWkS').forEach(b => { b.onclick = () => { st.src = b.getAttribute('data-v'); asAdoptedKnowledge(); }; });
   document.querySelectorAll('.asWkT').forEach(b => { b.onclick = () => { st.state = b.getAttribute('data-v'); asAdoptedKnowledge(); }; });
 }
-async function asVerdicts() {
-  const box = document.getElementById('asVerdicts');
-  const d = await fetch('/api/verdicts').then(r => r.json()).catch(() => null);
-  if (!d) return asNoData(box, 'The verdict record could not be read.');
-  const disp = d.dispositions || {}, items = d.items || [];
-  box.innerHTML = '<div class="card" data-testid="verdicts"><div class="muted" style="font-size:12px;margin-bottom:.4rem">A verdict is one of four dispositions:</div>'
-    + Object.entries(disp).map(([k, v]) => '<div style="font-size:13px;padding:.1rem 0"><strong>' + escapeHtml(asHumanize(k)) + '</strong> <span class="muted">' + escapeHtml(v) + '</span></div>').join('')
-    + '<div style="border-top:1px solid #e4e4e7;margin-top:.6rem;padding-top:.5rem">' + (items.length ? '<table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr class="muted" style="text-align:left"><th>Subject</th><th>Disposition</th><th>Decided by</th><th>When</th></tr></thead><tbody>'
-      + items.map(v => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.25rem 0">' + escapeHtml(asHumanize(v.subject_type || '')) + ' · <span class="mono">' + escapeHtml(v.subject_key || '') + '</span>' + (v.note ? '<div class="muted">' + escapeHtml(v.note) + '</div>' : '') + '</td><td>' + escapeHtml(asHumanize(v.disposition || '')) + '</td><td>' + escapeHtml(v.decided_by || '') + (v.proposed_by ? ' <span class="muted">(proposed by ' + escapeHtml(v.proposed_by) + ')</span>' : '') + '</td><td class="muted">' + escapeHtml(asWhen(v.at)) + '</td></tr>').join('') + '</tbody></table>'
-      : '<p class="muted" style="font-size:13px;margin:0">No verdict recorded yet. A verdict is recorded from a finding, a failure mode or a review in the inbox.</p>') + '</div></div>';
-}
 /* Knowledge relationships and readiness. Upper: how far the knowledge itself is carried (defined,
    placed, related, verifiable). Lower: how far this project carries it (applicable, in the plan,
    bound to a check, evidenced, conforming). An empty cell is a relationship not made, never a defect. */
@@ -4557,6 +4546,8 @@ function asShowPage(v) {
   // A page that was replaced keeps its address: it opens the page that replaced it.
   if (v === 'surface-map') { location.hash = '#/surface-coverage'; return; }
   asRenderSection(window._appView || v);
+  const moved = window.ConsoleViews;
+  if (moved.names.includes(v)) return moved.ready.then(function () { return moved.render[v](); });
   if (v === 'library') return asLibrary();
   if (v === 'applicability') return asApplicability();
   if (v === 'adopted-knowledge') return asAdoptedKnowledge();
@@ -4598,7 +4589,6 @@ function asShowPage(v) {
   if (v === 'failure-modes') return asFailureModes();
   if (v === 'campaigns') return asCampaignsView();
   if (v === 'system-under-assurance') return asSuaView();
-  if (v === 'verdicts') return asVerdicts();
   if (v === 'knowledge-readiness') return asKnowledgeReadiness();
   if (v === 'mechanisms') return asMechanisms();
   if (v === 'test-assets') return asTestAssets();

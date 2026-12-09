@@ -13,3 +13,6 @@ __pycache__/
 # Conjecture's local state in any project folder: proposals, observations, verdicts, known
 # projects (with local paths). Never committed.
 .conjecture/
+
+# The console front end's development tools (npm install)
+node_modules/

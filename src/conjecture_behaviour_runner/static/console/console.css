@@ -1,4 +1,12 @@
 /* The console's styles (ADR 0001). */
+/* Design tokens: the values components share. A colour or size used by more than one component
+   is named here, not repeated. */
+:root {
+  --c-border: #e4e4e7;
+  --c-rule: #f4f4f5;
+  --c-text-caption: 12px;
+  --c-text-body: 13px;
+}
     .brand-mark { width: 1.55rem; height: 1.55rem; border-radius: .4rem;
       vertical-align: middle; margin-right: .45rem; object-fit: contain;
       background: #2563eb; }
@@ -443,3 +451,13 @@
       .side-nav { flex-direction: row; flex-wrap: wrap; }
       main { margin-left: 0; padding: 1rem; }
     }
+
+/* Components (stage B): used by the views in js/views/. */
+.c-caption { font-size: var(--c-text-caption); margin-bottom: .4rem; }
+.c-definition { font-size: var(--c-text-body); padding: .1rem 0; }
+.c-divided { border-top: 1px solid var(--c-border); margin-top: .6rem; padding-top: .5rem; }
+.c-empty { font-size: var(--c-text-body); margin: 0; }
+.c-table { width: 100%; font-size: var(--c-text-caption); border-collapse: collapse; }
+.c-table thead tr { text-align: left; }
+.c-table tbody tr { border-top: 1px solid var(--c-rule); }
+.c-table tbody td:first-child { padding: .25rem 0; }

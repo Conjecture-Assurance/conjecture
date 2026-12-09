@@ -58,6 +58,13 @@ jobs:
           test "$V_PY" = "$V_META"
           test "$V_CLI" = "$V_META"
           grep -q "version = \"$V_PY\"" pyproject.toml
+      - name: Set up Node (console linting only; not needed to install or run Conjecture)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - name: Console front end lints and type-checks
+        run: npm ci --no-audit --no-fund && npm run check
       - name: Unit tests
         run: pytest tests/ -q --tb=short
       - name: Vocabulary is consistent

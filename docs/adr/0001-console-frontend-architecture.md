@@ -58,6 +58,14 @@ The problem to solve is the front end being embedded in Python, not that it is v
   globals and inline handlers, under the same browser tests. Functionality and appearance are
   preserved; this is not a redesign.
 
+  **Progress.** The foundation is in place: `js/lib/api.js` (every request; 401 goes to sign in;
+  an `ApiError` otherwise), `js/lib/html.js` (a tagged template that escapes every value it is
+  given), `js/lib/format.js`, design tokens and component classes in `console.css`, and
+  `js/main.js`, the module entry. Until the last view has moved, the classic scripts reach a
+  moved view through one bridge, `window.ConsoleViews`, which `boot.js` declares with the names of
+  the moved views; `tests/test_console_modules.py` holds the two lists equal. ESLint and
+  `tsc --checkJs` (`npm run check`) run on the modules in CI. Moved: Findings → Verdicts.
+
 ## When we would reconsider
 
 Adopting a framework is worth a new decision when one of these holds:
