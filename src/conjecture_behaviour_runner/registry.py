@@ -1387,6 +1387,16 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
     # An operating boundary names an entry that already states it ({entry: id}); free text is kept,
     # and the console shows it as not linked, so the same rule is never written twice in two words.
     named = {m["key"] for m in proj.knowledge} | {r["key"] for r in proj.rules}
+    # One shape for every reader: a list. A single sentence (boundaries: "…") is a list of one.
+    raw = (proj.profile or {}).get("boundaries")
+    if raw is not None and proj.profile is not None:
+        if isinstance(raw, (str, dict)):
+            raw = [raw]
+        elif not isinstance(raw, list):
+            proj.problems.append("profile.boundaries must be a list of {entry: <id>} or sentences")
+            raw = []
+        proj.profile["boundaries"] = [x.strip() if isinstance(x, str) else x for x in raw
+                                      if not (isinstance(x, str) and not x.strip())]
     for i, b in enumerate((proj.profile or {}).get("boundaries") or []):
         if isinstance(b, dict):
             if str(b.get("entry") or "") not in named:

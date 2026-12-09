@@ -4312,7 +4312,9 @@ async function asSystemMap() {
       + (no.length ? '<p class="muted" style="font-size:12px;margin:.2rem 0 0">Not: ' + no.map(k => escapeHtml(asHumanizeKey(k))).join(' · ') + '</p>' : '')
       : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">' + (regUnread ? 'The project registry could not be read.' : 'None declared.') + '</p>') + '</div>';
   h += '<div class="card"><strong>Declared boundaries</strong> <span class="muted" style="font-size:12px">text, not yet typed as authority or trust boundaries, so not placed on the map</span>'
-    + (bounds.length ? '<ul style="font-size:12px;margin:.35rem 0 0">' + bounds.map(b => '<li>' + escapeHtml(b) + '</li>').join('') + '</ul>' : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">' + (regUnread ? 'The project registry could not be read.' : 'None declared.') + '</p>') + '</div>';
+    + (bounds.length ? '<ul style="font-size:12px;margin:.35rem 0 0">' + bounds.map(b => { if (!b || typeof b !== 'object') return '<li>' + escapeHtml(b) + '</li>';
+        const k = ((reg && reg.knowledge) || []).find(x => x.key === b.entry), r = ((reg && reg.constitution) || []).find(x => x.key === b.entry);
+        return '<li>' + escapeHtml((k && k.name) || (r && r.principle) || String(b.entry || '')) + ' <span class="muted mono">' + escapeHtml(String(b.entry || '')) + '</span></li>'; }).join('') + '</ul>' : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">' + (regUnread ? 'The project registry could not be read.' : 'None declared.') + '</p>') + '</div>';
   box.innerHTML = h;
   box.querySelectorAll('[data-as-overlay]').forEach(b => { b.onclick = () => { window._asMapOverlay = b.getAttribute('data-as-overlay'); asSystemMap(); }; });
 }
