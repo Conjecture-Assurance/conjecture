@@ -33,6 +33,7 @@ import sys
 from pathlib import Path
 from types import ModuleType
 from typing import Any, Optional
+from . import yaml_io
 
 __all__ = ["SLOTS", "host_config", "host_report", "host_root", "host_python", "host_module", "host_command",
            "driver_module", "driver_attr"]
@@ -55,9 +56,8 @@ def host_config() -> dict[str, Any]:
     key = f"{f}:{f.stat().st_mtime_ns}"
     if _cache.get("key") == key:
         return _cache["cfg"]
-    import yaml  # PyYAML ships with the platform extra
     try:
-        doc = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+        doc = yaml_io.safe_load(f.read_text(encoding="utf-8")) or {}
     except (OSError, ValueError):
         doc = {}
     h = doc.get("host") if isinstance(doc.get("host"), dict) else {}

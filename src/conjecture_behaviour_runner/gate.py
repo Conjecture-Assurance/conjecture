@@ -34,6 +34,7 @@ from typing import Any, Optional
 import yaml
 
 from conjecture_behaviour_runner import evidence as ev
+from . import yaml_io
 
 __all__ = ["evaluate", "requirements", "load_criteria", "EXIT", "SCHEMA", "markdown"]
 
@@ -59,7 +60,7 @@ def _criteria_path(proj, override: Optional[str]) -> Path:
         return Path(override)
     if proj.file is None:
         raise CriteriaError("no project file (run: conjecture registry init)")
-    cfg = yaml.safe_load(proj.file.read_text(encoding="utf-8")) or {}
+    cfg = yaml_io.safe_load(proj.file.read_text(encoding="utf-8")) or {}
     ref = cfg.get("release") if isinstance(cfg, dict) else None
     if not ref:
         raise CriteriaError("the project declares no release criteria (add `release: <file>` to the project file)")
@@ -73,7 +74,7 @@ def load_criteria(proj, override: Optional[str] = None) -> tuple[dict[str, Any],
         raise CriteriaError(f"release criteria not found: {path}")
     raw = path.read_bytes()
     try:
-        c = yaml.safe_load(raw) or {}
+        c = yaml_io.safe_load(raw) or {}
     except yaml.YAMLError as e:
         raise CriteriaError(f"{path.name}: not YAML ({e.__class__.__name__})") from e
     if not isinstance(c, dict):

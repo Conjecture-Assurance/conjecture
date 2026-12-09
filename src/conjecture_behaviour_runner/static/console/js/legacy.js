@@ -848,7 +848,7 @@ async function loadProgram(catId) {
     }
     const cats = snap.quality_categories || [];
     // The project's declaration names the program; what the run reports adds to it, never replaces it.
-    const declared = await fetch('/api/registry' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).then(r => r.programs || []).catch(() => []);
+    const declared = await asRegistry().then(r => r.programs || []).catch(() => []);
     const found = declared.find(x => x && x.id === catId) || null;
     const c = found ? { ...(cats.find(x => x && x.id === catId) || {}), ...found } : { id: catId, name: catId };
     // A snapshot that could not be read is not a host that declares nothing.
@@ -1073,7 +1073,7 @@ function _lawCategories(r) {
 async function loadFmSources() {
   if (window._fmSrc) return window._fmSrc;
   const [reg, pk] = await Promise.all([
-    fetch('/api/registry' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => ({})),
+    asRegistry().catch(() => ({})),
     fetch('/api/packs').then(r => r.json()).catch(() => ({}))]);
   const prov = {}, inPack = {};
   (reg.failure_modes || []).forEach(m => { prov[m.key] = m.provenance || ''; });

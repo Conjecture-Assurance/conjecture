@@ -350,6 +350,8 @@ def find_project_file(start: Optional[Path] = None) -> Optional[Path]:
     return locate_project_file(start)[0]
 
 
+from .yaml_io import safe_load as _fast_yaml  # noqa: E402
+
 _READ_CACHE: dict[str, Any] = {}
 
 
@@ -1627,7 +1629,7 @@ _TAXONOMY: dict[str, Any] = {}
 def taxonomy() -> dict[str, Any]:
     """The library taxonomy (knowledge/taxonomy.yaml): capabilities and the common system types."""
     if not _TAXONOMY:
-        doc = _yaml().safe_load((Path(__file__).parent / "knowledge" / "taxonomy.yaml").read_text(encoding="utf-8"))
+        doc = _fast_yaml((Path(__file__).parent / "knowledge" / "taxonomy.yaml").read_text(encoding="utf-8"))
         _TAXONOMY.update(capabilities=doc.get("capabilities") or {}, system_types=doc.get("system_types") or {},
                          archetype_dimensions=doc.get("archetype_dimensions") or {},
                          context_dimensions=doc.get("context_dimensions") or {},

@@ -27,7 +27,7 @@ import re
 from pathlib import Path
 from typing import Any, Optional
 
-import yaml
+from . import yaml_io
 
 LENSES = ("security", "safety", "reliability")
 CHECK_KINDS = ("test", "scan", "review")
@@ -69,7 +69,7 @@ def installed_risk_registries() -> list[dict[str, Any]]:
             if f.parent.name in seen:
                 continue
             seen.add(f.parent.name)
-            doc = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+            doc = yaml_io.safe_load(f.read_text(encoding="utf-8")) or {}
             out.append({"name": f.parent.name, "title": doc.get("title") or f.parent.name,
                         "risks": len(doc.get("risks") or []), "frameworks": len(doc.get("frameworks") or [])})
     return out
@@ -121,8 +121,8 @@ def _project_registry_file(name: str, root: Optional[Path]) -> Optional[Path]:
 
 def _read_registry(name: str, f: Path, cw_file: Path) -> dict[str, Any]:
     problems: list[str] = []
-    doc = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
-    cw = (yaml.safe_load(cw_file.read_text(encoding="utf-8")) or {}) if cw_file.is_file() else {}
+    doc = yaml_io.safe_load(f.read_text(encoding="utf-8")) or {}
+    cw = (yaml_io.safe_load(cw_file.read_text(encoding="utf-8")) or {}) if cw_file.is_file() else {}
     risks = doc.get("risks") or []
     ids = {r["id"] for r in risks}
     for rid in (cw.get("cwe") or {}):
@@ -183,7 +183,7 @@ def load_check_catalog() -> dict[str, Any]:
     f = Path(os.getenv("CONJECTURE_CHECK_CATALOG") or Path(__file__).parent / "checks" / "catalog.yaml")
     key = (str(f), f.stat().st_mtime_ns if f.is_file() else 0)
     if key not in _CATALOG:
-        doc = (yaml.safe_load(f.read_text(encoding="utf-8")) or {}) if f.is_file() else {}
+        doc = (yaml_io.safe_load(f.read_text(encoding="utf-8")) or {}) if f.is_file() else {}
         _CATALOG[key] = {"title": doc.get("title") or "", "status": doc.get("status") or "",
                          "pass_rules": doc.get("pass_rules") or {},
                          "checks": {c["id"]: c for c in doc.get("checks") or [] if isinstance(c, dict) and c.get("id")}}

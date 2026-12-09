@@ -15,6 +15,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 from typing import Any, Optional
+from . import yaml_io
 
 __all__ = ["status"]
 
@@ -66,7 +67,7 @@ def status(project: Optional[str] = None, campaigns_store: Any = None) -> dict[s
     rel = str(proj.file.relative_to(proj.root)) if proj.file.is_relative_to(proj.root) else proj.file.name
     import yaml
     try:
-        raw = yaml.safe_load(proj.file.read_text(encoding="utf-8")) or {}
+        raw = yaml_io.safe_load(proj.file.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError):
         raw = {}
     raw = raw if isinstance(raw, dict) else {}

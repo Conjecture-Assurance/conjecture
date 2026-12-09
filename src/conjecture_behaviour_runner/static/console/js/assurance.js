@@ -2799,7 +2799,15 @@ let _asReg = null;
 async function asRegistry(force) {
   // A fresh registry read invalidates the classifications the law detail kept.
   if (!_asReg || force) window._lawCls = {};
-  if (!_asReg || force) _asReg = await fetch('/api/registry' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => ({ available: false }));
+  // Callers that ask while a read is under way share it: a page load asked three times at once,
+  // and the three queued behind each other on the server for ten seconds.
+  if (!_asReg || force) {
+    const q = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
+    if (!force && asRegistry.pending && asRegistry.pendingFor === q) return asRegistry.pending;
+    asRegistry.pendingFor = q;
+    asRegistry.pending = fetch('/api/registry' + q).then(r => r.json()).catch(() => ({ available: false }));
+    try { _asReg = await asRegistry.pending; } finally { asRegistry.pending = null; }
+  }
   return _asReg;
 }
 const AS_SECTION_LABEL = { principle: 'Principle', constraint: 'Constraint', remediation: 'Remediation', verification: 'Verification', practice: 'Practice', governance: 'Governance' };

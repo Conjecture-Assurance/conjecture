@@ -34,6 +34,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import PurePosixPath
+from . import yaml_io
 
 # The measurements a constitution rule may name in ``measured_by``.
 MEASURES = ("fix_loops", "repeated_symptoms")
@@ -187,14 +188,13 @@ def config_from_project(repo: str) -> dict:
     """The project's measurement settings: ``process_measures`` in its conjecture.yaml, if any."""
     from pathlib import Path
 
-    import yaml
 
     from .registry import project_file_in
 
     f, _ = project_file_in(Path(repo))
     if f is None:
         return {}
-    doc = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+    doc = yaml_io.safe_load(f.read_text(encoding="utf-8")) or {}
     cfg = doc.get("process_measures") or {}
     return cfg if isinstance(cfg, dict) else {}
 

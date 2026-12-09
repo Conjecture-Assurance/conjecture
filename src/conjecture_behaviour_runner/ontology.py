@@ -16,7 +16,7 @@ import re
 from pathlib import Path
 from typing import Any, Optional
 
-import yaml
+from . import yaml_io
 
 __all__ = ["ontology", "define", "concepts", "problems", "markdown", "STATUSES"]
 
@@ -26,7 +26,7 @@ STATUSES = ("built", "declared", "proposed")
 
 @functools.lru_cache(maxsize=1)
 def ontology() -> dict[str, Any]:
-    return yaml.safe_load((_HERE / "knowledge" / "ontology.yaml").read_text(encoding="utf-8")) or {}
+    return yaml_io.safe_load((_HERE / "knowledge" / "ontology.yaml").read_text(encoding="utf-8")) or {}
 
 
 def concepts(band: str = "") -> list[dict[str, Any]]:

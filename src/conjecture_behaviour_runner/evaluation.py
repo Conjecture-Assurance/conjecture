@@ -32,6 +32,7 @@ from typing import Any, Callable, Optional
 import yaml
 
 from . import campaigns as cp
+from . import yaml_io
 
 BASES = ("accepted", "accepted_revision", "provisional")
 
@@ -59,7 +60,7 @@ def _materialize(proj: Any, rev: str) -> tuple[Optional[Path], str]:
     if text is None:
         return None, f"the project file is not in revision {rev[:12]}"
     try:
-        doc = yaml.safe_load(text) or {}
+        doc = yaml_io.safe_load(text) or {}
     except yaml.YAMLError:
         return None, f"the project file at revision {rev[:12]} cannot be read"
     rel_root = root.resolve().relative_to(top)

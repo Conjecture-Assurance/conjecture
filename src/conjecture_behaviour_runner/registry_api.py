@@ -7,6 +7,7 @@ payload names where it came from.
 from __future__ import annotations
 
 from typing import Any, Optional
+from . import yaml_io
 
 
 def registry(project: Optional[str] = None) -> dict[str, Any]:
@@ -157,8 +158,7 @@ def packs() -> dict[str, Any]:
     f = find_project_file()
     if f is not None:
         try:
-            import yaml
-            cfg = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+            cfg = yaml_io.safe_load(f.read_text(encoding="utf-8")) or {}
             adopted = [str(x.get("path") if isinstance(x, dict) else x) for x in cfg.get("packs") or []]
         except Exception:  # noqa: BLE001 -- the registry page reports a broken project file
             adopted = []

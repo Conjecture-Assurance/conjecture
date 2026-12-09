@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 import yaml
+from . import yaml_io
 
 __all__ = ["stages", "list_skills", "get_skill", "project_skills_dir", "method", "render"]
 
@@ -22,7 +23,7 @@ _NAME = re.compile(r"^[a-z][a-z0-9-]*$")
 
 
 def stages() -> list[dict[str, Any]]:
-    doc = yaml.safe_load((_HERE / "knowledge" / "method.yaml").read_text(encoding="utf-8")) or {}
+    doc = yaml_io.safe_load((_HERE / "knowledge" / "method.yaml").read_text(encoding="utf-8")) or {}
     return list(doc.get("stages") or [])
 
 
@@ -33,7 +34,7 @@ def _parse(path: Path, provenance: str) -> dict[str, Any]:
     if text.startswith("---"):
         end = text.find("\n---", 3)
         if end != -1:
-            meta = yaml.safe_load(text[3:end]) or {}
+            meta = yaml_io.safe_load(text[3:end]) or {}
             body = text[end + 4:].lstrip("\n")
     md = meta.get("metadata") or {}
     problems = []
@@ -64,7 +65,7 @@ def project_skills_dir(project: Optional[str] = None) -> Optional[Path]:
     if proj.file is None:
         return None
     try:
-        raw = yaml.safe_load(proj.file.read_text(encoding="utf-8")) or {}
+        raw = yaml_io.safe_load(proj.file.read_text(encoding="utf-8")) or {}
     except Exception:  # noqa: BLE001
         raw = {}
     return proj.root / str((raw.get("skills") if isinstance(raw, dict) else None) or "assurance/skills")

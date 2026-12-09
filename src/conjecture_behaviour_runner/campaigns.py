@@ -46,6 +46,7 @@ from pathlib import Path
 from typing import Any, Optional, Union
 
 import yaml
+from . import yaml_io
 
 Where = Union[Path, str]
 
@@ -128,7 +129,7 @@ def import_files(where: Where) -> dict[str, Any]:
         pid = _pid(s, where, create=True)
         for f in defs:
             try:
-                c = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+                c = yaml_io.safe_load(f.read_text(encoding="utf-8")) or {}
             except (OSError, ValueError, yaml.YAMLError):
                 out["unreadable"].append(str(f))
                 continue
@@ -242,7 +243,7 @@ def declaration(proj: Any) -> Optional[dict[str, Any]]:
     from .registry import context_authority, project_root
     f = getattr(proj, "file", None)
     try:
-        doc = yaml.safe_load(Path(f).read_text(encoding="utf-8")) if f else None
+        doc = yaml_io.safe_load(Path(f).read_text(encoding="utf-8")) if f else None
     except (OSError, yaml.YAMLError):
         return None
     if not isinstance(doc, dict):
@@ -305,7 +306,7 @@ def config_revision(proj: Any) -> tuple[Optional[str], str]:
     if not top or not head:
         return None, "the project is not in a Git repository with a commit"
     try:
-        doc = yaml.safe_load(Path(f).read_text(encoding="utf-8")) or {}
+        doc = yaml_io.safe_load(Path(f).read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError):
         return None, "the project file cannot be read"
     files = [str(Path(f).resolve())] + [str((root / p).resolve()) for p in declared_paths(doc)]

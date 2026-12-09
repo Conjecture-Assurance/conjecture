@@ -26,6 +26,7 @@ from sqlalchemy import select, update
 
 from conjecture_behaviour_runner.store.db import operational
 from conjecture_behaviour_runner.store.models import Actor, ChangeSet, Project, Proposal, ProposalEvent
+from . import yaml_io
 
 __all__ = ["actor_id", "create", "get", "items", "transition", "group", "open_set", "get_set", "sets",
            "provenance", "import_files", "StaleProposal"]
@@ -166,7 +167,7 @@ def _slug(root: Path) -> str:
     for f in (root / "conjecture.yaml", root / ".conjecture" / "conjecture.yaml"):
         if f.is_file():
             try:
-                doc = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+                doc = yaml_io.safe_load(f.read_text(encoding="utf-8")) or {}
             except (OSError, yaml.YAMLError):
                 return ""
             return str(doc.get("project") or "") if isinstance(doc, dict) else ""
