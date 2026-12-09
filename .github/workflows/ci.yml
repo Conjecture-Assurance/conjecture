@@ -1,4 +1,4 @@
-name: ci
+name: Build and test
 
 # How a change lands: branch from main, push the branch, open a pull request into main. This
 # workflow runs on the pull request; main is protected, so a pull request merges only when the
