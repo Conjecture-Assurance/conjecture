@@ -1,0 +1,27 @@
+name: Bug
+description: Conjecture did something wrong, or failed to do what it says it does.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations: {required: true}
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: The commands, the console page or the agent operation, and a minimal conjecture.yaml if it matters.
+    validations: {required: true}
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where
+      options: [CLI, MCP server / agent operations, Console, Agent skills, Knowledge (failure modes, risks, checks, packs), Other]
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      description: "`pip show conjecture-assurance`, or the commit you installed from"
+    validations: {required: true}
