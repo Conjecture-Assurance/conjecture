@@ -929,6 +929,10 @@ next system type needs before it is called mature, is
 | Behavioural verification: scripts, invariants and the runner | [docs/SPEC.md](docs/SPEC.md) |
 | Working on Conjecture with a coding agent | [AGENTS.md](AGENTS.md) |
 | Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Who decides, and how a change reaches `main` | [docs/GOVERNANCE.md](docs/GOVERNANCE.md) |
+| Reporting a vulnerability | [SECURITY.md](SECURITY.md) |
+| Conduct | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
+| What changed in each release | [CHANGELOG.md](CHANGELOG.md) |
 | Failure patterns and how to land one | [incidents/README.md](incidents/README.md) · [incidents/CATALOG.md](incidents/CATALOG.md) |
 | Runnable examples | [examples/](examples/) |
 | Script and candidate templates | [templates/](templates/) |

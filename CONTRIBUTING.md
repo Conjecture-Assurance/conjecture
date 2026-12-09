@@ -171,6 +171,34 @@ A project never edits foundation. It may leave a foundation entry out, with a re
 anyone else, a person or an agent, is a proposal: it lands as a draft, and only the maintainer's
 acceptance makes it foundation. Accepted entries record that they were accepted.
 
+## Contributing knowledge
+
+Foundation knowledge is the part of Conjecture most worth contributing to, and the part held to
+the strictest standard: every project that adopts it inherits it. Open a **Knowledge contribution**
+issue first when the entry is new, so overlap with an existing one is settled before you write it.
+
+| You are adding | Where it lives | It must have |
+|----------------|----------------|--------------|
+| A **failure mode** | `src/conjecture_behaviour_runner/packs/<pack>/failure-modes.yaml` | An id; a name that says what goes wrong (a class of failure, not one incident and not its fix); a one-sentence definition; its domain and family; `requires`, the capabilities a system needs to suffer it |
+| A **risk register entry** | `src/conjecture_behaviour_runner/risks/<registry>/risks.yaml`, with its framework references in `crosswalk.yaml` | What the adverse outcome is, in the terms of the people the system serves; the framework clauses it maps to |
+| A **check** | `src/conjecture_behaviour_runner/checks/catalog.yaml` | What it establishes; its lens; how it is proven (a test, a scan or a review); the failure modes or risks it bears on |
+| An **assurance pack** | `src/conjecture_behaviour_runner/packs/<pack>/` | The system type it applies to, and the failure modes it brings; an entry that belongs to every system goes in foundation instead |
+
+Every entry cites its evidence: where the failure has been seen, or the source it comes from. No
+evidence, no entry. Use the terms the ontology defines (`conjecture ontology list`); a new concept is
+a row in the ontology first.
+
+Before you open the pull request:
+
+```bash
+conjecture ontology check          # the vocabulary stays consistent
+pytest tests/test_knowledge_entries.py tests/test_pack_composition.py \
+       tests/test_project_risk_registry.py tests/test_ontology.py
+```
+
+The maintainer reviews a knowledge pull request against these rules and merges it. An entry
+accepted into foundation records that it was accepted.
+
 ## How a change lands
 
 1. Branch from `main` (`git switch -c <short-topic>`).

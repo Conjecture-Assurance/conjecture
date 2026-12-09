@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Conjecture-Assurance/conjecture/security/advisories/new
+    about: Privately, never in a public issue (see SECURITY.md).
+  - name: Ask a question or share an idea
+    url: https://github.com/Conjecture-Assurance/conjecture/discussions
+    about: Questions, ideas and how you use Conjecture belong in Discussions.
