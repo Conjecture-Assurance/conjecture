@@ -22,6 +22,34 @@ and reviews. The proposal is to:
 Agents matter more under this model, but their role doesn't change: they propose, and a person
 decides.
 
+## 1a. The person's path
+
+This is the order a person thinks in, and the console should follow it:
+
+1. **Is my system assured against my own targets?**
+2. **Is it assured against Conjecture's broader targets?** That means the foundation, the packs
+   adopted, and the catalog checks that apply to the system's capabilities.
+3. **I already have my own test results.** Show me what they establish.
+4. **Take my targets and show me proposals** for test suites and eval suites that would reach
+   them.
+5. **Let me run those suites and bring the results back** into Conjecture.
+6. **Let me do all of this as campaigns, and compare them.**
+
+Where each step stands today:
+
+| Step | Built | Missing |
+|---|---|---|
+| 1. My targets | Campaigns with purpose, objectives, policy and acceptance; executions judged against the confirmed plan | Targets as data. Objectives are free text, and acceptance is one percentage |
+| 2. Conjecture's targets | Posture, Coverage, the assurance ladder, Risk-informed checks, all against the foundation and adopted packs | Shown as a target set a person can put beside their own. Today it is the whole console, not one comparable thing |
+| 3. My results | `conjecture evidence record` (JUnit runs, module by module, with the commit), `file_scan_results` (SARIF), the host's run catalog | A view of the whole regime in Conjecture's terms. Only tests already bound to a check are visible |
+| 4. Proposals to reach targets | Unbound recommended checks reported as gaps; author-journey for journeys | Proposals driven by a target, and a proposal kind for a test or eval suite |
+| 5. Run and bring back | The same doors as step 3; the journey runner | A trace from a proposed suite to its results to the target it serves |
+| 6. Compare campaigns | Two executions of one campaign compare (`campaigns.compare`) | Two campaigns side by side |
+
+One way to make steps 1, 2 and 6 one thing: **Conjecture's broader targets are themselves a
+campaign** that every project has, so that "mine against Conjecture's" is a comparison of two
+campaigns, not two different pages. This is a question for §5, not a decision.
+
 ## 2. What already exists, and must not be thrown away
 
 Most of this model is already in the console and the code. The navigation was settled with care,
@@ -96,20 +124,32 @@ the agents propose into, and what discovery reads. It shouldn't move until §5 i
    threshold and a freshness. `verification requirement` in the ontology already says nearly
    this: "which checks, in which environment, above which threshold and how fresh". It may be
    that a target is a verification requirement a campaign adopts, not a new concept.
-5. **How far do agents go?** They could propose the regime inventory and its mapping, flag tests
+5. **Are Conjecture's broader targets a campaign every project has?** If so, steps 1, 2 and 6 of
+   the person's path become one comparison.
+6. **How far do agents go?** They could propose the regime inventory and its mapping, flag tests
    that map onto nothing as candidate failure modes, and propose tests or journeys for the gap.
    They wouldn't set targets, adopt knowledge or confirm a plan; those stay a person's decisions.
 
 ## 6. If we go ahead, in order
 
-Each step is useful on its own and doesn't depend on the later ones.
+Each step is useful on its own and doesn't depend on the later ones. Each is tied to the step of
+the person's path it serves.
 
-1. **The regime inventory.** Discovery lists the system's tests, evals and scans, and agents
-   propose a mapping for each. A new Assurance Mechanisms view shows "your regime in our terms":
-   mapped, unmapped, and not yet looked at. It needs no change to `conjecture.yaml` or campaigns.
-2. **Targets on a campaign**, as typed objectives. They are measured in the campaign's execution
-   alongside today's acceptance, which stays as it is.
-3. **The gap from targets.** A campaign shows "what the targets require, minus what the regime
-   proves", and agents propose tests into it.
-4. **Only then, if still wanted**, move assurance intent out of `conjecture.yaml` and decide
+1. **The regime inventory (step 3).** From the runs already recorded, list every test module the
+   system's own regime ran, and say which are mapped to a check or failure mode and which are not.
+   Agents read it and propose mappings for the unmapped ones. A view under Assurance Mechanisms
+   shows "your regime in our terms". It needs no change to `conjecture.yaml` or campaigns.
+2. **Targets on a campaign (step 1), and Conjecture's baseline as a campaign (step 2).** Targets
+   are typed objectives, measured in the campaign's execution alongside today's acceptance, which
+   stays as it is.
+3. **The gap from targets, and proposals into it (step 4).** A campaign shows "what the targets
+   require, minus what the regime proves", and agents propose tests, eval suites and journeys
+   into it.
+4. **Trace results back to targets (step 5).** A run recorded for a proposed suite names the
+   suite, and the campaign shows which target it moved.
+5. **Campaigns side by side (step 6).**
+6. **Only then, if still wanted**, move assurance intent out of `conjecture.yaml` and decide
    question 1.
+
+**The experience will need its own design pass** before steps 2 to 5 reach the console. The path
+above is the brief for it.
