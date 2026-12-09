@@ -142,6 +142,21 @@ executed where its policy allows.
 **The stage a campaign is at, its counts and the next action — with who owes it — come from one
 server function**, read from the records below. The page never decides state itself.
 
+**A stage rests on the one before it** (decided 2026-12-09). Plan rests on an accepted baseline:
+a plan is confirmed only against the accepted baseline, and not while the declaration differs from
+it. Evidence and Execute rest on a confirmed plan; Assess on a current execution, done when every
+failed obligation has a response; Decide on the assessment, done when a release decision
+(authorised, withheld or deferred) stands for the current execution. A stage whose prerequisite
+is not satisfied is never shown as done: it is **blocked** and says what it waits for. Records
+made before these rules stay as they were; only how they are read changes.
+
+**Release is authorised only when nothing included is open.** An authorisation needs a current
+execution and every included obligation established, unless the campaign states an exception
+policy (`acceptance.release_exceptions`: `waived`, `risk_accepted`) and an active response of an
+allowed kind covers each failed or unproven obligation. The decision records the exceptions it
+relied on. Withholding or deferring release is always open to the release authority: insufficient
+evidence is a reason a person may refuse, never one Conjecture stops them recording.
+
 ## 6. Evidence and assurance are two measures
 
 | Evidence — do we have what we need? | Assurance — what has been established? |
@@ -351,7 +366,7 @@ comparing executions names drift. Added:
    external reference and an optional expiry:
    - **Waiver:** only for failed or unproven obligations.
    - **Risk acceptance:** for any included obligation.
-   - **Release decision:** authorised or withheld. It rests on the latest execution and keeps
+   - **Release decision:** authorised, withheld or deferred (authorised only as §5 allows). It rests on the latest execution and keeps
      what was failed and unproven then, and whether that execution was current.
 
    `campaigns.obligations` never reads these records, so a waived failure stays failed. The

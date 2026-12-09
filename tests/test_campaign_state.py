@@ -99,3 +99,23 @@ def test_an_execution_goes_out_of_date_only_when_something_relevant_changes(tmp_
     reg = {**REG, "failure_modes": [*REG["failure_modes"], {"key": "c", "applicability_state": "applicable", "domain": "cognition"}]}
     d = cs.state(f, "release", proj, reg, _assess)["execution_drift"]
     assert not d["current"] and d["changed"]["entered_scope"] == ["c"] and "the obligations in scope changed" in d["reasons"]
+
+
+def test_a_stage_never_reads_done_ahead_of_what_it_rests_on(tmp_path):
+    STATES.update(ck_a="passing", ck_b="passing")
+    f = tmp_path / "conjecture.yaml"
+    f.write_text("project: demo\nchecks: [{id: ck_a, test: t_a.py}, {id: ck_b, test: t_b.py}]\n")
+    proj = SimpleNamespace(root=tmp_path, file=f, problems=[], categories=[], assessment={},
+                           checks=[{"id": "ck_a"}, {"id": "ck_b"}])
+    cp.create(f, {"name": "Release"}, now=T0)
+    st = _st(f, proj)
+    by = {s["key"]: s for s in st["stages"]}
+    # No baseline: Baseline is the current stage and nothing after it is done.
+    assert st["stage"] == "baseline"
+    assert not [k for k, s in by.items() if k != "baseline" and s["status"] in ("done", "attention")]
+    assert by["plan"]["waits_for"] == "baseline" and by["decide"]["waits_for"] == "assess"
+    cp.accept_baseline(f, proj, "A. Owner", now=T0)
+    cp.confirm_plan(f, "release", "A. Maintainer", proj=proj, now=T0)
+    cp.execute(f, "release", proj, REG, _assess, now=T0)
+    by = {s["key"]: s for s in _st(f, proj)["stages"]}
+    assert by["plan"]["status"] == "done" and by["execute"]["status"] == "done" and "waits_for" not in by["assess"]

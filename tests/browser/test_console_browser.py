@@ -288,13 +288,15 @@ def test_a_release_decision_is_recorded_in_the_campaign_shown_in_review_and_revo
     gov = page.locator("[data-testid=campaign-governance]")
     gov.wait_for()
     page.select_option("[data-testid=governance-kind]", "release_decision")
+    # Nothing is established in this fixture, so release can be deferred, not authorised.
+    page.select_option("[data-testid=governance-release]", "deferred")
     page.fill("[data-testid=asGdAuth]", "R. Authority")
     page.fill("[data-testid=asGdReason]", "acceptance met")
     page.fill("[data-testid=asGdBy]", "A. Owner")
     page.locator("[data-testid=governance-record]").click()
     row = page.locator("[data-testid=governance-decision]")
     row.wait_for()
-    assert "Release authorised" in row.inner_text() and "in force" in row.inner_text()
+    assert "Release deferred" in row.inner_text() and "in force" in row.inner_text()
 
     page.evaluate("location.hash = '#/proposals'")
     page.locator("[data-testid=review-class-governance]").click()

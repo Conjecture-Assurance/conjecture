@@ -1302,7 +1302,7 @@ async function asBaselineView() {
     + (vs.length ? vs.map(v => '<div style="padding:.45rem 0;border-top:1px solid #f4f4f5;font-size:13px"><b>v' + v.version + '</b> · '
       + ((v.change || {}).event === 'established' ? 'Baseline established' : 'Baseline revised') + ' <span class="muted" style="font-size:12px">· ' + escapeHtml(v.accepted.by) + ' · ' + escapeHtml(asWhen(v.accepted.at)) + '</span>'
       + change(v.change) + '</div>').join('') : '<div class="muted" style="font-size:12px">No version accepted yet.</div>') + '</div>';
-  // Baseline proposals are decided here too, where they arise (§9, §10): the same cards as Review.
+  // Baseline proposals are decided here too, where they arise (console-assurance-lifecycle.md §9, §10): the same cards as Review.
   box.innerHTML = h + '<div class="card" style="padding-bottom:.2rem"><div style="font-size:14px;font-weight:600">Baseline changes proposed</div>'
     + '<div class="muted" style="font-size:12px">Revisions of the project file, observed capabilities and surfaces, gaps, check mappings, host and journeys. Accepting one and applying it changes the declaration; the baseline is then revised here.</div></div>'
     + '<div id="asBaselineReview"></div>';
@@ -1316,7 +1316,9 @@ async function asBaselineAccept() {
 }
 // The six stages, the identities and the next action, as the server decided them (§5). The page
 // renders the answer; it never works out the stage itself.
-const AS_STAGE_COLOURS = { done: ['#047857', '#ecfdf5', '✓'], current: ['#fff', '#202124', '●'], attention: ['#b45309', '#fffbeb', '!'], upcoming: ['#71717a', '#f4f4f5', ''] };
+const AS_STAGE_COLOURS = { done: ['#047857', '#ecfdf5', '✓'], current: ['#fff', '#202124', '●'], attention: ['#b45309', '#fffbeb', '!'], upcoming: ['#71717a', '#f4f4f5', ''],
+  // A stage whose prerequisite is not satisfied: never shown as done, and says what it waits for.
+  blocked: ['#a1a1aa', '#fafafa', '⏸'] };
 // Where each stage's work is done: Baseline in System & Baseline, the rest in the campaign's stage tabs.
 const AS_STAGE_VIEW = { baseline: 'baseline', plan: 'plan', evidence: 'evidence-artifacts', execute: 'evidence-records', assess: 'findings-stages', decide: 'remediation' };
 const AS_OWNER = { assurance_owner: 'Assurance owner', verifier: 'Verifier', release_authority: 'Release authority' };
@@ -1333,6 +1335,7 @@ function asCampaignStages(st) {
   return '<div class="muted" style="font-size:12px;margin-top:.35rem" data-testid="campaign-identities">' + ids.map(escapeHtml).join(' · ') + '</div>'
     + '<div data-testid="campaign-stages" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr));gap:.3rem;margin-top:.5rem">'
     + st.stages.map(x => { const c = AS_STAGE_COLOURS[x.status] || AS_STAGE_COLOURS.upcoming;
+      if (x.waits_for) x = { ...x, summary: 'waits for ' + ((st.stages.find(y => y.key === x.waits_for) || {}).label || x.waits_for) + (x.summary ? ' · ' + x.summary : '') };
       return '<a href="#/' + (AS_STAGE_VIEW[x.key] || 'campaigns') + '" data-testid="campaign-stage-' + x.key + '" data-status="' + x.status + '" data-tooltip="' + escapeHtml(x.summary || '') + '" style="text-decoration:none;border-radius:.5rem;padding:.3rem .45rem;background:' + c[1] + ';color:' + c[0] + ';font-size:12px;font-weight:600">'
         + (c[2] ? c[2] + ' ' : '') + escapeHtml(x.label) + '<div style="font-weight:400;font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escapeHtml(x.summary || '') + '</div></a>'; }).join('')
     + '</div>'
@@ -1419,7 +1422,7 @@ function asGovernance(c, d) {
   h += '<div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.5rem">'
     + '<select id="asGdKind" data-testid="governance-kind" onchange="asGovernanceKind()" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">' + kinds.map(k => '<option value="' + k.key + '">' + escapeHtml(k.label) + '</option>').join('') + '</select>'
     + '<span id="asGdAboutBox" style="display:inline-flex;flex:1;min-width:14rem">' + inp('asGdAbout', 'Obligations (comma-separated)', '14rem', open.join(', ')) + '</span>'
-    + '<select id="asGdDecision" data-testid="governance-release" style="display:none;padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px"><option value="authorised">Release authorised</option><option value="withheld">Release withheld</option></select>'
+    + '<select id="asGdDecision" data-testid="governance-release" style="display:none;padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px"><option value="authorised">Release authorised</option><option value="withheld">Release withheld</option><option value="deferred">Release deferred</option></select>'
     + inp('asGdAuth', 'Who decided') + inp('asGdOrg', 'Organisation (optional)') + '</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.35rem">' + inp('asGdReason', 'Why', '16rem') + inp('asGdRef', 'Reference (optional)')
     + '<input id="asGdExpires" type="date" data-tooltip="Expires (optional)" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
@@ -3220,7 +3223,7 @@ function asProposalName(p) {
 function asStepRef(reason) {
   return String(reason || '').replace(/prop_[A-Za-z0-9_]+/g, id => (window._asStepNo || {})[id] ? 'step ' + window._asStepNo[id] : id);
 }
-// Review (§9): one experience over decisions that keep their own records. A proposal carries its
+// Review (console-assurance-lifecycle.md §9): one experience over decisions that keep their own records. A proposal carries its
 // class from the server's closed kind table; the inbox filters on it. The same renderer serves a
 // class where its decisions arise (baseline proposals in System & Baseline), given a box and a class.
 const AS_REVIEW_CLASS = { baseline: 'Baseline', knowledge: 'Knowledge', assurance: 'Assurance', governance: 'Governance' };
@@ -3296,7 +3299,7 @@ async function asProposals(o) {
       + ms.map((p, i) => card(p, i + 1)).join('') + '</div>'; }).join('');
   h += shown.filter(p => !inSet.has(p.id)).map(p => card(p, 0)).join('');
   if (!o.cls && (!cls || cls === 'knowledge')) h += asDraftsAwaiting(await asRegistry().catch(() => ({})));
-  // Governance (§9): the waivers, risk acceptances and release decisions on record, decided where
+  // Governance (console-assurance-lifecycle.md §9): the waivers, risk acceptances and release decisions on record, decided where
   // they arise (each campaign's Decide stage) and gathered here.
   if (!o.cls && cls === 'governance') {
     const g = await fetch('/api/governance' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(x => x.json()).catch(() => ({ items: [] }));
@@ -3883,7 +3886,7 @@ async function asProjectPicker() {
     catch (e) { s.fail(String(e)); }
   };
 }
-// The Knowledge Library's categories (console-assurance-lifecycle §11), by knowledge type: a closed
+// The Knowledge Library's categories (console-assurance-lifecycle.md §11), by knowledge type: a closed
 // table, so an entry's category is never read from its wording. A type not listed has none.
 const AS_LIBRARY_CATEGORIES = [['doctrine', 'Engineering doctrine'], ['risk', 'Risk knowledge'], ['verification', 'Verification knowledge']];
 const AS_LIBRARY_CATEGORY_OF = {
@@ -3949,7 +3952,7 @@ async function asLibrary() {
   const nOwn = items.filter(i => srcKind(i.prov) === 'own').length, nFound = items.filter(i => srcKind(i.prov) === 'foundation').length;
   const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + escapeHtml(label) + '</button>';
   box.innerHTML = asSystemTypeCards(reg, st, items) + '<div class="card"><input class="as-field" id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" >'
-    // The library's categories (§11): three hold entries and filter here; Model and Method are pages.
+    // The library's categories (console-assurance-lifecycle.md §11): three hold entries and filter here; Model and Method are pages.
     + '<div data-testid="lib-categories" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Category</span>' + btn('asLibC', '', 'All', !st.cat)
       + AS_LIBRARY_CATEGORIES.map(([k, l]) => btn('asLibC', k, l + ' · ' + items.filter(i => asLibCategory(i.tk) === k).length, st.cat === k)).join('')
       + '<span class="muted" style="font-size:12px;margin-left:.3rem">and the <a href="#/vocabulary">Model</a> and <a href="#/method">Method</a> pages</span></div>'
@@ -4814,7 +4817,8 @@ window.assuranceShow = function (v) {
   // renderer writes into boxes of its own keeps them.
   if (body && body.dataset.readFor !== proj && !body.querySelector(':scope > [data-page-reading]')) {
     const t = sec.querySelector('.view-title');
-    [...body.children].forEach(c => { c.style.opacity = '.6'; });
+    // Dimmed and inert: a click on the page being replaced would act on what is about to vanish.
+    [...body.children].forEach(c => { c.style.opacity = '.6'; c.style.pointerEvents = 'none'; });
     body.insertAdjacentHTML('afterbegin', '<div data-page-reading="1"></div>');
     asReading(body.firstElementChild, 'Reading ' + (t ? t.textContent.trim() : 'this page') + '\u2026');
   }
@@ -4824,7 +4828,7 @@ window.assuranceShow = function (v) {
     body.dataset.readFor = proj;
     const left = body.querySelector(':scope > [data-page-reading]');
     if (left) left.remove();
-    [...body.children].forEach(c => { c.style.opacity = ''; });
+    [...body.children].forEach(c => { c.style.opacity = ''; c.style.pointerEvents = ''; });
   };
   Promise.resolve(out).then(settle, settle);
   return out;

@@ -62,9 +62,18 @@ def test_assess_is_answered_by_responses_and_decide_by_a_release_decision_on_the
     assert st["counts"]["assurance"] == {"established": 2, "failed": 1, "unproven": 0}, "the count is unchanged"
     assert st["stage"] == "decide" and st["next"]["owner"] == "release_authority"
     assert "1 failed with a governance response" in {s["key"]: s["summary"] for s in st["stages"]}["assess"]
+    # A waived failure does not authorise release unless the campaign's exception policy says so.
+    refused = _rec(where, proj, kind="release_decision", decision="authorised")
+    assert not refused["ok"] and refused["blocking"] == ["b"] and "no exception policy" in refused["error"]
+    c = cp.load(where, "release")
+    c["acceptance"] = {**(c.get("acceptance") or {}), "release_exceptions": ["waived"]}
+    cp.save(where, c)
+    assert cp.confirm_plan(where, "release", "A. Maintainer", proj=proj, now=T0)["ok"]
+    cp.execute(where, "release", proj, REG, _assess)
     r = _rec(where, proj, kind="release_decision", decision="authorised", conditions="monitor b in production")
     d = r["decision"]
     assert r["ok"] and d["at_decision"]["failed_keys"] == ["b"] and d["at_decision"]["execution_current"]
+    assert d["exceptions_relied_on"] == {"b": "waiver"}
     assert d["scope"]["execution_id"] == cp.executions(where, "release")[0]["id"]
     st = cs.state(where, "release", proj, REG, _assess)
     assert st["stage"] is None and st["next"] is None and st["release"]["decision"] == "authorised"
@@ -92,3 +101,23 @@ def test_a_decision_belongs_to_its_project(tmp_path):
     other, _ = _setup(tmp_path / "o", where="other")
     assert "No governance decision of this project" in gv.revoke(d["id"], "X", "why", where=other)["error"]
     assert gv.decisions(other) == []
+
+
+def test_release_can_always_be_withheld_or_deferred_but_authorised_only_when_nothing_is_open(tmp_path):
+    where, proj = _ready(tmp_path)
+    cp.execute(where, "release", proj, REG, _assess)
+    # b failed and c unproven, with no response at all.
+    r = _rec(where, proj, kind="release_decision", decision="authorised")
+    assert not r["ok"] and r["blocking"] == ["b", "c"] and "failed or unproven" in r["error"]
+    assert "withheld or deferred" in r["error"]
+    d = _rec(where, proj, kind="release_decision", decision="deferred", reason="evidence for c not in yet")
+    assert d["ok"] and d["decision"]["decision"] == "deferred"
+    st = cs.state(where, "release", proj, REG, _assess)
+    assert st["release"]["decision"] == "deferred"
+    assert _rec(where, proj, kind="release_decision", decision="withheld", reason="b fails")["ok"]
+    assert "one of authorised, withheld, deferred" in _rec(where, proj, kind="release_decision", decision="maybe")["error"]
+
+
+def test_an_exception_policy_is_checked():
+    assert cp.check_definition({"id": "release", "name": "R", "acceptance": {"release_exceptions": ["waived", "risk_accepted"]}}) == []
+    assert any("release_exceptions" in p for p in cp.check_definition({"id": "release", "name": "R", "acceptance": {"release_exceptions": ["ignored"]}}))
