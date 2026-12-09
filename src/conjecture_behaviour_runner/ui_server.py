@@ -15,6 +15,7 @@ import json
 import os
 import threading
 import webbrowser
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Optional
@@ -310,7 +311,10 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
 
         def log_message(self, fmt: str, *args: Any) -> None:  # quieter default
             if "/api/" in (args[0] if args else ""):
-                super().log_message(fmt, *args)
+                # With how long the request took to answer: a slow page is then named by its call.
+                t0 = getattr(self, "_t0", None)
+                ms = f" {int((time.monotonic() - t0) * 1000)}ms" if t0 is not None else ""
+                super().log_message(fmt + "%s", *args, ms)
 
         def _refuse_non_local(self, writes: bool) -> bool:
             """Local-only: refuse a non-loopback Host, and a write from a non-loopback Origin."""
@@ -325,6 +329,7 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
             return False
 
         def do_GET(self) -> None:  # noqa: N802
+            self._t0 = time.monotonic()
             if self._refuse_non_local(False):
                 return
             parsed = urlparse(self.path)
@@ -939,6 +944,7 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
             _json_response(self, 404, {"error": "not_found"})
 
         def do_POST(self) -> None:  # noqa: N802
+            self._t0 = time.monotonic()
             if self._refuse_non_local(True):
                 return
             parsed = urlparse(self.path)

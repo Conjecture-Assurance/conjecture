@@ -1071,10 +1071,19 @@ function asSelectedCampaign(list) {
 function asReading(box, what) {
   if (!box) return;
   if (!document.getElementById('asSpinStyle')) document.head.insertAdjacentHTML('beforeend', '<style id="asSpinStyle">@keyframes asSpin{to{transform:rotate(360deg)}}.as-spin{display:inline-block;width:12px;height:12px;border:2px solid #e4e4e7;border-top-color:#202124;border-radius:50%;animation:asSpin .8s linear infinite;vertical-align:-2px}</style>');
-  box.innerHTML = '<div class="card muted" data-testid="as-reading" style="font-size:13px;display:flex;align-items:center;gap:.5rem"><span class="as-spin"></span>' + escapeHtml(what) + '</div>';
+  const line = '<div class="card muted" data-testid="as-reading" style="font-size:13px;display:flex;align-items:center;gap:.5rem"><span class="as-spin"></span>' + escapeHtml(what) + '</div>';
+  // A page already on screen stays, dimmed, under the reading line until its replacement is
+  // rendered: switching campaign or project never blanks the page while the next one is read.
+  const shown = [...box.children].filter(c => c.dataset.testid !== 'as-reading');
+  if (!shown.length) { box.innerHTML = line; return; }
+  box.querySelectorAll(':scope > [data-testid=as-reading]').forEach(c => c.remove());
+  shown.forEach(c => { c.style.opacity = '.55'; c.style.pointerEvents = 'none'; });
+  box.insertAdjacentHTML('afterbegin', line);
 }
 function asSelectCampaign(id, then) {
   window._asCampaign = id; localStorage.setItem(asCpKey(), id);
+  const sel = document.getElementById('asCampaignSel');
+  if (sel && id) Object.assign(sel.style, { borderColor: '#2563EB', background: '#eff6ff', color: '#1d4ed8', fontWeight: '600' });
   asCampaignPicker();
   if (then) then();
 }
@@ -1083,6 +1092,11 @@ async function asCampaignPicker() {
   if (!sel) return;
   const d = await asCampaigns(), list = d.campaigns || [], id = asSelectedCampaign(list);
   sel.innerHTML = '<option value="">' + escapeHtml(sel.getAttribute('data-none') || 'No campaign selected') + '</option>' + list.map(c => '<option value="' + escapeHtml(c.id) + '"' + (c.id === id ? ' selected' : '') + '>' + escapeHtml(c.name) + '</option>').join('');
+  // The selected campaign reads as selected (the selection blue), apart from "none selected".
+  const on = !!list.find(c => c.id === id);
+  sel.dataset.selected = on ? '1' : '';
+  Object.assign(sel.style, on ? { borderColor: '#2563EB', background: '#eff6ff', color: '#1d4ed8', fontWeight: '600' }
+                              : { borderColor: '#e4e4e7', background: '', color: '', fontWeight: '' });
   sel.onchange = () => { asSelectCampaign(sel.value); window.assuranceShow(window._appView || 'posture'); };
 }
 // Shown where a page needs a campaign and none is selected.

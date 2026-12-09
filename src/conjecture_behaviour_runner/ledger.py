@@ -51,7 +51,11 @@ def _dir(project: Optional[str] = None) -> Path:
 def _root(project: Optional[str] = None) -> Path:
     """The repository the records concern: the project's root, or the working folder when there is
     no project. Nothing is created there."""
-    from conjecture_behaviour_runner.registry import load_project
+    from conjecture_behaviour_runner.registry import load_project, project_root
+    if project and Path(project).is_file():
+        # The root follows from where the file is; parsing it (every source it names) only to
+        # learn that cost half a second a call, several times in one campaign read.
+        return project_root(Path(project)).resolve()
     p = load_project(Path(project) if project else None)
     return (p.root if p.file else Path.cwd()).resolve()
 
