@@ -286,26 +286,114 @@ function asStandingCard(st) {
     + '<strong>No check is bound yet, so nothing can be established.</strong> Unproven means no evidence, not failure. Bind the recommended checks to the project’s own tests, scans or reviews: <a href="#/risk-assessment" style="color:inherit">Risk-informed assessment</a> lists them, or ask your coding agent to propose the bindings (the <span class="mono">conjecture-adopt</span> skill).</div>';
   return h + '<div class="muted" style="font-size:12px;margin-top:.5rem">Each campaign evaluates its own scope and rules with the same evaluator, in its workspace. <a href="#/campaigns" style="color:inherit">Campaigns</a></div></div>';
 }
+// A campaign's posture card: what it is evaluated through (the plan a person confirmed, its baseline,
+// the target commit, its policy), the same three counts as the standing card, the acceptance it
+// states, and the standing posture beside it.
+function asCampaignPostureCard(cd, st) {
+  const c = cd.campaign, ob = cd.obligations || {}, a = ob.assurance || {}, e = ob.evidence || {}, acc = c.acceptance || {};
+  const short = r => r ? '<span class="mono">' + escapeHtml(r.slice(0, 7)) + '</span>' : 'no commit';
+  const v = (c.plan_versions || []).slice(-1)[0], failing = (ob.failing_checks || []).length;
+  const est = ob.included ? Math.round(100 * (a.established || 0) / ob.included) : null;
+  const fig = (l, val, col, t) => '<div data-testid="campaign-posture-' + t + '"><div class="muted" style="font-size:12px">' + l + '</div><div style="font-size:26px;font-weight:700;color:' + col + '">' + val + '</div></div>';
+  const met = acc.established_min_pct == null ? null : est != null && est >= acc.established_min_pct && !(acc.no_failing_checks && failing);
+  let h = '<div class="card" data-testid="campaign-posture"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap">'
+    + '<div><strong style="font-size:16px">' + escapeHtml(c.name) + '</strong><div class="muted" data-testid="campaign-posture-identity" style="font-size:12px;margin-top:.15rem">'
+    + 'Plan v' + c.plan_version + (c.plan_confirmed ? ' confirmed by ' + escapeHtml(c.plan_confirmed.by) : ' not confirmed') + ' · '
+    + (v && v.baseline ? 'Baseline v' + v.baseline.version : 'no baseline recorded') + ' · target commit ' + short(cd.target_revision) + ' · ' + escapeHtml(AS_RIGOR[(c.policy || {}).rigor] || 'no') + ' policy</div></div>'
+    + (c.plan_confirmed ? asChip('plan confirmed', '#047857', '#ecfdf5') : asChip('plan not confirmed', '#b45309', '#fffbeb')) + '</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(3,minmax(8rem,1fr));gap:.5rem;margin-top:.6rem">'
+    + fig('Established', a.established || 0, '#047857', 'established') + fig('Failed', a.failed || 0, a.failed ? '#b91c1c' : 'inherit', 'failed') + fig('Unproven', a.unproven || 0, 'inherit', 'unproven') + '</div>'
+    + '<div class="muted" style="font-size:12px;margin-top:.2rem">' + (e.eligible || 0) + ' of ' + (e.required || 0) + ' obligations with eligible evidence · ' + (e.outstanding || 0) + ' outstanding · ' + failing + ' failing check' + (failing === 1 ? '' : 's') + '</div>'
+    + '<div style="font-size:13px;margin-top:.4rem">' + (met == null ? '<span class="muted">No acceptance criteria stated.</span>'
+      : 'Acceptance: at least ' + acc.established_min_pct + '% established' + (acc.no_failing_checks ? ' and no failing check' : '') + '; now ' + (est == null ? '—' : est + '%') + ': <strong data-testid="campaign-posture-acceptance">' + (met ? 'met' : 'not met') + '</strong>.') + '</div>';
+  if (!c.plan_confirmed) h += '<div style="margin-top:.5rem;font-size:13px">Its plan is not confirmed: this is what the plan would show now, and an execution needs a confirmed plan. <a href="#/campaigns" style="color:inherit">Confirm it in Campaigns</a></div>';
+  if (st && st.ok) {
+    const sa = st.assurance || {}, se = st.evidence || {};
+    const rows = [['Obligations required', e.required, se.required], ['Established', a.established, sa.established], ['Failed', a.failed, sa.failed], ['Unproven', a.unproven, sa.unproven]];
+    h += '<div data-testid="campaign-vs-standing" style="border-top:1px solid #f4f4f5;margin-top:.6rem;padding-top:.5rem"><div style="font-size:13px;font-weight:600">Beside the standing posture</div>'
+      + '<div class="muted" style="font-size:12px">The standing posture is the whole accepted baseline under the project\u2019s policy; this campaign reads its own plan.' + (rows.every(r => (r[1] || 0) === (r[2] || 0)) ? ' Here the two agree.' : '') + '</div>'
+      + '<table style="width:100%;font-size:13px;border-collapse:collapse;margin-top:.3rem"><tr class="muted"><th></th><th align="right">This campaign</th><th align="right"><a href="#/posture" style="color:inherit">Standing posture</a></th></tr>'
+      + rows.map(r => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.2rem 0">' + r[0] + '</td><td align="right">' + (r[1] || 0) + '</td><td align="right">' + (r[2] || 0) + '</td></tr>').join('') + '</table></div>';
+  }
+  return h + '</div>';
+}
+// The campaign's executions: the latest against the one before, each naming the commit it ran on,
+// and what changed between them.
+function asCampaignExecutionsCard(cd) {
+  const ex = cd.executions || [];
+  let h = '<div class="card" data-testid="campaign-posture-history">' + asCardHead('Executions', ex.length + ' recorded', 'An execution reads the evidence on record through the confirmed plan and names the commit it ran on. Executed in Campaigns.');
+  if (!ex.length) return h + '<p class="muted" style="font-size:13px;margin:0">No execution recorded yet. The second execution is compared with the first. <a href="#/campaigns" style="color:inherit">Execute in Campaigns</a></p></div>';
+  const a = ex[0], b = ex[1], cmp = a.compared, commit = x => ((x.system || {}).commit || '');
+  const pct = x => (x.posture || {}).established_pct;
+  const col = (t, x, l) => '<div data-testid="campaign-posture-' + t + '"><div class="muted" style="font-size:12px">' + l + ' · ' + escapeHtml(asWhen(x.started_at)) + '</div><div style="font-size:22px;font-weight:700">' + (pct(x) == null ? '—' : pct(x) + '%') + '</div>'
+    + '<div class="muted" style="font-size:12px">established · commit ' + (commit(x) ? '<span class="mono">' + escapeHtml(commit(x).slice(0, 7)) + '</span>' : 'not recorded') + ' · plan v' + x.plan_version + '</div></div>';
+  const dr = b && pct(a) != null && pct(b) != null ? pct(a) - pct(b) : null;
+  h += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem">' + (b ? col('before', b, 'Before') : '') + col('after', a, b ? 'After' : 'Latest')
+    + (b ? '<div data-testid="campaign-posture-drift"><div class="muted" style="font-size:12px">Change</div><div style="font-size:22px;font-weight:700' + (dr < 0 ? ';color:#b91c1c' : '') + '">' + (dr == null ? '—' : (dr > 0 ? '+' : '') + dr + ' pp') + '</div></div>' : '') + '</div>';
+  if (cmp) {
+    const keys = (l, xs, t) => '<tr data-testid="cmp-' + t + '" style="border-top:1px solid #f4f4f5"><td style="padding:.2rem 0">' + l + '</td><td align="right">' + (xs || []).length
+      + ((xs || []).length ? ' <span class="muted mono" style="font-size:11px">' + escapeHtml(xs.slice(0, 6).join(', ') + (xs.length > 6 ? ' …' : '')) + '</span>' : '') + '</td></tr>';
+    const fact = (l, v, t) => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.2rem 0">' + l + '</td><td align="right"' + (t ? ' data-testid="cmp-' + t + '"' : '') + '>' + v + '</td></tr>';
+    h += '<table data-testid="campaign-posture-compared" style="width:100%;font-size:13px;border-collapse:collapse;margin-top:.5rem">'
+      + keys('Newly established', cmp.newly_established, 'newly-established') + keys('No longer established', cmp.no_longer_established, 'no-longer-established')
+      + keys('Newly failing checks', cmp.newly_failing_checks, 'newly-failing') + keys('Evidence no longer fresh enough', cmp.newly_stale_checks, 'newly-stale')
+      + keys('Coverage gained', cmp.coverage_gained, 'coverage-gained') + keys('Coverage lost', cmp.coverage_lost, 'coverage-lost')
+      + fact('Code', cmp.code_changed ? 'a different commit' : 'the same commit', 'code') + fact('Plan', cmp.plan_changed ? 'changed between them' : 'the same version')
+      + fact('Baseline', cmp.baseline_changed == null ? 'not recorded' : cmp.baseline_changed ? 'the declaration changed' : 'the same declaration')
+      + fact('Knowledge', cmp.knowledge_changed == null ? 'not recorded' : cmp.knowledge_changed ? 'packs or registries changed' : 'the same') + '</table>';
+  } else h += '<p class="muted" style="font-size:12px;margin:.4rem 0 0">One execution: the comparison starts with the next.</p>';
+  h += '<table data-testid="campaign-posture-executions" style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.5rem"><thead><tr class="muted"><th align="left">Executed</th><th align="left">Plan</th><th align="left">Commit</th><th align="right">Established</th><th align="right">Acceptance</th></tr></thead><tbody>'
+    + ex.map(x => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(asWhen(x.started_at)) + '</td><td>v' + x.plan_version + '</td><td class="mono">' + escapeHtml(commit(x).slice(0, 7) || '—') + '</td><td align="right">'
+      + (pct(x) == null ? '—' : pct(x) + '%') + '</td><td align="right">' + escapeHtml(((x.posture || {}).acceptance || 'not stated').replace('_', ' ')) + '</td></tr>').join('') + '</tbody></table>';
+  return h + asSparkHistory(ex) + '</div>';
+}
 function asPosture() {
   if (!_asPostureRun) _asPostureRun = asPostureRender().finally(() => { _asPostureRun = null; });
   return _asPostureRun;
 }
-async function asPostureRender() {
-  const box = document.getElementById('asPosture');
+// Campaigns → Posture: the same page, read through the selected campaign's plan (§3): its scope, its
+// knowledge selection, its policy and the checks it uses. Every card is the standing posture's card,
+// counting only what the campaign includes; the standing posture is shown beside it, and its
+// executions after.
+let _asCampaignPostureRun = null;
+async function asCampaignPosture() {
+  const box = document.getElementById('asCampaignPosture');
+  const list = (await asCampaigns()).campaigns || [], cid = asSelectedCampaign(list);
+  if (!cid) return asNeedsCampaign(box, 'A campaign\u2019s posture is the posture read through its plan: its scope, knowledge selection, policy and checks.');
+  if (_asCampaignPostureRun) return _asCampaignPostureRun;
+  asReading(box, 'Reading the campaign\u2019s posture\u2026');
+  _asCampaignPostureRun = asCampaignData(cid).then(d => d.ok ? asPostureRender(d) : asNoData(box, d.error || 'The campaign could not be read.'))
+    .finally(() => { _asCampaignPostureRun = null; });
+  return _asCampaignPostureRun;
+}
+// A campaign's posture keeps what its plan includes: the failure modes among its included
+// obligations. The snapshot's other figures are recomputed from those by the same functions.
+function asSnapshotFor(snap, cd) {
+  if (!snap || !cd) return snap;
+  const inc = new Set((cd.obligations || {}).included_keys || []);
+  return { ...snap, laws: (snap.laws || []).filter(m => inc.has(m.registry_id)), other_entries: (snap.other_entries || []).filter(m => inc.has(m.registry_id)) };
+}
+async function asPostureRender(cd) {
+  const box = document.getElementById(cd ? 'asCampaignPosture' : 'asPosture'), camp = cd ? cd.campaign : null;
+  const cq = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
   // The standing posture: the accepted baseline, the whole declared scope, the project's policy. It is
-  // no campaign's result; a campaign's posture is in its own workspace (same evaluator, its own plan).
-  asReading(box, 'Reading the standing posture\u2026');
-  setTimeout(asReadinessCard, 0);
-  const standing = fetch('/api/posture/standing' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => null);
+  // no campaign's result; with a campaign it is shown beside the campaign's own.
+  if (!cd) asReading(box, 'Reading the standing posture\u2026');
+  if (!cd) setTimeout(asReadinessCard, 0);
+  const standing = fetch('/api/posture/standing' + cq).then(r => r.json()).catch(() => null);
   let [snap, reg] = await Promise.all([asSnapshot().catch(() => null), asRegistry().catch(() => null)]);
+  snap = asSnapshotFor(snap, cd);
   const ev = await asRuleEvidence().catch(() => ({ run: null, failed: [] }));
   let sec = null;
   try { sec = ((await (await fetch('/api/security-scans')).json()).scans || [])[0] || null; } catch (e) {}
   // Declared checks against what is on record (security, safety, reliability lenses).
-  const asm = await fetch('/api/assessment' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => null);
+  const asm = await fetch('/api/assessment' + (cd ? (cq ? cq + '&' : '?') + 'campaign=' + encodeURIComponent(camp.id) : cq)).then(r => r.json()).catch(() => null);
   window._asAssessment = asm && asm.available ? asm : null;
   const st = await standing;
   const all = asLensRows(snap, reg, ev, sec), lenses = all.filter(r => !r[6]), axes = all.filter(r => r[6]);
+  // A lens the campaign's scope leaves out is not assessed by this campaign, and says so.
+  const keep = ((camp && camp.scope) || {}).lenses || [];
+  if (keep.length) lenses.forEach(r => { if (!keep.includes(r[0])) { r[3] = 'none'; r[4] = 'Outside this campaign\u2019s scope.'; } });
   const laws = (snap && snap.laws) || [], fc = asFmCoverage(snap), su = (snap && snap.summary) || {};
   const sealed = laws.filter(m => m.lifecycle === 'sealed').length;
   const measured = lenses.filter(r => r[3] === 'measured').length, partial = lenses.filter(r => r[3] === 'partial').length,
@@ -325,10 +413,11 @@ async function asPostureRender() {
   const fig = (label, value, sub, extra, testid) => '<div' + (testid ? ' data-testid="' + testid + '"' : '') + ' style="padding:.5rem 0"><div class="muted" style="font-size:12px">' + label + '</div>'
     + '<div style="font-size:24px;font-weight:700;line-height:1.3">' + value + '</div><div class="muted" style="font-size:12px">' + sub + '</div>' + (extra || '') + '</div>';
   const crit = su.open_critical_count, open = su.backlog_open;
-  let h = asStandingCard(st) + '<div id="asReadiness"></div><div class="card" data-testid="posture-summary"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:.5rem;flex-wrap:wrap">'
+  if (cd) limits.push('Read through ' + camp.name + ': ' + ((cd.obligations || {}).included || 0) + ' of ' + ((cd.obligations || {}).in_scope || 0) + ' obligations in its scope are included.');
+  let h = (cd ? asCampaignPostureCard(cd, st) : asStandingCard(st) + '<div id="asReadiness"></div>') + '<div class="card" data-testid="posture-summary"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:.5rem;flex-wrap:wrap">'
     + '<div><strong style="font-size:16px">Discovery and coverage</strong><div class="muted" style="font-size:12px;margin-top:.15rem">' + (project ? escapeHtml(project) + ' · ' : '') + 'computed snapshot · ' + escapeHtml(when) + '</div></div>'
     + '<div class="row" style="gap:.5rem;align-items:center">' + (measured < lenses.length ? asChip('Incomplete assessment', '#b45309', '#fffbeb') : asChip('Every lens measured', '#047857', '#ecfdf5'))
-    + (snap ? '<button type="button" class="secondary" id="asPostureRebuild">Rebuild snapshot</button>' : '') + '</div></div>'
+    + (snap && !cd ? '<button type="button" class="secondary" id="asPostureRebuild">Rebuild snapshot</button>' : '') + '</div></div>'
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.25rem 1.5rem;border-top:1px solid #f4f4f5;margin-top:.6rem;padding-top:.3rem">'
     + fig('Discovery lenses measured', measured + ' / ' + lenses.length, [partial ? partial + ' partly measured' : '', unassessed.length ? unassessed.length + ' not assessed' : ''].filter(Boolean).join(' · ') || 'all measured',
       '<div style="display:flex;gap:3px;margin-top:.35rem">' + lenses.map(r => '<span data-tooltip="' + escapeHtml(r[1] + ': ' + AS_LENS_STATE[r[3]][0]) + '" style="flex:1;height:.4rem;border-radius:999px;background:' + AS_STATE_BAR[r[3]] + '"></span>').join('') + '</div>', 'summary-lenses')
@@ -366,7 +455,7 @@ async function asPostureRender() {
     + lenses.map(r => lensRow(r, 'lens-')).join('') + '</div>';
   if (!snap) {
     h += '<div class="card" data-testid="posture-axes">' + asCardHead('Other axes', '', '') + axes.map(r => lensRow(r, 'axis-')).join('') + '</div>';
-    box.innerHTML = h; asPostureWire(snap); return;
+    box.innerHTML = h + (cd ? asCampaignExecutionsCard(cd) : ''); asPostureWire(snap); return;
   }
 
   // 3 · The landscape: lenses × domains. Functional is measured by verified cells, the check-based
@@ -487,6 +576,7 @@ async function asPostureRender() {
     ['findings', 'Open critical · open review findings', (crit ?? '—') + ' · ' + (open ?? '—'), 'Findings and verdicts not yet closed', 'findings', '#/backlog'],
     ['priority', 'Lowest verification coverage', pri.length + ' modes', 'Lowest share of the surfaces they apply to with proof, from the coverage above', 'coverage', '#/residual-risk'],
   ];
+  if (cd) h += asCampaignExecutionsCard(cd);
   h += '<details class="card" data-testid="posture-trace"><summary style="cursor:pointer" data-testid="posture-trace-open"><strong>How each figure is computed</strong> <span class="muted" style="font-size:12px">each figure from the inputs it names</span></summary>'
     + '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.4rem"><tr class="muted"><th align="left">Figure</th><th align="left">Value</th><th align="left">Computed from</th><th align="left">Input</th></tr>'
     + trace.map(t => '<tr data-testid="trace-' + t[0] + '" style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + (t[5] ? '<a href="' + t[5] + '" style="color:inherit">' + escapeHtml(t[1]) + '</a>' : escapeHtml(t[1])) + '</td><td><strong>' + escapeHtml(String(t[2])) + '</strong></td><td class="muted">' + escapeHtml(t[3]) + '</td><td>' + escapeHtml(t[4]) + '</td></tr>').join('')
@@ -4885,6 +4975,7 @@ function asShowPage(v) {
   if (v === 'risks') return asRisks();
   if (v === 'failure-modes') return asFailureModes();
   if (v === 'campaigns') return asCampaignsView();
+  if (v === 'campaign-posture') return asCampaignPosture();
   if (v === 'baseline') return asBaselineView();
   if (v === 'system-under-assurance') return asSuaView();
   if (v === 'knowledge-readiness') return asKnowledgeReadiness();

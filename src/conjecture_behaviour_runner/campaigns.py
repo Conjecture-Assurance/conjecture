@@ -711,10 +711,7 @@ def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optio
     domains = set(((campaign or {}).get("scope") or {}).get("domains") or [])
     in_scope = [m for m in applicable if not domains or m.get("domain") in domains]
     included = [m for m in in_scope if m["key"] not in project_out and m["key"] not in camp_out]
-    ver = ((campaign or {}).get("verification") or {}).get("checks", "all")
-    lenses = set(((campaign or {}).get("scope") or {}).get("lenses") or [])
-    checks = [c for c in assessment.get("checks") or []
-              if c.get("own_verification") or ((ver == "all" or c.get("id") in (ver or [])) and (not lenses or c.get("lens") in lenses))]
+    checks = [c for c in assessment.get("checks") or [] if uses_check(campaign, c)]
     bound: set[str] = set()
     items: list[dict[str, Any]] = []
     binds: dict[str, set[str]] = {}
@@ -800,6 +797,33 @@ def own_verification_checks(proj: Any) -> list[dict[str, Any]]:
             out.append({"id": f"{OWN}:{m['key']}", "name": f"Own verification of {m['key']}", "lens": OWN, "kind": "test",
                         "test": tests, "exercises": [m["key"]], "detects": [], "risks": [], "own_verification": True})
     return out
+
+
+def uses_check(campaign: Optional[dict[str, Any]], check: dict[str, Any], lens: Optional[str] = None) -> bool:
+    """Whether the campaign's plan uses a check: one it names (or all), in a lens its scope keeps.
+    An entry's own verification test is always the campaign's. ``lens``: the check's lens when the
+    check does not carry it yet (a declared check before it is assessed). The one owner of this
+    rule: the obligations and the campaign's posture both read it."""
+    if check.get("own_verification"):
+        return True
+    ver = ((campaign or {}).get("verification") or {}).get("checks", "all")
+    lenses = set(((campaign or {}).get("scope") or {}).get("lenses") or [])
+    return (ver == "all" or check.get("id") in (ver or [])) and (not lenses or (lens or check.get("lens")) in lenses)
+
+
+def campaign_posture_assessment(proj: Any, campaign: dict[str, Any], assess_fn: Any) -> dict[str, Any]:
+    """The assessment a campaign's posture reads: under the campaign's policy (``campaign_assessment``)
+    and over the checks its plan uses only, so every lens counts what this campaign verifies with.
+    A recommended check the campaign does not use stays in a lens's total, uncovered: a gap in this
+    campaign's verification, never hidden."""
+    from .assessment import load_check_catalog
+    cat = load_check_catalog()["checks"]
+
+    def scoped(p: Any) -> dict[str, Any]:
+        q = copy.copy(p)
+        q.checks = [c for c in p.checks if uses_check(campaign, c, (cat.get(c.get("uses")) or {}).get("lens") or c.get("lens"))]
+        return assess_fn(q)
+    return campaign_assessment(proj, campaign, scoped)
 
 
 def campaign_assessment(proj: Any, campaign: Optional[dict[str, Any]], assess_fn: Any) -> dict[str, Any]:

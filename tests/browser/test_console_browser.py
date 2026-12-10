@@ -362,19 +362,23 @@ def test_a_selected_campaign_has_its_own_posture_with_executions_before_and_afte
     assert page.evaluate(post, ["/api/campaigns/execute", {"id": cid}])["ok"]
     after = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
 
-    page.wait_for_load_state("networkidle")
-    page.errors.clear()
-    page.console_errors.clear()  # the home page's snapshot is not this view's
     page.evaluate(f"asSelectCampaign('{cid}'); location.hash = '#/campaigns'; location.hash = '#/campaign-posture'")
     page.locator("[data-testid=campaign-posture-history]").wait_for()
     _settled(page)
     ident = page.locator("[data-testid=campaign-posture-identity]").inner_text()
     assert "Plan v1 confirmed by A. Owner" in ident and "Baseline v1" in ident and after[:7] in ident
     assert page.locator("[data-testid=campaign-posture-acceptance]").inner_text() in ("met", "not met")
-    assert page.locator("[data-testid=campaign-vs-standing] tbody tr").count() == 4
+    assert page.locator("[data-testid=campaign-vs-standing] tr:not(.muted)").count() == 4
     assert page.locator("[data-testid=campaign-posture-before]").count() == 1
     assert after[:7] in page.locator("[data-testid=campaign-posture-after]").inner_text()
     assert page.locator("[data-testid=cmp-code]").inner_text() == "a different commit"
     assert page.locator("[data-testid=campaign-posture-executions] tbody tr").count() == 2
     assert page.locator("[data-testid=section-campaign] [data-testid=campaign-picker]").count() == 1
-    assert not page.errors and not page.console_errors
+    # The same page as the standing posture, lens by lens: no standing card of its own.
+    assert page.locator("#asCampaignPosture [data-testid=posture-lenses]").count() == 1
+    assert page.locator("#asCampaignPosture [data-testid^=lens-]").count() >= 5
+    assert page.locator("#asCampaignPosture [data-testid=standing-posture]").count() == 0
+    assert "Read through Kernel split" in page.locator("#asCampaignPosture [data-testid=posture-summary]").inner_text()
+    # No script error. This fixture has no assurance snapshot, so the snapshot read answers 503, as it
+    # does on the standing Posture page; the page says so, as every view test allows.
+    assert not page.errors

@@ -8,7 +8,7 @@ window.CONSOLE_BOOT = {};
 window.ConsoleViews = (function () {
   let loaded;
   const ready = new Promise(function (resolve) { loaded = resolve; });
-  return { names: ['verdicts', 'regime', 'campaign-posture'], render: {}, ready: ready, loaded: loaded };
+  return { names: ['verdicts', 'regime'], render: {}, ready: ready, loaded: loaded };
 })();
 window.bootValue = function (key) {
   const v = window.CONSOLE_BOOT[key];

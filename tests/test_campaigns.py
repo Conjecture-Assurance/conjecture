@@ -279,3 +279,17 @@ def test_rule_3_comparison_separates_the_baseline_from_the_code(tmp_path):
     assert cmp["knowledge_changed"] is False and cmp["context_drift"] == {"added": [], "changed": [], "removed": []}
     assert cmp["baseline_version"] == {"before": 1, "after": None}
     assert cp.compare({"system": {"commit": "x"}}, {"system": {"commit": "y"}})["baseline_changed"] is None
+
+
+def test_a_campaigns_posture_counts_only_the_checks_its_plan_uses(tmp_path):
+    """Posture read through a campaign and the campaign's obligations share one rule for which
+    checks count (``uses_check``), so a lens never counts a check the plan does not use."""
+    _, proj = _proj(tmp_path)
+    proj.checks = [{"id": "ck_a", "lens": "security"}, {"id": "ck_b", "lens": "safety"}, {"id": "own", "own_verification": True}]
+    seen = []
+    cp.campaign_posture_assessment(proj, {"verification": {"checks": ["ck_a"]}}, lambda p: seen.append([c["id"] for c in p.checks]) or {})
+    cp.campaign_posture_assessment(proj, {"scope": {"lenses": ["safety"]}}, lambda p: seen.append([c["id"] for c in p.checks]) or {})
+    assert seen == [["ck_a", "own"], ["ck_b", "own"]]
+    camp = {"verification": {"checks": ["ck_a"]}}
+    ob = cp.obligations(REG, _assess({})(SimpleNamespace(assessment={})), camp)
+    assert ob["checks_used"] == ["ck_a"]

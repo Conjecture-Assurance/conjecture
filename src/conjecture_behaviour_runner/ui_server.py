@@ -771,6 +771,18 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 if proj.file is None or (slug and slug not in kp and slug != proj.project):
                     _json_response(self, 200, {"available": False})
                     return
+                cid = unquote((qs.get("campaign") or [""])[0])
+                if cid:
+                    # A campaign's posture: its policy, and only the checks its plan uses.
+                    from conjecture_behaviour_runner import campaigns as _cp
+                    _, store, is_home = _campaign_target(slug)
+                    c = _cp.load(store, cid) if store is not None else None
+                    if c is None:
+                        _json_response(self, 404, {"available": False, "error": "No campaign has that id."})
+                        return
+                    _json_response(self, 200, {"available": True, "project": proj.project, "campaign": cid,
+                                               **_cp.campaign_posture_assessment(proj, c, lambda p: assess_project(p, home=is_home))})
+                    return
                 _json_response(self, 200, {"available": True, "project": proj.project,
                                            **assess_project(proj, home=proj.file == home.file)})
                 return
