@@ -13,8 +13,11 @@ def _project(tmp_path):
     (tmp_path / "reg.yaml").write_text(
         "entries:\n  - id: pin_drop\n    name: Pin drop\n    definition: Mid-flight continue keeps identity pin.\n"
         "    domain: knowledge\n    family: state_integrity_failure\n")
+    # A constitution with one rule, so a link from it is a claim about something established.
+    (tmp_path / "rules.yaml").write_text("rules:\n  - {id: r, principle: Pins survive.}\n")
     f = tmp_path / "conjecture.yaml"
-    f.write_text("project: demo\nsystem: demo\nregistries: [reg.yaml]\n")
+    f.write_text("project: demo\nsystem: demo\nregistries: [reg.yaml]\n"
+                 "engineering_context:\n  - {path: rules.yaml, kind: constitution}\n")
     return str(f)
 
 
@@ -55,7 +58,7 @@ def test_mcp_serves_every_operation(tmp_path):
     ro = {t["name"]: t["annotations"]["readOnlyHint"] for t in resp[1]["result"]["tools"]}
     # Only the operations that file something for a person write; the observation tools are among them.
     assert sorted(n for n, r in ro.items() if not r) == ["add_to_change_set", "file_scan_results", "note_gap", "observe_capability",
-                                                         "observe_surface", "open_change_set", "propose", "propose_journey"]
+                                                         "observe_surface", "open_change_set", "propose", "propose_journey", "submit_claims"]
 
 
 def _governed_project(tmp_path):
@@ -171,8 +174,11 @@ def test_apply_refuses_an_edit_that_breaks_the_project(tmp_path):
     from conjecture_behaviour_runner.apply import apply_proposal
     p = _governed_project(tmp_path)
     before = (tmp_path / "rules.yaml").read_text()
-    out = apply_proposal(_accepted(p, "guards", {"rule": "keep_pins", "failure_modes": ["no_such_mode"]}), project=p)
-    assert out["ok"] is False and out["problems"] and (tmp_path / "rules.yaml").read_text() == before
+    # A link to a failure mode nothing establishes or proposes is unresolved: refused when it is filed,
+    # so it never reaches a person, and nothing is written.
+    out = agent_api.op_propose("guards", {"rule": "keep_pins", "failure_modes": ["no_such_mode"]}, project=p)
+    assert out["ok"] is False and "no failure mode 'no_such_mode'" in out["error"]
+    assert (tmp_path / "rules.yaml").read_text() == before
     # A revised project file is applied as a whole-file diff a person previews; one that leaves the
     # project unreadable is refused and the file kept.
     pf_before = (tmp_path / "conjecture.yaml").read_text()
@@ -272,12 +278,14 @@ def test_the_first_rule_goes_into_an_empty_constitution(tmp_path, monkeypatch):
 
 def test_a_refused_rule_names_the_one_thing_that_is_wrong(tmp_path):
     from conjecture_behaviour_runner.apply import apply_proposal
-    p = _project(tmp_path)  # no constitution declared
+    p = _project(tmp_path)
+    (tmp_path / "conjecture.yaml").write_text("project: demo\nsystem: demo\nregistries: [reg.yaml]\n")  # no constitution declared
     out = apply_proposal(_accepted(p, "rule", {"id": "fine_id", "principle": "Stated."}), project=p)
     assert not out["ok"] and "declares no constitution" in out["error"]
     assert "lower_snake_case" not in out["error"] and "principle" not in out["error"]
+    # A rule whose id is not an id is unresolved: refused when it is filed, naming that one thing.
     p = _governed_project(tmp_path)
-    out = apply_proposal(_accepted(p, "rule", {"id": "Bad Id", "principle": "Stated."}), project=p)
+    out = agent_api.op_propose("rule", {"id": "Bad Id", "principle": "Stated."}, project=p)
     assert not out["ok"] and "not lower_snake_case" in out["error"] and "constitution" not in out["error"]
 
 
@@ -356,9 +364,10 @@ def test_every_proposal_kind_has_one_review_class_and_the_listing_carries_it(tmp
     # Review (console-assurance-lifecycle §9) classifies by a closed table on the record's kind.
     assert set(agent_api.REVIEW_CLASS_BY_KIND) == set(agent_api.PROPOSAL_KINDS)
     assert set(agent_api.REVIEW_CLASS_BY_KIND.values()) <= set(agent_api.REVIEW_CLASSES)
-    proj = tmp_path / "conjecture.yaml"
-    proj.write_text("project: demo\nsystem: demo\n")
-    for kind, payload in (("guards", {"rule": "r", "failure_modes": ["owner_steal"]}),
+    proj = Path(_governed_project(tmp_path))
+    (tmp_path / "tests").mkdir(exist_ok=True)
+    (tmp_path / "tests" / "test_x.py").write_text("def test_x():\n    pass\n")
+    for kind, payload in (("guards", {"rule": "keep_pins", "failure_modes": ["owner_steal"]}),
                           ("verified_by", {"target": "owner_steal", "checks": ["tests/test_x.py"]})):
         out = agent_api.call("propose", {"kind": kind, "payload": payload, "rationale": "why",
                                          "evidence": ["conjecture.yaml"], "project": str(proj)})

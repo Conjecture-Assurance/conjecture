@@ -57,7 +57,7 @@ def test_two_people_deciding_one_proposal_at_once_get_one_decision(tmp_path, mon
         (repo / "conjecture.yaml").write_text(f"project: race-{name}\nsystem: demo\n")
         p = str(repo / "conjecture.yaml")
         for _ in range(5):
-            pid = agent_api.call("propose", {"kind": "guards", "payload": {"rule": "r", "failure_modes": ["x"]},
+            pid = agent_api.call("propose", {"kind": "release_criteria", "payload": {"content": f"gate: {_}\n"},
                                              "rationale": "why", "evidence": ["conjecture.yaml"], "project": p})["id"]
             go, results = threading.Barrier(2), []
 

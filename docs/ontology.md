@@ -683,6 +683,16 @@ An external body of knowledge brought in as a versioned source — its identifie
 
 - has **provenance**
 
+### claim · _built_
+
+Something an observer says about the engineering system, typed over this ontology — a subject, a relation and an object (this test verifies that failure mode), or an entry and its content — with its provenance — the source it rests on, whether code extracted it from a declared source or an agent asserted it, and who. Reconciled against established knowledge, it is established, corroborated, proposed, conflicting or unresolved.
+
+- is about **system**
+- rests on **provenance**
+- _Not evidence:_ A claim says what is so; evidence is what a run or scan observed. An established claim that a test verifies a failure mode counts only when evidence shows the test passing.
+- _Not proposal:_ A proposal is how a claim a person still has to decide is kept; a claim that restates or agrees with established knowledge never becomes one.
+- _Not verdict:_ A verdict is a decision with authority; it is recorded, never reconciled.
+
 ### knowledge entry · _built_
 
 One addressable item of assurance knowledge — a failure mode, an invariant, a law, a principle, an anti-pattern, a control, a threat, a vulnerability, an exploit, a hazard, an accepted behaviour or a negative verification scenario — with its own identifier, classification and typed relations, each served in both directions so that any entry opens the entries related to it. No type is the parent of the others; a threat or a hazard is complete without a failure mode, and an entry that is not a failure mode is never counted as one.
@@ -1336,6 +1346,8 @@ Which relation may join which kinds of entry. A relation an entry declares must 
 | failure mode | belongs to | failure family | `classified_by` | `failure_family` |
 | contextual constraint, law, invariant | specialises | law, invariant | `specialises` | `specialises` |
 | verification requirement | is evaluated by | check | `verified_by` | `verified_by` |
+| failure mode, constitution | is verified by | check | `verified_by` | `verified_by` |
+| constitution | guards against | failure mode | `guards` | `guards` |
 | verification requirement | establishes | assurance property | `has` | `properties` |
 | pack | includes | knowledge entry | `names` | `includes` |
 | skill | supports | method stage | `serves` | `stage` |

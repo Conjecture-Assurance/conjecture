@@ -22,6 +22,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from conjecture_behaviour_runner import claims as _claims
+
 __all__ = ["OPERATIONS", "call", "PROPOSAL_KINDS", "REVIEW_CLASSES", "REVIEW_CLASS_BY_KIND"]
 
 PROPOSAL_KINDS = {
@@ -290,6 +292,18 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
             problems.append(f"a campaign {payload.get('id')!r} exists already: change it in the console, or propose another id")
         if problems:
             return {"ok": False, "error": "; ".join(problems)}
+    if kind in CLAIM_KINDS and not supersedes and (why := _check_membership(_proposal_dir(project), change_set, after)):
+        return {"ok": False, "error": why}
+    if kind in CLAIM_KINDS and not supersedes:
+        # A claim is reconciled before anything is filed: one that restates or agrees with established
+        # knowledge never reaches a person, one that names what cannot be resolved is refused, and the
+        # same claim filed twice is the one proposal.
+        prov = {"source": str((evidence or [""])[0] or ""), "method": "asserted", "observer": "project_agent"}
+        if kind == "rule" and payload.get("source_section"):
+            prov["section"] = str(payload["source_section"])
+        return _file_claims(_claims.claims_from_proposal(kind, payload, source=prov["source"]), kind, payload,
+                            rationale=rationale, evidence=evidence, author=author, project=project,
+                            change_set=change_set, after=after)
     d = _proposal_dir(project)
     if supersedes:
         old = _read_proposal(d, supersedes)
@@ -316,6 +330,102 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
     else:
         nxt = "A person reviews it in the console (Review) or: conjecture proposals"
     return {"ok": True, "id": pid, "next": nxt}
+
+
+# The proposal kinds that store a claim about the system; every other kind is a decision, the
+# manifest, methodology or a verification asset, and is filed as it comes.
+CLAIM_KINDS = ("verified_by", "guards", "failure_mode", "rule")
+
+
+def _claim_key(kind: str, payload: dict[str, Any]) -> str:
+    return json.dumps([kind, {k: v for k, v in payload.items() if k != "claims"}], sort_keys=True, default=str)
+
+
+def _file_claims(claims: list[dict[str, Any]], kind: str, payload: dict[str, Any], *, rationale: str = "",
+                 evidence: Optional[list] = None, author: str = "agent", project: Optional[str] = None,
+                 change_set: str = "", after: str = "", require_source: bool = False) -> dict[str, Any]:
+    """Reconcile claims and keep what needs keeping: a proposed or conflicting claim becomes a proposal
+    (one per decision, the claim it stores carried in its payload); a corroboration is recorded, not
+    put to anyone; an established claim records nothing; an unresolved one is returned as a gap."""
+    from conjecture_behaviour_runner import proposal_store
+    proj = _project(project)
+    claims = [_claims.resolve_target(c, proj) for c in claims]
+    shape = [p for c in claims for p in _claims.validate(c, require_source=require_source)]
+    if shape or not claims:
+        return {"ok": False, "error": "; ".join(shape) or "the proposal makes no claim"}
+    waiting = proposal_store.items(_root(_proposal_dir(project)), "proposed")
+    pending = {"failure_mode": {str((r.get("payload") or {}).get("id")) for r in waiting if r.get("kind") == "failure_mode"},
+               "constitution": {str((r.get("payload") or {}).get("id")) for r in waiting if r.get("kind") == "rule"}}
+    results = [{"claim": c, **_claims.reconcile(c, proj, pending)} for c in claims]
+    gaps = [r for r in results if r["disposition"] == "unresolved"]
+    if gaps:
+        return {"ok": False, "error": "; ".join(r["reason"] for r in gaps), "results": results}
+    d = _proposal_dir(project)
+    have = {_claim_key(r["kind"], r.get("payload") or {}): r for r in proposal_store.items(_root(d))
+            if r.get("status") in ("proposed", "accepted", "corroborated")}
+    filed, recorded = [], []
+    decide = [r for r in results if r["disposition"] in ("proposed", "conflicting")]
+    if decide:
+        k, pl = kind, payload
+        if kind in ("verified_by", "guards") and len(decide) < len(results):
+            # only what is still to decide: the rest is established or corroborated already
+            k, pl = kind, _claims.proposal_from_claim(decide[0]["claim"])[1]
+            if kind == "verified_by":
+                pl["checks"] = [r["claim"]["object"]["id"] for r in decide]
+            else:
+                pl["failure_modes"] = [r["claim"]["object"]["id"] for r in decide]
+        prior = have.get(_claim_key(k, pl))
+        if prior is not None and prior.get("status") == "proposed":
+            filed.append(prior["id"])
+        else:
+            rec = proposal_store.create(_root(d), k, pl, rationale=rationale, evidence=evidence, author=author, change_set=change_set,
+                                        after=after, detail={"claims": [{"disposition": r["disposition"], "reason": r["reason"], **r["claim"]} for r in decide]})
+            filed.append(rec["id"])
+    for r in results:
+        if r["disposition"] != "corroborated":
+            continue
+        k, pl = _claims.proposal_from_claim(r["claim"])
+        prior = have.get(_claim_key(k, pl))
+        if prior is not None and prior.get("status") == "corroborated" and any(
+                (c.get("provenance") or {}).get("source") == (r["claim"].get("provenance") or {}).get("source")
+                for c in prior.get("claims") or []):
+            continue
+        rec = proposal_store.create(_root(d), k, pl, rationale=rationale, evidence=evidence, author=author,
+                                    detail={"claims": [{"disposition": "corroborated", "reason": r["reason"], **r["claim"]}]})
+        proposal_store.transition(_root(d), rec["id"], "corroborated", "corroborated", by=author or "agent", by_kind="agent")
+        recorded.append(rec["id"])
+    summary = [{"claim": r["claim"], "disposition": r["disposition"], "reason": r["reason"]} for r in results]
+    if not filed:
+        return {"ok": True, "id": None, "filed": [], "corroborations": recorded, "results": summary,
+                "next": "Nothing for a person to decide: every claim is established or corroborated."}
+    return {"ok": True, "id": filed[0], "filed": filed, "corroborations": recorded, "results": summary,
+            "next": "A person reviews it in the console (Review) or: conjecture proposals"}
+
+
+def op_submit_claims(claims: Any, rationale: str = "", author: str = "agent", project: Optional[str] = None,
+                     change_set: str = "") -> dict[str, Any]:
+    """Submit typed claims about the system: each a subject, a relation and an object (or an entry and
+    its content), with provenance — the source it rests on (path, section, a quote Conjecture checks),
+    method (asserted) and observer. Each is reconciled against what the project's declared sources
+    establish: established (nothing to do), corroborated (recorded), proposed or conflicting (filed
+    for a person), unresolved (returned to you, a gap). Submitting the same claim again changes
+    nothing. list_concepts gives the vocabulary; the relations allowed are the ontology's."""
+    if isinstance(claims, str):
+        try:
+            claims = json.loads(claims)
+        except ValueError:
+            return {"ok": False, "error": "claims must be a JSON list"}
+    if not isinstance(claims, list) or not claims:
+        return {"ok": False, "error": "claims must be a non-empty list"}
+    out = []
+    for c in claims:
+        c = {**c, "provenance": {"method": "asserted", **((c or {}).get("provenance") or {})}} if isinstance(c, dict) else c
+        kind, payload = _claims.proposal_from_claim(c) if isinstance(c, dict) else ("", {})
+        prov = (c or {}).get("provenance") or {}
+        out.append(_file_claims([c], kind, payload, rationale=rationale, evidence=[prov.get("source")] if prov.get("source") else [],
+                                author=author, project=project, change_set=change_set, require_source=True))
+    return {"ok": all(r.get("ok") for r in out), "results": out,
+            "filed": [i for r in out for i in r.get("filed") or []], "corroborations": [i for r in out for i in r.get("corroborations") or []]}
 
 
 def op_discovery_contract(project: Optional[str] = None) -> dict[str, Any]:
@@ -456,11 +566,14 @@ def op_file_scan_results(sarif: Any, author: str = "", scope: str = "", project:
 def op_list_proposals(status: str = "", project: Optional[str] = None) -> dict[str, Any]:
     from conjecture_behaviour_runner import proposal_store
     d = _proposal_dir(project)
+    every = proposal_store.items(_root(d), status)
+    # A corroboration is a record, not a decision: it is counted, never put to anyone, unless asked for.
+    corroborated = sum(1 for r in every if r.get("status") == "corroborated")
     rows = [{**r, "review_class": REVIEW_CLASS_BY_KIND.get(r.get("kind", "")),
              **({"waits_for": w} if (w := waits_for(d, r)) else {})}
-            for r in proposal_store.items(_root(d), status)]
+            for r in every if status == "corroborated" or r.get("status") != "corroborated"]
     _link_targets(rows, project)
-    return {"count": len(rows), "items": rows, "change_sets": _change_sets(d), "scope": _review_scope(d),
+    return {"count": len(rows), "items": rows, "corroborations": corroborated, "change_sets": _change_sets(d), "scope": _review_scope(d),
             "store": __import__("conjecture_behaviour_runner.installation", fromlist=["describe"]).describe()["engine"]}
 
 
@@ -847,6 +960,12 @@ OPERATIONS: dict[str, dict[str, Any]] = {
                            "change_set": {"type": "string", "description": "The change set this belongs to (open_change_set)"},
                            "after": {"type": "string", "description": "The proposal in the same change set that must be applied before this one"},
                            **_PROJ}},
+    "submit_claims": {"fn": op_submit_claims, "required": ["claims"],
+                      "params": {"claims": {"type": "array", "items": {"type": "object"},
+                                            "description": "Each {subject: {type, id}, relation, object: {type, id}} or {subject, content}, "
+                                                           "with provenance {source, section, quote, observer}"},
+                                 "rationale": _S, "author": {"type": "string", "description": "Who submits (agent and model name)"},
+                                 "change_set": {"type": "string", "description": "The change set proposed claims belong to"}, **_PROJ}},
     "open_change_set": {"fn": op_open_change_set, "required": ["title"],
                         "params": {"title": _S, "summary": _S, "author": _S, **_PROJ}},
     "add_to_change_set": {"fn": op_add_to_change_set, "required": ["change_set", "proposal"],
@@ -883,7 +1002,7 @@ OPERATIONS: dict[str, dict[str, Any]] = {
 
 
 # The operations that file something for a person to review; every other operation only reads.
-WRITE_OPERATIONS = ("propose", "open_change_set", "add_to_change_set", "observe_capability", "observe_surface", "note_gap", "file_scan_results", "propose_journey")
+WRITE_OPERATIONS = ("propose", "submit_claims", "open_change_set", "add_to_change_set", "observe_capability", "observe_surface", "note_gap", "file_scan_results", "propose_journey")
 
 
 def description(name: str) -> str:

@@ -220,8 +220,10 @@ def _new_id(prefix: str, kind: str = "") -> str:
 
 
 def create(root: Path, kind: str, payload: dict[str, Any], *, rationale: str = "", evidence: Optional[list] = None,
-           author: str = "agent", supersedes: str = "", change_set: str = "", after: str = "") -> dict[str, Any]:
-    """File a proposal. Its id is allocated here, never by counting anything."""
+           author: str = "agent", supersedes: str = "", change_set: str = "", after: str = "",
+           detail: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """File a proposal. Its id is allocated here, never by counting anything. ``detail``: fields the
+    record carries beyond its columns (the typed claims a claim proposal stores)."""
     _ensure_imported(root)
     rev = provenance(root)
     with operational() as s, s.begin():
@@ -230,7 +232,7 @@ def create(root: Path, kind: str, payload: dict[str, Any], *, rationale: str = "
         p = Proposal(id=_new_id("prop", kind), project_id=pid, kind=kind, payload=payload, rationale=rationale or None,
                      evidence=list(evidence or []), author_id=aid, proposed_at=_now(), revision=rev,
                      change_set_id=change_set or None, after_id=after or None, supersedes_id=supersedes or None,
-                     status="proposed", version=1, detail={})
+                     status="proposed", version=1, detail=dict(detail or {}))
         s.add(p)
         s.flush()
         _event(s, p.id, "proposed", author, "agent", revision=rev, at=p.proposed_at)

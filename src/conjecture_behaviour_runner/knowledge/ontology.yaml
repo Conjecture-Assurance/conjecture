@@ -1008,6 +1008,17 @@ concepts:
       - {term: gate_decision, says: "A gate decision judges the evidence for one gate; readiness also weighs what remains unproven behind it."}
 
   # ── operating Conjecture ───────────────────────────────────────────────────────────────
+  - key: claim
+    band: knowledge
+    status: built
+    where: claims.py
+    symbol: reconcile
+    definition: Something an observer says about the engineering system, typed over this ontology — a subject, a relation and an object (this test verifies that failure mode), or an entry and its content — with its provenance — the source it rests on, whether code extracted it from a declared source or an agent asserted it, and who. Reconciled against established knowledge, it is established, corroborated, proposed, conflicting or unresolved.
+    relations: [{type: about, to: system}, {type: rests_on, to: provenance}]
+    boundaries:
+      - {term: evidence, says: "A claim says what is so; evidence is what a run or scan observed. An established claim that a test verifies a failure mode counts only when evidence shows the test passing."}
+      - {term: proposal, says: "A proposal is how a claim a person still has to decide is kept; a claim that restates or agrees with established knowledge never becomes one."}
+      - {term: verdict, says: "A verdict is a decision with authority; it is recorded, never reconciled."}
   - key: proposal
     band: operation
     status: built
@@ -1327,6 +1338,10 @@ knowledge_relations:
   - {from: [failure_mode], type: classified_by, to: [failure_family], reads_as: belongs to, via: failure_family}
   - {from: [contextual_constraint, law, invariant], type: specialises, to: [law, invariant], reads_as: specialises, via: specialises}
   - {from: [verification_requirement], type: verified_by, to: [check], reads_as: is evaluated by, via: verified_by}
+  # A project's failure mode and constitution rule are verified by checks (a mode's verified_by, a rule's
+  # enforced_by), and a rule guards the failure modes its breach would be. Claims about them use these rows.
+  - {from: [failure_mode, constitution], type: verified_by, to: [check], reads_as: is verified by, via: verified_by}
+  - {from: [constitution], type: guards, to: [failure_mode], reads_as: guards against, via: guards}
   - {from: [verification_requirement], type: has, to: [assurance_property], reads_as: establishes, via: properties}
   - {from: [pack], type: names, to: [knowledge_entry], reads_as: includes, via: includes}
   - {from: [skill], type: serves, to: [method_stage], reads_as: supports, via: stage}
@@ -1355,6 +1370,8 @@ domains:
   proposal_kind: {source: "agent_api.PROPOSAL_KINDS", values: [project_file, failure_mode, rule, guards, verified_by, release_criteria, host, skill, observed_capability, observed_surface, observation_gap, journey, verdict, campaign]}
   observation_state: {source: "discovery.OBSERVATION_STATES", values: [present, absent, uncertain]}
   reconciliation_state: {source: "discovery.RECONCILIATION_STATES", values: [agrees, discrepancy, undeclared, unobserved]}
+  claim_disposition: {source: "claims.DISPOSITIONS", values: [established, corroborated, proposed, conflicting, unresolved]}
+  claim_method: {source: "claims.METHODS", values: [extracted, asserted]}
   observer: {source: "discovery.OBSERVERS", values: [project_agent, conjecture_agent, person]}
   access: {source: "registry.ACCESS", values: [white_box, grey_box, black_box]}
   evidence_environment: {source: "modes.EVIDENCE_ENVIRONMENTS", values: [stub, pinned_cognition, live_cognition, operational]}

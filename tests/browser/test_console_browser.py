@@ -128,8 +128,8 @@ def test_the_inbox_shows_a_proposal_and_a_person_decides_it(console, page):
     from conjecture_behaviour_runner import agent_api
 
     base, repo = console
-    out = agent_api.call("propose", {"kind": "guards", "payload": {"rule": "r", "failure_modes": ["owner_steal"]},
-                                     "rationale": "the rule prevents it", "evidence": ["conjecture.yaml"],
+    out = agent_api.call("propose", {"kind": "failure_mode", "payload": {"id": "pin_drop", "name": "Pin drop"},
+                                     "rationale": "the code shows the risk", "evidence": ["conjecture.yaml"],
                                      "project": str(repo / "conjecture.yaml")})
     assert out["ok"], out
     _sign_in(page, base)
@@ -154,10 +154,12 @@ def test_the_inbox_is_sectioned_by_what_it_changes_and_numbered_with_what_each_d
 
     base, repo = console
     pf = str(repo / "conjecture.yaml")
-    for target in ("owner_steal", "hollow_open"):
-        assert agent_api.call("propose", {"kind": "verified_by", "payload": {"target": target, "checks": ["tests/test_x.py"]},
-                                          "rationale": "why", "evidence": ["conjecture.yaml"], "project": pf})["ok"]
-    assert agent_api.call("propose", {"kind": "guards", "payload": {"rule": "r", "failure_modes": ["owner_steal"]},
+    (repo / "tests").mkdir(exist_ok=True)
+    for t in ("test_x.py", "test_y.py"):
+        (repo / "tests" / t).write_text("def test_it():\n    pass\n")
+        assert agent_api.call("propose", {"kind": "verified_by", "payload": {"target": "owner_steal", "checks": ["tests/" + t]},
+                                          "rationale": "why", "evidence": ["tests/" + t], "project": pf})["ok"]
+    assert agent_api.call("propose", {"kind": "failure_mode", "payload": {"id": "pin_drop", "name": "Pin drop"},
                                       "rationale": "why", "evidence": ["conjecture.yaml"], "project": pf})["ok"]
     assert agent_api.call("propose", {"kind": "rule", "payload": {"id": "hops_see_a_view", "version": "1", "section": "constraint",
                                       "principle": "Every model hop sees a code-built view.", "enforcement": "required",
@@ -250,7 +252,9 @@ def test_review_filters_by_class_and_a_baseline_proposal_is_decided_where_it_ari
 
     base, repo = console
     pf = str(repo / "conjecture.yaml")
-    for kind, payload in (("guards", {"rule": "r", "failure_modes": ["owner_steal"]}),
+    (repo / "tests").mkdir(exist_ok=True)
+    (repo / "tests" / "test_x.py").write_text("def test_it():\n    pass\n")
+    for kind, payload in (("failure_mode", {"id": "pin_drop", "name": "Pin drop"}),
                           ("verified_by", {"target": "owner_steal", "checks": ["tests/test_x.py"]})):
         assert agent_api.call("propose", {"kind": kind, "payload": payload, "rationale": "why",
                                           "evidence": ["conjecture.yaml"], "project": pf})["ok"]
@@ -274,7 +278,7 @@ def test_review_filters_by_class_and_a_baseline_proposal_is_decided_where_it_ari
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(300)
     rows = {p["kind"]: p["status"] for p in agent_api.op_list_proposals(project=pf)["items"]}
-    assert rows == {"guards": "proposed", "verified_by": "rejected"}
+    assert rows == {"failure_mode": "proposed", "verified_by": "rejected"}
     assert not page.errors, page.errors
 
 

@@ -59,8 +59,13 @@ the person about the steps that are theirs (decide, apply, commit, execute); nev
    when none does, consider whether it guards a failure mode the knowledge does not name (step 7).
 7. Propose **failure modes** the packs do not cover but the code shows a risk of: id, name, a
    one-sentence definition, domain, family, `requires` (capabilities), and `evidence` (the files).
-8. Propose **links**: `verified_by` from a failure mode or rule to tests that already prove it;
-   `guards` from a rule to the failure modes it prevents. Cite each path.
+8. Submit **links** as claims (`submit_claims`): `verified_by` from a failure mode or rule to the
+   tests that prove it; `guards` from a rule to the failure modes it prevents. Give each its
+   source, and a quote when it comes from prose. Conjecture reconciles each one: a link a declared
+   source already states is established and files nothing; only new or conflicting links reach a
+   person; one naming what does not exist comes back to you. When the project's tests already
+   declare what they verify, propose declaring that source in the project file instead of one
+   link per test.
 9. If the repository has its own driver or quality tooling, propose the `host` block.
 10. Tell the person how many proposals you filed and where to review them (console: Review, or
     `conjecture proposals`). When they ask, apply accepted ones with
