@@ -119,7 +119,9 @@ def test_returned_evidence_is_judged_present_and_eligible_and_counts_in_assuranc
     vr.return_evidence(q["id"], provenance={"source": "QA"}, results=[{"obligation": "c", "outcome": "inconclusive"}], where=where)
     ob = cp.obligations(REG, _assess(proj), c, vr.requests(where, "release"))
     assert ob["evidence"]["present"] == 3 and ob["evidence"]["eligible"] == 2, "present is not eligible"
-    assert ob["evidence"]["ineligible"] == [{"key": "c", "source": f"request:{q['id']} (QA)", "reason": "the result is inconclusive"}]
+    # Each ineligible record also names its cause (campaigns: evidence readiness); the reason is what is held here.
+    assert [{k: x[k] for k in ("key", "source", "reason")} for x in ob["evidence"]["ineligible"]] == [
+        {"key": "c", "source": f"request:{q['id']} (QA)", "reason": "the result is inconclusive"}]
     vr.return_evidence(q["id"], provenance={"source": "QA"}, results=[{"obligation": "c", "outcome": "passed"}], where=where)
     ob = cp.obligations(REG, _assess(proj), c, vr.requests(where, "release"))
     assert ob["evidence"]["outstanding"] == 0 and ob["assurance"]["established"] == 2 and ob["assurance"]["unproven"] == 0
@@ -132,4 +134,25 @@ def test_a_failing_check_fails_an_obligation_another_check_passes(tmp_path):
                                          {"id": "ck_s", "detects": ["b"], "state": "stale", "basis": "passing 40 days old; allowed 7"}]}
     ob = cp.obligations(REG, both(None))
     assert ob["assurance"]["failed_keys"] == ["a"] and "a" not in ob["established_keys"]
-    assert ob["evidence"]["ineligible"] == [{"key": "b", "source": "check:ck_s", "reason": "passing 40 days old; allowed 7"}]
+    assert [{k: x[k] for k in ("key", "source", "reason")} for x in ob["evidence"]["ineligible"]] == [
+        {"key": "b", "source": "check:ck_s", "reason": "passing 40 days old; allowed 7"}]
+
+
+def test_a_request_reaches_whoever_does_the_work(tmp_path, monkeypatch):
+    """A request is not a note to ourselves: one addressed to the project's coding agent is what the
+    agent operation lists, with how to return the evidence; one addressed to a person is theirs; one
+    addressed to nobody in particular is every verifier's."""
+    from conjecture_behaviour_runner import agent_api
+    where, proj = _setup(tmp_path)
+    cp.confirm_plan(where, "release", "A. Maintainer", proj=proj, now=T0)
+    to_agent = vr.create(where, "release", proj, REG, _assess, kind="test", by="A", keys=["b"], assignee="agent")["request"]
+    to_ana = vr.create(where, "release", proj, REG, _assess, kind="human_assessment", by="A", keys=["c"], assignee="ana")["request"]
+    to_any = vr.create(where, "release", proj, REG, _assess, kind="scan", by="A", keys=["a"])["request"]
+    assert [q["id"] for q in vr.for_assignee(where, vr.AGENT)] == [to_agent["id"]]
+    assert {q["id"] for q in vr.for_assignee(where, "ana")} == {to_ana["id"]}
+    assert {q["id"] for q in vr.for_assignee(where, "bo", roles=["verifier"])} == {to_any["id"]}
+    assert vr.for_assignee(where, "bo", roles=[]) == []
+    monkeypatch.setattr(agent_api, "_project", lambda project=None: proj)
+    out = agent_api.call("verification_requests", {})
+    assert out["ok"] and out["count"] == 1 and out["requests"][0]["id"] == to_agent["id"]
+    assert f"--correlation {to_agent['id']}" in out["requests"][0]["how_to_return"]

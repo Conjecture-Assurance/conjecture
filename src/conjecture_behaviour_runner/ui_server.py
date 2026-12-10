@@ -216,6 +216,20 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
             """Who a decision made on this request is attributed to."""
             return f"person:{self.user}" if self.user else "person"
 
+        def _lacks(self, role: str) -> bool:
+            """Refuse a decision the signed-in person holds no role for (console_auth.ROLES); True when
+            refused. Without sign-in (tests of other behaviour) nothing is refused here."""
+            from conjecture_behaviour_runner import console_auth as ca
+
+            if not sign_in or not self.user or role in ca.roles_of(self.user):
+                return False
+            who = ca.holders(role)
+            _json_response(self, 403, {"ok": False, "role_needed": role, "error":
+                f"This needs the {role.replace('_', ' ')} role, which you do not hold. "
+                + (f"{', '.join(who)} hold{'s' if len(who) == 1 else ''} it. " if who else "Nobody holds it yet. ")
+                + "An admin gives roles on the Account page."})
+            return True
+
         def _html(self, code: int, body: bytes, headers: Optional[dict] = None) -> None:
             self.send_response(code)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -282,6 +296,7 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 return True
             if path == "/api/auth/me" and method == "GET":
                 _json_response(self, 200, {"username": self.user, "sign_in_required": sign_in,
+                                           "roles": ca.roles_of(self.user) if sign_in else list(ca.ROLES),
                                            "initial_password": bool(sign_in and self.user
                                                                     and ca.uses_initial_password(self.user))})
                 return True
@@ -290,7 +305,7 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     self._html(200, ca.account_page(self.user, message="Your password is changed; your other sessions are signed out."
                                                     if "changed=1" in self.path else ""))
                     return True
-                if method == "POST" and path in ("/account/password", "/account/people"):
+                if method == "POST" and path in ("/account/password", "/account/people", "/account/roles"):
                     n = max(0, min(int(self.headers.get("Content-Length") or 0), 10_000))
                     form = {k: v[0] for k, v in _pq(self.rfile.read(n).decode("utf-8", "replace")).items()}
                     try:
@@ -302,8 +317,16 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                             token = ca.sign_in(self.user, form.get("new", ""))
                             self._redirect("/account?changed=1", ca.set_cookie_header(token) if token else None)
                             return True
+                        if path == "/account/roles":
+                            who = form.get("username", "")
+                            ca.set_roles(self.user, who, [r for r in ca.ROLES if form.get("role_" + r)])
+                            self._html(200, ca.account_page(self.user, message=f"{who}'s roles are saved."))
+                            return True
+                        if "admin" not in ca.roles_of(self.user):
+                            raise ValueError("only an admin adds people")
                         ca.add_user(form.get("username", ""), form.get("password", ""))
-                        self._html(200, ca.account_page(self.user, message=f"{form.get('username', '').strip().lower()} may now sign in."))
+                        self._html(200, ca.account_page(self.user, message=f"{form.get('username', '').strip().lower()} may now sign in. "
+                                                        "Give them their roles below."))
                     except ValueError as e:
                         self._html(400, ca.account_page(self.user, error=str(e).capitalize() + "."))
                     return True
@@ -598,6 +621,19 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
 
                 _json_response(self, 200, op_list_verdicts(subject_type=(qs.get("subject_type") or [""])[0]))
                 return
+            if path == "/api/waiting":
+                # What waits for the signed-in person in this project: the count the navigation's
+                # Review entry carries, and the verification requests addressed to them.
+                from conjecture_behaviour_runner import console_auth as ca
+                from conjecture_behaviour_runner import waiting as _wt
+
+                slug = (qs.get("project") or [""])[0]
+                known, pf = _proposal_project(slug)
+                home, store, _ = _campaign_target(slug)
+                roles = ca.roles_of(self.user) if sign_in else list(ca.ROLES)
+                _json_response(self, 200, _wt.for_person(pf, store if known else None, self.user or "", roles)
+                               if known else {"review": {"count": 0}, "requests": [], "for_you": 0, "roles": roles})
+                return
             if path == "/api/ontology":
                 from conjecture_behaviour_runner.ontology import ontology, problems
 
@@ -739,10 +775,13 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 for k, e in enumerate(ex):
                     e["compared"] = _cp.compare(ex[k + 1], e) if k + 1 < len(ex) else None
                 a = _cp.campaign_assessment(home, c, lambda p: assess_project(p, home=is_home))
+                from conjecture_behaviour_runner import console_auth as _ca
+                from conjecture_behaviour_runner import waiting as _wt
+                _ob = _cp.obligations(reg, a, c, _vr.requests(store, cid))
                 _json_response(self, 200, {"ok": True, "campaign": {**c, **_cp.plan_state(c, _cp.declaration(home)),
                                                                     "problems": _cp.check_definition(c),
                                                                     "reference_problems": _cp.reference_problems(c, reg, home)},
-                                           "obligations": _cp.obligations(reg, a, c, _vr.requests(store, cid)),
+                                           "obligations": _ob,
                                            # The software revision being assured, named as the standing posture names it.
                                            "target_revision": _evr.target_revision(home),
                                            "policy": a.get("policy"), "executions": ex,
@@ -750,6 +789,12 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                            "verification_requests": _vr.requests(store, cid),
                                            # Its stage, counts, next action and who owes it: decided here, once.
                                            "state": _cs.state(store, cid, home, reg, None, assessment=a),
+                                           # Who holds each role a step can need, so "Required from" names people.
+                                           "role_holders": {r: _ca.holders(r) for r in _ca.ROLES} if sign_in else {},
+                                           "you": {"user": self.user, "roles": _ca.roles_of(self.user) if sign_in else list(_ca.ROLES)},
+                                           # Proposals waiting in Review that would change what this plan uses.
+                                           "review_bearing": _wt.bearing_on(_proposal_project(slug)[1] if slug else None,
+                                                                            set(_ob.get("included_keys") or [])),
                                            "verification_kinds": [{"key": k, "label": _vr.KIND_LABELS[k]} for k in _vr.KINDS],
                                            # Waivers, risk acceptances, release decisions: recorded beside the
                                            # result, never folded into it.
@@ -1076,6 +1121,8 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                            else _sk.install(d, names, digest=str(body.get("digest") or ""), door="console"))
                     _json_response(self, 200, out)
                     return
+                if path in ("/api/proposals/decide_set", "/api/proposals/decide", "/api/proposals/apply") and self._lacks("reviewer"):
+                    return
                 if path == "/api/proposals/decide_set":
                     # A person decides a whole change set: each step in order, at the version they read.
                     from conjecture_behaviour_runner.agent_api import decide_change_set
@@ -1156,6 +1203,15 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                         return
                     body = {k: v for k, v in body.items() if k != "project"}
                     cid = str(body.get("id") or "")
+                    # Each campaign decision is a role's (campaign_state.OWNERS); the signed-in person
+                    # is who made it, never a name typed beside the button.
+                    need = {"/api/campaigns/verification-request/return": "verifier",
+                            "/api/campaigns/governance": "release_authority" if body.get("kind") == "release_decision" else "assurance_owner",
+                            }.get(path, "assurance_owner")
+                    if self._lacks(need):
+                        return
+                    if sign_in and self.user:
+                        body["by"] = self.user
                     if path == "/api/campaigns/create":
                         r = _cp.create(store, body, standing=getattr(home, "assessment", None))
                     elif path == "/api/campaigns/save":

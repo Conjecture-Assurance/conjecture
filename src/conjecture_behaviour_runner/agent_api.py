@@ -521,6 +521,23 @@ def op_submit_claims(claims: Any, rationale: str = "", author: str = "agent", pr
             "filed": [i for r in out for i in r.get("filed") or []], "corroborations": [i for r in out for i in r.get("corroborations") or []]}
 
 
+def op_verification_requests(project: Optional[str] = None) -> dict[str, Any]:
+    """The open verification requests addressed to you, the project's coding agent: each names the
+    campaign, the obligations and checks it asks for, the commit it applies to, and how to return the
+    evidence (record the run with ``conjecture evidence record --correlation <id>``). Returning evidence
+    decides nothing: whether it is admissible is judged with the rest of the evidence."""
+    from conjecture_behaviour_runner import verification_requests as vr
+    proj = _project(project)
+    if getattr(proj, "file", None) is None:
+        return {"ok": False, "error": "no conjecture.yaml"}
+    reqs = vr.for_assignee(proj.file, vr.AGENT)
+    keep = ("id", "campaign", "campaign_name", "kind", "obligations", "checks", "unbound_obligations", "scope", "due", "note", "how_to_return")
+    return {"ok": True, "count": len(reqs), "requests": [{k: q.get(k) for k in keep} for q in reqs],
+            "says": "Each request was made by a person for evidence a campaign needs. Run what it asks for, record "
+                    "the run under its id, and report what could not be run; an obligation no check binds needs a "
+                    "test written first, which you propose rather than invent."}
+
+
 def op_assess_alignment(findings: Any, by: str, sources: Optional[list] = None, title: str = "",
                          project: Optional[str] = None) -> dict[str, Any]:
     """Record one consolidated alignment assessment, after reading the project's constitution, its agent
@@ -1224,6 +1241,7 @@ OPERATIONS: dict[str, dict[str, Any]] = {
                           "params": {"change_set": _S, "proposal": _S, "after": _S, **_PROJ}},
     "discovery_contract": {"fn": op_discovery_contract, "params": {**_PROJ}, "required": []},
     "alignment": {"fn": op_alignment, "params": {**_PROJ}, "required": []},
+    "verification_requests": {"fn": op_verification_requests, "params": {**_PROJ}, "required": []},
     "assess_alignment": {"fn": op_assess_alignment, "required": ["findings", "by"],
                          "params": {"findings": {"type": "array", "items": {"type": "object"}}, "by": _S,
                                     "sources": {"type": "array", "items": _S}, "title": _S, **_PROJ}},

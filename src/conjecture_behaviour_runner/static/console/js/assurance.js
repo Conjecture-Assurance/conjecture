@@ -1382,20 +1382,34 @@ function asCampaignStages(st) {
         + '<div style="font-size:12px;margin-top:.1rem">' + escapeHtml(wait ? 'Waits for ' + wait : l[3]) + '</div></a>'; }).join('') + '</div>';
 }
 // The one next action, with why and who; its button goes where the action is taken.
-function asCampaignNext(st, c) {
+// Who a step is required from: the people who hold its role, and whether that is you.
+function asRequiredFrom(n, d) {
+  const holders = ((d || {}).role_holders || {})[n.owner], you = (d || {}).you || {};
+  const yours = (you.roles || []).includes(n.owner) && (!n.assignee || n.assignee === you.user);
+  const who = n.assignee ? n.assignee : holders && holders.length ? holders.join(', ') : holders ? 'nobody holds this role yet' : '';
+  return 'Required from: ' + escapeHtml(AS_OWNER[n.owner] || n.owner) + (who ? ' (' + escapeHtml(who) + ')' : '') + (yours ? ' \u00b7 <strong>you</strong>' : '');
+}
+// The waiting proposals that would change this campaign: a reminder where the work is, linked to Review.
+function asCampaignReviewBearing(d) {
+  const b = (d || {}).review_bearing || [];
+  if (!b.length) return '';
+  return '<div data-testid="campaign-review-bearing" style="margin-top:.6rem;font-size:13px">Also waiting: <a href="#/proposals">' + b.length + ' proposal' + (b.length === 1 ? '' : 's')
+    + ' in Review</a> would change what this plan uses. Decide ' + (b.length === 1 ? 'it' : 'them') + ' before the next execution, or the campaign runs without ' + (b.length === 1 ? 'it' : 'them') + '.</div>';
+}
+function asCampaignNext(st, c, d) {
   const n = st && st.next;
-  if (!n) return '';
+  if (!n) return asCampaignReviewBearing(d);
   const stage = (st.stages || []).find(x => x.status === 'current' || x.status === 'attention') || {};
   const confirm = !c.plan_confirmed && /confirm/i.test(n.action || '');
   return '<div data-testid="campaign-next" style="margin-top:.8rem;padding:.8rem 1rem;border:1px solid #e4e4e7;border-radius:.8rem">'
     + '<div style="font-size:16px;font-weight:600">' + escapeHtml(n.action) + '</div>'
     + '<div style="font-size:14px;margin-top:.2rem">' + escapeHtml(n.why) + '</div>'
     + '<div class="row" style="justify-content:space-between;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.6rem">'
-    + '<span class="muted" style="font-size:13px">Required from: ' + escapeHtml(AS_OWNER[n.owner] || n.owner) + (n.assignee ? ' (' + escapeHtml(n.assignee) + ')' : '') + '</span>'
+    + '<span class="muted" style="font-size:13px" data-testid="campaign-required-from">' + asRequiredFrom(n, d) + '</span>'
     + (confirm ? '<span style="display:inline-flex;gap:.4rem;align-items:center"><input id="asCpBy" data-testid="campaign-confirm-by" placeholder="Your name" style="padding:.35rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
         + '<button type="button" data-testid="campaign-confirm" onclick="asCampaignConfirm(\'' + c.id + '\')" style="padding:.4rem 1rem;border-radius:.6rem;border:1px solid #202124;background:#202124;color:#fff;font-size:13px">Confirm plan</button></span>'
       : '<a href="#/' + (AS_STAGE_VIEW[stage.key] || 'campaigns') + '" data-testid="campaign-next-go" style="padding:.4rem 1rem;border-radius:.6rem;background:#202124;color:#fff;font-size:13px;text-decoration:none">Go to ' + escapeHtml(stage.label || 'the stage') + '</a>')
-    + '</div><span id="asCpMsg" data-testid="campaign-message" style="font-size:13px"></span></div>';
+    + '</div><span id="asCpMsg" data-testid="campaign-message" style="font-size:13px"></span>' + asCampaignReviewBearing(d) + '</div>';
 }
 // The posture computed now, under the campaign's current plan: never a recorded execution.
 function asCampaignNowPosture(c, ob, ex) {
@@ -1461,7 +1475,7 @@ function asCampaignDetail(d) {
     + ((c.problems || []).length ? '<div style="font-size:13px;color:#92400e;margin-top:.4rem">' + c.problems.map(escapeHtml).join('; ') + '</div>' : '')
     + ((c.reference_problems || []).length ? '<div data-testid="campaign-reference-problems" style="font-size:13px;color:#b45309;margin-top:.4rem">Against the current declaration, ' + c.reference_problems.map(escapeHtml).join('; ') + '.</div>' : '')
     + '</div>';
-  h += asCampaignStages(st) + asCampaignNext(st, c);
+  h += asCampaignStages(st) + asCampaignNext(st, c, d);
   h += asCampaignNowPosture(c, ob, ex) + asEvidenceReadiness(ob);
   // The plan: a compact summary; each row opens its own page.
   const exc = (c.knowledge || {}).exclude || [], hasAcc = (c.acceptance || {}).established_min_pct != null;
@@ -1518,13 +1532,13 @@ function asVerificationRequests(c, d) {
   const out = ((d.obligations || {}).evidence || {}).outstanding || 0;
   let h = '<div style="margin-top:1.4rem;padding-top:1rem;border-top:1px solid #e4e4e7" data-testid="campaign-verification-requests">'
     + '<div style="font-size:17px;font-weight:600">Verification requests</div>'
-    + '<div class="muted" style="font-size:13px;margin:.2rem 0 .4rem">Evidence asked of others.</div>';
+    + '<div class="muted" style="font-size:13px;margin:.2rem 0 .4rem">Evidence asked of whoever does the verification: the project\u2019s coding agent, which lists its open requests and records the run under each, or a person, who sees it in their waiting count.</div>';
   h += reqs.length ? reqs.map(q => {
     const st = AS_VR_STATUS[q.status] || [q.status, '#52525b', '#f4f4f5'];
     const ret = q.returned || [];
     return '<div style="padding:.45rem 0;border-top:1px solid #f4f4f5;font-size:13px" data-testid="verification-request">'
       + '<div style="display:flex;justify-content:space-between;gap:.5rem"><span><b>' + escapeHtml(label(q.kind)) + '</b> · ' + q.obligations.length + ' obligation' + (q.obligations.length === 1 ? '' : 's')
-      + (q.assignee ? ' · ' + escapeHtml(q.assignee) : '') + (q.due ? ' · due ' + escapeHtml(q.due) : '') + '</span>' + asChip(st[0], st[1], st[2]) + '</div>'
+      + ' · to ' + escapeHtml(q.assignee === 'agent' ? 'the project\u2019s coding agent' : q.assignee || 'whoever holds the verifier role') + (q.due ? ' · due ' + escapeHtml(q.due) : '') + '</span>' + asChip(st[0], st[1], st[2]) + '</div>'
       + '<div class="muted" style="font-size:12px">' + escapeHtml(q.id) + ' · requested by ' + escapeHtml((q.requested || {}).by || '') + ' on ' + escapeHtml(asWhen((q.requested || {}).at))
       + ((q.unbound_obligations || []).length ? ' · ' + q.unbound_obligations.length + ' with no check bound' : '')
       + (ret.length ? ' · returned ' + ret.length + '×, last from ' + escapeHtml(String((ret[ret.length - 1].provenance || {}).source || '')) : '') + '</div></div>';
@@ -1533,7 +1547,9 @@ function asVerificationRequests(c, d) {
     h += '<details data-testid="verification-request-form" style="margin-top:.6rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.55rem .75rem"><summary style="cursor:pointer;font-size:14px;font-weight:600">Request verification <span class="muted" style="font-size:13px;font-weight:400">of the ' + out + ' outstanding</span></summary>'
       + '<div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.5rem">'
       + '<select id="asVrKind" data-testid="verification-request-kind" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">' + kinds.map(k => '<option value="' + k.key + '">' + escapeHtml(k.label) + '</option>').join('') + '</select>'
-      + '<input id="asVrAssignee" placeholder="Assignee (optional)" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
+      + '<select id="asVrAssignee" data-testid="verification-request-to" data-tooltip="Who does the verification. The coding agent lists its open requests and records the run under the request; a person sees it in their waiting count." style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
+      + '<option value="agent">To the project\u2019s coding agent</option><option value="">To whoever holds the verifier role</option>'
+      + Object.values(d.role_holders || {}).flat().filter((x, i, a) => a.indexOf(x) === i).map(u => '<option value="' + escapeHtml(u) + '">To ' + escapeHtml(u) + '</option>').join('') + '</select>'
       + '<input id="asVrDue" type="date" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
       + '<input id="asVrBy" placeholder="Your name" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
       + '<button type="button" class="secondary" data-testid="verification-request-create" onclick="asVerificationRequest(\'' + c.id + '\')">Request verification of the ' + out + ' outstanding</button>'
@@ -3766,7 +3782,14 @@ async function asProposals(o) {
   box.querySelectorAll('[data-review-item]').forEach(b => b.onclick = () => { window._asReviewSel = { ...(window._asReviewSel || {}), [selKey]: b.dataset.reviewItem }; again(); });
   const decide = (id, decision) => fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ id: id, decision: decision, version: (window._asPropVersion || {})[id], project: window._asProject || '' }) }).then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
-  box.querySelectorAll('[data-prop-decide]').forEach(b => b.onclick = async () => { b.disabled = true; await decide(b.dataset.propId, b.dataset.propDecide); again(); });
+  box.querySelectorAll('[data-prop-decide]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    const res = await decide(b.dataset.propId, b.dataset.propDecide);
+    if (window.asRefreshWaiting) window.asRefreshWaiting();
+    // A refusal says why (a role the person does not hold, a stale version): never a silent re-render.
+    if (!res.ok) { b.disabled = false; b.insertAdjacentHTML('afterend', '<div data-testid="decide-error" style="font-size:12px;color:#92400e;margin-top:.3rem">' + escapeHtml(res.error || 'Not decided.') + '</div>'); return; }
+    again();
+  });
   // A change set decided together: every waiting step at the version shown, in order.
   box.querySelectorAll('[data-set-decide]').forEach(b => b.onclick = async () => {
     const sid = b.dataset.setId, out = box.querySelector('[data-set-out="' + sid + '"]'), note = (box.querySelector('[data-set-note="' + sid + '"]') || {}).value || '';
@@ -3776,6 +3799,7 @@ async function asProposals(o) {
     const res = await fetch('/api/proposals/decide_set', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ change_set: sid, decision: b.dataset.setDecide, note: note, versions: versions, project: window._asProject || '' }) }).then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
     _asReg = null;
+    if (window.asRefreshWaiting) window.asRefreshWaiting();
     if (!res.ok) { out.innerHTML = '<div style="font-size:12px;margin-top:.3rem" data-testid="change-set-error">' + escapeHtml(res.error || '') + ((res.decided || []).length ? ' (' + res.decided.length + ' decided before it stopped)' : '') + '</div>'; b.disabled = false; return; }
     again();
   });

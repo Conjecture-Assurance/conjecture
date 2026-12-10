@@ -9,7 +9,11 @@ an engineering or QA team, a third-party penetration tester — as a request
     checks        the campaign's checks that bear on them
     kind          the mechanism asked for (KINDS)
     scope         the commit, baseline version and plan version it applies to
-    assignee, due optional: an automated mechanism needs neither
+    assignee      who does it: ``agent`` (the project's coding agent, which lists its open requests
+                  through the agent operation ``verification_requests`` and records the run under the
+                  request's id), a person who signs in here (it is in their "waiting for you"), or
+                  blank (whoever holds the verifier role)
+    due           optional
     id            the correlation id, returned with the evidence
 
 Evidence comes back under the request's id: a test run recorded with it
@@ -39,6 +43,26 @@ KIND_LABELS = {"test": "Executable test", "scan": "Scan", "architectural_review"
                "manual_inspection": "Manual inspection", "penetration_test": "External penetration test",
                "human_assessment": "Human assessment"}
 STATUSES = ("open", "returned", "closed", "cancelled")
+AGENT = "agent"  # the assignee that names the project's coding agent
+
+
+def how_to_return(rid: str) -> str:
+    """What the one who does the work runs to send the evidence back under the request's id."""
+    return (f"Run the requested checks and record the run with `conjecture evidence record --correlation {rid}` "
+            "(the run's own report, a case-level one where the runner can write it).")
+
+
+def for_assignee(where: Optional["cp.Where"], who: str, *, roles: Optional[list[str]] = None) -> list[dict[str, Any]]:
+    """The open requests addressed to ``who`` (``agent``, or a user name), and, for a person holding
+    the verifier role, the open requests addressed to nobody in particular."""
+    out = []
+    for q in requests(where):
+        if q.get("status") != "open":
+            continue
+        a = str(q.get("assignee") or "")
+        if a == who or (not a and who != AGENT and "verifier" in (roles or [])):
+            out.append({**q, "how_to_return": how_to_return(q["id"])})
+    return out
 OUTCOMES = ("passed", "failed", "inconclusive")
 _RID = re.compile(r"^vr-[0-9a-f]{12}$")
 

@@ -19,6 +19,17 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+# What a person who signs in may decide. Sign-in says who they are; a role says which decisions are
+# theirs. A campaign's next step names the role it needs (campaign_state.OWNERS), Review needs a
+# reviewer, and an admin manages people and their roles.
+ROLES: dict[str, str] = {
+    "admin": "Adds people and gives them roles",
+    "reviewer": "Decides proposals in Review",
+    "assurance_owner": "Accepts the baseline, confirms plans, executes campaigns, asks for verification, records waivers",
+    "verifier": "Returns the evidence a verification request asks for",
+    "release_authority": "Records release decisions",
+}
+
 INITIAL_USERNAME = "admin"
 INITIAL_PASSWORD = "admin"
 SESSION_COOKIE = "conjecture_session"
@@ -68,7 +79,7 @@ def _ensure_initial_user(s) -> None:
         return
     aid = _actor(s, INITIAL_USERNAME, "person")
     s.add(ConsoleUser(username=INITIAL_USERNAME, actor_id=aid, password_hash=hash_password(INITIAL_PASSWORD),
-                      created_at=_now(), password_changed_at=_now()))
+                      created_at=_now(), password_changed_at=_now(), roles=list(ROLES)))
     s.flush()
 
 
@@ -136,7 +147,8 @@ def set_password(username: str, password: str) -> None:
         user = s.get(ConsoleUser, username)
         if user is None:
             s.add(ConsoleUser(username=username, actor_id=_actor(s, username, "person"),
-                              password_hash=hash_password(password), created_at=_now(), password_changed_at=_now()))
+                              password_hash=hash_password(password), created_at=_now(), password_changed_at=_now(),
+                              roles=[]))
         else:
             user.password_hash = hash_password(password)
             user.password_changed_at = _now()
@@ -198,6 +210,49 @@ def users() -> list[str]:
 
 _NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 MIN_PASSWORD = 8
+
+
+def roles_of(username: Optional[str]) -> list[str]:
+    """The roles a person holds, in ROLES order."""
+    if not username:
+        return []
+    from conjecture_behaviour_runner.store.db import operational
+    from conjecture_behaviour_runner.store.models import ConsoleUser
+
+    with operational() as s:
+        u = s.get(ConsoleUser, username)
+        held = set((u.roles or []) if u is not None else [])
+    return [r for r in ROLES if r in held]
+
+
+def holders(role: str) -> list[str]:
+    """Who holds a role, by user name."""
+    return [u for u, rs in people() if role in rs]
+
+
+def people() -> list[tuple[str, list[str]]]:
+    """Every person who signs in here, with their roles."""
+    return [(u, roles_of(u)) for u in users()]
+
+
+def set_roles(by: str, username: str, roles: list[str]) -> None:
+    """An admin gives a person their roles. The last admin cannot give the role up: someone must
+    always be able to add people."""
+    from conjecture_behaviour_runner.store.db import operational
+    from conjecture_behaviour_runner.store.models import ConsoleUser
+
+    if "admin" not in roles_of(by):
+        raise ValueError("only an admin gives roles")
+    bad = [r for r in roles if r not in ROLES]
+    if bad:
+        raise ValueError(f"no role {bad[0]!r}; roles are {', '.join(ROLES)}")
+    if "admin" not in roles and holders("admin") == [username]:
+        raise ValueError(f"{username} is the only admin; give someone else the admin role first")
+    with operational() as s, s.begin():
+        u = s.get(ConsoleUser, username)
+        if u is None:
+            raise ValueError(f"{username!r} does not sign in here")
+        u.roles = [r for r in ROLES if r in roles]
 
 
 def add_user(username: str, password: str) -> None:
@@ -280,21 +335,38 @@ def account_page(username: str, message: str = "", error: str = "") -> bytes:
             f'<div class="ok">{html.escape(message)}</div>' if message else "")
     initial = ('<div class="err">You are signing in with the initial password. Change it before anyone else can '
                'reach this console.</div>' if uses_initial_password(username) else "")
-    people = ", ".join(html.escape(u) for u in users())
+    mine = roles_of(username)
+    admin = "admin" in mine
+    rows = []
+    for u, rs in people():
+        boxes = "".join(f'<label style="display:inline-flex;gap:.3rem;align-items:center;margin:0 .8rem .3rem 0;font-size:13px">'
+                        f'<input type="checkbox" name="role_{r}" style="width:auto;margin:0"{" checked" if r in rs else ""}'
+                        f'{"" if admin else " disabled"}>{html.escape(r.replace("_", " "))}</label>' for r in ROLES)
+        rows.append(f'<form method="post" action="/account/roles" style="border-top:1px solid #f4f4f5;padding:.6rem 0">'
+                    f'<input type="hidden" name="username" value="{html.escape(u)}"><strong style="font-size:14px">{html.escape(u)}</strong>'
+                    f'<div style="margin-top:.35rem">{boxes}</div>'
+                    + ('<button type="submit" style="width:auto;padding:.3rem .8rem;font-size:13px">Save roles</button>' if admin else "")
+                    + "</form>")
+    add = ("" if not admin else '<div class="card"><h2>Add a person</h2><form method="post" action="/account/people">'
+           '<label for="un">User name</label><input id="un" name="username" autocomplete="off" required>'
+           '<label for="pw">Their first password</label><input id="pw" name="password" type="password" '
+           f'autocomplete="new-password" minlength="{MIN_PASSWORD}" required><button type="submit">Add</button></form></div>')
+    only = "" if admin else "Only an admin changes roles."
+    legend = "".join(f"<li><strong>{html.escape(r.replace('_', ' '))}</strong>: {html.escape(d)}</li>" for r, d in ROLES.items())
     return _page("Account", f"""  {note}{initial}
   <div class="card"><h2>Your password</h2>
-    <p class="muted">Signed in as <strong>{html.escape(username)}</strong>. Decisions you make are recorded under this name.</p>
+    <p class="muted">Signed in as <strong>{html.escape(username)}</strong>. Decisions you make are recorded under this name.
+    Your roles: {html.escape(", ".join(r.replace("_", " ") for r in mine) or "none yet")}.</p>
     <form method="post" action="/account/password">
       <label for="cur">Current password</label><input id="cur" name="current" type="password" autocomplete="current-password" required>
       <label for="new">New password</label><input id="new" name="new" type="password" autocomplete="new-password" minlength="{MIN_PASSWORD}" required>
       <label for="again">New password again</label><input id="again" name="again" type="password" autocomplete="new-password" required>
       <button type="submit">Change password</button>
     </form></div>
-  <div class="card"><h2>Add a person</h2>
-    <p class="muted">People who sign in here: {people}. Each decides under their own name; agents only propose.</p>
-    <form method="post" action="/account/people">
-      <label for="un">User name</label><input id="un" name="username" autocomplete="off" required>
-      <label for="pw">Their first password</label><input id="pw" name="password" type="password" autocomplete="new-password" minlength="{MIN_PASSWORD}" required>
-      <button type="submit">Add</button>
-    </form></div>
+  <div class="card" data-testid="people-roles"><h2>People and roles</h2>
+    <p class="muted">Each person decides under their own name, and only what their roles cover; agents only propose.
+    {only}</p>
+    <ul class="muted" style="padding-left:1.1rem">{legend}</ul>
+    {"".join(rows)}</div>
+  {add}
   <p class="muted" style="text-align:center"><a href="/">Back to the console</a></p>""")

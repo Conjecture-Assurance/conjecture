@@ -28,6 +28,11 @@ them yourself.
 
 ## Steps
 
+0. **Do what was asked of you first.** `verification_requests` lists the open requests a person
+   addressed to you, the project's coding agent, for evidence a campaign needs. For each, run the
+   checks it names at the commit it names, and record the run with
+   `conjecture evidence record --correlation <id>` so the evidence returns to that request. Say which
+   obligations it names that no check binds: those need a test, which you propose.
 1. **Read the plan.** `risk_test_plan` (optionally `lens: security|safety|reliability`). It returns
    the declared checks with their state (`passing`, `failing`, `not_run`, `awaiting_review`) and
    the basis for it, every adopted risk with the checks that bear on it, the kinds of evidence that

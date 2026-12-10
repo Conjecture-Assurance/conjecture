@@ -300,6 +300,9 @@ class ConsoleUser(Base):
     password_hash: Mapped[str] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     password_changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # What this person may decide (console_auth.ROLES). Sign-in says who they are; a role says which
+    # decisions are theirs.
+    roles: Mapped[list] = mapped_column(JSONType, default=list)
 
 
 class ConsoleSession(Base):

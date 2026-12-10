@@ -416,6 +416,12 @@ def test_a_release_decision_is_recorded_in_the_campaign_shown_in_review_and_revo
     gov = page.locator("[data-testid=campaign-governance]")
     gov.wait_for()
     _settled(page)
+    # The next step names the people who hold its role, and whether that is you; a request says who
+    # does the work, the project's coding agent first.
+    assert "(admin)" in page.locator("[data-testid=campaign-required-from]").inner_text()
+    to = page.locator("[data-testid=verification-request-to] option")
+    if to.count():
+        assert "coding agent" in to.first.text_content()
     # The form opens in its own panel. A waiver names what it covers: nothing is preselected; an
     # open obligation is added by a click.
     page.locator("[data-testid=governance-form] > summary").click()
@@ -430,7 +436,8 @@ def test_a_release_decision_is_recorded_in_the_campaign_shown_in_review_and_revo
     page.select_option("[data-testid=governance-release]", "deferred")
     page.fill("[data-testid=asGdAuth]", "R. Authority")
     page.fill("[data-testid=asGdReason]", "acceptance met")
-    page.fill("[data-testid=asGdBy]", "A. Owner")
+    # Who records it is the signed-in person: the name field is filled with them and hidden.
+    assert page.input_value("[data-testid=asGdBy]") == "admin"
     page.locator("[data-testid=governance-record]").click()
     row = page.locator("[data-testid=governance-decision]")
     row.wait_for()
@@ -445,7 +452,6 @@ def test_a_release_decision_is_recorded_in_the_campaign_shown_in_review_and_revo
     page.locator("[data-testid=campaign-governance]").wait_for()
     _settled(page)
     page.locator("[data-testid=campaign-governance] [data-gd-revoke]").click()
-    page.fill("[data-gd-by]", "R. Authority")
     page.fill("[data-gd-why]", "new finding")
     page.locator("[data-gd-confirm]").click()
     page.wait_for_timeout(500)
@@ -504,7 +510,8 @@ def test_a_selected_campaign_has_its_own_posture_with_executions_before_and_afte
     page.locator("[data-testid=campaign-posture-history]").wait_for()
     _settled(page)
     ident = page.locator("[data-testid=campaign-posture-identity]").inner_text()
-    assert "Plan v1 confirmed by A. Owner" in ident and "Baseline v1" in ident and after[:7] in ident
+    # The plan was confirmed over the API as the signed-in person; a typed name is not who decided.
+    assert "Plan v1 confirmed by admin" in ident and "Baseline v1" in ident and after[:7] in ident
     assert page.locator("[data-testid=campaign-posture-acceptance]").inner_text() in ("met", "not met")
     assert page.locator("[data-testid=campaign-vs-standing] tr:not(.muted)").count() == 4
     assert page.locator("[data-testid=campaign-posture-before]").count() == 1
@@ -541,7 +548,6 @@ def test_setting_up_a_system_is_one_ordered_path_and_an_unobserved_baseline_says
     assert "/conjecture-discover" in page.locator("[data-testid=setup-discover]").inner_text()
     page.evaluate("location.hash = '#/baseline'")
     page.locator("[data-testid=baseline-unobserved]").wait_for()
-    page.fill("[data-testid=baseline-accept-by]", "A. Owner")
     page.locator("[data-testid=baseline-accept]").click()
     page.wait_for_load_state("networkidle")
     page.evaluate("location.hash = '#/system-under-assurance'")
@@ -623,8 +629,11 @@ def test_an_alignment_assessment_reaches_review_as_one_change_set_decided_togeth
     inbox.wait_for()
     assert "2 waiting for a decision" in inbox.inner_text()
     assert page.locator("[data-testid=review-item]").count() == 1
+    # The navigation's Review entry says what waits, wherever the person is.
+    page.wait_for_function("(document.querySelector('[data-testid=nav-review-count]') || {}).textContent === '2'")
     page.locator("[data-testid=change-set-accept]").click()
     page.wait_for_function("document.body.innerText.includes('0 waiting for a decision')")
+    page.wait_for_function("!document.querySelector('[data-testid=nav-review-count]')")
     text = (repo / "rules.yaml").read_text()
     assert "extent: partial" in text and "type: conflicts_with" in text
     page.evaluate("location.hash = '#/system-under-assurance'")

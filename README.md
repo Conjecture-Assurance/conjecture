@@ -674,7 +674,7 @@ conjecture agent                             # the same operations as a JSON CLI
 conjecture agent define --term ratchet
 ```
 
-There are 41 operations (`conjecture agent` lists them). Most read: the project and `status`,
+There are 42 operations (`conjecture agent` lists them). Most read: the project and `status`,
 `survey`, failure modes, rules, packs, risk registries, the ontology (`define`), the method and its
 skills, the stack inventory, journeys, `test_regime` (the system's own tests and what each is
 mapped to), `risk_test_plan`, coverage, verdicts and `alignment` (how the project's rules
@@ -837,6 +837,19 @@ change, is in [docs/adr/0001](docs/adr/0001-console-frontend-architecture.md).
 installation creates `admin` / `admin`, and the console says so until it is changed. **Account**
 (beside Sign out) changes your password and adds another person; `conjecture user password <name>`
 does both from a terminal. A decision made in the console is recorded as made by whoever signed in.
+
+**Roles.** Sign-in says who someone is; a role says which decisions are theirs: **reviewer**
+(decides proposals in Review), **assurance owner** (accepts the baseline, confirms plans, executes,
+asks for verification, records waivers), **verifier** (returns requested evidence), **release
+authority** (records release decisions) and **admin** (adds people, gives roles). An admin gives
+roles on the Account page; the first user holds them all, and a decision a person holds no role for
+is refused with who does. A campaign's next step names the people who hold its role.
+
+**What waits for you.** The Review entry in the navigation carries the count of decisions waiting
+and of verification requests addressed to you, wherever you are. A campaign names only the waiting
+proposals that would change what its plan uses. A verification request goes to whoever does the
+work: the project's coding agent (which lists its open requests with the `verification_requests`
+operation and records the run under the request's id) or a named person.
 
 **Agents propose; today a person decides.** The agent doors (`conjecture agent`, MCP) have no operation that
 accepts, rejects or applies, and what an agent files is recorded as an agent's whatever name it
