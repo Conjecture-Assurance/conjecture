@@ -146,6 +146,37 @@ def test_the_inbox_shows_a_proposal_and_a_person_decides_it(console, page):
     assert not page.errors, page.errors
 
 
+def test_the_inbox_is_sectioned_by_what_it_changes_and_numbered_with_what_each_decides(console, page):
+    """Review inbox: proposals sit under their review class (Baseline, Knowledge, …), clustered by day,
+    author and kind, numbered through, each cluster saying what it is and what to do, and each card the
+    one question its decision answers."""
+    from conjecture_behaviour_runner import agent_api
+
+    base, repo = console
+    pf = str(repo / "conjecture.yaml")
+    for target in ("owner_steal", "hollow_open"):
+        assert agent_api.call("propose", {"kind": "verified_by", "payload": {"target": target, "checks": ["tests/test_x.py"]},
+                                          "rationale": "why", "evidence": ["conjecture.yaml"], "project": pf})["ok"]
+    assert agent_api.call("propose", {"kind": "guards", "payload": {"rule": "r", "failure_modes": ["owner_steal"]},
+                                      "rationale": "why", "evidence": ["conjecture.yaml"], "project": pf})["ok"]
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/proposals'")
+    page.locator("[data-testid=review-section-baseline]").wait_for()
+    # Baseline before Knowledge, each a section head saying what it changes.
+    order = page.evaluate("[...document.querySelectorAll('[data-testid^=review-section-]')].map(e => e.dataset.testid)")
+    assert order == ["review-section-baseline", "review-section-knowledge"]
+    assert "2 waiting" in page.locator("[data-testid=review-section-baseline]").inner_text()
+    groups = page.locator("[data-testid=proposal-group]")
+    assert groups.count() == 2
+    first = groups.nth(0).inner_text()
+    assert "#1" in first and "What it is." in first and "What to do." in first and "Each is decided on its own." in first
+    nums = page.evaluate("[...document.querySelectorAll('[data-testid=proposal-number]')].map(e => e.textContent.trim())")
+    assert nums == ["1.1 \u00b7", "1.2 \u00b7", "2.1 \u00b7"]
+    decides = page.locator("[data-testid=proposal-decides]").first.inner_text()
+    assert decides.startswith("You are deciding") and "Not whether they pass" in decides
+    assert not page.errors, page.errors
+
+
 def test_signing_out_returns_to_the_sign_in_page(console, page):
     base, _ = console
     _sign_in(page, base)
@@ -374,6 +405,10 @@ def test_a_selected_campaign_has_its_own_posture_with_executions_before_and_afte
     assert page.locator("[data-testid=cmp-code]").inner_text() == "a different commit"
     assert page.locator("[data-testid=campaign-posture-executions] tbody tr").count() == 2
     assert page.locator("[data-testid=section-campaign] [data-testid=campaign-picker]").count() == 1
+    page.evaluate("location.hash = '#/campaigns'")
+    page.locator("[data-testid=campaign-open-posture]").click()
+    page.locator("#asCampaignPosture [data-testid=posture-lenses]").wait_for()
+    page.evaluate("location.hash = '#/campaign-posture'")
     # The same page as the standing posture, lens by lens: no standing card of its own.
     assert page.locator("#asCampaignPosture [data-testid=posture-lenses]").count() == 1
     assert page.locator("#asCampaignPosture [data-testid^=lens-]").count() >= 5

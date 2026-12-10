@@ -1597,7 +1597,7 @@ async function asCampaignsView() {
       + '<select id="asCpNewRigor" style="font-size:13px">' + opt(AS_RIGOR) + '</select><select id="asCpNewTrigger" style="font-size:13px">' + opt(AS_TRIGGER) + '</select>'
       + '<button type="button" data-testid="campaign-create" onclick="asCampaignNew()" style="padding:.35rem .9rem;border-radius:999px;border:1px solid #202124;background:#202124;color:#fff;font-size:13px">Create draft</button><span id="asCpNewMsg" style="font-size:12px"></span></div>' : '')
     // A selected campaign opens as its workspace, the full width; with none selected, the list.
-    + (rows.length ? (sel ? '<div style="margin-top:.6rem"><a href="#/campaigns" data-testid="campaign-all" onclick="asSelectCampaign(\'\', asCampaignsView);return false" class="muted" style="font-size:12px;text-decoration:none">‹ All campaigns</a>'
+    + (rows.length ? (sel ? '<div style="margin-top:.6rem"><a href="#/campaigns" data-testid="campaign-all" onclick="asSelectCampaign(\'\', asCampaignsView);return false" class="muted" style="font-size:12px;text-decoration:none">‹ All campaigns</a>' + '<a href="#/campaign-posture" data-testid="campaign-open-posture" style="float:right;font-size:13px;color:#202124;text-decoration:none">This campaign\u2019s posture <span class="muted">\u2192</span></a>'
         + '<div id="campaignsDetail" data-testid="campaigns-detail" style="margin-top:.4rem"></div></div>'
       : '<div id="campaignsList" data-testid="campaigns-list" style="margin-top:.6rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(18rem,1fr));gap:.5rem"></div>') : '<p class="muted" data-testid="campaigns-none" style="font-size:13px;margin:.6rem 0 0">No campaign is defined yet. A campaign is one assurance undertaking against this system: create one, set its plan, confirm it, then execute it.</p>')
     + '</div>';
@@ -3265,6 +3265,56 @@ async function asLadder() {
   });
 }
 
+// What each kind of proposal is, why it is worth deciding, and what a person does with it: one entry
+// per kind, keyed by the kind, never read from a proposal's wording. The inbox heads each group with it.
+const AS_PROPOSAL_KIND_HELP = {
+  project_file: ['Replaces the project file (conjecture.yaml) with a revised version.', 'What the system declares (its checks, scope, packs, profile) is what every posture and campaign reads, so this changes what is measured.'],
+  failure_mode: ['Adds a failure mode to the project\u2019s own registry.', 'A named way the system can fail becomes something checks can prove and the posture can count.'],
+  rule: ['Adds a rule to the engineering constitution.', 'A rule the team holds itself to becomes something the architectural lens can measure.'],
+  guards: ['Links a constitution rule to the failure modes it prevents.', 'Shows what each rule protects against, so weakening a rule shows the exposure it opens.'],
+  verified_by: ['Links a failure mode or rule to the tests that prove it.', 'When those tests pass in the latest full run, the posture counts it as proven; with no link it stays unproven, whatever the tests show.'],
+  release_criteria: ['The standard a release gate judges against.', 'Accepting records that you hold to it. It is a person\u2019s standard, so it is copied into the file by hand.'],
+  host: ['The host block: driver, extensions and reports.', 'Connects Conjecture to the system\u2019s own runner and reports.'],
+  skill: ['A procedure for one stage of the assurance method, learned from practice.', 'Agents follow it the next time that stage is done.'],
+  observed_capability: ['A capability the implementation shows: present, absent or uncertain.', 'Capabilities decide which failure modes and checks apply. An observation that disagrees with the declaration is a discrepancy to settle.'],
+  observed_surface: ['A way into the system found in the code.', 'An entry point no declared surface covers is a place nothing is assured yet.'],
+  observation_gap: ['What discovery could not settle, and what would settle it.', 'Says where a person\u2019s knowledge is needed.'],
+  journey: ['A journey: a scenario that crosses the system the way a person does.', 'Run, it proves behaviour end to end; failed, it names the step.'],
+  verdict: ['Adjudicates a finding, failure mode or rule.', 'Records whether a weakness is real, a false positive or mitigated, so the posture stops counting it as open.'],
+  campaign: ['Creates an assurance campaign as a draft.', 'A campaign sets its own scope, checks and policy and compares its executions over time. Its plan is still confirmed by a person.'],
+};
+// The one question a person answers by accepting a proposal of this kind. Accepting never judges
+// whether a test passes or a scan is clean: the evidence on record settles that, not the reviewer.
+const AS_PROPOSAL_DECIDES = {
+  project_file: 'whether the revised file (Preview shows the diff against the current one) is how this system should be declared.',
+  failure_mode: 'whether this is a real class of failure this system can suffer.',
+  rule: 'whether the team holds itself to this rule.',
+  guards: 'whether keeping this rule prevents these failure modes.',
+  verified_by: 'whether the tests named here are the right proof for this failure mode or rule. Not whether they pass: the latest full run settles that, and the posture reads it.',
+  release_criteria: 'whether this is the standard a release must meet.',
+  host: 'whether Conjecture should drive and read the system this way.',
+  skill: 'whether agents should follow this procedure.',
+  observed_capability: 'whether the code shows what the agent says it shows. You are agreeing with its reading of the code, not changing the declaration.',
+  observed_surface: 'whether this is a real way into the system.',
+  observation_gap: 'whether this is an open question worth settling.',
+  journey: 'whether this is a scenario worth running against the system.',
+  verdict: 'whether this judgement of the finding, failure mode or rule is right.',
+  campaign: 'whether to start this campaign. Its plan is confirmed separately.',
+};
+// The review classes (console-assurance-lifecycle.md \u00a79): what a proposal in each changes.
+const AS_REVIEW_CLASS_HELP = {
+  baseline: 'The system\u2019s declaration: what it is, the checks it runs and which tests prove what. Applied, it changes the project file that the posture and every campaign read.',
+  knowledge: 'The project\u2019s own assurance knowledge: its failure modes, constitution rules, which rules guard which failure modes, and the procedures agents follow.',
+  assurance: 'Judgements on findings, failure modes and rules.',
+  governance: 'Standards and undertakings: release criteria and campaigns.',
+};
+// What a person does with a proposal of this kind, from how it is applied.
+function asProposalTodo(kind) {
+  if (kind === 'verdict' || kind === 'journey') return 'Read it, then Accept or Reject.';
+  if (kind === 'host' || kind === 'release_criteria') return 'Accept or Reject. Accepted, copy it into the file by hand and commit it.';
+  if (kind === 'campaign') return 'Preview it, then Accept and apply: the campaign is created as a draft for you to confirm.';
+  return 'Preview the change (the file and the diff), then Accept and apply, or Reject.';
+}
 const AS_PROPOSAL_KIND = { observed_capability: 'Observed capability', observed_surface: 'Observed surface', observation_gap: 'Discovery gap', project_file: 'Project file', failure_mode: 'Failure mode', rule: 'Constitution rule',
   guards: 'Rule guards failure modes', verified_by: 'Verified by checks', host: 'Host bindings', verdict: 'Verdict', skill: 'Skill',
   release_criteria: 'Release criteria', campaign: 'Campaign' };
@@ -3354,10 +3404,11 @@ async function asProposals(o) {
   // A proposal that writes a file is decided on its diff: Preview, then Accept and apply in one step.
   // Verdicts, journeys, host and release criteria are accepted as they are.
   const writes = p => !['verdict', 'journey', 'host', 'release_criteria'].includes(p.kind);
-  const card = (p, step) => { const st = AS_PROPOSAL_STATE[p.status] || [p.status, '#52525b', '#f4f4f5'], tg = AS_PROPOSAL_TARGET[p.kind];
+  const card = (p, step, num) => { const st = AS_PROPOSAL_STATE[p.status] || [p.status, '#52525b', '#f4f4f5'], tg = AS_PROPOSAL_TARGET[p.kind];
     const canReopen = (p.status === 'accepted' && p.kind !== 'verdict') || p.status === 'rejected';
-    return '<div class="card" data-testid="proposal-' + escapeHtml(p.id) + '"' + (step ? ' style="margin-left:.8rem"' : '') + '><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div>' + (step ? '<span class="muted" style="font-size:12px">Step ' + step + ' \u00b7 </span>' : '') + '<strong>' + escapeHtml(AS_PROPOSAL_KIND[p.kind] || p.kind) + '</strong> ' + asChip(st[0], st[1], st[2])
+    return '<div class="card" data-testid="proposal-' + escapeHtml(p.id) + '"' + (step ? ' style="margin-left:.8rem"' : '') + '><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div>' + (num ? '<span class="muted" data-testid="proposal-number" style="font-size:12px">' + num + ' \u00b7 </span>' : '') + (step ? '<span class="muted" style="font-size:12px">Step ' + step + ' \u00b7 </span>' : '') + '<strong>' + escapeHtml(AS_PROPOSAL_KIND[p.kind] || p.kind) + '</strong> ' + asChip(st[0], st[1], st[2])
       + (asProposalName(p) ? '<div data-testid="proposal-name" style="font-size:13px;margin-top:.15rem">' + asProposalName(p) + '</div>' : '')
+      + (AS_PROPOSAL_DECIDES[p.kind] ? '<div data-testid="proposal-decides" style="font-size:12px;margin-top:.15rem"><strong>You are deciding</strong> ' + escapeHtml(AS_PROPOSAL_DECIDES[p.kind]) + '</div>' : '')
       + '<div class="muted" style="font-size:12px">' + escapeHtml(p.author || 'agent') + ' · ' + escapeHtml((p.proposed_at || '').replace('T', ' ').slice(0, 16))
       + (tg ? ' · changes <a href="#/' + tg[0] + '" data-testid="proposal-target">' + escapeHtml(tg[1]) + '</a>' : '') + '</div></div>'
       + '<div class="row" style="gap:.4rem;align-items:center">'
@@ -3387,14 +3438,43 @@ async function asProposals(o) {
   const sets = (r.change_sets || []).filter(c => c.members.some(id => shown.includes(byId[id])));
   const inSet = new Set(); (r.change_sets || []).forEach(c => c.members.forEach(id => inSet.add(id)));
   window._asStepNo = {}; (r.change_sets || []).forEach(c => c.members.forEach((id, i) => window._asStepNo[id] = i + 1));
+  // Everything else, clustered so a person can take it in: by the day it was filed, who filed it and
+  // its kind, newest first. Each cluster is numbered and says what its kind is for and what to do.
+  const day = p => (p.proposed_at || '').slice(0, 10);
+  const groups = [];
+  shown.filter(p => !inSet.has(p.id)).forEach(p => {
+    const k = day(p) + '\u0000' + (p.author || 'agent') + '\u0000' + p.kind;
+    let g = groups.find(x => x.key === k);
+    if (!g) groups.push(g = { key: k, day: day(p), author: p.author || 'agent', kind: p.kind, items: [] });
+    g.items.push(p);
+  });
+  groups.sort((a, b) => b.day.localeCompare(a.day));
+  const order = Object.keys(AS_REVIEW_CLASS), clsOf = g => g.items[0].review_class || 'baseline';
+  groups.sort((a, b) => order.indexOf(clsOf(a)) - order.indexOf(clsOf(b)));
+  let gno = 0;
   h += sets.map(c => { const ms = c.members.map(id => byId[id]).filter(Boolean), w = ms.filter(p => p.status === 'proposed').length;
-    return '<div class="card" data-testid="change-set-' + escapeHtml(c.id) + '" data-change-set="' + escapeHtml(c.id) + '"><div><strong>' + escapeHtml(c.title) + '</strong> '
+    gno += 1;
+    return '<div class="card" data-testid="change-set-' + escapeHtml(c.id) + '" data-change-set="' + escapeHtml(c.id) + '"><div><span class="muted" data-testid="group-number" style="font-size:13px">#' + gno + ' </span><strong>' + escapeHtml(c.title) + '</strong> '
       + asChip(w ? w + ' of ' + ms.length + ' waiting' : 'all ' + ms.length + ' decided', w ? '#1d4ed8' : '#166534', w ? '#eff6ff' : '#f0fdf4')
       + '<div class="muted" style="font-size:12px">Change set \u00b7 ' + escapeHtml(c.author || 'agent') + ' \u00b7 ' + escapeHtml((c.opened_at || '').replace('T', ' ').slice(0, 16))
       + ' \u00b7 decide its steps in order; each is previewed on the file as the step before leaves it</div>'
       + (c.summary ? '<p style="font-size:13px;margin:.4rem 0 0">' + escapeHtml(c.summary) + '</p>' : '') + '</div>'
-      + ms.map((p, i) => card(p, i + 1)).join('') + '</div>'; }).join('');
-  h += shown.filter(p => !inSet.has(p.id)).map(p => card(p, 0)).join('');
+      + ms.map((p, i) => card(p, i + 1, gno + '.' + (i + 1))).join('') + '</div>'; }).join('');
+  let lastCls = null;
+  h += groups.map(g => { const c = clsOf(g), head = c === lastCls ? '' : '<div data-testid="review-section-' + escapeHtml(c) + '" style="margin:1rem 0 .3rem"><strong style="font-size:15px">' + escapeHtml(AS_REVIEW_CLASS[c] || c) + '</strong>'
+      + ' <span class="muted" style="font-size:12px">' + groups.filter(x => clsOf(x) === c).reduce((t, x) => t + x.items.filter(p => p.status === 'proposed').length, 0) + ' waiting</span>'
+      + '<div class="muted" style="font-size:12px">' + escapeHtml(AS_REVIEW_CLASS_HELP[c] || '') + '</div></div>';
+    lastCls = c; gno += 1; const n = gno, help = AS_PROPOSAL_KIND_HELP[g.kind] || ['', ''], w = g.items.filter(p => p.status === 'proposed').length;
+    const label = (AS_PROPOSAL_KIND[g.kind] || g.kind) + (g.items.length === 1 ? '' : ' \u00d7 ' + g.items.length);
+    return head + '<div class="card" data-testid="proposal-group" data-kind="' + escapeHtml(g.kind) + '" style="background:#fafafa">'
+      + '<div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><span class="muted" data-testid="group-number" style="font-size:13px">#' + n + ' </span><strong style="font-size:14px">' + escapeHtml(label) + '</strong> '
+      + asChip(w ? w + ' waiting' : 'all decided', w ? '#1d4ed8' : '#166534', w ? '#eff6ff' : '#f0fdf4')
+      + '<div class="muted" style="font-size:12px">' + escapeHtml(asWhen(g.day) || g.day) + ' \u00b7 from ' + escapeHtml(g.author) + '</div></div></div>'
+      + '<div data-testid="group-help" style="font-size:13px;margin-top:.4rem"><strong>What it is.</strong> ' + escapeHtml(help[0]) + ' <strong>Why it matters.</strong> ' + escapeHtml(help[1]) + '</div>'
+      + '<div data-testid="group-todo" style="font-size:13px;margin-top:.25rem"><strong>What to do.</strong> ' + escapeHtml(asProposalTodo(g.kind)) + (g.items.length > 1 ? ' Each is decided on its own.' : '') + '</div>'
+      + (g.items.length > 3 ? '<details data-testid="group-items" style="margin-top:.4rem"><summary style="cursor:pointer;font-size:13px">Show the ' + g.items.length + '</summary>' + g.items.map((p, i) => card(p, 0, n + '.' + (i + 1))).join('') + '</details>'
+        : g.items.map((p, i) => card(p, 0, n + '.' + (i + 1))).join(''))
+      + '</div>'; }).join('');
   if (!o.cls && (!cls || cls === 'knowledge')) h += asDraftsAwaiting(await asRegistry().catch(() => ({})));
   // Governance (console-assurance-lifecycle.md §9): the waivers, risk acceptances and release decisions on record, decided where
   // they arise (each campaign's Decide stage) and gathered here.
