@@ -1245,7 +1245,7 @@ function asCampaignDetail(d) {
   h += asCampaignEditForm(c);
   h += '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-plan"><div style="font-size:14px;font-weight:600">Assurance plan</div>'
     + go('Knowledge selection', '#/adopted-knowledge', exc.length ? exc.length + ' left out by this campaign' : 'the project’s selection')
-    + go('Applicability reconciliation', '#/applicability', ob.applicable + ' applicable · ' + ob.undetermined + ' undetermined')
+    + go('Applicability assessment', '#/applicability', ob.applicable + ' applicable · ' + ob.undetermined + ' undetermined')
     + go('Assurance obligations', '#/plan', ob.included + ' included of ' + ob.in_scope + ' in scope')
     + go('Verification bindings', '#/risk-assessment', ob.checks + ' checks, ' + (ob.own_verification || 0) + ' entries with their own tests · ' + ob.covered + ' obligations bound')
     + go('Evidence criteria', '#/evidence-quality', req.length ? req.length + ' stated' : 'as each check states')
