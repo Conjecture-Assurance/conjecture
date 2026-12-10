@@ -293,3 +293,19 @@ def test_a_campaigns_posture_counts_only_the_checks_its_plan_uses(tmp_path):
     camp = {"verification": {"checks": ["ck_a"]}}
     ob = cp.obligations(REG, _assess({})(SimpleNamespace(assessment={})), camp)
     assert ob["checks_used"] == ["ck_a"]
+
+
+def test_an_execution_names_the_commit_its_test_evidence_ran_on(tmp_path):
+    """The checkout's commit and the commit the regression run was made on are different facts: an
+    execution records both, and the comparison says whether the tested code changed."""
+    f, proj = _proj(tmp_path)
+    cp.create(f, {"name": "Runs"}, now=T0)
+    cp.accept_baseline(f, proj, "A", now=T0)
+    assert cp.confirm_plan(f, "runs", "A", now=T0)["ok"]
+    for c in ("aaa1111", "bbb2222"):
+        def fn(p, c=c):
+            return {**_assess({})(p), "run": {"commit": c, "mode": "full"}}
+        cp.execute(f, "runs", proj, REG, fn, now=T0)
+    ex = cp.executions(f, "runs")
+    assert ex[0]["evidence"]["run"]["commit"] == "bbb2222"
+    assert cp.compare(ex[1], ex[0])["evidence_commit"] == {"before": "aaa1111", "after": "bbb2222"}

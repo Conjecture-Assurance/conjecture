@@ -547,7 +547,11 @@ def assess_project(proj: Any, *, home: bool) -> dict[str, Any]:
     if home:
         from .host_adapter import host_report
         host_scans = host_report("security_scans")
-    return assess(proj, run, failed, host_scans)
+    out = assess(proj, run, failed, host_scans)
+    # Which run the test evidence came from: its commit can differ from the checkout's, and an
+    # execution must name the code its evidence was produced on, not only the code it was read beside.
+    out["run"] = {k: (run or {}).get(k) for k in ("commit", "ran_at", "mode", "source", "file")} if run else None
+    return out
 
 
 def project_run(proj: Any, *, home: bool) -> tuple[Optional[dict[str, Any]], list[str]]:

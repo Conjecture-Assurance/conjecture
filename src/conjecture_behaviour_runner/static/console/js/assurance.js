@@ -324,9 +324,10 @@ function asCampaignExecutionsCard(cd) {
   let h = '<div class="card" data-testid="campaign-posture-history">' + asCardHead('Executions', ex.length + ' recorded', 'An execution reads the evidence on record through the confirmed plan and names the commit it ran on. Executed in Campaigns.');
   if (!ex.length) return h + '<p class="muted" style="font-size:13px;margin:0">No execution recorded yet. The second execution is compared with the first. <a href="#/campaigns" style="color:inherit">Execute in Campaigns</a></p></div>';
   const a = ex[0], b = ex[1], cmp = a.compared, commit = x => ((x.system || {}).commit || '');
-  const pct = x => (x.posture || {}).established_pct;
+  const pct = x => (x.posture || {}).established_pct, runOf = x => ((x.evidence || {}).run || {});
   const col = (t, x, l) => '<div data-testid="campaign-posture-' + t + '"><div class="muted" style="font-size:12px">' + l + ' · ' + escapeHtml(asWhen(x.started_at)) + '</div><div style="font-size:22px;font-weight:700">' + (pct(x) == null ? '—' : pct(x) + '%') + '</div>'
-    + '<div class="muted" style="font-size:12px">established · commit ' + (commit(x) ? '<span class="mono">' + escapeHtml(commit(x).slice(0, 7)) + '</span>' : 'not recorded') + ' · plan v' + x.plan_version + '</div></div>';
+    + '<div class="muted" style="font-size:12px">established · checkout ' + (commit(x) ? '<span class="mono">' + escapeHtml(commit(x).slice(0, 7)) + '</span>' : 'not recorded') + ' · plan v' + x.plan_version + '</div>'
+    + '<div class="muted" data-testid="campaign-posture-' + t + '-evidence" style="font-size:12px">tests from ' + (runOf(x).commit ? (runOf(x).mode || '') + ' run at <span class="mono">' + escapeHtml(String(runOf(x).commit).slice(0, 7)) + '</span>' + (runOf(x).ran_at ? ', ' + escapeHtml(asWhen(runOf(x).ran_at)) : '') : 'no run recorded') + '</div></div>';
   const dr = b && pct(a) != null && pct(b) != null ? pct(a) - pct(b) : null;
   h += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem">' + (b ? col('before', b, 'Before') : '') + col('after', a, b ? 'After' : 'Latest')
     + (b ? '<div data-testid="campaign-posture-drift"><div class="muted" style="font-size:12px">Change</div><div style="font-size:22px;font-weight:700' + (dr < 0 ? ';color:#b91c1c' : '') + '">' + (dr == null ? '—' : (dr > 0 ? '+' : '') + dr + ' pp') + '</div></div>' : '') + '</div>';
@@ -338,7 +339,8 @@ function asCampaignExecutionsCard(cd) {
       + keys('Newly established', cmp.newly_established, 'newly-established') + keys('No longer established', cmp.no_longer_established, 'no-longer-established')
       + keys('Newly failing checks', cmp.newly_failing_checks, 'newly-failing') + keys('Evidence no longer fresh enough', cmp.newly_stale_checks, 'newly-stale')
       + keys('Coverage gained', cmp.coverage_gained, 'coverage-gained') + keys('Coverage lost', cmp.coverage_lost, 'coverage-lost')
-      + fact('Code', cmp.code_changed ? 'a different commit' : 'the same commit', 'code') + fact('Plan', cmp.plan_changed ? 'changed between them' : 'the same version')
+      + fact('Code (checkout)', cmp.code_changed ? 'a different commit' : 'the same commit', 'code')
+      + fact('Code the tests ran on', !cmp.evidence_commit || !cmp.evidence_commit.after ? 'not recorded' : cmp.evidence_commit.before === cmp.evidence_commit.after ? 'the same run\u2019s commit' : 'a different commit', 'evidence-commit') + fact('Plan', cmp.plan_changed ? 'changed between them' : 'the same version')
       + fact('Baseline', cmp.baseline_changed == null ? 'not recorded' : cmp.baseline_changed ? 'the declaration changed' : 'the same declaration')
       + fact('Knowledge', cmp.knowledge_changed == null ? 'not recorded' : cmp.knowledge_changed ? 'packs or registries changed' : 'the same') + '</table>';
   } else h += '<p class="muted" style="font-size:12px;margin:.4rem 0 0">One execution: the comparison starts with the next.</p>';

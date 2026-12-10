@@ -891,6 +891,8 @@ def execute(where: Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: A
            "scope": c.get("scope"),
            "evidence": {"checks": [{"id": x.get("id"), "state": x.get("state"), "basis": x.get("basis")}
                                    for x in a.get("checks") or []],
+                        # The regression run the test evidence was read from, with the commit it ran on.
+                        "run": a.get("run"),
                         "scan": (a.get("scan") or {}).get("latest") if isinstance(a.get("scan"), dict) else None},
            "obligations": ob,
            "posture": {"established_pct": est_pct, "coverage_pct": _pct(ob["covered"], ob["included"]),
@@ -996,6 +998,9 @@ and context (engineering documents that are not binding); and
             "baseline_version": {"before": (before.get("baseline") or {}).get("version"),
                                  "after": (after.get("baseline") or {}).get("version")},
             "code_changed": (before.get("system") or {}).get("commit") != (after.get("system") or {}).get("commit"),
+            # The code the test evidence was produced on, which the checkout's commit does not tell.
+            "evidence_commit": {"before": ((before.get("evidence") or {}).get("run") or {}).get("commit"),
+                                "after": ((after.get("evidence") or {}).get("run") or {}).get("commit")},
             "knowledge_changed": _moved((before.get("knowledge") or {}).get("digest"), (after.get("knowledge") or {}).get("digest")),
             "context_drift": None if before.get("context") is None or after.get("context") is None
             else _diff(before["context"], after["context"]),
