@@ -575,6 +575,13 @@ concepts:
     relations: [{type: about, to: failure_mode}]
     boundaries:
       - {term: ownership_level, says: "The owner is an identity; the ownership level is public, organization or system."}
+  - key: alignment
+    band: knowledge
+    status: built
+    where: alignment.py
+    symbol: summary
+    definition: "How a project's own knowledge corresponds to the foundation knowledge that applies to it, in both directions: for each applicable obligation (a principle, law, invariant or contextual constraint) whether a project rule specialises it, is equivalent to it, extends it or conflicts with it, whether it was assessed and found to have no project rule (it then applies directly), or whether nobody has assessed it yet; and which project rules correspond to nothing in the foundation (the project's own doctrine, as legitimate as any). Applicability discovers what applies; alignment reconciles the project's knowledge with it; review governs each correspondence; assurance verifies the obligations. An aligned rule is not proof of compliance, and a missing project rule is not a missing obligation."
+    relations: [{type: reads, to: applicability}, {type: about, to: constitution}, {type: about, to: law}]
   - key: applicability
     band: knowledge
     status: built
@@ -1298,6 +1305,9 @@ relation_types:
   prevents: {says: "prevents", inverse: "is prevented by", definition: "Stops the target from occurring."}
   detects: {says: "detects", inverse: "is detected by", definition: "Reveals that the target is occurring or has occurred."}
   specialises: {says: "specialises", inverse: "is specialised by", definition: "Is one architecture's or one system's narrower form of the target, which is the more general definition; both stay valid and separately identified, and provenance is kept. It may change type: a public law specialised as one system's invariant."}
+  equivalent_to: {says: "is equivalent to", inverse: "is equivalent to", definition: "Expresses substantially the same requirement as the target, in the project's own words. Both stay separately identified."}
+  extends: {says: "extends", inverse: "is extended by", definition: "Holds the target's requirement and adds requirements of its own beyond it."}
+  conflicts_with: {says: "conflicts with", inverse: "is in conflict with", definition: "Contradicts the target: the two cannot both be held. A person decides which yields, or whether one does not apply here."}
   adopts: {says: "adopts", inverse: "is adopted by", definition: "Takes the target, a library entry, into a project's own doctrine. A library entry never adopts a project's rule."}
 
 # The assurance argument — the chain Conjecture exists to keep connected: why a check is necessary,
@@ -1350,6 +1360,11 @@ knowledge_relations:
   # A project's constitution rule and library knowledge (from: constitution names a rule in it). A semantic
   # mapping only: it adopts nothing, decides no applicability and claims no conformance. Drafts until accepted.
   - {from: [constitution], type: specialises, to: [principle, law, invariant, contextual_constraint], reads_as: specialises}
+  # Alignment (alignment.py): how a project rule corresponds to a foundation or pack obligation. Each is
+  # proposed with a rationale and decided in Review; none adopts, decides applicability or claims compliance.
+  - {from: [constitution], type: equivalent_to, to: [principle, law, invariant, contextual_constraint], reads_as: is equivalent to}
+  - {from: [constitution], type: extends, to: [principle, law, invariant, contextual_constraint], reads_as: extends}
+  - {from: [constitution], type: conflicts_with, to: [principle, law, invariant, contextual_constraint], reads_as: conflicts with}
   - {from: [constitution], type: rests_on, to: [principle, law, invariant], reads_as: operationalizes}
   - {from: [constitution], type: addresses, to: [anti_pattern, failure_mode], reads_as: prohibits}
   - {from: [constitution], type: adopts, to: [principle, law, invariant, engineering_practice, architectural_pattern], reads_as: adopts}
@@ -1369,7 +1384,7 @@ domains:
   rule_section: {source: "registry.SECTIONS", values: [principle, constraint, remediation, verification, practice, governance]}
   ladder_rung: {source: "coverage.RUNGS", values: [named, governed, verified, evidenced]}
   method_stage: {source: "skills.stages()", values: [frame, baseline, diagnose, seal, evidence, adjudicate, recommend]}
-  proposal_kind: {source: "agent_api.PROPOSAL_KINDS", values: [project_file, failure_mode, rule, guards, verified_by, release_criteria, host, skill, observed_capability, observed_surface, observation_gap, journey, verdict, campaign]}
+  proposal_kind: {source: "agent_api.PROPOSAL_KINDS", values: [project_file, failure_mode, rule, guards, verified_by, release_criteria, host, skill, observed_capability, observed_surface, observation_gap, journey, verdict, alignment, campaign]}
   observation_state: {source: "discovery.OBSERVATION_STATES", values: [present, absent, uncertain]}
   reconciliation_state: {source: "discovery.RECONCILIATION_STATES", values: [agrees, discrepancy, undeclared, unobserved]}
   claim_disposition: {source: "claims.DISPOSITIONS", values: [established, corroborated, proposed, conflicting, unresolved]}

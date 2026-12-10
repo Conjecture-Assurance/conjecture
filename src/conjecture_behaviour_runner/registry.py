@@ -275,6 +275,8 @@ class Project:
     exclusions: list[dict[str, Any]] = field(default_factory=list)
     # Knowledge entries that are not failure modes (invariants, anti-patterns, accepted behaviour, ...).
     knowledge: list[dict[str, Any]] = field(default_factory=list)
+    # Obligations assessed and found to have no project rule (the constitution's alignment list)
+    alignment_findings: list[dict[str, Any]] = field(default_factory=list)
     context_parts: list[dict[str, Any]] = field(default_factory=lambda: [dict(p) for p in DEFAULT_CONTEXT_PARTS])
     problems: list[str] = field(default_factory=list)
     # Not a problem with the files: the operational database could not be read while loading.
@@ -1450,6 +1452,7 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
         proj.problems.append(f"{ref}: cannot read ({e.__class__.__name__})")
         return 0
     rules = (doc or {}).get("rules") if isinstance(doc, dict) else doc
+    _load_alignment_findings(proj, ref, (doc or {}).get("alignment") if isinstance(doc, dict) else None)
     n = 0
     for i, r in enumerate(rules or []):
         if not isinstance(r, dict) or not _ID.match(str(r.get("id") or "")) or not r.get("principle"):
@@ -1515,6 +1518,24 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
 
 
 RULE_RELATION_STATUS = ("draft", "accepted")
+ALIGNMENT_FINDINGS = ("no_counterpart",)
+
+
+def _load_alignment_findings(proj: Project, ref: str, raw: Any) -> None:
+    """The constitution's ``alignment`` list: obligations assessed and found to have no project rule
+    (they apply directly). Each is written by the Review decision that accepted it (proposal)."""
+    if raw is None:
+        return
+    if not isinstance(raw, list):
+        proj.problems.append(f"{ref}: alignment is a list")
+        return
+    for i, x in enumerate(raw):
+        to, finding, prop = (str(x.get(k) or "") for k in ("to", "finding", "proposal")) if isinstance(x, dict) else ("", "", "")
+        if not to or finding not in ALIGNMENT_FINDINGS or not re.fullmatch(r"prop_[A-Za-z0-9_]+", prop):
+            proj.problems.append(f"{ref}: alignment {i} needs to (an entry id), finding ({', '.join(ALIGNMENT_FINDINGS)}) "
+                                 "and the Review proposal that accepted it (proposal)")
+            continue
+        proj.alignment_findings.append({"to": to, "finding": finding, "proposal": prop, "source": ref})
 
 
 def _rule_relations(proj: Project, ref: str, key: str, raw: Any) -> list[dict[str, Any]]:
@@ -1529,14 +1550,19 @@ def _rule_relations(proj: Project, ref: str, key: str, raw: Any) -> list[dict[st
         if status not in RULE_RELATION_STATUS:
             proj.problems.append(f"{ref}: {key} relation {r['type']} {r['to']}: status {status!r} is not one of {', '.join(RULE_RELATION_STATUS)}")
             continue
-        if status == "accepted" and not (src.get("by") and src.get("date")):
-            proj.problems.append(f"{ref}: {key} relation {r['type']} {r['to']}: an accepted relation names who accepted it and when (by, date)")
+        # Accepted by a person: named here (by, date), or by the Review decision that wrote it (proposal),
+        # which keeps who decided and when in the one record of that decision.
+        prop = str(src.get("proposal") or "")
+        if status == "accepted" and not ((src.get("by") and src.get("date")) or re.fullmatch(r"prop_[A-Za-z0-9_]+", prop)):
+            proj.problems.append(f"{ref}: {key} relation {r['type']} {r['to']}: an accepted relation names who accepted it and when "
+                                 "(by, date), or the Review proposal that accepted it (proposal)")
             continue
         extent = src.get("extent")
         if extent not in (None, "partial"):
             proj.problems.append(f"{ref}: {key} relation {r['type']} {r['to']}: extent {extent!r} is not partial")
             continue
-        out.append({**r, "status": status, **({"by": str(src["by"]), "date": str(src["date"])} if status == "accepted" else {}),
+        out.append({**r, "status": status, **({"by": str(src["by"]), "date": str(src["date"])} if status == "accepted" and src.get("by") else {}),
+                    **({"proposal": prop} if prop else {}),
                     **({"extent": "partial"} if extent else {})})
     return out
 

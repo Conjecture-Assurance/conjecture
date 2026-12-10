@@ -46,6 +46,10 @@ PROPOSAL_KINDS = {
                "propose_journey, which checks it first, never by propose",
     "verdict": "Adjudicate a subject (payload: subject_type finding|failure_mode|rule, subject_key, "
                "disposition confirmed_weakness|false_positive|inconclusive|verified_mitigation)",
+    "alignment": "How a project rule corresponds to a foundation or pack obligation that applies to the system "
+                 "(payload: rule, relation specialises|equivalent_to|extends|conflicts_with, target; extent partial "
+                 "optional), or that an obligation was assessed and no project rule corresponds (relation "
+                 "no_counterpart, target, no rule). Needs a rationale; read the alignment operation first",
     "campaign": "An assurance campaign to govern a change (payload: the definition — id, name, purpose, objectives[], "
                 "scope, knowledge, policy, verification, evidence_requirements[], acceptance). Applied, it is a draft: "
                 "a person still confirms its plan and executes it",
@@ -61,7 +65,7 @@ REVIEW_CLASS_BY_KIND = {
     "observation_gap": "baseline", "host": "baseline", "journey": "baseline",
     # A test binding is written where a guards link is (the registry or the constitution), so it is
     # knowledge; Baseline is what changes the declaration or the record of what the system is.
-    "failure_mode": "knowledge", "rule": "knowledge", "guards": "knowledge", "verified_by": "knowledge", "skill": "knowledge",
+    "failure_mode": "knowledge", "rule": "knowledge", "guards": "knowledge", "alignment": "knowledge", "verified_by": "knowledge", "skill": "knowledge",
     "verdict": "assurance",
     "release_criteria": "governance", "campaign": "governance",
 }
@@ -294,6 +298,22 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
             problems.append(f"a campaign {payload.get('id')!r} exists already: change it in the console, or propose another id")
         if problems:
             return {"ok": False, "error": "; ".join(problems)}
+    if kind == "alignment":
+        # Checked when filed: a person never reviews a correspondence to an obligation the project does
+        # not hold, from a rule it does not have, or one that restates an accepted answer.
+        from conjecture_behaviour_runner import alignment as _al
+        from conjecture_behaviour_runner import proposal_store as _ps
+        proj = _project(project)
+        payload, problems = _al.validate(proj, payload)
+        if not str(rationale or "").strip():
+            problems.append("say why the rule corresponds (rationale): alignment is never established without one")
+        same = {k: payload.get(k) for k in ("rule", "relation", "target")}
+        if not problems and not supersedes and any(
+                {k: (r.get("payload") or {}).get(k) for k in same} == same
+                for r in _ps.items(_root(_proposal_dir(project)), "proposed") if r.get("kind") == "alignment"):
+            problems.append("the same correspondence is already waiting in Review")
+        if problems:
+            return {"ok": False, "error": "; ".join(problems)}
     if kind in CLAIM_KINDS and not supersedes and (why := _check_membership(_proposal_dir(project), change_set, after)):
         return {"ok": False, "error": why}
     if kind in CLAIM_KINDS and not supersedes:
@@ -491,6 +511,20 @@ def op_submit_claims(claims: Any, rationale: str = "", author: str = "agent", pr
                                 author=author, project=project, change_set=change_set, require_source=True))
     return {"ok": all(r.get("ok") for r in out), "results": out,
             "filed": [i for r in out for i in r.get("filed") or []], "corroborations": [i for r in out for i in r.get("corroborations") or []]}
+
+
+def op_alignment(project: Optional[str] = None) -> dict[str, Any]:
+    """How the project's constitution corresponds to the foundation and pack obligations that apply to
+    the system, in both directions: each applicable obligation's outcome (aligned, conflicting, related,
+    no_counterpart, proposed, not_assessed) with the correspondences behind it, and each project rule's
+    correspondences (none: the project's own doctrine). Read it, then propose a correspondence for an
+    obligation not assessed (kind alignment, with a rationale citing the rule's source). Never treat an
+    alignment as proof of compliance, or an obligation with no project rule as a missing one."""
+    from conjecture_behaviour_runner import alignment
+    proj = _project(project)
+    if proj.file is None:
+        return {"ok": False, "error": "no conjecture.yaml found"}
+    return {"ok": True, "project": proj.project, **alignment.summary(proj)}
 
 
 def op_discovery_contract(project: Optional[str] = None) -> dict[str, Any]:
@@ -1101,6 +1135,7 @@ OPERATIONS: dict[str, dict[str, Any]] = {
     "add_to_change_set": {"fn": op_add_to_change_set, "required": ["change_set", "proposal"],
                           "params": {"change_set": _S, "proposal": _S, "after": _S, **_PROJ}},
     "discovery_contract": {"fn": op_discovery_contract, "params": {**_PROJ}, "required": []},
+    "alignment": {"fn": op_alignment, "params": {**_PROJ}, "required": []},
     "observe_capability": {"fn": op_observe_capability, "params": _DISCOVERY["observe_capability"],
                            "required": ["capability", "state", "reason"]},
     "observe_surface": {"fn": op_observe_surface, "params": _DISCOVERY["observe_surface"],

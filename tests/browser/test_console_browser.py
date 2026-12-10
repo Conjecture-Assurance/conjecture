@@ -574,3 +574,27 @@ def test_conjecture_agents_are_listed_and_discovery_runs_from_the_console(consol
     page.locator("[data-testid=proposal-observer]").first.wait_for()
     assert "independent" in page.locator("[data-testid=proposal-observer]").first.inner_text()
     assert not page.errors, page.errors
+
+
+def test_foundation_alignment_is_shown_on_the_system_and_each_obligation(console, page):
+    """The System overview says how the project's rules correspond to the applicable foundation
+    obligations, both ways; Review says where the foundation is used; an obligation's page shows its
+    alignment. Nothing is assessed yet in the example, so every obligation reads not yet assessed."""
+    base, _ = console
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/system-under-assurance'")
+    card = page.locator("[data-testid=foundation-alignment]")
+    card.wait_for()
+    n = int(page.locator("[data-testid=align-count-not_assessed] div").first.inner_text())
+    assert n > 0 and page.locator("[data-testid=align-count-aligned] div").first.inner_text() == "0"
+    assert "1 of 1 project rules correspond to no foundation obligation" in page.locator("[data-testid=align-own-doctrine]").inner_text()
+    assert "not proof of compliance" in card.inner_text()
+    page.locator("[data-testid=align-list-not_assessed] summary").click()
+    page.locator("[data-testid=align-list-not_assessed] a").first.click()
+    page.locator("[data-testid=entry-alignment]").wait_for()
+    page.wait_for_function("!document.querySelector('[data-testid=entry-alignment]').textContent.includes('reading')")
+    assert "not yet assessed" in page.locator("[data-testid=entry-alignment]").inner_text()
+    page.evaluate("location.hash = '#/proposals'")
+    page.locator("[data-testid=review-where-foundation]").wait_for()
+    assert "campaign" in page.locator("[data-testid=review-where-foundation]").inner_text()
+    assert not page.errors, page.errors

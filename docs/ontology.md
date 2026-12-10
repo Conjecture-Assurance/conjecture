@@ -659,6 +659,14 @@ The identity of the entity responsible for a definition, where one applies — a
 - is about **failure mode**
 - _Not ownership level:_ The owner is an identity; the ownership level is public, organization or system.
 
+### alignment · _built_
+
+How a project's own knowledge corresponds to the foundation knowledge that applies to it, in both directions: for each applicable obligation (a principle, law, invariant or contextual constraint) whether a project rule specialises it, is equivalent to it, extends it or conflicts with it, whether it was assessed and found to have no project rule (it then applies directly), or whether nobody has assessed it yet; and which project rules correspond to nothing in the foundation (the project's own doctrine, as legitimate as any). Applicability discovers what applies; alignment reconciles the project's knowledge with it; review governs each correspondence; assurance verifies the obligations. An aligned rule is not proof of compliance, and a missing project rule is not a missing obligation.
+
+- reads **applicability**
+- is about **constitution**
+- is about **law**
+
 ### applicability · _built_
 
 The computed determination of which knowledge and assurance requirements apply to a system in its declared context, resolved for each entry as applicable, conditionally applicable, undetermined or not applicable, with the declarations that decided it. Read from the system's capabilities and architectural characteristics, never from its type, and kept apart from whether the failure can be verified there. Missing context is undetermined, never not applicable. Conditionally applicable needs architectural conditions, which are not recorded yet, so no entry reaches it today. Operating conditions and triggers decide when a failure manifests or needs testing; they belong to scenarios and the operating envelope, not to applicability.
@@ -1238,7 +1246,7 @@ A suggested change to the project's assurance knowledge, filed by an agent or a 
 - changes **failure mode**
 - changes **release criteria**
 - changes **skill**
-- Values: `project_file`, `failure_mode`, `rule`, `guards`, `verified_by`, `release_criteria`, `host`, `skill`, `observed_capability`, `observed_surface`, `observation_gap`, `journey`, `verdict`, `campaign`
+- Values: `project_file`, `failure_mode`, `rule`, `guards`, `verified_by`, `release_criteria`, `host`, `skill`, `observed_capability`, `observed_surface`, `observation_gap`, `journey`, `verdict`, `alignment`, `campaign`
 
 ### skill · _built_
 
@@ -1318,6 +1326,9 @@ The way a request reached Conjecture — the command line, the MCP server, the c
 - **prevents** (`prevents`) — Stops the target from occurring.
 - **detects** (`detects`) — Reveals that the target is occurring or has occurred.
 - **specialises** (`specialises`) — Is one architecture's or one system's narrower form of the target, which is the more general definition; both stay valid and separately identified, and provenance is kept. It may change type: a public law specialised as one system's invariant.
+- **is equivalent to** (`equivalent_to`) — Expresses substantially the same requirement as the target, in the project's own words. Both stay separately identified.
+- **extends** (`extends`) — Holds the target's requirement and adds requirements of its own beyond it.
+- **conflicts with** (`conflicts_with`) — Contradicts the target: the two cannot both be held. A person decides which yields, or whether one does not apply here.
 - **adopts** (`adopts`) — Takes the target, a library entry, into a project's own doctrine. A library entry never adopts a project's rule.
 
 ## Relationships between kinds of knowledge
@@ -1352,6 +1363,9 @@ Which relation may join which kinds of entry. A relation an entry declares must 
 | pack | includes | knowledge entry | `names` | `includes` |
 | skill | supports | method stage | `serves` | `stage` |
 | constitution | specialises | principle, law, invariant, contextual constraint | `specialises` | relations |
+| constitution | is equivalent to | principle, law, invariant, contextual constraint | `equivalent_to` | relations |
+| constitution | extends | principle, law, invariant, contextual constraint | `extends` | relations |
+| constitution | conflicts with | principle, law, invariant, contextual constraint | `conflicts_with` | relations |
 | constitution | operationalizes | principle, law, invariant | `rests_on` | relations |
 | constitution | prohibits | anti pattern, failure mode | `addresses` | relations |
 | constitution | adopts | principle, law, invariant, engineering practice, architectural pattern | `adopts` | relations |

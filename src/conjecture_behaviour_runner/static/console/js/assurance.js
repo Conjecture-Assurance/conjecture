@@ -1832,11 +1832,12 @@ async function asSuaView() {
   let stk = { reading: true };
   // The profile, map and engineering context are the tabs beside this one, so they are not repeated
   // here as links; the agentic system type lives on the profile, beside the capabilities it rests on.
-  box.innerHTML = reg && reg.available ? '<div id="asSetup"></div><div id="asReadiness"></div><div id="asSuaIntake">' + asSuaIntake(reg, dv, stk, pk) + '</div>'
+  box.innerHTML = reg && reg.available ? '<div id="asSetup"></div><div id="asReadiness"></div><div id="asSuaIntake">' + asSuaIntake(reg, dv, stk, pk) + '</div><div id="asAlignment"></div>'
     : '<div class="card muted" data-testid="sua-overview">' + escapeHtml((reg && reg.hint) || 'No conjecture.yaml found.') + '</div>';
   if (!reg || !reg.available) return;
   asSetupPath();
   asReadinessCard();
+  asAlignmentCard();
   stk = await stkP;
   const at = document.getElementById('asSuaIntake');
   if (at) at.innerHTML = asSuaIntake(reg, dv, stk, pk);
@@ -2135,7 +2136,10 @@ async function asEntryDetail(box, reg, m) {
     + row('Provenance', escapeHtml(m.provenance === 'foundation' ? 'Conjecture foundation' : m.provenance === 'local' ? 'this project (' + (m.source || '') + ')' : m.provenance))
     + row('In packs', (m.packs || []).length ? m.packs.map(p => '<span class="mono">' + escapeHtml(p.replace(/^pack:/, '')) + '</span>').join(', ') : '<span class="muted">no adopted pack names it</span>')
     + ((m.verified_by || []).length ? row('Evaluated by', m.verified_by.map(c => '<span class="mono">' + escapeHtml(c) + '</span>').join('<br>')) : '')
+    // How the project's rules correspond to this obligation (alignment), when it is the foundation's or a pack's.
+    + (AS_OBLIGATION_TYPES.includes(m.type) && m.provenance !== 'local' ? row('Alignment', '<span data-testid="entry-alignment" data-alignment-of="' + escapeHtml(m.key) + '" class="muted">reading…</span>') : '')
     + '</table><div data-testid="entry-relations" style="margin-top:.4rem"><strong style="font-size:13px">Relations</strong>' + asRelationBlock(o, reg, m) + '</div></div>';
+  asFillEntryAlignment(box);
 }
 
 /* ---- Knowledge → Principles, laws, invariants & constraints: normative knowledge only. Failure modes live under Risks. ---- */
@@ -3409,11 +3413,12 @@ const AS_PROPOSAL_KIND_HELP = {
   observation_gap: ['What discovery could not settle, and what would settle it.', 'Says where a person\u2019s knowledge is needed.'],
   journey: ['A journey: a scenario that crosses the system the way a person does.', 'Run, it proves behaviour end to end; failed, it names the step.'],
   verdict: ['Adjudicates a finding, failure mode or rule.', 'Records whether a weakness is real, a false positive or mitigated, so the posture stops counting it as open.'],
+  alignment: ['Says how a project rule corresponds to a foundation obligation that applies here: it specialises it, is equivalent to it, extends it or conflicts with it. Or that the obligation was assessed and no project rule restates it, so it applies directly.', 'Accepted, it is written to the constitution citing this decision. It is not proof the obligation holds: campaigns and checks verify that.'],
   campaign: ['Creates an assurance campaign as a draft.', 'A campaign sets its own scope, checks and policy and compares its executions over time. Its plan is still confirmed by a person.'],
 };
 const AS_PROPOSAL_KIND = { observed_capability: 'Observed capability', observed_surface: 'Observed surface', observation_gap: 'Discovery gap', project_file: 'Project file', failure_mode: 'Failure mode', rule: 'Constitution rule',
   guards: 'Rule guards failure modes', verified_by: 'Verified by checks', host: 'Host bindings', verdict: 'Verdict', skill: 'Skill',
-  release_criteria: 'Release criteria', campaign: 'Campaign' };
+  release_criteria: 'Release criteria', campaign: 'Campaign', alignment: 'Foundation alignment' };
 const AS_PROPOSAL_STATE = { proposed: ['waiting', '#1d4ed8', '#eff6ff'], accepted: ['accepted', '#166534', '#f0fdf4'], applied: ['applied', '#166534', '#f0fdf4'], rejected: ['rejected', '#991b1b', '#fef2f2'], superseded: ['superseded', '#52525b', '#f4f4f5'], withdrawn: ['withdrawn', '#52525b', '#f4f4f5'] };
 // Knowledge that is still a draft is waiting on the maintainer too, so it is listed in the same review.
 // A draft is accepted by recording its placement in the file named, then syncing; this page writes nothing.
@@ -3456,7 +3461,7 @@ const AS_REVIEW_CLASS = { baseline: 'Baseline', knowledge: 'Knowledge', assuranc
 const AS_PROPOSAL_ACT = { project_file: 'Accept baseline', failure_mode: 'Adopt failure mode', rule: 'Adopt rule', guards: 'Adopt guard links',
   verified_by: 'Accept binding', campaign: 'Create campaign', release_criteria: 'Adopt release criteria', host: 'Accept host binding',
   skill: 'Adopt skill', verdict: 'Record verdict', journey: 'Accept journey', observed_capability: 'Confirm observation',
-  observed_surface: 'Confirm observation', observation_gap: 'Confirm open question' };
+  observed_surface: 'Confirm observation', observation_gap: 'Confirm open question', alignment: 'Accept alignment' };
 // What each status means to the person reading the pane.
 const AS_REVIEW_STATUS = { proposed: 'Pending review', accepted: 'Accepted, not applied', applied: 'Applied', rejected: 'Rejected',
   superseded: 'Superseded', withdrawn: 'Withdrawn' };
@@ -3499,6 +3504,7 @@ function asProposalTitle(p) {
     case 'guards': return asHuman(pl.rule);
     case 'verified_by': return 'Verification for ' + asHuman(pl.target).toLowerCase();
     case 'campaign': return pl.name || asHuman(pl.id) || 'New campaign';
+    case 'alignment': return pl.relation === 'no_counterpart' ? asHuman(pl.target) + ': no project rule' : asHuman(pl.rule) + ' ' + String(pl.relation || '').replace(/_/g, ' ') + ' ' + asHuman(pl.target).toLowerCase();
     case 'release_criteria': return 'Release criteria';
     case 'host': return 'Host bindings';
     case 'verdict': return asHuman(pl.subject_key) + ': ' + String(pl.disposition || '').replace(/_/g, ' ');
@@ -3520,6 +3526,7 @@ function asProposalSub(p) {
   if (p.kind === 'guards') return n((pl.failure_modes || []).length, 'failure mode', 'failure modes');
   if (p.kind === 'verified_by') return pl.target + ' \u00b7 ' + n((pl.checks || []).length, 'test', 'tests');
   if (p.kind === 'campaign') return 'New campaign';
+  if (p.kind === 'alignment') return 'Alignment with ' + pl.target;
   if (p.kind === 'rule') return pl.principle ? String(pl.principle).slice(0, 80) : 'Constitution rule';
   return AS_PROPOSAL_KIND[p.kind] || p.kind;
 }
@@ -3717,6 +3724,7 @@ async function asProposals(o) {
   h += '<div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-top:.5rem"><div style="font-size:13px"><strong>' + open.length + ' waiting for a decision</strong></div>'
     + (view === 'drafts' ? '' : '<div class="row" style="gap:.3rem">' + [['waiting', 'Pending'], ['decided', 'Decided'], ['closed', 'Superseded & withdrawn'], ['all', 'All']]
       .map(([k, l]) => tab('data-inbox-filter="' + k + '" data-testid="inbox-filter-' + k + '"', l, 0, f === k)).join('') + '</div>') + '</div>';
+  if (!o.cls) h += '<p class="muted" data-testid="review-where-foundation" style="font-size:12px;margin:.5rem 0 0">Review decides what comes in. The foundation is used elsewhere: applicability decides which of it applies to this system, <a href="#/system-under-assurance">Foundation alignment</a> shows how your rules correspond to it, and a <a href="#/campaigns">campaign</a> verifies it.</p>';
   if (!o.cls) h += '<details style="margin-top:.4rem"><summary class="muted" style="cursor:pointer;font-size:12px">About review</summary>' + asReviewScope(r.scope || {}) + '</details>';
   h += '</div>';
   if (view === 'drafts') {
@@ -5597,4 +5605,45 @@ function asPolicyBlock(a) {
     + (live ? ' <button type="button" class="btn" data-testid="cj-policy-revoke" style="margin-top:.4rem">Revoke</button>' : '')
     + ' <span data-testid="cj-policy-msg" style="font-size:13px;color:#92400e"></span></div></details>';
   return h;
+}
+
+
+/* ---- Foundation alignment: how the project's rules correspond to the foundation obligations that
+   apply, in both directions. Applicability discovers; alignment reconciles; Review governs; assurance
+   verifies. Read only here: each correspondence is proposed (kind alignment) and decided in Review. ---- */
+const AS_OBLIGATION_TYPES = ['principle', 'law', 'invariant', 'contextual_constraint'];
+const AS_ALIGN = { aligned: ['aligned', '#047857', '#ecfdf5'], conflicting: ['conflicting', '#b91c1c', '#fef2f2'], related: ['related, way not stated', '#1d4ed8', '#eff6ff'],
+  no_counterpart: ['no project rule: applies directly', '#52525b', '#f4f4f5'], proposed: ['proposed', '#92400e', '#fffbeb'], not_assessed: ['not yet assessed', '#71717a', '#fafafa'] };
+const asAlignment = () => fetch('/api/alignment' + asCpQ()).then(r => r.json()).catch(() => null);
+async function asAlignmentCard() {
+  const box = document.getElementById('asAlignment');
+  if (!box) return;
+  const a = await asAlignment();
+  if (!a || !a.available) { box.innerHTML = ''; return; }
+  const c = a.counts || {}, order = ['aligned', 'conflicting', 'related', 'no_counterpart', 'proposed', 'not_assessed'];
+  const tile = k => '<div data-testid="align-count-' + k + '" style="flex:1;min-width:7rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.5rem .7rem"><div style="font-size:20px;font-weight:600">' + (c[k] || 0) + '</div><div class="muted" style="font-size:12px">' + escapeHtml(AS_ALIGN[k][0]) + '</div></div>';
+  const ob = o => '<div style="font-size:13px;padding:.25rem 0;border-top:1px solid #f4f4f5"><a href="#/mode/' + encodeURIComponent(o.key) + '">' + escapeHtml(o.name) + '</a> <span class="muted" style="font-size:12px">· ' + escapeHtml(asHumanize(o.type)) + '</span>'
+    + (o.contradiction ? ' ' + asChip('answers disagree', '#b91c1c', '#fef2f2') : '')
+    + o.correspondences.map(x => '<div class="muted" style="font-size:12px;padding-left:.8rem"><span class="mono">' + escapeHtml(x.rule) + '</span> ' + escapeHtml(x.reads_as) + (x.extent ? ', in part' : '') + ' · ' + escapeHtml(x.status === 'accepted' ? 'accepted' : 'draft in the constitution file') + '</div>').join('')
+    + o.waiting.map(x => '<div class="muted" style="font-size:12px;padding-left:.8rem">waiting in <a href="#/proposals">Review</a>: ' + escapeHtml(x.rule ? x.rule + ' ' + String(x.relation).replace(/_/g, ' ') : 'no project rule') + '</div>').join('') + '</div>';
+  box.innerHTML = '<div class="card" data-testid="foundation-alignment">' + asCardHead('Foundation alignment', '<span class="muted" style="font-size:12px">' + a.applicable + ' applicable obligations</span>',
+    'How this project’s own rules correspond to the foundation and pack obligations that apply to it. Applicability decides what applies; alignment reconciles your rules with it; Review decides each correspondence; campaigns verify the obligations.')
+    + '<div class="row" style="gap:.5rem;flex-wrap:wrap">' + order.map(tile).join('') + '</div>'
+    + '<p class="muted" style="font-size:12px;margin:.5rem 0 0">' + escapeHtml(a.says) + (a.undetermined ? ' ' + a.undetermined + ' more obligation' + (a.undetermined === 1 ? '’s' : 's’') + ' applicability is undetermined, so ' + (a.undetermined === 1 ? 'it is' : 'they are') + ' not counted.' : '') + '</p>'
+    + order.filter(k => c[k]).map(k => '<details data-testid="align-list-' + k + '" style="margin-top:.4rem"><summary style="cursor:pointer;font-size:13px">' + escapeHtml(AS_ALIGN[k][0][0].toUpperCase() + AS_ALIGN[k][0].slice(1)) + ' · ' + c[k] + ' <span class="muted" style="font-size:12px">' + escapeHtml(a.outcomes[k]) + '</span></summary>'
+      + a.obligations.filter(o => o.outcome === k).map(ob).join('') + '</details>').join('')
+    + '<div data-testid="align-own-doctrine" style="font-size:13px;margin-top:.6rem;padding-top:.5rem;border-top:1px solid #f4f4f5"><strong>The other direction:</strong> ' + a.own_doctrine + ' of ' + a.rules.length + ' project rules correspond to no foundation obligation. They are the project’s own doctrine, as legitimate as any rule that does.</div>'
+    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">A coding agent proposes correspondences (the <span class="mono">alignment</span> operation, then a proposal of kind alignment with its rationale); you decide each in <a href="#/proposals">Review</a>.</p></div>';
+}
+async function asFillEntryAlignment(box) {
+  const cells = box.querySelectorAll('[data-alignment-of]');
+  if (!cells.length) return;
+  const a = await asAlignment();
+  cells.forEach(el => {
+    const o = a && a.available ? (a.obligations || []).find(x => x.key === el.dataset.alignmentOf) : null;
+    if (!o) { el.textContent = 'not applicable to this system, or its applicability is undetermined'; return; }
+    const s = AS_ALIGN[o.outcome];
+    el.className = '';
+    el.innerHTML = asChip(s[0], s[1], s[2]) + ' <span class="muted">' + escapeHtml(a.outcomes[o.outcome]) + '</span>';
+  });
 }

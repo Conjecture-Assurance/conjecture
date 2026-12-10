@@ -7,7 +7,8 @@ project did not have, the file is restored and the apply is refused.
 
 Applied automatically: ``guards`` (a rule's guards list), ``rule`` (a new constitution rule),
 ``verified_by`` (a rule's enforced_by, or a failure mode's verified_by) and ``failure_mode`` (a new
-entry in the project's own registry) and ``skill`` (a SKILL.md in the project's skills folder). ``project_file`` replaces the project file and, in the same
+entry in the project's own registry), ``skill`` (a SKILL.md in the project's skills folder) and
+``alignment`` (a rule's relation to a foundation obligation, or a no_counterpart finding). ``project_file`` replaces the project file and, in the same
 act, is accepted as the project's next baseline version by the person who accepted the proposal.
 ``host`` and ``release_criteria`` are shown,
 never written: they change what the project IS, or the standard its own changes are judged against,
@@ -114,8 +115,72 @@ def _yaml_scalar(v: Any) -> str:
     return json.dumps(s) if re.search(r"[:#\[\]{},&*!|>'\"%@`]", s) or not s else s
 
 
-def _edit(proj, kind: str, pl: dict[str, Any]) -> tuple[Optional[Path], Optional[str], Optional[str]]:
+def _flow_map(d: dict[str, Any]) -> str:
+    return "{" + ", ".join(f"{k}: {_yaml_scalar(v)}" for k, v in d.items()) + "}"
+
+
+def _alignment_edit(proj, pl: dict[str, Any], pid: str) -> tuple[Optional[Path], Optional[str], Optional[str]]:
+    """An accepted alignment: the rule's relation, written as accepted by this proposal (a draft of the
+    same relation becomes it), or a no_counterpart finding in the constitution's alignment list. Who
+    decided and when stay in the proposal's own record."""
+    import yaml
+    f = _constitution(proj)
+    if f is None:
+        return f, None, "the project declares no constitution: add one under engineering_context (kind: constitution) in conjecture.yaml, then apply this"
+    from conjecture_behaviour_runner import alignment
+    _, problems = alignment.validate(proj, pl)
+    if problems:
+        return f, None, "; ".join(problems)
+    text = f.read_text(encoding="utf-8")
+    lines = text.split("\n")
+    if pl.get("relation") == alignment.NO_COUNTERPART:
+        item = _flow_map({"to": pl["target"], "finding": alignment.NO_COUNTERPART, "proposal": pid})
+        for k, ln in enumerate(lines):
+            m = re.match(r"^alignment:\s*(\[\s*\])?\s*$", ln)
+            if m:
+                j = k + 1
+                while j < len(lines) and (not lines[j].strip() or lines[j].startswith((" ", "\t"))):
+                    j += 1
+                while j > k + 1 and not lines[j - 1].strip():
+                    j -= 1
+                lines[k] = "alignment:"
+                lines.insert(j, "  - " + item)
+                return f, "\n".join(lines), None
+            if ln.startswith("alignment:"):
+                return f, None, "the constitution's alignment list is not a block list; edit it by hand"
+        return f, text.rstrip("\n") + "\n\n# Obligations assessed and found to have no project rule: they apply directly.\nalignment:\n  - " + item + "\n", None
+    it = _item(lines, str(pl["rule"]))
+    if it is None:
+        return f, None, f"cannot find {pl['rule']!r} in {f.name}"
+    i, j, ind = it
+    rel = {"type": pl["relation"], "to": pl["target"], "status": "accepted", "proposal": pid, **({"extent": "partial"} if pl.get("extent") else {})}
+    for k in range(i, j):
+        m = re.match(r"^(\s*)relations:\s*(.*)$", lines[k])
+        if not (m and m.group(1) == ind):
+            continue
+        val = m.group(2).strip()
+        if not val:
+            return f, None, "relations is a block list here; edit it by hand"
+        try:
+            have = yaml.safe_load(val)
+        except yaml.YAMLError:
+            return f, None, "relations cannot be read here; edit it by hand"
+        if not isinstance(have, list):
+            return f, None, "relations is not a list here; edit it by hand"
+        have = [x for x in have if not (isinstance(x, dict) and x.get("type") == rel["type"] and str(x.get("to")) == rel["to"])]
+        lines[k] = f"{ind}relations: [" + ", ".join(_flow_map(x) if isinstance(x, dict) else str(x) for x in [*have, rel]) + "]"
+        return f, "\n".join(lines), None
+    end = j
+    while end > i + 1 and not lines[end - 1].strip():
+        end -= 1
+    lines.insert(end, f"{ind}relations: [{_flow_map(rel)}]")
+    return f, "\n".join(lines), None
+
+
+def _edit(proj, kind: str, pl: dict[str, Any], pid: str = "") -> tuple[Optional[Path], Optional[str], Optional[str]]:
     """(file, new_text, refusal)."""
+    if kind == "alignment":
+        return _alignment_edit(proj, pl, pid)
     if kind == "project_file":
         # A revised project file replaces the whole file: the diff shows every line it changes, and an
         # edit that leaves the project with a new problem is undone (``apply_proposal``). A project with
@@ -272,7 +337,7 @@ def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = N
     if rec.get("kind") == "campaign":
         return _apply_campaign(proj, d, id, rec, dry_run=dry_run, digest=digest)
     before = set(proj.problems)
-    f, new, why = _edit(proj, rec.get("kind"), rec.get("payload") or {})
+    f, new, why = _edit(proj, rec.get("kind"), rec.get("payload") or {}, id)
     if why or f is None or new is None:
         return {"ok": False, "error": why or "nothing to apply", "payload": rec.get("payload")}
     existed = f.exists()

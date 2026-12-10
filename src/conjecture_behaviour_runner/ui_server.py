@@ -840,6 +840,23 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     return
                 _json_response(self, 200, {"available": True, "project": proj.project, **reconcile(proj)})
                 return
+            if path == "/api/alignment":
+                # How the project's constitution corresponds to the foundation obligations that apply, in
+                # both directions. Read only: each correspondence is proposed and decided in Review.
+                from pathlib import Path as _P
+
+                from conjecture_behaviour_runner import alignment as _al
+                from conjecture_behaviour_runner.project_init import known_projects
+                from conjecture_behaviour_runner.registry import load_project
+
+                slug = unquote((qs.get("project") or [""])[0])
+                kp = known_projects()
+                proj = load_project(_P(kp[slug])) if slug in kp else load_project()
+                if proj.file is None or (slug and slug not in kp and slug != proj.project):
+                    _json_response(self, 200, {"available": False})
+                    return
+                _json_response(self, 200, {"available": True, "project": proj.project, **_al.summary(proj)})
+                return
             if path in ("/api/discovery/agent", "/api/conjecture-agents"):
                 # Conjecture's own agents (Settings), and for one project its discovery agent: the model it
                 # would use, the code-sharing policy, whether an agent-assisted run may start, and its runs.
