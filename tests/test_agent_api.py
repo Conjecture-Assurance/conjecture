@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+from pathlib import Path
 
 from conjecture_behaviour_runner import agent_api, mcp_server
 
@@ -364,3 +365,27 @@ def test_every_proposal_kind_has_one_review_class_and_the_listing_carries_it(tmp
         assert out["ok"], out
     got = {p["kind"]: p["review_class"] for p in agent_api.op_list_proposals(project=str(proj))["items"]}
     assert got == {"guards": "knowledge", "verified_by": "baseline"}
+
+
+def test_an_agent_proposes_a_campaign_and_a_person_makes_it(tmp_path):
+    """Governing a change with a campaign starts as an agent's proposal. It is checked when filed;
+    accepted and applied, it is a draft campaign — its plan is still confirmed by a person."""
+    from conjecture_behaviour_runner import campaigns
+    from conjecture_behaviour_runner.apply import apply_proposal
+    p = _governed_project(tmp_path)
+    bad = agent_api.call("propose", {"kind": "campaign", "payload": {"id": "Bad Id"}, "project": p,
+                                     "rationale": "r", "evidence": ["x"]})
+    assert bad["ok"] is False and "lower_snake_case" in bad["error"] and "name" in bad["error"]
+    defn = {"id": "kernel_split", "name": "Kernel split", "purpose": "Prove the change keeps behaviour",
+            "verification": {"checks": "all"}}
+    pid = _accepted(p, "campaign", defn)
+    assert agent_api.REVIEW_CLASS_BY_KIND["campaign"] == "governance"
+    dry = apply_proposal(pid, dry_run=True, project=p)
+    assert dry["ok"] and dry["file"] == "campaign kernel_split" and "+name: Kernel split" in dry["diff"]
+    assert campaigns.load(Path(p), "kernel_split") is None  # a preview creates nothing
+    out = apply_proposal(pid, project=p, digest=dry["digest"])
+    assert out["ok"] and out["campaign"]["status"] == "draft" and out["campaign"]["plan_versions"] == []
+    assert campaigns.load(Path(p), "kernel_split")["purpose"] == "Prove the change keeps behaviour"
+    assert apply_proposal(pid, project=p)["ok"] is False  # applied once
+    again = agent_api.call("propose", {"kind": "campaign", "payload": defn, "project": p, "rationale": "r", "evidence": ["x"]})
+    assert again["ok"] is False and "exists already" in again["error"]

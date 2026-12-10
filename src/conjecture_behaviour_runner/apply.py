@@ -203,6 +203,43 @@ def _edit(proj, kind: str, pl: dict[str, Any]) -> tuple[Optional[Path], Optional
     return None, None, f"a {kind} proposal is applied by hand: it changes what the project is"
 
 
+def _apply_campaign(proj, d: Path, id: str, rec: dict[str, Any], *, dry_run: bool, digest: str) -> dict[str, Any]:
+    """A campaign is kept in the installation's database, not in a file: applying an accepted proposal
+    creates it as a draft, exactly as the console's Create does. Its plan is still confirmed, and it is
+    executed, by a person. The preview shows the definition it creates, with a digest like a diff's."""
+    import hashlib
+
+    import yaml
+
+    from conjecture_behaviour_runner import campaigns, proposal_store
+    from conjecture_behaviour_runner.agent_api import _root
+    pl = rec.get("payload") or {}
+    if proj.file is None:
+        return {"ok": False, "error": "this repository has no project yet: a campaign governs a project"}
+    cid = str(pl.get("id") or "")
+    problems = campaigns.check_definition(pl)
+    if not problems and campaigns.load(proj.file, cid) is not None:
+        problems.append(f"a campaign {cid!r} exists already")
+    target = f"campaign {cid}"
+    text = yaml.safe_dump(pl, sort_keys=False, allow_unicode=True)
+    diff = "".join("+" + ln for ln in text.splitlines(True))
+    dg = hashlib.sha256((target + "\0" + diff).encode("utf-8")).hexdigest()
+    if dry_run:
+        return {"ok": True, "dry_run": True, "file": target, "creates": True, "diff": diff, "digest": dg,
+                "writable": not problems, **({"problems": problems} if problems else {})}
+    if problems:
+        return {"ok": False, "error": "; ".join(problems), "file": target}
+    if digest and digest != dg:
+        return {"ok": False, "error": "the proposal changed since the preview: preview again", "file": target}
+    r = campaigns.create(proj.file, pl, standing=getattr(proj, "assessment", None))
+    if not r.get("ok"):
+        return {"ok": False, "error": r.get("error") or "the campaign was not created", "file": target}
+    proposal_store.transition(_root(d), id, "applied", "applied", by=rec.get("decided_by") or "person",
+                              detail={"campaign": cid, "digest": dg}, expected_version=rec["version"])
+    return {"ok": True, "file": target, "diff": diff, "campaign": r["campaign"],
+            "next": "The campaign is a draft. A person confirms its plan in the console (Campaigns), then executes it."}
+
+
 def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = None,
                    digest: str = "") -> dict[str, Any]:
     """Apply an accepted proposal to the one file it changes. ``dry_run`` (also allowed while the
@@ -229,6 +266,8 @@ def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = N
     if w:
         return {"ok": False, "error": f"not yet: {w['reason']}", "waits_for": w}
     proj = load_project(Path(project) if project else None)
+    if rec.get("kind") == "campaign":
+        return _apply_campaign(proj, d, id, rec, dry_run=dry_run, digest=digest)
     before = set(proj.problems)
     f, new, why = _edit(proj, rec.get("kind"), rec.get("payload") or {})
     if why or f is None or new is None:

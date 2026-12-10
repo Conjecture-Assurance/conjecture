@@ -245,7 +245,7 @@ System & Baseline, a finding from its campaign.
 | Baseline | proposals of kind `project_file`, `observed_capability`, `observed_surface`, `observation_gap`, `verified_by`, `host`, `journey` |
 | Knowledge | proposals of kind `failure_mode`, `rule`, `guards`, `skill` |
 | Assurance | proposals of kind `verdict`; verdict events; evidence exceptions; remediation |
-| Governance | waivers; release decisions; `release_criteria` proposals; risk acceptances recorded from outside |
+| Governance | waivers; release decisions; `release_criteria` and `campaign` proposals; risk acceptances recorded from outside |
 
 ## 10. System & Baseline: one workspace
 

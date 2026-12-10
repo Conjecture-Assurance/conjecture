@@ -44,6 +44,9 @@ PROPOSAL_KINDS = {
                "propose_journey, which checks it first, never by propose",
     "verdict": "Adjudicate a subject (payload: subject_type finding|failure_mode|rule, subject_key, "
                "disposition confirmed_weakness|false_positive|inconclusive|verified_mitigation)",
+    "campaign": "An assurance campaign to govern a change (payload: the definition — id, name, purpose, objectives[], "
+                "scope, knowledge, policy, verification, evidence_requirements[], acceptance). Applied, it is a draft: "
+                "a person still confirms its plan and executes it",
 }
 
 
@@ -56,7 +59,7 @@ REVIEW_CLASS_BY_KIND = {
     "observation_gap": "baseline", "verified_by": "baseline", "host": "baseline", "journey": "baseline",
     "failure_mode": "knowledge", "rule": "knowledge", "guards": "knowledge", "skill": "knowledge",
     "verdict": "assurance",
-    "release_criteria": "governance",
+    "release_criteria": "governance", "campaign": "governance",
 }
 
 def _project(project: Optional[str] = None):
@@ -276,6 +279,17 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
             return {"ok": False, "error": "payload must be JSON (or YAML text for project_file)"}
     if not isinstance(payload, dict):
         return {"ok": False, "error": "payload must be an object"}
+    if kind == "campaign":
+        # Checked when filed, so a person never reviews a definition that cannot become a campaign.
+        from conjecture_behaviour_runner import campaigns
+        problems = campaigns.check_definition(payload)
+        proj = _project(project)
+        if proj.file is None:
+            problems.append("this repository has no project yet: a campaign governs a project")
+        elif not problems and campaigns.load(proj.file, str(payload.get("id"))) is not None:
+            problems.append(f"a campaign {payload.get('id')!r} exists already: change it in the console, or propose another id")
+        if problems:
+            return {"ok": False, "error": "; ".join(problems)}
     d = _proposal_dir(project)
     if supersedes:
         old = _read_proposal(d, supersedes)

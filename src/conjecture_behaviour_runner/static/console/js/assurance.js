@@ -3175,13 +3175,13 @@ async function asLadder() {
 
 const AS_PROPOSAL_KIND = { observed_capability: 'Observed capability', observed_surface: 'Observed surface', observation_gap: 'Discovery gap', project_file: 'Project file', failure_mode: 'Failure mode', rule: 'Constitution rule',
   guards: 'Rule guards failure modes', verified_by: 'Verified by checks', host: 'Host bindings', verdict: 'Verdict', skill: 'Skill',
-  release_criteria: 'Release criteria' };
+  release_criteria: 'Release criteria', campaign: 'Campaign' };
 // The page each kind of proposal changes, so a decision is made with what it changes in view.
 const AS_PROPOSAL_TARGET = { observed_capability: ['system-context?tab=capabilities', 'System context · Capabilities'], observed_surface: ['system-context', 'System context'],
   observation_gap: ['system-context', 'System context'], project_file: ['system-context', 'System context'], host: ['integrations', 'Integrations'],
   failure_mode: ['laws', 'Failure modes'], rule: ['engineering-context', 'Active constitution'], guards: ['engineering-context', 'Active constitution'],
   verified_by: ['engineering-context', 'Active constitution'], verdict: ['investigations', 'Investigations'], skill: ['skills', 'Skills'],
-  release_criteria: ['release-readiness', 'Release readiness'] };
+  release_criteria: ['release-readiness', 'Release readiness'], campaign: ['campaigns', 'Campaigns'] };
 const AS_PROPOSAL_STATE = { proposed: ['waiting', '#1d4ed8', '#eff6ff'], accepted: ['accepted', '#166534', '#f0fdf4'], applied: ['applied', '#166534', '#f0fdf4'], rejected: ['rejected', '#991b1b', '#fef2f2'], superseded: ['superseded', '#52525b', '#f4f4f5'] };
 // Knowledge that is still a draft is waiting on the maintainer too, so it is listed in the same review.
 // A draft is accepted by recording its placement in the file named, then syncing; this page writes nothing.
