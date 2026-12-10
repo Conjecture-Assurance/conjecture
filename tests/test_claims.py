@@ -93,3 +93,52 @@ def test_a_rule_read_from_prose_is_proposed_with_its_quote_and_a_link_from_it_go
     # The older propose call is reconciled the same way: a guards link the constitution already states.
     out = agent_api.op_propose("guards", {"rule": "keep_pins", "failure_modes": ["pin_drop"]}, evidence=["rules.yaml"], project=p)
     assert out["ok"] and out["filed"] == [] and out["results"][0]["disposition"] == "established"
+
+
+def test_a_waiting_link_is_superseded_once_a_declared_source_establishes_it(tmp_path, monkeypatch):
+    """A link filed as a proposal before its source was declared is re-reconciled: once a declared
+    registry establishes it (here at case level, more precisely than the proposal named it), the
+    proposal is superseded by that source and leaves the inbox. A link nothing establishes stays."""
+    p = _project(tmp_path, monkeypatch)
+    (tmp_path / "tests" / "test_multi.py").write_text("def test_holds():\n    pass\n")
+    filed = agent_api.op_propose("verified_by", {"target": "pin_drop", "checks": ["tests/test_multi.py"]},
+                                 rationale="r", evidence=["tests/test_multi.py"], author="test agent", project=p)
+    other = agent_api.op_propose("verified_by", {"target": "pin_drop", "checks": ["tests/test_new.py"]},
+                                 rationale="r", evidence=["tests/test_new.py"], author="test agent", project=p)
+    assert agent_api.op_reconcile_proposals(project=p)["superseded"] == []
+    (tmp_path / "derived.yaml").write_text("entries: [{id: pin_drop, verified_by: ['tests/test_multi.py::test_holds[a]']}]\n")
+    (tmp_path / "conjecture.yaml").write_text((tmp_path / "conjecture.yaml").read_text().replace(
+        "registries: [reg.yaml]", "registries: [reg.yaml, derived.yaml]"))
+    out = agent_api.op_reconcile_proposals(project=p)
+    assert [x["id"] for x in out["superseded"]] == [filed["id"]] and out["superseded"][0]["established_by"] == ["derived.yaml"]
+    assert [x["id"] for x in out["still_waiting"]] == [other["id"]]
+    assert agent_api.op_reconcile_proposals(project=p)["superseded"] == []  # again: nothing changes
+    waiting = {r["id"] for r in agent_api.op_list_proposals(status="proposed", project=p)["items"]}
+    assert waiting == {other["id"]}
+
+
+def test_only_its_author_withdraws_a_waiting_proposal_and_says_why(tmp_path, monkeypatch):
+    p = _project(tmp_path, monkeypatch)
+    out = agent_api.op_propose("verified_by", {"target": "pin_drop", "checks": ["tests/test_new.py"]},
+                               rationale="r", evidence=["x"], author="agent a", project=p)
+    assert agent_api.op_withdraw_proposal(out["id"], "filed in error", "agent b", project=p)["ok"] is False
+    assert agent_api.op_withdraw_proposal(out["id"], " ", "agent a", project=p)["ok"] is False
+    assert agent_api.op_withdraw_proposal(out["id"], "filed in error", "agent a", project=p)["ok"]
+    assert agent_api.op_withdraw_proposal(out["id"], "again", "agent a", project=p)["ok"] is False
+    assert agent_api.op_list_proposals(status="withdrawn", project=p)["count"] == 1
+
+
+def test_a_negative_verification_scenario_is_verified_by_the_checks_that_run_it(tmp_path, monkeypatch):
+    """A counterexample entry is reconciled as what it is, never re-filed as a failure mode."""
+    _project(tmp_path, monkeypatch)
+    (tmp_path / "reg.yaml").write_text((tmp_path / "reg.yaml").read_text()
+                                       + "  - id: ok_detour\n    type: negative_verification_scenario\n    name: OK detour\n"
+                                         "    verified_by: [tests/test_pin.py]\n")
+    c = {"subject": {"type": "_target", "id": "ok_detour"}, "relation": "verified_by", "object": {"type": "check", "id": "tests/test_pin.py"},
+         "provenance": {"source": "reg.yaml", "method": "extracted"}}
+    from conjecture_behaviour_runner.registry import load_project
+    proj = load_project(tmp_path / "conjecture.yaml")
+    c = claims.resolve_target(c, proj)
+    assert c["subject"]["type"] == "negative_verification_scenario" and claims.validate(c) == []
+    assert claims.reconcile(c, proj)["disposition"] == "established"
+    assert any(x["subject"]["id"] == "ok_detour" for x in claims.established_claims(proj))

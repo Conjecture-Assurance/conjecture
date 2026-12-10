@@ -402,6 +402,57 @@ def _file_claims(claims: list[dict[str, Any]], kind: str, payload: dict[str, Any
             "next": "A person reviews it in the console (Review) or: conjecture proposals"}
 
 
+def op_withdraw_proposal(id: str, reason: str, author: str, project: Optional[str] = None) -> dict[str, Any]:
+    """Withdraw a proposal you filed that still waits for a decision, saying why (it was filed in
+    error, or a better-founded claim replaces it). Only its author withdraws it; a withdrawal decides
+    nothing about its merits, and its history is kept."""
+    from conjecture_behaviour_runner import proposal_store
+    d = _proposal_dir(project)
+    rec = _read_proposal(d, id)
+    if rec is None:
+        return {"ok": False, "error": f"no proposal {id!r}"}
+    if rec.get("status") != "proposed":
+        return {"ok": False, "error": f"{id} is {rec.get('status')}: only a proposal waiting for a decision is withdrawn"}
+    if not str(author or "").strip() or str(author).strip() != str(rec.get("author") or "").strip():
+        return {"ok": False, "error": f"only its author ({rec.get('author')}) withdraws {id}"}
+    if not str(reason or "").strip():
+        return {"ok": False, "error": "say why it is withdrawn"}
+    proposal_store.transition(_root(d), id, "withdrawn", "withdrawn", by=author, by_kind="agent", note=reason.strip(),
+                              expected_version=rec["version"])
+    return {"ok": True, "id": id, "status": "withdrawn"}
+
+
+def op_reconcile_proposals(project: Optional[str] = None) -> dict[str, Any]:
+    """Reconcile every claim still waiting for a decision against what the project's declared sources
+    establish now. A proposal whose claims are all established or corroborated is superseded by those
+    sources: there is nothing left for a person to decide. The rest are left as they are, with their
+    current dispositions reported. Running it again changes nothing."""
+    from conjecture_behaviour_runner import proposal_store
+    proj = _project(project)
+    d = _proposal_dir(project)
+    waiting = proposal_store.items(_root(d), "proposed")
+    superseded, still = [], []
+    for rec in waiting:
+        if rec.get("kind") not in CLAIM_KINDS:
+            continue
+        others = [r for r in waiting if r["id"] != rec["id"]]
+        pending = {"failure_mode": {str((r.get("payload") or {}).get("id")) for r in others if r.get("kind") == "failure_mode"},
+                   "constitution": {str((r.get("payload") or {}).get("id")) for r in others if r.get("kind") == "rule"}}
+        cs = [_claims.resolve_target(c, proj) for c in
+              _claims.claims_from_proposal(rec["kind"], rec.get("payload") or {}, source=str((rec.get("evidence") or [""])[0] or ""))]
+        res = [_claims.reconcile(c, proj, pending) for c in cs]
+        if res and all(r["disposition"] in ("established", "corroborated") for r in res):
+            srcs = sorted({s for r in res for s in r.get("established_by") or []})
+            proposal_store.transition(_root(d), rec["id"], "superseded", "superseded", by="reconciliation", by_kind="agent",
+                                      note="established by " + ", ".join(srcs), detail={"by": ", ".join(srcs)},
+                                      expected_version=rec["version"])
+            superseded.append({"id": rec["id"], "established_by": srcs})
+        else:
+            still.append({"id": rec["id"], "kind": rec["kind"],
+                          "dispositions": sorted({r["disposition"] for r in res}), "reasons": [r["reason"] for r in res][:5]})
+    return {"ok": True, "superseded": superseded, "still_waiting": still}
+
+
 def op_submit_claims(claims: Any, rationale: str = "", author: str = "agent", project: Optional[str] = None,
                      change_set: str = "") -> dict[str, Any]:
     """Submit typed claims about the system: each a subject, a relation and an object (or an entry and
@@ -966,6 +1017,9 @@ OPERATIONS: dict[str, dict[str, Any]] = {
                                                            "with provenance {source, section, quote, observer}"},
                                  "rationale": _S, "author": {"type": "string", "description": "Who submits (agent and model name)"},
                                  "change_set": {"type": "string", "description": "The change set proposed claims belong to"}, **_PROJ}},
+    "withdraw_proposal": {"fn": op_withdraw_proposal, "required": ["id", "reason", "author"],
+                          "params": {"id": _S, "reason": _S, "author": {"type": "string", "description": "Who withdraws: the proposal's own author"}, **_PROJ}},
+    "reconcile_proposals": {"fn": op_reconcile_proposals, "params": {**_PROJ}, "required": []},
     "open_change_set": {"fn": op_open_change_set, "required": ["title"],
                         "params": {"title": _S, "summary": _S, "author": _S, **_PROJ}},
     "add_to_change_set": {"fn": op_add_to_change_set, "required": ["change_set", "proposal"],
@@ -1002,7 +1056,7 @@ OPERATIONS: dict[str, dict[str, Any]] = {
 
 
 # The operations that file something for a person to review; every other operation only reads.
-WRITE_OPERATIONS = ("propose", "submit_claims", "open_change_set", "add_to_change_set", "observe_capability", "observe_surface", "note_gap", "file_scan_results", "propose_journey")
+WRITE_OPERATIONS = ("propose", "submit_claims", "withdraw_proposal", "reconcile_proposals", "open_change_set", "add_to_change_set", "observe_capability", "observe_surface", "note_gap", "file_scan_results", "propose_journey")
 
 
 def description(name: str) -> str:

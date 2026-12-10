@@ -1340,7 +1340,9 @@ knowledge_relations:
   - {from: [verification_requirement], type: verified_by, to: [check], reads_as: is evaluated by, via: verified_by}
   # A project's failure mode and constitution rule are verified by checks (a mode's verified_by, a rule's
   # enforced_by), and a rule guards the failure modes its breach would be. Claims about them use these rows.
-  - {from: [failure_mode, constitution], type: verified_by, to: [check], reads_as: is verified by, via: verified_by}
+  # A negative verification scenario (the counterexample that must NOT be graded a failure) is verified
+  # the same way: by the checks that run it.
+  - {from: [failure_mode, constitution, negative_verification_scenario], type: verified_by, to: [check], reads_as: is verified by, via: verified_by}
   - {from: [constitution], type: guards, to: [failure_mode], reads_as: guards against, via: guards}
   - {from: [verification_requirement], type: has, to: [assurance_property], reads_as: establishes, via: properties}
   - {from: [pack], type: names, to: [knowledge_entry], reads_as: includes, via: includes}

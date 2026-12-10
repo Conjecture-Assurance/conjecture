@@ -58,7 +58,8 @@ def test_mcp_serves_every_operation(tmp_path):
     ro = {t["name"]: t["annotations"]["readOnlyHint"] for t in resp[1]["result"]["tools"]}
     # Only the operations that file something for a person write; the observation tools are among them.
     assert sorted(n for n, r in ro.items() if not r) == ["add_to_change_set", "file_scan_results", "note_gap", "observe_capability",
-                                                         "observe_surface", "open_change_set", "propose", "propose_journey", "submit_claims"]
+                                                         "observe_surface", "open_change_set", "propose", "propose_journey", "reconcile_proposals",
+                                                             "submit_claims", "withdraw_proposal"]
 
 
 def _governed_project(tmp_path):

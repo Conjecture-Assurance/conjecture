@@ -1,7 +1,7 @@
 """Proposals, decisions and change sets, in the installation's operational database.
 
 What happened to a proposal is an append-only history (``ProposalEvent``): proposed, grouped,
-accepted, rejected, reopened, superseded, applied. Its current ``status`` and ``version`` are kept on
+accepted, rejected, reopened, superseded, withdrawn, applied. Its current ``status`` and ``version`` are kept on
 the proposal for queries and for optimistic concurrency: a transition names the version it was
 decided on, and one taken on a proposal that changed since is refused, never merged.
 

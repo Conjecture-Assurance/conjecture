@@ -1346,7 +1346,7 @@ Which relation may join which kinds of entry. A relation an entry declares must 
 | failure mode | belongs to | failure family | `classified_by` | `failure_family` |
 | contextual constraint, law, invariant | specialises | law, invariant | `specialises` | `specialises` |
 | verification requirement | is evaluated by | check | `verified_by` | `verified_by` |
-| failure mode, constitution | is verified by | check | `verified_by` | `verified_by` |
+| failure mode, constitution, negative verification scenario | is verified by | check | `verified_by` | `verified_by` |
 | constitution | guards against | failure mode | `guards` | `guards` |
 | verification requirement | establishes | assurance property | `has` | `properties` |
 | pack | includes | knowledge entry | `names` | `includes` |

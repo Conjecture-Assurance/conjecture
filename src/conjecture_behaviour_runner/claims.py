@@ -46,7 +46,11 @@ _HOMES = {
     ("failure_mode", "verified_by"): ("verified_by", "verified_by"),
     ("constitution", "verified_by"): ("enforced_by", "verified_by"),
     ("constitution", "guards"): ("guards", "guards"),
+    # a knowledge entry of this type keeps its checks where a failure mode does
+    ("negative_verification_scenario", "verified_by"): ("verified_by", "verified_by"),
 }
+# Registry entry types that are not failure modes but are held as entries a claim can be about.
+_KNOWLEDGE_SUBJECTS = ("negative_verification_scenario",)
 # Entry claims: which concept a proposal kind creates, and the content fields compared to settle
 # whether a claim agrees with an existing entry or contradicts it.
 _ENTRIES = {"failure_mode": ("failure_mode", ("name", "definition")), "constitution": ("rule", ("principle",))}
@@ -141,7 +145,8 @@ def reconcile(claim: dict[str, Any], proj: Any, pending: Optional[dict[str, set]
     stype, sid = str(subj.get("type")), str(subj.get("id"))
     modes = {m["key"]: m for m in getattr(proj, "modes", []) or []}
     rules = {r["key"]: r for r in getattr(proj, "rules", []) or []}
-    held = modes if stype == "failure_mode" else rules if stype == "constitution" else {}
+    held = modes if stype == "failure_mode" else rules if stype == "constitution" else (
+        {m["key"]: m for m in getattr(proj, "knowledge", []) or [] if m.get("type") == stype} if stype in _KNOWLEDGE_SUBJECTS else {})
     if rel is None:  # an entry claim
         content = claim.get("content") or {}
         item = held.get(sid)
@@ -170,6 +175,14 @@ def reconcile(claim: dict[str, Any], proj: Any, pending: Optional[dict[str, set]
     if str(rel) == "guards" and value not in modes:
         return out("proposed", f"failure mode {value} is itself waiting as a proposal")
     srcs = _sources_of(value, item, field)
+    if not srcs and str(rel) == "verified_by":
+        # A claim about a whole file whose cases are established one by one agrees with them, less
+        # precisely: corroborated, never a second, coarser link for a person to approve.
+        under = [v for v in item.get(field) or [] if str(v).startswith(value + "::")]
+        if under:
+            srcs = sorted({s for v in under for s in _sources_of(v, item, field)})
+            return out("corroborated", f"{stype} {sid} is established more precisely: {len(under)} cases in {value}",
+                       established_by=srcs)
     if not srcs:
         return out("proposed", f"{stype} {sid} does not yet list {value} under {field}")
     same = any(_same_source(s, str(prov.get("source"))) for s in srcs)
@@ -206,7 +219,9 @@ def resolve_target(claim: dict[str, Any], proj: Any) -> dict[str, Any]:
     if (claim.get("subject") or {}).get("type") != "_target":
         return claim
     sid = str(claim["subject"]["id"])
-    kind = "constitution" if any(r["key"] == sid for r in getattr(proj, "rules", []) or []) else "failure_mode"
+    entry = next((m for m in getattr(proj, "knowledge", []) or [] if m["key"] == sid and m.get("type") in _KNOWLEDGE_SUBJECTS), None)
+    kind = ("constitution" if any(r["key"] == sid for r in getattr(proj, "rules", []) or [])
+            else entry["type"] if entry else "failure_mode")
     return {**claim, "subject": {"type": kind, "id": sid}}
 
 
@@ -227,7 +242,9 @@ def established_claims(proj: Any) -> list[dict[str, Any]]:
     """Every claimable relation the project's knowledge holds, each with the source that establishes
     it: the extracted side of the same contract, for display and for comparing two observers."""
     out = []
-    for stype, items in (("failure_mode", getattr(proj, "modes", []) or []), ("constitution", getattr(proj, "rules", []) or [])):
+    knowledge = getattr(proj, "knowledge", []) or []
+    for stype, items in (("failure_mode", getattr(proj, "modes", []) or []), ("constitution", getattr(proj, "rules", []) or []),
+                         *((t, [m for m in knowledge if m.get("type") == t]) for t in _KNOWLEDGE_SUBJECTS)):
         for item in items:
             for (t, rel), (field, _) in _HOMES.items():
                 if t != stype:

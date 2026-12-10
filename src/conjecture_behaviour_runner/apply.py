@@ -160,9 +160,9 @@ def _edit(proj, kind: str, pl: dict[str, Any]) -> tuple[Optional[Path], Optional
             return None, None, "verified_by needs a target and checks that exist" + (f" (missing: {', '.join(missing)})" if missing else "")
         if any(r["key"] == target for r in proj.rules):
             return _add_to_item(_constitution(proj), target, "enforced_by", checks)
-        mode = next((m for m in proj.modes if m["key"] == target), None)
+        mode = next((m for m in [*proj.modes, *getattr(proj, "knowledge", [])] if m["key"] == target), None)
         if mode is None or mode["provenance"] != "local":
-            return None, None, f"{target!r} is not a rule or a failure mode in your own registry"
+            return None, None, f"{target!r} is not a rule or an entry in your own registry"
         # a mode that already lists ``regressions`` keeps its checks there; otherwise ``verified_by``
         pick = lambda block, ind: "regressions" if any(ln.startswith(ind + "regressions:") for ln in block) else "verified_by"  # noqa: E731
         return _add_to_item(proj.root / mode["source"], target, pick, checks)
