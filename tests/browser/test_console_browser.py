@@ -159,6 +159,10 @@ def test_the_inbox_is_sectioned_by_what_it_changes_and_numbered_with_what_each_d
                                           "rationale": "why", "evidence": ["conjecture.yaml"], "project": pf})["ok"]
     assert agent_api.call("propose", {"kind": "guards", "payload": {"rule": "r", "failure_modes": ["owner_steal"]},
                                       "rationale": "why", "evidence": ["conjecture.yaml"], "project": pf})["ok"]
+    assert agent_api.call("propose", {"kind": "rule", "payload": {"id": "hops_see_a_view", "version": "1", "section": "constraint",
+                                      "principle": "Every model hop sees a code-built view.", "enforcement": "required",
+                                      "source_section": "AGENTS.md \u00a71 Hydration", "guards": ["owner_steal"]},
+                                      "rationale": "why", "evidence": ["conjecture.yaml"], "project": pf})["ok"]
     _sign_in(page, base)
     page.evaluate("location.hash = '#/proposals'")
     page.locator("[data-testid=review-section-baseline]").wait_for()
@@ -167,11 +171,13 @@ def test_the_inbox_is_sectioned_by_what_it_changes_and_numbered_with_what_each_d
     assert order == ["review-section-baseline", "review-section-knowledge"]
     assert "2 waiting" in page.locator("[data-testid=review-section-baseline]").inner_text()
     groups = page.locator("[data-testid=proposal-group]")
-    assert groups.count() == 2
+    assert groups.count() == 3
+    src = page.locator("[data-testid=proposal-source]")
+    assert src.count() == 1 and "AGENTS.md \u00a71 Hydration" in src.inner_text() and "owner_steal" in src.inner_text()
     first = groups.nth(0).inner_text()
     assert "#1" in first and "What it is." in first and "What to do." in first and "Each is decided on its own." in first
     nums = page.evaluate("[...document.querySelectorAll('[data-testid=proposal-number]')].map(e => e.textContent.trim())")
-    assert nums == ["1.1 \u00b7", "1.2 \u00b7", "2.1 \u00b7"]
+    assert nums == ["1.1 \u00b7", "1.2 \u00b7", "2.1 \u00b7", "3.1 \u00b7"]
     decides = page.locator("[data-testid=proposal-decides]").first.inner_text()
     assert decides.startswith("You are deciding") and "Not whether they pass" in decides
     assert not page.errors, page.errors

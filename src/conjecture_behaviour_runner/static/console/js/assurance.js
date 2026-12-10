@@ -3408,6 +3408,10 @@ async function asProposals(o) {
     const canReopen = (p.status === 'accepted' && p.kind !== 'verdict') || p.status === 'rejected';
     return '<div class="card" data-testid="proposal-' + escapeHtml(p.id) + '"' + (step ? ' style="margin-left:.8rem"' : '') + '><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div>' + (num ? '<span class="muted" data-testid="proposal-number" style="font-size:12px">' + num + ' \u00b7 </span>' : '') + (step ? '<span class="muted" style="font-size:12px">Step ' + step + ' \u00b7 </span>' : '') + '<strong>' + escapeHtml(AS_PROPOSAL_KIND[p.kind] || p.kind) + '</strong> ' + asChip(st[0], st[1], st[2])
       + (asProposalName(p) ? '<div data-testid="proposal-name" style="font-size:13px;margin-top:.15rem">' + asProposalName(p) + '</div>' : '')
+      // Where the proposal's content comes from, when it names a source: a rule drawn from the team's own
+      // instructions says which document and section, and which failure modes it would guard.
+      + ((p.payload || {}).source_section ? '<div data-testid="proposal-source" style="font-size:12px;margin-top:.15rem"><strong>Comes from</strong> <span class="mono">' + escapeHtml(p.payload.source_section) + '</span>'
+          + (((p.payload || {}).guards || []).length ? ' \u00b7 would guard ' + p.payload.guards.map(g => '<span class="mono">' + escapeHtml(g) + '</span>').join(', ') : '') + '</div>' : '')
       + (AS_PROPOSAL_DECIDES[p.kind] ? '<div data-testid="proposal-decides" style="font-size:12px;margin-top:.15rem"><strong>You are deciding</strong> ' + escapeHtml(AS_PROPOSAL_DECIDES[p.kind]) + '</div>' : '')
       + '<div class="muted" style="font-size:12px">' + escapeHtml(p.author || 'agent') + ' · ' + escapeHtml((p.proposed_at || '').replace('T', ' ').slice(0, 16))
       + (tg ? ' · changes <a href="#/' + tg[0] + '" data-testid="proposal-target">' + escapeHtml(tg[1]) + '</a>' : '') + '</div></div>'
