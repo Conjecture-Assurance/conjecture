@@ -3292,48 +3292,10 @@ const AS_PROPOSAL_KIND_HELP = {
   verdict: ['Adjudicates a finding, failure mode or rule.', 'Records whether a weakness is real, a false positive or mitigated, so the posture stops counting it as open.'],
   campaign: ['Creates an assurance campaign as a draft.', 'A campaign sets its own scope, checks and policy and compares its executions over time. Its plan is still confirmed by a person.'],
 };
-// The one question a person answers by accepting a proposal of this kind. Accepting never judges
-// whether a test passes or a scan is clean: the evidence on record settles that, not the reviewer.
-const AS_PROPOSAL_DECIDES = {
-  project_file: 'whether the revised file (Preview shows the diff against the current one) is how this system should be declared.',
-  failure_mode: 'whether this is a real class of failure this system can suffer.',
-  rule: 'whether the team holds itself to this rule.',
-  guards: 'whether keeping this rule prevents these failure modes.',
-  verified_by: 'whether the tests named here are the right proof for this failure mode or rule. Not whether they pass: the latest full run settles that, and the posture reads it.',
-  release_criteria: 'whether this is the standard a release must meet.',
-  host: 'whether Conjecture should drive and read the system this way.',
-  skill: 'whether agents should follow this procedure.',
-  observed_capability: 'whether the code shows what the agent says it shows. You are agreeing with its reading of the code, not changing the declaration.',
-  observed_surface: 'whether this is a real way into the system.',
-  observation_gap: 'whether this is an open question worth settling.',
-  journey: 'whether this is a scenario worth running against the system.',
-  verdict: 'whether this judgement of the finding, failure mode or rule is right.',
-  campaign: 'whether to start this campaign. Its plan is confirmed separately.',
-};
-// The review classes (console-assurance-lifecycle.md \u00a79): what a proposal in each changes.
-const AS_REVIEW_CLASS_HELP = {
-  baseline: 'The system\u2019s declaration: what it is, the checks it runs and which tests prove what. Applied, it changes the project file that the posture and every campaign read.',
-  knowledge: 'The project\u2019s own assurance knowledge: its failure modes, constitution rules, which rules guard which failure modes, and the procedures agents follow.',
-  assurance: 'Judgements on findings, failure modes and rules.',
-  governance: 'Standards and undertakings: release criteria and campaigns.',
-};
-// What a person does with a proposal of this kind, from how it is applied.
-function asProposalTodo(kind) {
-  if (kind === 'verdict' || kind === 'journey') return 'Read it, then Accept or Reject.';
-  if (kind === 'host' || kind === 'release_criteria') return 'Accept or Reject. Accepted, copy it into the file by hand and commit it.';
-  if (kind === 'campaign') return 'Preview it, then Accept and apply: the campaign is created as a draft for you to confirm.';
-  return 'Preview the change (the file and the diff), then Accept and apply, or Reject.';
-}
 const AS_PROPOSAL_KIND = { observed_capability: 'Observed capability', observed_surface: 'Observed surface', observation_gap: 'Discovery gap', project_file: 'Project file', failure_mode: 'Failure mode', rule: 'Constitution rule',
   guards: 'Rule guards failure modes', verified_by: 'Verified by checks', host: 'Host bindings', verdict: 'Verdict', skill: 'Skill',
   release_criteria: 'Release criteria', campaign: 'Campaign' };
-// The page each kind of proposal changes, so a decision is made with what it changes in view.
-const AS_PROPOSAL_TARGET = { observed_capability: ['system-context?tab=capabilities', 'System context · Capabilities'], observed_surface: ['system-context', 'System context'],
-  observation_gap: ['system-context', 'System context'], project_file: ['system-context', 'System context'], host: ['integrations', 'Integrations'],
-  failure_mode: ['laws', 'Failure modes'], rule: ['engineering-context', 'Active constitution'], guards: ['engineering-context', 'Active constitution'],
-  verified_by: ['engineering-context', 'Active constitution'], verdict: ['investigations', 'Investigations'], skill: ['skills', 'Skills'],
-  release_criteria: ['release-readiness', 'Release readiness'], campaign: ['campaigns', 'Campaigns'] };
-const AS_PROPOSAL_STATE = { proposed: ['waiting', '#1d4ed8', '#eff6ff'], accepted: ['accepted', '#166534', '#f0fdf4'], applied: ['applied', '#166534', '#f0fdf4'], rejected: ['rejected', '#991b1b', '#fef2f2'], superseded: ['superseded', '#52525b', '#f4f4f5'] };
+const AS_PROPOSAL_STATE = { proposed: ['waiting', '#1d4ed8', '#eff6ff'], accepted: ['accepted', '#166534', '#f0fdf4'], applied: ['applied', '#166534', '#f0fdf4'], rejected: ['rejected', '#991b1b', '#fef2f2'], superseded: ['superseded', '#52525b', '#f4f4f5'], withdrawn: ['withdrawn', '#52525b', '#f4f4f5'] };
 // Knowledge that is still a draft is waiting on the maintainer too, so it is listed in the same review.
 // A draft is accepted by recording its placement in the file named, then syncing; this page writes nothing.
 function asDraftsAwaiting(reg) {
@@ -3361,28 +3323,249 @@ function asReviewScope(sc) {
     + (sc.is_conjecture_itself ? ' <strong>This project is Conjecture\u2019s own repository:</strong> here Conjecture is the system under assurance, and these proposals change the rules and checks it is held to, not how it works.' : '')
     + ' Changes to Conjecture itself (its code, and the foundation it ships: packs, check catalog, vocabulary) are commits to the Conjecture repository and are not reviewed here.</p>';
 }
-// What a proposal is about, in a line, so a step can be told from its neighbours without opening it.
-function asProposalName(p) {
-  const pl = p.payload || {}, m = s => '<span class="mono">' + escapeHtml(String(s)) + '</span>';
-  if (p.kind === 'rule') return m(pl.id || '') + (pl.principle ? ' \u2014 ' + escapeHtml(pl.principle) : '');
-  if (p.kind === 'failure_mode') return m(pl.id || '') + ' \u2014 ' + escapeHtml(pl.name || pl.failure_mode || '');
-  if (p.kind === 'project_file') return 'A revised ' + m('conjecture.yaml');
-  if (p.kind === 'guards') return m(pl.rule || '') + ' guards ' + (pl.failure_modes || []).map(m).join(', ');
-  if (p.kind === 'verified_by') return m(pl.target || '') + ' is verified by ' + (pl.checks || []).map(m).join(', ');
-  if (p.kind === 'skill') return m(pl.name || '');
-  if (p.kind === 'verdict') return m(pl.subject_key || '') + ': ' + escapeHtml(String(pl.disposition || '').replace(/_/g, ' '));
-  if (p.kind === 'observed_capability') return m(pl.capability || '') + ': ' + escapeHtml(pl.state || '');
-  if (p.kind === 'observed_surface') return m(pl.name || '');
-  return '';
-}
 // A reason names the step it waits for by id; within a set, say its step number.
 function asStepRef(reason) {
   return String(reason || '').replace(/prop_[A-Za-z0-9_]+/g, id => (window._asStepNo || {})[id] ? 'step ' + window._asStepNo[id] : id);
 }
-// Review (console-assurance-lifecycle.md §9): one experience over decisions that keep their own records. A proposal carries its
-// class from the server's closed kind table; the inbox filters on it. The same renderer serves a
-// class where its decisions arise (baseline proposals in System & Baseline), given a box and a class.
+// Review (console-assurance-lifecycle.md §9): a decision inbox. The list names each decision in the terms it is
+// made in; the pane beside it says what changes, why, on what sources and what accepting means, with
+// the decision's own action. Files, payloads, diffs and ids are one step away under Technical details.
+// The records are the proposal store's; this page only presents them and sends the person's decision.
+// The same renderer serves a class where its decisions arise (baseline proposals in System & Baseline).
 const AS_REVIEW_CLASS = { baseline: 'Baseline', knowledge: 'Knowledge', assurance: 'Assurance', governance: 'Governance' };
+// The action a person takes on a proposal of each kind, named for what it does.
+const AS_PROPOSAL_ACT = { project_file: 'Accept baseline', failure_mode: 'Adopt failure mode', rule: 'Adopt rule', guards: 'Adopt guard links',
+  verified_by: 'Accept binding', campaign: 'Create campaign', release_criteria: 'Adopt release criteria', host: 'Accept host binding',
+  skill: 'Adopt skill', verdict: 'Record verdict', journey: 'Accept journey', observed_capability: 'Confirm observation',
+  observed_surface: 'Confirm observation', observation_gap: 'Confirm open question' };
+// What each status means to the person reading the pane.
+const AS_REVIEW_STATUS = { proposed: 'Pending review', accepted: 'Accepted, not applied', applied: 'Applied', rejected: 'Rejected',
+  superseded: 'Superseded', withdrawn: 'Withdrawn' };
+const asHuman = s => { s = String(s || '').replace(/[_-]+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1) : ''; };
+const asBase = p => String(p || '').split('/').pop().replace(/\.(ya?ml|json)$/, '');
+// A proposal that writes a file is applied in the act of accepting it; the others are accepted as they are.
+const asWrites = p => !['verdict', 'journey', 'host', 'release_criteria'].includes(p.kind);
+
+// What a project-file proposal changes, from the server's reading of the current and proposed file.
+function asEffectParts(e) {
+  const rows = [], s = (e && e.sources) || {}, c = (e && e.checks) || {}, k = (e && e.parts) || {};
+  (s.added || []).forEach(x => rows.push(['+', asHuman(asBase(x.path)) + ' declarations', x.path, 'New source']));
+  (s.removed || []).forEach(x => rows.push(['−', asHuman(asBase(x.path)) + ' declarations', x.path, 'Source removed']));
+  (c.added || []).forEach(x => rows.push(['+', 'Check ' + asHuman(x), x, 'Bound']));
+  (c.changed || []).forEach(x => rows.push(['~', 'Check ' + asHuman(x), x, 'Rebound']));
+  (c.removed || []).forEach(x => rows.push(['−', 'Check ' + asHuman(x), x, 'Unbound']));
+  (k.added || []).forEach(x => rows.push(['+', asHuman(x), x, 'Added']));
+  (k.changed || []).forEach(x => rows.push(['~', asHuman(x), x, 'Changed']));
+  (k.removed || []).forEach(x => rows.push(['−', asHuman(x), x, 'Removed']));
+  return rows;
+}
+function asEffectCounts(e) {
+  const added = ((e && e.sources) || {}).added || [], links = {};
+  let entries = 0;
+  added.forEach(x => { entries += x.entries || 0; Object.entries(x.links || {}).forEach(([k, n]) => links[k] = (links[k] || 0) + n); });
+  return { sources: added.length, entries: entries, links: links };
+}
+function asProposalTitle(p) {
+  const pl = p.payload || {};
+  if (pl.title) return String(pl.title);
+  switch (p.kind) {
+    case 'project_file': {
+      const rows = asEffectParts(p.effect);
+      if (rows.length === 1 && rows[0][3] === 'New source') return 'Adopt ' + asHuman(asBase(rows[0][2])).toLowerCase() + ' source';
+      if (rows.length === 1) return asHuman(rows[0][3]) + ': ' + rows[0][1].toLowerCase();
+      return rows.length ? 'Revise the declaration' : 'Revised project file';
+    }
+    case 'failure_mode': return pl.name || asHuman(pl.id);
+    case 'rule': return pl.name || asHuman(pl.id);
+    case 'guards': return asHuman(pl.rule);
+    case 'verified_by': return 'Verification for ' + asHuman(pl.target).toLowerCase();
+    case 'campaign': return pl.name || asHuman(pl.id) || 'New campaign';
+    case 'release_criteria': return 'Release criteria';
+    case 'host': return 'Host bindings';
+    case 'verdict': return asHuman(pl.subject_key) + ': ' + String(pl.disposition || '').replace(/_/g, ' ');
+    case 'observed_capability': return asHuman(pl.capability) + (pl.state ? ' — ' + pl.state : '');
+    case 'observed_surface': return pl.name || 'Way into the system';
+    case 'skill': return asHuman(pl.name);
+    case 'journey': return pl.name || asHuman(pl.id);
+    default: return AS_PROPOSAL_KIND[p.kind] || p.kind;
+  }
+}
+// The line under a title in the list: what the decision is about, counted.
+function asProposalSub(p) {
+  const pl = p.payload || {}, n = (x, one, many) => x + ' ' + (x === 1 ? one : many);
+  if (p.kind === 'project_file') {
+    const c = asEffectCounts(p.effect), l = Object.values(c.links).reduce((a, b) => a + b, 0);
+    if (c.sources) return n(c.entries, 'entry', 'entries') + (l ? ' · ' + n(l, 'link', 'links') : '');
+    return n(asEffectParts(p.effect).length, 'change', 'changes') + ' to the declaration';
+  }
+  if (p.kind === 'guards') return n((pl.failure_modes || []).length, 'failure mode', 'failure modes');
+  if (p.kind === 'verified_by') return pl.target + ' \u00b7 ' + n((pl.checks || []).length, 'test', 'tests');
+  if (p.kind === 'campaign') return 'New campaign';
+  if (p.kind === 'rule') return pl.principle ? String(pl.principle).slice(0, 80) : 'Constitution rule';
+  return AS_PROPOSAL_KIND[p.kind] || p.kind;
+}
+// One sentence: what the proposal does.
+function asProposalLead(p) {
+  const pl = p.payload || {};
+  switch (p.kind) {
+    case 'project_file': return (asEffectCounts(p.effect).sources ? 'Declare an additional knowledge source in the project file.' : 'Revise how this system is declared.');
+    case 'verified_by': return '';
+    case 'guards': return '';
+    case 'rule': return pl.principle || 'Add a rule to the engineering constitution.';
+    case 'failure_mode': return pl.definition || 'Add a failure mode to the project’s registry.';
+    default: return (AS_PROPOSAL_KIND_HELP[p.kind] || [''])[0];
+  }
+}
+// Where a term comes from: Conjecture's foundation ontology, an adopted pack, or the project's own knowledge.
+const AS_ORIGIN = { foundation: ['\u25c6', 'Foundation', '#5b21b6', '#f5f3ff'], pack: ['\u25a3', 'Pack', '#92400e', '#fffbeb'], project: ['\u25cf', 'Your project', '#1d4ed8', '#eff6ff'] };
+// Each ontology verb in plain words: what the recorded association says, and that it is only that.
+const AS_VERB_GLOSS = { verified_by: 'is proved by', guards: 'is meant to prevent' };
+const AS_TERM_KIND = { failure_mode: 'failure mode', rule: 'rule', test: 'test', negative_verification_scenario: 'counterexample', knowledge: 'knowledge entry' };
+function asOriginBadge(origin, kind) {
+  const o = AS_ORIGIN[origin] || AS_ORIGIN.project;
+  return '<span data-testid="term-origin" data-origin="' + escapeHtml(origin || 'project') + '" style="display:inline-block;font-size:11px;padding:.05rem .4rem;border-radius:.4rem;color:' + o[2] + ';background:' + o[3] + ';white-space:nowrap">'
+    + o[0] + ' ' + o[1] + (kind ? ' \u00b7 ' + escapeHtml(AS_TERM_KIND[kind] || String(kind).replace(/_/g, ' ')) : '') + '</span>';
+}
+function asTerm(t) {
+  const test = t.kind === 'test', parts = test ? String(t.id).split('::') : [];
+  const label = test ? (parts[1] || 'Whole module: ' + String(t.id).split('/').pop()) : (t.name || asHuman(t.id));
+  const id = test ? parts[0] : t.id;
+  const link = t.kind === 'failure_mode' || t.kind === 'negative_verification_scenario' || t.kind === 'knowledge' ? '#/mode/' + encodeURIComponent(t.id) : '';
+  return '<div data-testid="relation-term" style="padding:.3rem 0">' + asOriginBadge(t.origin, t.kind) + (t.exists === false ? ' ' + asChip('new', '#991b1b', '#fef2f2') : '')
+    + '<div style="font-size:13px;font-weight:600;margin-top:.15rem">' + (link ? '<a href="' + link + '">' + escapeHtml(label) + '</a>' : escapeHtml(label)) + '</div>'
+    + '<code class="mono muted" style="font-size:12px">' + escapeHtml(id) + '</code>'
+    + (t.source ? '<div class="muted" data-testid="term-source" style="font-size:11px">defined in <span class="mono">' + escapeHtml(t.source) + '</span></div>' : '') + '</div>';
+}
+// A link proposal as the statement it asks the person to accept: subject, the ontology's verb, objects.
+function asRelation(rel) {
+  return '<div data-testid="proposal-relation" style="margin-top:.6rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.4rem .7rem">'
+    + asTerm(rel.subject)
+    + '<div data-testid="relation-verb" style="font-size:12px;margin:.2rem 0 .2rem .4rem" class="muted">\u2502<br>\u2514\u2500 <code class="mono" style="color:#202124">' + escapeHtml(rel.verb) + '</code> \u2192 <span>' + escapeHtml(AS_VERB_GLOSS[rel.verb] || 'ontology relation') + '</span></div>'
+    + '<div style="margin-left:1.2rem">' + rel.objects.map(asTerm).join('') + '</div></div>';
+}
+// The lead with the subject named exactly: its id in code font, linked, and what it is and where it is
+// defined, so a person can tell an existing entry from a new one and the claim from its subject.
+function asProposalLeadHtml(p) {
+  const pl = p.payload || {}, id = x => '<a href="#/mode/' + encodeURIComponent(x) + '"><code class="mono" data-testid="proposal-subject">' + escapeHtml(x) + '</code></a>';
+  const lt = p.link_target || {}, what = lt.kind === 'rule' ? 'rule' : lt.kind === 'knowledge' ? 'entry' : 'failure mode';
+  const where = lt.file ? ', defined in <span class="mono">' + escapeHtml(lt.file) + '</span>' : '';
+  if (p.relation && p.kind === 'verified_by') return 'Proposes linking an existing ' + (AS_TERM_KIND[p.relation.subject.kind] || 'entry') + ' to ' + ((pl.checks || []).length === 1 ? 'the test that proves it' : 'the tests that prove it') + '. This is an association the agent drew; it proves nothing until the tests run.';
+  if (p.relation && p.kind === 'guards') return 'Proposes linking an existing rule to the failure modes it is meant to prevent. This is an association the agent drew from the rule and the failure modes; it enforces nothing.';
+  return escapeHtml(asProposalLead(p));
+}
+// What accepting means, in consequences; the last line says what accepting does not establish.
+function asProposalMeans(p) {
+  const pl = p.payload || {};
+  if (p.kind === 'project_file') {
+    const e = p.effect || {}, b = e.baseline || {}, c = asEffectCounts(e), out = ['The project file is written as proposed.'];
+    if (c.sources) out.push('Conjecture reads the relationships the source declares; each keeps the source as its provenance.');
+    out.push('The declaration becomes ' + (b.next ? 'baseline version ' + b.next : 'the next baseline version') + '.');
+    if (c.sources || ((e.checks || {}).added || []).length || ((e.checks || {}).changed || []).length || ((e.checks || {}).removed || []).length)
+      out.push('Campaign plans that read the changed sources or checks ask to be confirmed again.');
+    return [out, 'Declaring relationships does not establish that any failure mode is handled: the next full run settles that.'];
+  }
+  if (p.kind === 'verified_by') return [['The association is recorded: these tests are the proof for ' + asHuman(pl.target).toLowerCase() + '.', 'The posture counts it proven when they pass in the latest full run.'], 'Accepting does not judge whether they pass.'];
+  if (p.kind === 'guards') return [['The association is recorded: this rule is meant to prevent these ' + (pl.failure_modes || []).length + ' failure modes.', 'Weakening or removing the rule then shows these failure modes as exposed.'], 'Nothing is enforced or checked by accepting: the checks bound to the rule do that.'];
+  if (p.kind === 'release_criteria' || p.kind === 'host') return [['Recorded as your standard.', 'Copy it into the project file and commit it; until then it has no effect.'], ''];
+  if (p.kind === 'campaign') return [['The campaign is created as a draft.'], 'Its plan is confirmed separately.'];
+  if (p.kind === 'verdict') return [['Recorded on the verdict ledger, which is append-only.'], 'A later verdict supersedes it.'];
+  return [[(AS_PROPOSAL_KIND_HELP[p.kind] || ['', ''])[1]].filter(Boolean), ''];
+}
+function asStatusChip(p) {
+  const st = AS_PROPOSAL_STATE[p.status] || [p.status, '#52525b', '#f4f4f5'];
+  return '<span data-testid="proposal-status">' + asChip(AS_REVIEW_STATUS[p.status] || st[0], st[1], st[2]) + '</span>';
+}
+// A decision in the list: one proposal, a change set (its steps in order), or a bundle of links of
+// one kind filed together. A bundle and a set keep one decision per proposal in the pane.
+function asReviewItems(shown, r) {
+  const byId = {}; shown.forEach(p => byId[p.id] = p);
+  const out = [], used = new Set();
+  (r.change_sets || []).forEach(c => { const ms = c.members.map(id => byId[id]).filter(Boolean);
+    if (!ms.length) return; ms.forEach(p => used.add(p.id));
+    out.push({ key: 'set:' + c.id, kind: 'set', title: c.title, sub: ms.length + ' steps, decided in order', cls: ms[0].review_class, members: ms, set: c }); });
+  const bundles = {};
+  shown.filter(p => !used.has(p.id)).forEach(p => {
+    if (p.kind === 'verified_by' && p.status === 'proposed') { (bundles[p.author || 'agent'] = bundles[p.author || 'agent'] || []).push(p); return; }
+    out.push({ key: p.id, kind: 'one', title: asProposalTitle(p), sub: asProposalSub(p), cls: p.review_class, members: [p] });
+  });
+  Object.entries(bundles).forEach(([who, ms]) => out.push(ms.length === 1
+    ? { key: ms[0].id, kind: 'one', title: asProposalTitle(ms[0]), sub: asProposalSub(ms[0]), cls: ms[0].review_class, members: ms }
+    : { key: 'links:' + who, kind: 'bundle', title: 'Verification bindings', sub: ms.length + ' proposed relationships', cls: ms[0].review_class, members: ms }));
+  const order = Object.keys(AS_REVIEW_CLASS);
+  return out.sort((a, b) => order.indexOf(a.cls || 'baseline') - order.indexOf(b.cls || 'baseline'));
+}
+function asReviewTechnical(p) {
+  return '<details data-testid="proposal-technical" style="margin-top:.6rem"><summary style="cursor:pointer;font-size:12px">Technical details</summary>'
+    + '<div style="font-size:12px;margin-top:.3rem" class="muted">Proposal <span class="mono" data-testid="proposal-id">' + escapeHtml(p.id) + '</span> · '
+    + escapeHtml(AS_PROPOSAL_KIND[p.kind] || p.kind) + ' · version ' + escapeHtml(String(p.version || 1))
+    + (p.decided_by ? ' · decided by ' + escapeHtml(p.decided_by) + ' ' + escapeHtml((p.decided_at || '').slice(0, 16).replace('T', ' ')) : '') + '</div>'
+    + (p.note ? '<div class="muted" style="font-size:12px;margin-top:.2rem">Note: ' + escapeHtml(p.note) + '</div>' : '')
+    + ((p.history || []).length ? '<div class="muted" data-testid="proposal-history" style="font-size:12px;margin-top:.2rem">Earlier: ' + p.history.map(x => escapeHtml(x.status) + ' ' + escapeHtml((x.decided_at || '').slice(0, 10)) + (x.note ? ' (' + escapeHtml(x.note) + ')' : '')).join(' · ') + ', then reopened</div>' : '')
+    + (asWrites(p) && ['proposed', 'accepted'].includes(p.status) ? '<button type="button" class="secondary" data-prop-preview="' + escapeHtml(p.id) + '" data-testid="proposal-preview" style="margin-top:.4rem">Inspect file changes</button><div data-prop-diff="' + escapeHtml(p.id) + '"></div>' : '')
+    + '<pre class="mono" style="font-size:.72rem;color:#27272a;opacity:1;background:#fafafa;border-radius:.5rem;padding:.5rem;max-height:16rem;overflow:auto;margin:.4rem 0 0">'
+    + escapeHtml((p.kind === 'project_file' || p.kind === 'release_criteria') ? (p.payload || {}).content || '' : JSON.stringify(p.payload, null, 2)) + '</pre></details>';
+}
+function asReviewActions(p) {
+  const id = escapeHtml(p.id), canReopen = (p.status === 'accepted' && p.kind !== 'verdict') || p.status === 'rejected';
+  let h = '';
+  if (p.status === 'proposed' && !p.waits_for) h += '<button type="button" class="secondary" data-prop-decide="rejected" data-prop-id="' + id + '">Reject</button>'
+    + (asWrites(p) ? '<button type="button" data-prop-act="' + id + '" data-prop-waiting="1" data-testid="proposal-act">' + escapeHtml(AS_PROPOSAL_ACT[p.kind] || 'Accept') + '</button>'
+      : '<button type="button" data-prop-decide="accepted" data-prop-id="' + id + '" data-testid="proposal-act">' + escapeHtml(AS_PROPOSAL_ACT[p.kind] || 'Accept') + '</button>');
+  else if (p.status === 'proposed') h += '<button type="button" class="secondary" data-prop-decide="rejected" data-prop-id="' + id + '">Reject</button>';
+  if (p.status === 'accepted' && asWrites(p)) h += '<button type="button" data-prop-act="' + id + '" data-testid="proposal-act">Apply</button>';
+  if (canReopen) h += '<button type="button" class="secondary" data-prop-decide="reopened" data-prop-id="' + id + '" data-testid="proposal-reopen">Reopen</button>';
+  return h ? '<div class="row" data-testid="proposal-actions" style="gap:.4rem;justify-content:flex-end;margin-top:.7rem">' + h + '</div><div data-prop-out="' + id + '"></div>' : '';
+}
+// One proposal in full: the decision, its consequences and its sources, then the technical record.
+function asReviewProposal(p, compact) {
+  const pl = p.payload || {}, means = asProposalMeans(p), sec = t => '<div style="font-size:13px;font-weight:600;margin-top:.7rem">' + t + '</div>';
+  let h = '<div data-testid="proposal-' + escapeHtml(p.id) + '"' + (compact ? ' class="card" style="margin:.5rem 0 0"' : '') + '>';
+  h += '<div class="row" style="justify-content:space-between;gap:.5rem;align-items:flex-start"><div>'
+    + (compact ? '<strong data-testid="proposal-name" style="font-size:13px">' + escapeHtml(asProposalTitle(p)) + '</strong>'
+      : '<div class="muted" style="font-size:12px">' + escapeHtml(AS_REVIEW_CLASS[p.review_class] || '') + ' · ' + escapeHtml(AS_PROPOSAL_KIND[p.kind] || p.kind) + '</div>'
+        + '<div data-testid="proposal-name" style="font-size:17px;font-weight:600;margin-top:.15rem">' + escapeHtml(asProposalTitle(p)) + '</div>')
+    + '<div class="muted" style="font-size:12px">Proposed by ' + escapeHtml(p.author || 'an agent') + ' · ' + escapeHtml(asWhen((p.proposed_at || '').slice(0, 10)) || (p.proposed_at || '').slice(0, 10)) + '</div></div>'
+    + asStatusChip(p) + '</div>';
+  h += '<p data-testid="proposal-lead" style="font-size:13px;margin:.5rem 0 0">' + asProposalLeadHtml(p) + '</p>';
+  if (p.kind === 'project_file' && p.effect && p.effect.readable) {
+    const c = asEffectCounts(p.effect), rows = asEffectParts(p.effect), tile = (n, l) => '<div style="flex:1;min-width:6rem;background:#f4f4f5;border-radius:.6rem;padding:.5rem .7rem"><div style="font-size:20px;font-weight:600">' + n + '</div><div class="muted" style="font-size:12px">' + escapeHtml(l) + '</div></div>';
+    if (c.sources) h += '<div class="row" data-testid="proposal-effect-counts" style="gap:.5rem;margin-top:.6rem">' + tile(c.sources, c.sources === 1 ? 'Source added' : 'Sources added') + tile(c.entries, 'Registry entries')
+      + Object.entries(c.links).map(([k, n]) => tile(n, asHuman(k) + ' links')).join('') + '</div>';
+    h += sec('Proposed change') + '<div data-testid="proposal-effect">' + (rows.length ? rows.map(x => '<div class="row" style="justify-content:space-between;gap:.5rem;padding:.35rem 0;border-bottom:1px solid #f4f4f5"><div><span class="mono" style="color:' + (x[0] === '+' ? '#166534' : x[0] === '~' ? '#92400e' : '#991b1b') + '">' + x[0] + '</span> <strong style="font-size:13px">' + escapeHtml(x[1]) + '</strong><div class="muted mono" style="font-size:12px">' + escapeHtml(x[2]) + '</div></div><span class="muted" style="font-size:12px">' + escapeHtml(x[3]) + '</span></div>').join('')
+      : '<div class="muted" style="font-size:12px">No change to the declaration.</div>') + '</div>';
+  } else if (p.relation) {
+    h += asRelation(p.relation);
+  } else if (p.kind === 'guards' && (pl.failure_modes || []).length) {
+    h += sec('Failure modes it is meant to prevent') + '<div style="font-size:13px">' + pl.failure_modes.map(m => '<a href="#/mode/' + encodeURIComponent(m) + '">' + escapeHtml(asHuman(m)) + '</a>').join(', ') + '</div>';
+  } else if (p.kind === 'verified_by' && (pl.checks || []).length) {
+    h += sec('Tests') + pl.checks.map(t => '<div class="mono" style="font-size:12px">' + escapeHtml(t) + '</div>').join('')
+      + ((p.link_target || {}).file ? '<div class="muted" style="font-size:12px;margin-top:.2rem">Written to ' + escapeHtml(p.link_target.file) + '</div>' : '');
+  }
+  if (p.rationale) h += sec('Why this is proposed') + '<p data-testid="proposal-why" style="font-size:13px;margin:.2rem 0 0">' + escapeHtml(p.rationale) + '</p>';
+  if (pl.source_section) h += '<div data-testid="proposal-source" style="font-size:12px;margin-top:.3rem"><strong>Comes from</strong> <span class="mono">' + escapeHtml(pl.source_section) + '</span>'
+    + ((pl.guards || []).length ? ' · meant to prevent ' + pl.guards.map(g => '<span class="mono">' + escapeHtml(g) + '</span>').join(', ') : '') + '</div>';
+  if (p.status === 'proposed' && means[0].length) h += sec('What accepting means') + '<ul data-testid="proposal-decides" style="font-size:13px;margin:.2rem 0 0;padding-left:1.1rem">' + means[0].map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>'
+    + (means[1] ? '<div class="muted" style="font-size:12px;margin-top:.2rem">' + escapeHtml(means[1]) + '</div>' : '');
+  if (p.waits_for) h += '<div data-testid="proposal-waits" style="font-size:12px;margin-top:.5rem">' + (p.waits_for.state === 'waiting' ? 'Waits for ' : 'Blocked: ') + escapeHtml(asStepRef(p.waits_for.reason)) + '</div>';
+  if (p.supersedes) h += '<div class="muted" style="font-size:12px;margin-top:.4rem">Accepting this replaces an earlier proposal, which is then marked superseded.</div>';
+  if (p.status === 'superseded') h += '<div class="muted" data-testid="proposal-superseded" style="font-size:12px;margin-top:.4rem">' + (p.decided_by === 'reconciliation' ? 'Already established by a declared source; nothing is left to decide.' : 'Replaced by a later proposal a person accepted. Nothing of this one is applied.') + '</div>';
+  if (p.status === 'withdrawn') h += '<div class="muted" style="font-size:12px;margin-top:.4rem">Withdrawn by its author' + (p.note ? ': ' + escapeHtml(p.note) : '.') + '</div>';
+  if (p.status === 'applied') h += '<div class="muted" style="font-size:12px;margin-top:.4rem">Applied to ' + escapeHtml(p.applied_to || '') + '. To undo it, revert that change in the repository.</div>';
+  if ((p.evidence || []).length) h += '<details data-testid="proposal-sources" style="margin-top:.6rem"><summary style="cursor:pointer;font-size:12px">Supporting sources (' + p.evidence.length + ')</summary>'
+    + p.evidence.map(e => '<div class="mono" style="font-size:12px;margin-top:.2rem">' + escapeHtml(e) + '</div>').join('') + '</details>';
+  return h + asReviewTechnical(p) + asReviewActions(p) + '</div>';
+}
+function asReviewDetail(it) {
+  if (!it) return '<div class="muted" style="font-size:13px">Nothing to decide under this filter.</div>';
+  if (it.kind === 'one') return asReviewProposal(it.members[0], false);
+  const w = it.members.filter(p => p.status === 'proposed').length;
+  return '<div class="muted" style="font-size:12px">' + escapeHtml(AS_REVIEW_CLASS[it.cls] || '') + (it.kind === 'set' ? ' · Change set' : '') + '</div>'
+    + '<div class="row" style="justify-content:space-between;gap:.5rem"><div data-testid="proposal-name" style="font-size:17px;font-weight:600;margin-top:.15rem">' + escapeHtml(it.title) + '</div>'
+    + asChip(w ? w + ' of ' + it.members.length + ' pending' : 'all decided', w ? '#1d4ed8' : '#166534', w ? '#eff6ff' : '#f0fdf4') + '</div>'
+    + (it.set && it.set.summary ? '<p style="font-size:13px;margin:.4rem 0 0">' + escapeHtml(it.set.summary) + '</p>' : '')
+    + '<p class="muted" style="font-size:12px;margin:.3rem 0 0">' + (it.kind === 'set' ? 'Decide the steps in order; each is applied to the file as the step before leaves it.' : 'Each is decided on its own.') + '</p>'
+    + it.members.map(p => asReviewProposal(p, true)).join('');
+}
 async function asProposals(o) {
   o = o || {};
   const box = document.getElementById(o.box || 'asProposals');
@@ -3390,164 +3573,96 @@ async function asProposals(o) {
   const again = () => asProposals(o);
   // One rendering at a time, so a proposal's controls exist once on the page.
   const other = document.getElementById(o.box ? 'asProposals' : 'asBaselineReview'); if (other) other.innerHTML = '';
-  // The selected project's proposals: each project files its own, beside its project file.
   const r = await fetch('/api/proposals' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(x => x.json()).catch(() => ({ items: [] }));
-  const all = (r.items || []).slice().reverse(), cls = o.cls || window._asReviewClass || '';
+  const all = (r.items || []).slice().reverse(), view = o.cls ? '' : (window._asReviewView || ''), cls = o.cls || (view === 'drafts' ? '' : window._asReviewClass || '');
   const items = all.filter(p => !cls || p.review_class === cls), open = items.filter(p => p.status === 'proposed');
-  // The version each proposal was read at: a decision on one that changed since is refused.
   window._asPropVersion = Object.fromEntries((r.items || []).map(p => [p.id, p.version]));
-  const f = window._asInboxFilter || 'waiting';
-  const shown = items.filter(p => f === 'all' || (f === 'waiting' ? p.status === 'proposed' : p.status !== 'proposed'));
-  const pill = (k, l) => '<button type="button" class="' + (f === k ? '' : 'secondary') + '" data-inbox-filter="' + k + '" data-testid="inbox-filter-' + k + '">' + l + '</button>';
-  const cpill = (k, l) => { const n = all.filter(p => p.status === 'proposed' && (!k || p.review_class === k)).length;
-    return '<button type="button" class="' + (cls === k ? '' : 'secondary') + '" data-review-class="' + k + '" data-testid="review-class-' + (k || 'all') + '">' + l + (n ? ' \u00b7 ' + n : '') + '</button>'; };
-  const classes = o.cls ? '' : '<div class="row" data-testid="review-classes" style="gap:.35rem;flex-wrap:wrap;margin-bottom:.5rem">' + cpill('', 'All decisions')
-    + Object.keys(AS_REVIEW_CLASS).map(k => cpill(k, AS_REVIEW_CLASS[k])).join('') + '</div>';
-  const note = o.cls ? '' : cls === 'assurance' ? '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Verdicts that stand are in <a href="#/verdicts">Verdicts</a>; a finding is also decided in its campaign.</p>'
-    : cls === 'baseline' ? '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Also decided where they arise: <a href="#/baseline">System &amp; Baseline \u203a Baseline</a>.</p>' : '';
-  let h = '<div class="card" data-testid="' + (o.cls ? 'review-inbox-' + o.cls : 'review-inbox') + '">' + classes + '<div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><strong>' + open.length + ' waiting for a decision</strong> <span class="muted" style="font-size:12px">· ' + items.length + ' in all</span></div>'
-    + '<div class="row" style="gap:.35rem">' + pill('waiting', 'Waiting') + pill('decided', 'Decided') + pill('all', 'All') + '</div></div>'
-    + (o.cls ? '' : '<p class="muted" style="font-size:12px;margin:.35rem 0 0">Agents propose through the <span class="mono">propose</span> tool and the discovery tools. Deciding is a person\'s: agents have no accept tool.</p>')
-    + (o.cls ? '' : asReviewScope(r.scope || {})) + note + '</div>';
-  if (!shown.length) h += '<div class="card"><p class="muted" style="margin:0">' + (items.length ? 'Nothing here under this filter.' : o.cls ? 'No proposals of this class.' : cls ? 'No proposals of this class yet.' : 'No proposals yet. Point a coding agent at this repository with the Conjecture skills or MCP server.') + '</p></div>';
-  // A proposal that writes a file is decided on its diff: Preview, then Accept and apply in one step.
-  // Verdicts, journeys, host and release criteria are accepted as they are.
-  const writes = p => !['verdict', 'journey', 'host', 'release_criteria'].includes(p.kind);
-  const card = (p, step, num) => { const st = AS_PROPOSAL_STATE[p.status] || [p.status, '#52525b', '#f4f4f5'], tg = p.kind === 'verified_by' && (p.link_target || {}).kind === 'failure_mode' ? ['laws', 'Failure modes \u00b7 ' + (p.link_target.file || 'your registry')] : AS_PROPOSAL_TARGET[p.kind];
-    const canReopen = (p.status === 'accepted' && p.kind !== 'verdict') || p.status === 'rejected';
-    return '<div class="card" data-testid="proposal-' + escapeHtml(p.id) + '"' + (step ? ' style="margin-left:.8rem"' : '') + '><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div>' + (num ? '<span class="muted" data-testid="proposal-number" style="font-size:12px">' + num + ' \u00b7 </span>' : '') + (step ? '<span class="muted" style="font-size:12px">Step ' + step + ' \u00b7 </span>' : '') + '<strong>' + escapeHtml(AS_PROPOSAL_KIND[p.kind] || p.kind) + '</strong> ' + asChip(st[0], st[1], st[2])
-      + (asProposalName(p) ? '<div data-testid="proposal-name" style="font-size:13px;margin-top:.15rem">' + asProposalName(p) + '</div>' : '')
-      // Where the proposal's content comes from, when it names a source: a rule drawn from the team's own
-      // instructions says which document and section, and which failure modes it would guard.
-      + ((p.payload || {}).source_section ? '<div data-testid="proposal-source" style="font-size:12px;margin-top:.15rem"><strong>Comes from</strong> <span class="mono">' + escapeHtml(p.payload.source_section) + '</span>'
-          + (((p.payload || {}).guards || []).length ? ' \u00b7 would guard ' + p.payload.guards.map(g => '<span class="mono">' + escapeHtml(g) + '</span>').join(', ') : '') + '</div>' : '')
-      + (AS_PROPOSAL_DECIDES[p.kind] ? '<div data-testid="proposal-decides" style="font-size:12px;margin-top:.15rem"><strong>You are deciding</strong> ' + escapeHtml(AS_PROPOSAL_DECIDES[p.kind]) + '</div>' : '')
-      + '<div class="muted" style="font-size:12px">' + escapeHtml(p.author || 'agent') + ' · ' + escapeHtml((p.proposed_at || '').replace('T', ' ').slice(0, 16))
-      + (tg ? ' · changes <a href="#/' + tg[0] + '" data-testid="proposal-target">' + escapeHtml(tg[1]) + '</a>' : '') + '</div></div>'
-      + '<div class="row" style="gap:.4rem;align-items:center">'
-      + (p.status === 'proposed' ? '<button type="button" class="secondary" data-prop-decide="rejected" data-prop-id="' + escapeHtml(p.id) + '">Reject</button>'
-          + (p.waits_for ? '' : writes(p) ? '<button type="button" data-prop-preview="' + escapeHtml(p.id) + '" data-prop-waiting="1" data-testid="proposal-preview">Preview the change</button>'
-            : '<button type="button" data-prop-decide="accepted" data-prop-id="' + escapeHtml(p.id) + '">Accept</button>') : '')
-      + (canReopen ? '<button type="button" class="secondary" data-prop-decide="reopened" data-prop-id="' + escapeHtml(p.id) + '" data-testid="proposal-reopen">Reopen</button>' : '') + '</div></div>'
-      + (p.status === 'accepted' ? '<div class="muted" style="font-size:12px;margin-top:.3rem">' + (p.kind === 'verdict' ? 'Recorded on the verdict ledger, which is append-only: a later verdict supersedes it.'
-          : ['host', 'release_criteria'].includes(p.kind) ? 'Accepted. Nothing is written for this kind: it is a person\u2019s standard, so copy it into the file by hand and commit it through review. Until then it has no effect, and it can be reopened.'
-          : 'Accepted. Preview the change to see the file it writes and the diff, then apply it. Nothing is committed; until it is applied it can be reopened. '
-            + '<button type="button" class="secondary" data-prop-preview="' + escapeHtml(p.id) + '" data-testid="proposal-preview" style="margin-top:.3rem">Preview the change</button>'
-            + '<div data-prop-diff="' + escapeHtml(p.id) + '"></div>') + '</div>' : '')
-      + (p.waits_for ? '<div data-testid="proposal-waits" style="font-size:12px;margin-top:.3rem">' + (p.waits_for.state === 'waiting' ? 'Waits: ' : 'Blocked: ') + escapeHtml(asStepRef(p.waits_for.reason)) + '</div>' : '')
-      + (p.status === 'proposed' && writes(p) ? '<div data-prop-diff="' + escapeHtml(p.id) + '"></div>' : '')
-      + (p.supersedes ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Replaces <span class="mono">' + escapeHtml(p.supersedes) + '</span>: accepting this one marks that one superseded.</div>' : '')
-      + (p.status === 'superseded' ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Superseded by <span class="mono">' + escapeHtml(p.superseded_by || '') + '</span>, which a person accepted. Nothing of this one is applied.</div>' : '')
-      + (p.status === 'applied' ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Applied to ' + escapeHtml(p.applied_to || '') + '. To undo it, revert that change in the repository.</div>' : '')
-      + (p.rationale ? '<p style="font-size:13px;margin:.5rem 0 .3rem">' + escapeHtml(p.rationale) + '</p>' : '')
-      + ((p.evidence || []).length ? '<div class="muted" style="font-size:12px">Rests on: ' + p.evidence.map(e => '<span class="mono">' + escapeHtml(e) + '</span>').join(', ') + '</div>' : '')
-      + '<details style="margin-top:.4rem"><summary style="cursor:pointer;font-size:12px">What it proposes</summary><pre class="mono" style="font-size:.72rem;color:#27272a;opacity:1;background:#fafafa;border-radius:.5rem;padding:.5rem;max-height:16rem;overflow:auto;margin:.4rem 0 0">' + escapeHtml((p.kind === 'project_file' || p.kind === 'release_criteria') ? (p.payload || {}).content || '' : JSON.stringify(p.payload, null, 2)) + '</pre></details>'
-      + (p.note ? '<div class="muted" style="font-size:12px;margin-top:.3rem">Note: ' + escapeHtml(p.note) + '</div>' : '')
-      + ((p.history || []).length ? '<div class="muted" data-testid="proposal-history" style="font-size:12px;margin-top:.3rem">Earlier: ' + p.history.map(x => escapeHtml(x.status) + ' ' + escapeHtml((x.decided_at || '').slice(0, 10)) + (x.note ? ' (' + escapeHtml(x.note) + ')' : '')).join(' · ') + ', then reopened</div>' : '')
-      + '</div>'; };
-  // A change set is one card: its title, then its steps in the order they apply. A set is shown
-  // under a filter when any of its steps is; a proposal in no set is shown on its own.
-  const byId = {}; items.forEach(p => byId[p.id] = p);
-  const sets = (r.change_sets || []).filter(c => c.members.some(id => shown.includes(byId[id])));
-  const inSet = new Set(); (r.change_sets || []).forEach(c => c.members.forEach(id => inSet.add(id)));
   window._asStepNo = {}; (r.change_sets || []).forEach(c => c.members.forEach((id, i) => window._asStepNo[id] = i + 1));
-  // Everything else, clustered so a person can take it in: by the day it was filed, who filed it and
-  // its kind, newest first. Each cluster is numbered and says what its kind is for and what to do.
-  const day = p => (p.proposed_at || '').slice(0, 10);
-  const groups = [];
-  shown.filter(p => !inSet.has(p.id)).forEach(p => {
-    const k = day(p) + '\u0000' + (p.author || 'agent') + '\u0000' + p.kind;
-    let g = groups.find(x => x.key === k);
-    if (!g) groups.push(g = { key: k, day: day(p), author: p.author || 'agent', kind: p.kind, items: [] });
-    g.items.push(p);
-  });
-  groups.sort((a, b) => b.day.localeCompare(a.day));
-  const order = Object.keys(AS_REVIEW_CLASS), clsOf = g => g.items[0].review_class || 'baseline';
-  groups.sort((a, b) => order.indexOf(clsOf(a)) - order.indexOf(clsOf(b)));
-  let gno = 0;
-  h += sets.map(c => { const ms = c.members.map(id => byId[id]).filter(Boolean), w = ms.filter(p => p.status === 'proposed').length;
-    gno += 1;
-    return '<div class="card" data-testid="change-set-' + escapeHtml(c.id) + '" data-change-set="' + escapeHtml(c.id) + '"><div><span class="muted" data-testid="group-number" style="font-size:13px">#' + gno + ' </span><strong>' + escapeHtml(c.title) + '</strong> '
-      + asChip(w ? w + ' of ' + ms.length + ' waiting' : 'all ' + ms.length + ' decided', w ? '#1d4ed8' : '#166534', w ? '#eff6ff' : '#f0fdf4')
-      + '<div class="muted" style="font-size:12px">Change set \u00b7 ' + escapeHtml(c.author || 'agent') + ' \u00b7 ' + escapeHtml((c.opened_at || '').replace('T', ' ').slice(0, 16))
-      + ' \u00b7 decide its steps in order; each is previewed on the file as the step before leaves it</div>'
-      + (c.summary ? '<p style="font-size:13px;margin:.4rem 0 0">' + escapeHtml(c.summary) + '</p>' : '') + '</div>'
-      + ms.map((p, i) => card(p, i + 1, gno + '.' + (i + 1))).join('') + '</div>'; }).join('');
-  let lastCls = null;
-  h += groups.map(g => { const c = clsOf(g), head = c === lastCls ? '' : '<div data-testid="review-section-' + escapeHtml(c) + '" style="margin:1rem 0 .3rem"><strong style="font-size:15px">' + escapeHtml(AS_REVIEW_CLASS[c] || c) + '</strong>'
-      + ' <span class="muted" style="font-size:12px">' + groups.filter(x => clsOf(x) === c).reduce((t, x) => t + x.items.filter(p => p.status === 'proposed').length, 0) + ' waiting</span>'
-      + '<div class="muted" style="font-size:12px">' + escapeHtml(AS_REVIEW_CLASS_HELP[c] || '') + '</div></div>';
-    lastCls = c; gno += 1; const n = gno, help = AS_PROPOSAL_KIND_HELP[g.kind] || ['', ''], w = g.items.filter(p => p.status === 'proposed').length;
-    const label = (AS_PROPOSAL_KIND[g.kind] || g.kind) + (g.items.length === 1 ? '' : ' \u00d7 ' + g.items.length);
-    return head + '<div class="card" data-testid="proposal-group" data-kind="' + escapeHtml(g.kind) + '" style="background:#fafafa">'
-      + '<div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div><span class="muted" data-testid="group-number" style="font-size:13px">#' + n + ' </span><strong style="font-size:14px">' + escapeHtml(label) + '</strong> '
-      + asChip(w ? w + ' waiting' : 'all decided', w ? '#1d4ed8' : '#166534', w ? '#eff6ff' : '#f0fdf4')
-      + '<div class="muted" style="font-size:12px">' + escapeHtml(asWhen(g.day) || g.day) + ' \u00b7 from ' + escapeHtml(g.author) + '</div></div></div>'
-      + '<div data-testid="group-help" style="font-size:13px;margin-top:.4rem"><strong>What it is.</strong> ' + escapeHtml(help[0]) + ' <strong>Why it matters.</strong> ' + escapeHtml(help[1]) + '</div>'
-      + '<div data-testid="group-todo" style="font-size:13px;margin-top:.25rem"><strong>What to do.</strong> ' + escapeHtml(asProposalTodo(g.kind)) + (g.items.length > 1 ? ' Each is decided on its own.' : '') + '</div>'
-      + (g.items.length > 3 ? '<details data-testid="group-items" style="margin-top:.4rem"><summary style="cursor:pointer;font-size:13px">Show the ' + g.items.length + '</summary>' + g.items.map((p, i) => card(p, 0, n + '.' + (i + 1))).join('') + '</details>'
-        : g.items.map((p, i) => card(p, 0, n + '.' + (i + 1))).join(''))
-      + '</div>'; }).join('');
-  if (!o.cls && (!cls || cls === 'knowledge')) h += asDraftsAwaiting(await asRegistry().catch(() => ({})));
-  // Governance (console-assurance-lifecycle.md §9): the waivers, risk acceptances and release decisions on record, decided where
-  // they arise (each campaign's Decide stage) and gathered here.
+  const f = window._asInboxFilter || 'waiting';
+  const inFilter = p => f === 'all' || (f === 'waiting' ? p.status === 'proposed' : f === 'closed' ? ['superseded', 'withdrawn'].includes(p.status) : ['accepted', 'applied', 'rejected'].includes(p.status));
+  const shown = items.filter(inFilter), list = asReviewItems(shown, r);
+  const selKey = o.cls ? 'b' : 'r', sel = list.find(x => x.key === (window._asReviewSel || {})[selKey]) || list[0];
+  const count = k => all.filter(p => p.status === 'proposed' && (!k || p.review_class === k)).length;
+  const tab = (k, l, n, on) => '<button type="button" class="' + (on ? '' : 'secondary') + '" ' + k + '>' + l + (n ? ' · ' + n : '') + '</button>';
+  let h = '<div class="card" data-testid="' + (o.cls ? 'review-inbox-' + o.cls : 'review-inbox') + '">';
+  if (!o.cls) {
+    const tile = (n, l, k) => '<div data-testid="review-count-' + k + '" style="flex:1;min-width:6rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.5rem .7rem"><div style="font-size:20px;font-weight:600">' + n + '</div><div class="muted" style="font-size:12px">' + l + '</div></div>';
+    h += '<div class="row" data-testid="review-counts" style="gap:.5rem;flex-wrap:wrap">' + tile(count(''), 'Pending', 'pending')
+      + Object.keys(AS_REVIEW_CLASS).filter(k => count(k)).map(k => tile(count(k), AS_REVIEW_CLASS[k], k)).join('') + '</div>';
+    h += '<div class="row" data-testid="review-classes" style="gap:.35rem;flex-wrap:wrap;margin-top:.6rem">'
+      + tab('data-review-class="" data-testid="review-class-all"', 'All', 0, !cls && view !== 'drafts')
+      + Object.keys(AS_REVIEW_CLASS).map(k => tab('data-review-class="' + k + '" data-testid="review-class-' + k + '"', AS_REVIEW_CLASS[k], count(k), cls === k)).join('')
+      + tab('data-review-view="drafts" data-testid="review-class-drafts"', 'Drafts', 0, view === 'drafts') + '</div>';
+  }
+  h += '<div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-top:.5rem"><div style="font-size:13px"><strong>' + open.length + ' waiting for a decision</strong></div>'
+    + (view === 'drafts' ? '' : '<div class="row" style="gap:.3rem">' + [['waiting', 'Pending'], ['decided', 'Decided'], ['closed', 'Superseded & withdrawn'], ['all', 'All']]
+      .map(([k, l]) => tab('data-inbox-filter="' + k + '" data-testid="inbox-filter-' + k + '"', l, 0, f === k)).join('') + '</div>') + '</div>';
+  if (!o.cls) h += '<details style="margin-top:.4rem"><summary class="muted" style="cursor:pointer;font-size:12px">About review</summary>' + asReviewScope(r.scope || {}) + '</details>';
+  h += '</div>';
+  if (view === 'drafts') {
+    h += asDraftsAwaiting(await asRegistry().catch(() => ({}))) || '<div class="card muted" style="font-size:13px">No drafts are waiting.</div>';
+  } else if (!items.length) {
+    h += '<div class="card"><p class="muted" style="margin:0">' + (cls ? 'No proposals of this class yet.' : 'No proposals yet. Point a coding agent at this repository with the Conjecture skills or MCP server.') + '</p></div>';
+  } else {
+    h += '<div data-testid="review-workspace" style="display:grid;grid-template-columns:minmax(14rem,1fr) 2fr;gap:.75rem;align-items:start">'
+      + '<div data-testid="review-list" style="display:flex;flex-direction:column;gap:.4rem">' + (list.length ? list.map(it => {
+        const w = it.members.filter(p => p.status === 'proposed').length, on = sel && it.key === sel.key;
+        return '<button type="button" data-review-item="' + escapeHtml(it.key) + '" data-testid="review-item" class="secondary" style="text-align:left;display:block;width:100%;padding:.55rem .7rem;border-radius:.6rem;'
+          + (on ? 'border:1px solid #2563eb;background:#eff6ff' : 'border:1px solid #e4e4e7;background:#fafafa') + '">'
+          + '<div style="font-size:13px;font-weight:600;color:#202124">' + escapeHtml(it.title) + '</div>'
+          + '<div class="muted" style="font-size:12px">' + escapeHtml(it.sub) + '</div>'
+          + '<div class="muted" style="font-size:12px">' + escapeHtml(AS_REVIEW_CLASS[it.cls] || '') + (it.kind === 'one' && it.members[0].status !== 'proposed' ? ' · ' + escapeHtml(AS_REVIEW_STATUS[it.members[0].status] || it.members[0].status) : w && it.members.length > 1 ? ' · ' + w + ' pending' : '') + '</div></button>'; }).join('')
+        : '<div class="muted" style="font-size:13px">Nothing here under this filter.</div>') + '</div>'
+      + '<div class="card" data-testid="review-detail" style="margin:0">' + asReviewDetail(sel) + '</div></div>';
+  }
+  // Governance: the waivers, risk acceptances and release decisions on record, decided in each campaign.
   if (!o.cls && cls === 'governance') {
     const g = await fetch('/api/governance' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(x => x.json()).catch(() => ({ items: [] }));
     const gk = [{ key: 'waiver', label: 'Verification waiver' }, { key: 'risk_acceptance', label: 'Risk acceptance' }, { key: 'release_decision', label: 'Release decision' }];
     h += '<div class="card" data-testid="review-governance"><div style="font-size:14px;font-weight:600">Governance decisions on record</div>'
-      + '<div class="muted" style="font-size:12px">Recorded in each campaign\u2019s workspace, with who had the authority. None changes an assurance result.</div>'
+      + '<div class="muted" style="font-size:12px">Recorded in each campaign’s workspace, with who had the authority. None changes an assurance result.</div>'
       + ((g.items || []).length ? g.items.map(x => '<div style="font-size:12px;margin-top:.2rem" class="muted">' + escapeHtml(x.campaign) + '</div>' + asGovernanceRow(x, gk, false)).join('') : '<div class="muted" style="font-size:12px;margin-top:.3rem">None recorded.</div>') + '</div>';
   }
   box.innerHTML = h;
-  box.querySelectorAll('[data-review-class]').forEach(b => b.onclick = () => { window._asReviewClass = b.dataset.reviewClass; again(); });
+  box.querySelectorAll('[data-review-class]').forEach(b => b.onclick = () => { window._asReviewClass = b.dataset.reviewClass; window._asReviewView = ''; again(); });
+  box.querySelectorAll('[data-review-view]').forEach(b => b.onclick = () => { window._asReviewView = b.dataset.reviewView; again(); });
   box.querySelectorAll('[data-inbox-filter]').forEach(b => b.onclick = () => { window._asInboxFilter = b.dataset.inboxFilter; again(); });
-  box.querySelectorAll('[data-prop-decide]').forEach(b => b.onclick = async () => {
-    b.disabled = true;
-    await fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: b.dataset.propId, decision: b.dataset.propDecide, version: (window._asPropVersion || {})[b.dataset.propId], project: window._asProject || '' }) }).then(x => x.json()).catch(() => null);
-    again();
-  });
-  // Applying an accepted proposal: the CLI's service. The preview names the one file and shows the
-  // diff; Apply carries that preview's digest, so what is written is what was read.
+  box.querySelectorAll('[data-review-item]').forEach(b => b.onclick = () => { window._asReviewSel = { ...(window._asReviewSel || {}), [selKey]: b.dataset.reviewItem }; again(); });
+  const decide = (id, decision) => fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: id, decision: decision, version: (window._asPropVersion || {})[id], project: window._asProject || '' }) }).then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
+  box.querySelectorAll('[data-prop-decide]').forEach(b => b.onclick = async () => { b.disabled = true; await decide(b.dataset.propId, b.dataset.propDecide); again(); });
   const send = body => fetch('/api/proposals/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, project: window._asProject || '' }) })
     .then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
+  const say = (out, t) => out.insertAdjacentHTML('beforeend', '<div style="font-size:12px;margin-top:.3rem">' + t + '</div>');
+  // Inspecting the file change: the one file and its diff, read-only.
   box.querySelectorAll('[data-prop-preview]').forEach(b => b.onclick = async () => {
-    const id = b.dataset.propPreview, waiting = !!b.dataset.propWaiting, out = box.querySelector('[data-prop-diff="' + id + '"]');
-    b.disabled = true; out.innerHTML = '<div class="muted" style="font-size:12px;margin-top:.3rem"><span class="as-spin"></span> Preparing the change\u2026</div>';
+    const id = b.dataset.propPreview, out = box.querySelector('[data-prop-diff="' + id + '"]');
+    b.disabled = true; out.innerHTML = '<div class="muted" style="font-size:12px;margin-top:.3rem"><span class="as-spin"></span> Preparing the change…</div>';
     const d = await send({ id: id, dry_run: true }); b.disabled = false;
-    if (!d.ok) { out.innerHTML = '<div style="font-size:12px;margin-top:.3rem">Cannot apply: ' + escapeHtml(d.error || '') + (d.problems ? ' ' + escapeHtml(d.problems.join(' ')) : '') + '</div>'
-      + (waiting ? '<button type="button" class="secondary" data-testid="proposal-accept-only" style="margin-top:.3rem">Accept without applying</button>' : '');
-      const ao = out.querySelector('[data-testid="proposal-accept-only"]');
-      if (ao) ao.onclick = async () => { ao.disabled = true; await fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: id, decision: 'accepted', version: (window._asPropVersion || {})[id], project: window._asProject || '' }) }).catch(() => null); again(); };
-      return; }
-    out.innerHTML = '<div style="font-size:12px;margin-top:.4rem">' + (d.creates ? 'Creates ' : 'Changes ') + '<span class="mono">' + escapeHtml(d.file) + '</span></div>'
-      + '<pre class="mono" data-testid="proposal-diff" style="font-size:.72rem;color:#27272a;opacity:1;background:#fafafa;border:1px solid #e4e4e7;border-radius:.5rem;padding:.5rem;max-height:20rem;overflow:auto;margin:.3rem 0 0;white-space:pre-wrap">' + escapeHtml(d.diff || '(no change)') + '</pre>'
-      + (d.writable ? '<button type="button" data-prop-apply="' + escapeHtml(id) + '" data-digest="' + escapeHtml(d.digest) + '" data-testid="proposal-apply" style="margin-top:.4rem">' + (waiting ? 'Accept and apply to ' : 'Apply to ') + escapeHtml(d.file) + '</button>'
-        : '<div style="font-size:12px;margin-top:.3rem">Not applied here: ' + escapeHtml((d.problems || []).join(' ')) + '</div>');
-    const ap = out.querySelector('[data-prop-apply]');
-    if (ap) ap.onclick = async () => {
-      ap.disabled = true;
-      // Accepting is the person's decision, made here on the diff they just read; the apply then
-      // writes exactly that diff (the digest), or nothing and the proposal stays accepted.
-      if (waiting) {
-        const dec = await fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: id, decision: 'accepted', version: (window._asPropVersion || {})[id], project: window._asProject || '' }) }).then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
-        if (!dec.ok) { out.insertAdjacentHTML('beforeend', '<div style="font-size:12px;margin-top:.3rem">Not accepted: ' + escapeHtml(dec.error || '') + '</div>'); ap.disabled = false; return; }
-      }
-      const r = await send({ id: id, digest: ap.dataset.digest });
-      if (!r.ok) { out.insertAdjacentHTML('beforeend', '<div style="font-size:12px;margin-top:.3rem">Nothing was written: ' + escapeHtml(r.error || '') + (r.problems ? ' ' + escapeHtml(r.problems.join(' ')) : '') + '</div>'); ap.disabled = false; return; }
-      // A project file becomes the baseline in the same act; when it could not, say why here.
-      if (r.baseline && !r.baseline.ok) { out.insertAdjacentHTML('beforeend', '<div data-testid="proposal-baseline-note" style="font-size:12px;margin-top:.3rem">Written, but not accepted as the baseline: ' + escapeHtml(r.baseline.error || '') + '</div>'); _asReg = null; return; }
-      _asReg = null; window._asNextIn = (ap.closest('[data-change-set]') || {}).dataset ? ap.closest('[data-change-set]').dataset.changeSet : ''; again();
-    };
+    out.innerHTML = !d.ok ? '<div style="font-size:12px;margin-top:.3rem">Cannot apply: ' + escapeHtml(d.error || '') + (d.problems ? ' ' + escapeHtml(d.problems.join(' ')) : '') + '</div>'
+      : '<div style="font-size:12px;margin-top:.4rem">' + (d.creates ? 'Creates ' : 'Changes ') + '<span class="mono">' + escapeHtml(d.file) + '</span></div>'
+        + '<pre class="mono" data-testid="proposal-diff" style="font-size:.72rem;color:#27272a;opacity:1;background:#fafafa;border:1px solid #e4e4e7;border-radius:.5rem;padding:.5rem;max-height:20rem;overflow:auto;margin:.3rem 0 0;white-space:pre-wrap">' + escapeHtml(d.diff || '(no change)') + '</pre>';
   });
-  // Decided a step: the next step that can be decided opens on its preview.
-  if (window._asNextIn) {
-    const setBox = box.querySelector('[data-change-set="' + window._asNextIn + '"]'); window._asNextIn = '';
-    const nxt = setBox && setBox.querySelector('[data-prop-waiting]');
-    if (nxt) { nxt.click(); nxt.scrollIntoView({ block: 'nearest' }); }
-  }
+  // The decision's own action. For a proposal that writes a file, accepting and applying are one act:
+  // the change is prepared, the person's acceptance is recorded, and exactly that change is written
+  // (its digest), or nothing is and the reason is shown.
+  box.querySelectorAll('[data-prop-act]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.propAct, waiting = !!b.dataset.propWaiting, out = box.querySelector('[data-prop-out="' + id + '"]');
+    b.disabled = true; out.innerHTML = '';
+    const d = await send({ id: id, dry_run: true });
+    if (!d.ok || !d.writable) {
+      say(out, 'Cannot apply: ' + escapeHtml(d.error || '') + ' ' + escapeHtml((d.problems || []).join(' ')));
+      if (waiting) { out.insertAdjacentHTML('beforeend', '<button type="button" class="secondary" data-testid="proposal-accept-only" style="margin-top:.3rem">Accept without applying</button>');
+        out.querySelector('[data-testid="proposal-accept-only"]').onclick = async () => { await decide(id, 'accepted'); again(); }; }
+      b.disabled = false; return;
+    }
+    if (waiting) { const dec = await decide(id, 'accepted'); if (!dec.ok) { say(out, 'Not accepted: ' + escapeHtml(dec.error || '')); b.disabled = false; return; } }
+    const res = await send({ id: id, digest: d.digest });
+    if (!res.ok) { say(out, 'Accepted, but nothing was written: ' + escapeHtml(res.error || '') + (res.problems ? ' ' + escapeHtml(res.problems.join(' ')) : '')); _asReg = null; return; }
+    _asReg = null;
+    if (res.baseline && !res.baseline.ok) { say(out, '<span data-testid="proposal-baseline-note">Written, but not accepted as the baseline: ' + escapeHtml(res.baseline.error || '') + '</span>'); return; }
+    again();
+  });
 }
 
 /* ---- Vocabulary: the ontology, its argument, and each concept's relations and boundaries ---- */

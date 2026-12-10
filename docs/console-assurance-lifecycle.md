@@ -247,8 +247,8 @@ System & Baseline, a finding from its campaign.
 
 | Class | Records |
 |-------|---------|
-| Baseline | proposals of kind `project_file`, `observed_capability`, `observed_surface`, `observation_gap`, `verified_by`, `host`, `journey` |
-| Knowledge | proposals of kind `failure_mode`, `rule`, `guards`, `skill` |
+| Baseline | proposals of kind `project_file`, `observed_capability`, `observed_surface`, `observation_gap`, `host`, `journey` |
+| Knowledge | proposals of kind `failure_mode`, `rule`, `guards`, `verified_by`, `skill` |
 | Assurance | proposals of kind `verdict`; verdict events; evidence exceptions; remediation |
 | Governance | waivers; release decisions; `release_criteria` and `campaign` proposals; risk acceptances recorded from outside |
 

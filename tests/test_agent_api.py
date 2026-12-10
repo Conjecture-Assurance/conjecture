@@ -400,7 +400,7 @@ def test_every_proposal_kind_has_one_review_class_and_the_listing_carries_it(tmp
                                          "evidence": ["conjecture.yaml"], "project": str(proj)})
         assert out["ok"], out
     got = {p["kind"]: p["review_class"] for p in agent_api.op_list_proposals(project=str(proj))["items"]}
-    assert got == {"guards": "knowledge", "verified_by": "baseline"}
+    assert got == {"guards": "knowledge", "verified_by": "knowledge"}
 
 
 def test_an_agent_proposes_a_campaign_and_a_person_makes_it(tmp_path):

@@ -58,8 +58,10 @@ PROPOSAL_KINDS = {
 REVIEW_CLASSES = ("baseline", "knowledge", "assurance", "governance")
 REVIEW_CLASS_BY_KIND = {
     "project_file": "baseline", "observed_capability": "baseline", "observed_surface": "baseline",
-    "observation_gap": "baseline", "verified_by": "baseline", "host": "baseline", "journey": "baseline",
-    "failure_mode": "knowledge", "rule": "knowledge", "guards": "knowledge", "skill": "knowledge",
+    "observation_gap": "baseline", "host": "baseline", "journey": "baseline",
+    # A test binding is written where a guards link is (the registry or the constitution), so it is
+    # knowledge; Baseline is what changes the declaration or the record of what the system is.
+    "failure_mode": "knowledge", "rule": "knowledge", "guards": "knowledge", "verified_by": "knowledge", "skill": "knowledge",
     "verdict": "assurance",
     "release_criteria": "governance", "campaign": "governance",
 }
@@ -638,8 +640,25 @@ def op_list_proposals(status: str = "", project: Optional[str] = None) -> dict[s
              **({"waits_for": w} if (w := waits_for(d, r)) else {})}
             for r in every if status == "corroborated" or r.get("status") != "corroborated"]
     _link_targets(rows, project)
+    _relations(rows, project)
+    _project_file_effects(rows, project)
     return {"count": len(rows), "items": rows, "corroborations": corroborated, "change_sets": _change_sets(d), "scope": _review_scope(d),
             "store": __import__("conjecture_behaviour_runner.installation", fromlist=["describe"]).describe()["engine"]}
+
+
+def _project_file_effects(rows: list[dict[str, Any]], project: Optional[str]) -> None:
+    """A waiting project-file proposal says what accepting it changes, by part (``proposal_effect``),
+    so it is decided on its meaning; the diff stays one step away."""
+    from conjecture_behaviour_runner.proposal_effect import project_file_effect
+    waiting = [r for r in rows if r.get("kind") == "project_file" and r.get("status") == "proposed"]
+    if not waiting:
+        return
+    try:
+        file = str(_project(project).file)
+    except Exception:  # noqa: BLE001 — no project to read: the rows say nothing rather than guess
+        return
+    for r in waiting:
+        r["effect"] = project_file_effect(file, str((r.get("payload") or {}).get("content") or ""))
 
 
 def _link_targets(rows: list[dict[str, Any]], project: Optional[str]) -> None:
@@ -661,6 +680,49 @@ def _link_targets(rows: list[dict[str, Any]], project: Optional[str]) -> None:
             r["link_target"] = {"kind": "rule", "file": "constitution"}
         elif t in modes:
             r["link_target"] = {"kind": "failure_mode", "file": str(modes[t].get("source") or "")}
+
+
+def _origin(provenance: str) -> str:
+    """Where a term comes from, as a reviewer reads it: Conjecture's foundation, an adopted pack, or
+    the project's own knowledge."""
+    p = str(provenance or "")
+    return "foundation" if p == "foundation" else "pack" if p.startswith("pack:") else "project"
+
+
+def _relations(rows: list[dict[str, Any]], project: Optional[str]) -> None:
+    """A link proposal as the relationship it asserts: subject, the ontology's verb, objects, each term
+    with its name and origin (foundation, pack or the project), and whether it already exists. The
+    reviewer then reads what is claimed about what, without decoding ids."""
+    links = [r for r in rows if r.get("kind") in ("verified_by", "guards")]
+    if not links:
+        return
+    try:
+        proj = _project(project)
+    except Exception:  # noqa: BLE001 — no project to read: the rows say nothing rather than guess
+        return
+    terms: dict[str, dict[str, Any]] = {}
+    for m in proj.modes:
+        terms[m["key"]] = {"kind": "failure_mode", "name": m.get("name") or "", "origin": _origin(m.get("provenance")),
+                           "source": str(m.get("source") or "")}
+    for k in getattr(proj, "knowledge", None) or []:
+        terms.setdefault(k["key"], {"kind": str(k.get("type") or "knowledge"), "name": k.get("name") or "",
+                                    "origin": _origin(k.get("provenance")), "source": str(k.get("source") or "")})
+    for ru in proj.rules:
+        terms[ru["key"]] = {"kind": "rule", "name": "", "origin": "project", "source": str(ru.get("source") or "")}
+
+    def term(i: str, kind: str = "") -> dict[str, Any]:
+        t = terms.get(i)
+        return {"id": i, **t, "exists": True} if t else {"id": i, "kind": kind, "name": "", "origin": "project", "exists": False}
+
+    for r in links:
+        pl = r.get("payload") or {}
+        if r["kind"] == "verified_by":
+            r["relation"] = {"subject": term(str(pl.get("target") or "")), "verb": "verified_by",
+                             "objects": [{"id": str(c), "kind": "test", "name": "", "origin": "project", "exists": True}
+                                         for c in pl.get("checks") or []]}
+        else:
+            r["relation"] = {"subject": term(str(pl.get("rule") or ""), "rule"), "verb": "guards",
+                             "objects": [term(str(f), "failure_mode") for f in pl.get("failure_modes") or []]}
 
 
 # ---- Change sets: proposals that belong together, decided in the order they apply ----------------

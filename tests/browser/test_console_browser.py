@@ -146,10 +146,11 @@ def test_the_inbox_shows_a_proposal_and_a_person_decides_it(console, page):
     assert not page.errors, page.errors
 
 
-def test_the_inbox_is_sectioned_by_what_it_changes_and_numbered_with_what_each_decides(console, page):
-    """Review inbox: proposals sit under their review class (Baseline, Knowledge, …), clustered by day,
-    author and kind, numbered through, each cluster saying what it is and what to do, and each card the
-    one question its decision answers."""
+def test_review_is_a_decision_list_beside_the_decision_in_full(console, page):
+    """Review is a decision inbox: the list names each decision in its own terms (links of one kind
+    filed together are one bundle, still decided one by one); the pane beside it says what changes,
+    why, what accepting means, with the action named for the decision. Ids and payloads sit under
+    Technical details."""
     from conjecture_behaviour_runner import agent_api
 
     base, repo = console
@@ -159,31 +160,68 @@ def test_the_inbox_is_sectioned_by_what_it_changes_and_numbered_with_what_each_d
         (repo / "tests" / t).write_text("def test_it():\n    pass\n")
         assert agent_api.call("propose", {"kind": "verified_by", "payload": {"target": "owner_steal", "checks": ["tests/" + t]},
                                           "rationale": "why", "evidence": ["tests/" + t], "project": pf})["ok"]
-    assert agent_api.call("propose", {"kind": "failure_mode", "payload": {"id": "pin_drop", "name": "Pin drop"},
-                                      "rationale": "why", "evidence": ["conjecture.yaml"], "project": pf})["ok"]
     assert agent_api.call("propose", {"kind": "rule", "payload": {"id": "hops_see_a_view", "version": "1", "section": "constraint",
                                       "principle": "Every model hop sees a code-built view.", "enforcement": "required",
                                       "source_section": "AGENTS.md \u00a71 Hydration", "guards": ["owner_steal"]},
-                                      "rationale": "why", "evidence": ["conjecture.yaml"], "project": pf})["ok"]
+                                      "rationale": "the instructions say so", "evidence": ["conjecture.yaml"], "project": pf})["ok"]
     _sign_in(page, base)
     page.evaluate("location.hash = '#/proposals'")
-    page.locator("[data-testid=review-section-baseline]").wait_for()
-    # Baseline before Knowledge, each a section head saying what it changes.
-    order = page.evaluate("[...document.querySelectorAll('[data-testid^=review-section-]')].map(e => e.dataset.testid)")
-    assert order == ["review-section-baseline", "review-section-knowledge"]
-    assert "2 waiting" in page.locator("[data-testid=review-section-baseline]").inner_text()
-    groups = page.locator("[data-testid=proposal-group]")
-    assert groups.count() == 3
-    src = page.locator("[data-testid=proposal-source]")
-    assert src.count() == 1 and "AGENTS.md \u00a71 Hydration" in src.inner_text() and "owner_steal" in src.inner_text()
-    first = groups.nth(0).inner_text()
-    assert "#1" in first and "What it is." in first and "What to do." in first and "Each is decided on its own." in first
-    nums = page.evaluate("[...document.querySelectorAll('[data-testid=proposal-number]')].map(e => e.textContent.trim())")
-    assert nums == ["1.1 \u00b7", "1.2 \u00b7", "2.1 \u00b7", "3.1 \u00b7"]
-    decides = page.locator("[data-testid=proposal-decides]").first.inner_text()
-    assert decides.startswith("You are deciding") and "Not whether they pass" in decides
+    page.locator("[data-testid=review-workspace]").wait_for()
+    assert page.locator("[data-testid=review-count-pending]").inner_text().startswith("3")
+    items = page.locator("[data-testid=review-item]")
+    titles = [items.nth(i).inner_text().split("\n")[0] for i in range(items.count())]
+    assert sorted(titles) == ["Hops see a view", "Verification bindings"], titles
+    page.locator("[data-testid=review-item]", has_text="Hops see a view").click()
+    detail = page.locator("[data-testid=review-detail]")
+    page.wait_for_function("document.querySelector('[data-testid=review-detail]').innerText.includes('Adopt rule')")
+    text = detail.inner_text()
+    assert "Every model hop sees a code-built view." in text and "Why this is proposed" in text and "What accepting means" in text
+    assert "AGENTS.md \u00a71 Hydration" in page.locator("[data-testid=proposal-source]").inner_text()
+    assert page.locator("[data-testid=proposal-act]").inner_text() == "Adopt rule"
+    assert not page.locator("[data-testid=proposal-id]").is_visible()  # audit detail, on demand
+    page.locator("[data-testid=review-item]", has_text="Verification bindings").click()
+    page.wait_for_function("document.querySelectorAll('[data-testid=review-detail] [data-testid=proposal-act]').length === 2")
+    assert [x.strip() for x in page.locator("[data-testid=review-detail] [data-testid=proposal-act]").all_inner_texts()] == ["Accept binding"] * 2
+    # Each link reads as subject, the ontology's verb, objects; each term says where it comes from.
+    rel = page.locator("[data-testid=review-detail] [data-testid=proposal-relation]").first
+    assert "verified_by" in rel.locator("[data-testid=relation-verb]").inner_text()
+    assert rel.locator("[data-testid=term-origin]").first.get_attribute("data-origin") == "project"
+    assert "owner_steal" in rel.inner_text() and ("tests/test_x.py" in rel.inner_text() or "tests/test_y.py" in rel.inner_text())
+    page.locator("[data-testid=review-detail] [data-prop-decide=rejected]").first.click()
+    page.wait_for_function("document.querySelectorAll('[data-testid=review-detail] [data-testid=proposal-act]').length === 1")
+    statuses = sorted(p["status"] for p in agent_api.op_list_proposals(project=pf)["items"] if p["kind"] == "verified_by")
+    assert statuses == ["proposed", "rejected"]
     assert not page.errors, page.errors
 
+
+def test_a_project_file_change_is_decided_on_what_it_changes_and_accepted_in_one_act(console, page):
+    """A revised project file says what it adds (a knowledge source, with its entries and links) and
+    what accepting means; Accept baseline records the decision, writes the file and makes it the baseline."""
+    from conjecture_behaviour_runner import agent_api
+
+    base, repo = console
+    pf = repo / "conjecture.yaml"
+    (repo / "tests").mkdir(exist_ok=True)
+    (repo / "tests" / "test_x.py").write_text("def test_it():\n    pass\n")
+    (repo / "extra-links.yaml").write_text("entries:\n  - id: owner_steal\n    verified_by: [tests/test_x.py]\n")
+    revised = pf.read_text().replace("registries: [failure-modes.yaml]", "registries: [failure-modes.yaml, extra-links.yaml]")
+    assert revised != pf.read_text()
+    assert agent_api.call("propose", {"kind": "project_file", "payload": {"content": revised}, "rationale": "the links are declared",
+                                      "evidence": ["extra-links.yaml"], "project": str(pf)})["ok"]
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/proposals'")
+    page.locator("[data-testid=review-detail]").wait_for()
+    detail = page.locator("[data-testid=review-detail]")
+    assert detail.locator("[data-testid=proposal-name]").inner_text() == "Adopt extra links source"
+    counts = detail.locator("[data-testid=proposal-effect-counts]").inner_text()
+    assert "Source added" in counts and "Registry entries" in counts and "Verified by links" in counts
+    assert "extra-links.yaml" in detail.locator("[data-testid=proposal-effect]").inner_text()
+    assert "baseline version" in detail.locator("[data-testid=proposal-decides]").inner_text()
+    detail.locator("[data-testid=proposal-act]", has_text="Accept baseline").click()
+    page.wait_for_function("!document.querySelector('[data-testid=review-detail] [data-testid=proposal-act]')")
+    rec = agent_api.op_list_proposals(project=str(pf))["items"][0]
+    assert rec["status"] == "applied" and "extra-links.yaml" in pf.read_text()
+    assert not page.errors, page.errors
 
 def test_signing_out_returns_to_the_sign_in_page(console, page):
     base, _ = console
@@ -258,7 +296,7 @@ def test_review_filters_by_class_and_a_baseline_proposal_is_decided_where_it_ari
     (repo / "tests").mkdir(exist_ok=True)
     (repo / "tests" / "test_x.py").write_text("def test_it():\n    pass\n")
     for kind, payload in (("failure_mode", {"id": "pin_drop", "name": "Pin drop"}),
-                          ("verified_by", {"target": "owner_steal", "checks": ["tests/test_x.py"]})):
+                          ("project_file", {"content": (repo / "conjecture.yaml").read_text() + "# revised\n"})):
         assert agent_api.call("propose", {"kind": kind, "payload": payload, "rationale": "why",
                                           "evidence": ["conjecture.yaml"], "project": pf})["ok"]
     _sign_in(page, base)
@@ -281,7 +319,7 @@ def test_review_filters_by_class_and_a_baseline_proposal_is_decided_where_it_ari
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(300)
     rows = {p["kind"]: p["status"] for p in agent_api.op_list_proposals(project=pf)["items"]}
-    assert rows == {"failure_mode": "proposed", "verified_by": "rejected"}
+    assert rows == {"failure_mode": "proposed", "project_file": "rejected"}
     assert not page.errors, page.errors
 
 
