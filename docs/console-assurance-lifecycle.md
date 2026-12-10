@@ -223,6 +223,16 @@ granted**: the assurance result is unchanged, and the governance decision change
 organisation responds to it. Conjecture can record an externally authorised release decision without
 owning the release process.
 
+**Decision authority is governance, and is proposed as a policy.** How an organisation's agents work,
+as coders and in execution, and under which supervision, is that organisation's governance; the
+project declares it and Conjecture assures it. Who may take each decision on Conjecture's own
+records is fixed today: an agent proposes, a signed-in person accepts, and each governance kind
+names its authority above. Proposed (not built): a `decision_authority` policy in the project file
+mapping each review class (baseline, knowledge, assurance, governance) to who may decide it: a
+person, a named role, or an agent under a named supervision mode, with where it escalates. The
+policy would itself be part of the baseline, so changing who may decide is a decision a person
+accepts; and every decision would record the policy clause it was taken under.
+
 ## 9. Review: one experience, one authoritative record per decision
 
 Proposals, verdicts, waivers and release decisions keep their own records — they differ in meaning,

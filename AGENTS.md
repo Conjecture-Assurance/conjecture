@@ -7,7 +7,8 @@ authoring behavioural checks with its runner.
 platform for AI agents and agentic systems. It establishes justified confidence in their
 architecture, behaviour and operation across Cognition, Knowledge, Operations and Governance, by
 keeping one argument connected: principle → risk → failure mode → verification requirement → check →
-evidence → release gate → gate decision. Agents propose; a person decides.
+evidence → release gate → gate decision. Agents propose; decisions follow the governance in force,
+which in this repository, and in Conjecture's records today, means a person decides.
 
 | Where meaning lives | |
 |---|---|
