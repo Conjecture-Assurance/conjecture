@@ -335,3 +335,46 @@ def test_posture_is_the_standing_posture_and_names_what_it_is_evaluated_against(
     assert page.locator("[data-testid=standing-provisional]").is_visible()
     assert page.locator("[data-testid=standing-unproven]").is_visible()
     assert not page.errors, page.errors
+
+
+def test_a_selected_campaign_has_its_own_posture_with_executions_before_and_after(console, page):
+    """Campaigns → Posture: the campaign's plan evaluated now, beside the standing posture, and its
+    latest execution against the one before — each naming the commit it ran on."""
+    import subprocess
+
+    base, repo = console
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-qm", "before"], check=True)
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/campaign-posture'")
+    page.locator("[data-testid=needs-campaign]").wait_for()  # chosen, never assumed
+    post = ("async ([u, b]) => (await fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'},"
+            " body: JSON.stringify(b)})).json()")
+    cid = page.evaluate(post, ["/api/campaigns/create", {"name": "Kernel split", "acceptance": {"established_min_pct": 50}}])["campaign"]["id"]
+    page.evaluate(post, ["/api/campaigns/baseline/accept", {"by": "A. Owner"}])
+    assert page.evaluate(post, ["/api/campaigns/confirm-plan", {"id": cid, "by": "A. Owner"}])["ok"]
+    assert page.evaluate(post, ["/api/campaigns/execute", {"id": cid}])["ok"]
+    (repo / "CHANGE.md").write_text("the change\n")
+    subprocess.run([*git, "add", "-A"], check=True)
+    subprocess.run([*git, "commit", "-qm", "after"], check=True)
+    assert page.evaluate(post, ["/api/campaigns/execute", {"id": cid}])["ok"]
+    after = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+    page.wait_for_load_state("networkidle")
+    page.errors.clear()
+    page.console_errors.clear()  # the home page's snapshot is not this view's
+    page.evaluate(f"asSelectCampaign('{cid}'); location.hash = '#/campaigns'; location.hash = '#/campaign-posture'")
+    page.locator("[data-testid=campaign-posture-history]").wait_for()
+    _settled(page)
+    ident = page.locator("[data-testid=campaign-posture-identity]").inner_text()
+    assert "Plan v1 confirmed by A. Owner" in ident and "Baseline v1" in ident and after[:7] in ident
+    assert page.locator("[data-testid=campaign-posture-acceptance]").inner_text() in ("met", "not met")
+    assert page.locator("[data-testid=campaign-vs-standing] tbody tr").count() == 4
+    assert page.locator("[data-testid=campaign-posture-before]").count() == 1
+    assert after[:7] in page.locator("[data-testid=campaign-posture-after]").inner_text()
+    assert page.locator("[data-testid=cmp-code]").inner_text() == "a different commit"
+    assert page.locator("[data-testid=campaign-posture-executions] tbody tr").count() == 2
+    assert page.locator("[data-testid=section-campaign] [data-testid=campaign-picker]").count() == 1
+    assert not page.errors and not page.console_errors

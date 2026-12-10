@@ -3637,7 +3637,8 @@ const AS_SECTIONS = [
     { label: 'Project file', views: [['project-file', 'Project file'], ['project-schema', 'Project file schema']] }] },
   { key: 'campaigns', label: 'Campaigns', icon: '▧', group: 'Assurance', lead: 'Assurance undertakings against the system. Each is a workspace: confirm its baseline and plan, obtain the evidence, execute, assess the results and decide. The stage tabs read the campaign selected here.', tabs: [
     { label: 'Campaigns', views: [['campaigns', 'Campaigns']] },
-    { label: 'Plan', group: 'Selected campaign', views: [['plan', 'Assurance plan'], ['risk-assessment', 'Checks and risks'], ['applicability', 'Applicability'], ['adopted-knowledge', 'Knowledge selection']] },
+    { label: 'Posture', group: 'Selected campaign', views: [['campaign-posture', 'Campaign posture']] },
+    { label: 'Plan', views: [['plan', 'Assurance plan'], ['risk-assessment', 'Checks and risks'], ['applicability', 'Applicability'], ['adopted-knowledge', 'Knowledge selection']] },
     { label: 'Evidence', views: [['evidence-artifacts', 'Artifacts'], ['run-records', 'Regression run records'], ['mechanisms', 'Run a mechanism'], ['test-assets', 'Test assets']] },
     { label: 'Execute', views: [['evidence-records', 'Execution records']] },
     { label: 'Assess', views: [['findings-stages', 'Findings'], ['investigations', 'Investigations'], ['verdicts', 'Verdicts'], ['evidence-quality', 'Evidence quality'], ['program-purity', 'Seal integrity'], ['assurance-gaps', 'Assurance gaps'], ['coverage-measures', 'Coverage measures'], ['verification-coverage', 'Verification coverage'], ['surface-coverage', 'Product surface coverage']] },

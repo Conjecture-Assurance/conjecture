@@ -64,7 +64,8 @@ The problem to solve is the front end being embedded in Python, not that it is v
   `js/main.js`, the module entry. Until the last view has moved, the classic scripts reach a
   moved view through one bridge, `window.ConsoleViews`, which `boot.js` declares with the names of
   the moved views; `tests/test_console_modules.py` holds the two lists equal. ESLint and
-  `tsc --checkJs` (`npm run check`) run on the modules in CI. Moved: Findings → Verdicts.
+  `tsc --checkJs` (`npm run check`) run on the modules in CI. Moved: Findings → Verdicts. Written as a
+  module from the start: Campaigns → Posture.
 
 ## When we would reconsider
 

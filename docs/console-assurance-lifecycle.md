@@ -79,7 +79,10 @@ unaccepted changes are not counted. With no baseline, or one accepted from uncom
 posture is of the current declaration and is labelled provisional. The baseline's configuration
 revision (what must be assured) and the target software revision (what is being assured) are named
 apart. Module: `evaluation.py`; API: `GET /api/posture/standing`. The Posture page shows the
-standing posture and is never filtered by a campaign.
+standing posture and is never filtered by a campaign. A selected campaign's posture is its own page,
+Campaigns → Posture: the campaign's plan evaluated now, beside the standing posture, and each
+execution compared with the one before (`static/console/js/views/campaigns/posture.js`, reading
+`GET /api/campaigns/<id>`, which names the target commit as the standing posture does).
 
 ## 4. Identities that stay separate
 

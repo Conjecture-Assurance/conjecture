@@ -700,6 +700,7 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 # the one before. Without an id at /api/campaigns/project, the project's own plan.
                 from conjecture_behaviour_runner import campaigns as _cp
                 from conjecture_behaviour_runner import campaign_state as _cs
+                from conjecture_behaviour_runner import evaluation as _evr
                 from conjecture_behaviour_runner import governance as _gv
                 from conjecture_behaviour_runner import verification_requests as _vr
                 from conjecture_behaviour_runner.assessment import assess_project
@@ -742,6 +743,8 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                                                     "problems": _cp.check_definition(c),
                                                                     "reference_problems": _cp.reference_problems(c, reg, home)},
                                            "obligations": _cp.obligations(reg, a, c, _vr.requests(store, cid)),
+                                           # The software revision being assured, named as the standing posture names it.
+                                           "target_revision": _evr.target_revision(home),
                                            "policy": a.get("policy"), "executions": ex,
                                            # What the campaign has asked others to verify, and what came back.
                                            "verification_requests": _vr.requests(store, cid),
