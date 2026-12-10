@@ -1513,15 +1513,24 @@ function asGovernance(c, d) {
   h += decs.length ? decs.map(x => asGovernanceRow(x, kinds, true)).join('') : '<div class="muted" style="font-size:12px">None recorded.</div>';
   h += '<div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.5rem">'
     + '<select id="asGdKind" data-testid="governance-kind" onchange="asGovernanceKind()" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">' + kinds.map(k => '<option value="' + k.key + '">' + escapeHtml(k.label) + '</option>').join('') + '</select>'
-    + '<span id="asGdAboutBox" style="display:inline-flex;flex:1;min-width:14rem">' + inp('asGdAbout', 'Obligations (comma-separated)', '14rem', open.join(', ')) + '</span>'
+    + '<span id="asGdAboutBox" style="display:inline-flex;flex:1;min-width:14rem">' + inp('asGdAbout', 'Obligations (comma-separated)', '14rem') + '</span>'
     + '<select id="asGdDecision" data-testid="governance-release" style="display:none;padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px"><option value="authorised">Release authorised</option><option value="withheld">Release withheld</option><option value="deferred">Release deferred</option></select>'
     + inp('asGdAuth', 'Who decided') + inp('asGdOrg', 'Organisation (optional)') + '</div>'
+    + (open.length ? '<details data-testid="governance-open" style="margin-top:.35rem"><summary class="muted" style="cursor:pointer;font-size:12px">Failed or unproven obligations you can name (' + open.length + ')</summary><div style="display:flex;flex-wrap:wrap;gap:.25rem;margin-top:.3rem">'
+      + open.map(k => '<button type="button" class="secondary" data-gd-add="' + escapeHtml(k) + '" style="font-size:11px;padding:.1rem .45rem">' + escapeHtml(k) + '</button>').join('') + '</div></details>' : '')
     + '<div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.35rem">' + inp('asGdReason', 'Why', '16rem') + inp('asGdRef', 'Reference (optional)')
     + '<input id="asGdExpires" type="date" data-tooltip="Expires (optional)" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
     + inp('asGdBy', 'Your name') + '<button type="button" class="secondary" data-testid="governance-record" onclick="asGovernanceRecord(\'' + c.id + '\')">Record</button>'
     + '<span id="asGdMsg" style="font-size:12px"></span></div>';
   return h + '</div>';
 }
+// Adds one obligation to what a governance decision covers. Nothing is named until a person names it.
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-gd-add]'), f = document.getElementById('asGdAbout');
+  if (!b || !f) return;
+  const have = f.value.split(',').map(x => x.trim()).filter(Boolean), k = b.getAttribute('data-gd-add');
+  if (!have.includes(k)) f.value = have.concat(k).join(', ');
+});
 function asGovernanceKind() {
   const rel = (document.getElementById('asGdKind') || {}).value === 'release_decision';
   const a = document.getElementById('asGdAboutBox'), dsel = document.getElementById('asGdDecision');

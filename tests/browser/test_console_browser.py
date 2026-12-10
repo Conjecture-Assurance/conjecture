@@ -331,6 +331,13 @@ def test_a_release_decision_is_recorded_in_the_campaign_shown_in_review_and_revo
     gov = page.locator("[data-testid=campaign-governance]")
     gov.wait_for()
     _settled(page)
+    # A waiver names what it covers: nothing is preselected; an open obligation is added by a click.
+    assert page.input_value("[data-testid=asGdAbout]") == ""
+    first = page.locator("[data-testid=governance-open] [data-gd-add]").first
+    page.locator("[data-testid=governance-open] summary").click()
+    key = first.get_attribute("data-gd-add")
+    first.click()
+    assert page.input_value("[data-testid=asGdAbout]") == key
     page.select_option("[data-testid=governance-kind]", "release_decision")
     # Nothing is established in this fixture, so release can be deferred, not authorised.
     page.select_option("[data-testid=governance-release]", "deferred")
