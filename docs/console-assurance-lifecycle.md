@@ -33,7 +33,7 @@ ASSURANCE
   Review
 
 REFERENCE
-  Knowledge Library
+  Body of Knowledge (Library · Framework · Method)
 
 Settings
 Help
@@ -262,19 +262,26 @@ The project file is the authoritative declaration of the system, not a setting. 
 regime is part of understanding the system. Mechanisms and test assets are project resources;
 campaigns reference them and never own copies.
 
-## 11. Knowledge Library
+## 11. Body of Knowledge
 
-One searchable library in five categories, with filters by domain, capability, system type,
-knowledge type and relationship, and every entry linking to its neighbours (a failure mode to its
-laws, risks, controls and checks):
+Three destinations: **Library** (what we know), **Framework** (how we understand it) and
+**Method** (how we apply it). The words that organise Conjecture are kept apart from the words of
+its ontology: "Knowledge" is everything the Library holds, so the knowledge *domain* is shown as
+**Grounding** (its identifier stays `knowledge`; its entries were reviewed on 2026-12-10 and all
+concern source authority, context and hydration, reference resolution or memory); "Model" is not
+used for the framework, because a model is also an AI model inside the system assured.
 
-| Category | Contents |
-|----------|----------|
-| Model | ontology, domains, layers, relationships |
-| Engineering doctrine | principles, laws, invariants, constraints |
-| Risk knowledge | risks, failure modes, families, anti-patterns |
-| Verification knowledge | controls, mitigations, verification requirements, check definitions |
+| Destination | Contents |
+|-------------|----------|
+| Library | one search over every entry; the four assurance domains (Cognition, Grounding, Operations, Governance) as the primary way in; three collections in the address (`#/library?c=doctrine`, `risks`, `verification`), each linking to its own pages |
+| Framework | ontology, assurance domains, system archetypes, capabilities, knowledge layers, relationships and readiness |
 | Method | method, techniques, packs, programs |
+
+In the Library, knowledge type, system archetype, needed capability, relationship and source are
+filters disclosed on request. An archetype or a capability decides relevance, not organisation, so
+neither is a navigation element; each has a Framework page that opens the Library filtered.
+Relationships show on a row once a relationship filter asks for them. An entry with no primary
+domain applies in all four, and a domain lens says how many it leaves out.
 
 ## 12. What is preserved, and what may change
 
@@ -356,7 +363,7 @@ comparing executions names drift. Added:
    Execution #) and the next action, and decides nothing itself.
 5. Navigation and the campaign workspace (§2, §5), with every route resolving (§12). **Built.**
    The sidebar follows the cycle: Posture; Assurance (System & Baseline, Campaigns, Review);
-   Reference (Knowledge Library); Settings and Help. `AS_SECTIONS` places every existing view as
+   Reference (Body of Knowledge); Settings and Help. `AS_SECTIONS` places every existing view as
    §15 lists, and one view may sit in several sections (release readiness in Posture and in a
    campaign's Decide stage); a view keeps the section it was opened from when that section holds
    it. The campaign picker left the sidebar: it sits in the section bar of Posture and Campaigns,
@@ -374,7 +381,7 @@ comparing executions names drift. Added:
    render where a decision arises: System & Baseline › Baseline lists the baseline-class proposals
    under the baseline, decided in place. The rest of §10 is the navigation of step 5. A project
    file history beyond the accepted baseline versions is not built.
-7. Knowledge Library (§11). **Built.** The five categories are the library's tabs (step 5). The
+7. Body of Knowledge (§11). **Built; reorganised 2026-12-10 into Library, Framework and Method.** The five categories are the library's tabs (step 5). The
    Explorer filters by category through a closed table on knowledge type: Engineering doctrine,
    Risk knowledge and Verification knowledge hold entries, while Model and Method are pages it
    links to. It also filters by the capability an entry needs (`requires`, `requires_any`), by
@@ -417,24 +424,24 @@ so no page is missing. One open question is marked.
 | System Under Assurance › Engineering context | `constitution-remediation` | Remediation protocol | System & Baseline › Engineering context |
 | System Under Assurance › Engineering context | `constitution-verification` | Verification | System & Baseline › Engineering context |
 | System Under Assurance › Engineering context | `constitution-history` | Version history | System & Baseline › Engineering context |
-| Knowledge › Ontology | `vocabulary` | Ontology | Knowledge Library › Model |
-| Knowledge › Layers | `knowledge-layers` | Knowledge layers | Knowledge Library › Model |
-| Knowledge › Relationships & readiness | `knowledge-readiness` | Relationships and readiness | Knowledge Library › Model |
-| Knowledge › Knowledge explorer | `library` | Knowledge explorer | Knowledge Library (search, the library's home) |
-| Knowledge › Principles, laws, invariants & constraints | `bok-laws` | Principles, laws, invariants and constraints | Knowledge Library › Engineering doctrine |
-| Knowledge › Risks & failure modes | `risks` | Risks | Knowledge Library › Risk knowledge |
-| Knowledge › Risks & failure modes | `families` | Families | Knowledge Library › Risk knowledge |
-| Knowledge › Risks & failure modes | `failure-modes` | Failure modes | Knowledge Library › Risk knowledge |
-| Knowledge › Risks & failure modes | `modes-by-type` | By system type | Knowledge Library › Risk knowledge |
-| Knowledge › Risks & failure modes | `laws` | Failure mode table | Knowledge Library › Risk knowledge |
-| Knowledge › Risks & failure modes | `programs` | By program | Knowledge Library › Risk knowledge |
-| Knowledge › Anti-patterns | `anti-patterns` | Construction anti-patterns | Knowledge Library › Risk knowledge |
-| Knowledge › Controls & mitigations | `controls` | Controls | Knowledge Library › Verification knowledge |
-| Knowledge › Controls & mitigations | `mitigations` | Checks per failure mode | Knowledge Library › Verification knowledge |
-| Knowledge › Verification & checks | `verification` | Verification and checks | Knowledge Library › Verification knowledge |
-| Knowledge › Method & techniques | `method` | Method | Knowledge Library › Method |
-| Knowledge › Method & techniques | `techniques` | Techniques | Knowledge Library › Method |
-| Knowledge › Packs | `packs` | Assurance packs | Knowledge Library › Method |
+| Knowledge › Ontology | `vocabulary` | Ontology | Body of Knowledge › Framework |
+| Knowledge › Layers | `knowledge-layers` | Knowledge layers | Body of Knowledge › Framework |
+| Knowledge › Relationships & readiness | `knowledge-readiness` | Relationships and readiness | Body of Knowledge › Framework |
+| Knowledge › Knowledge explorer | `library` | Knowledge explorer | Body of Knowledge › Library (search, its home) |
+| Knowledge › Principles, laws, invariants & constraints | `bok-laws` | Principles, laws, invariants and constraints | Body of Knowledge › Library › Doctrine |
+| Knowledge › Risks & failure modes | `risks` | Risks | Body of Knowledge › Library › Risks |
+| Knowledge › Risks & failure modes | `families` | Families | Body of Knowledge › Library › Risks |
+| Knowledge › Risks & failure modes | `failure-modes` | Failure modes | Body of Knowledge › Library › Risks |
+| Knowledge › Risks & failure modes | `modes-by-type` | By system type | Body of Knowledge › Library › Risks |
+| Knowledge › Risks & failure modes | `laws` | Failure mode table | Body of Knowledge › Library › Risks |
+| Knowledge › Risks & failure modes | `programs` | By program | Body of Knowledge › Library › Risks |
+| Knowledge › Anti-patterns | `anti-patterns` | Construction anti-patterns | Body of Knowledge › Library › Risks |
+| Knowledge › Controls & mitigations | `controls` | Controls | Body of Knowledge › Library › Verification |
+| Knowledge › Controls & mitigations | `mitigations` | Checks per failure mode | Body of Knowledge › Library › Verification |
+| Knowledge › Verification & checks | `verification` | Verification and checks | Body of Knowledge › Library › Verification |
+| Knowledge › Method & techniques | `method` | Method | Body of Knowledge › Method |
+| Knowledge › Method & techniques | `techniques` | Techniques | Body of Knowledge › Method |
+| Knowledge › Packs | `packs` | Assurance packs | Body of Knowledge › Method |
 | Assurance Plan › Overview | `plan` | Assurance plan | Campaign › Plan |
 | Assurance Plan › Campaigns | `campaigns` | Campaigns | Campaigns (list); each opens its workspace |
 | Assurance Plan › Knowledge selection | `adopted-knowledge` | Adopted knowledge | System & Baseline › Adopted knowledge; Campaign › Plan shows its exclusions |

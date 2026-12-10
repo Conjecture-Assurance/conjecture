@@ -270,7 +270,7 @@ def test_your_regime_shows_every_module_and_what_it_is_mapped_to(console, page, 
 
 def test_the_navigation_follows_the_assurance_cycle_and_every_view_keeps_a_place(console, page):
     # docs/console-assurance-lifecycle.md §2, §12: the sidebar is Posture · System & Baseline ·
-    # Campaigns · Review · Knowledge Library · Settings · Help; every #/<view> still resolves to a
+    # Campaigns · Review · Body of Knowledge · Settings · Help; every #/<view> still resolves to a
     # section and tab; a campaign is chosen inside Campaigns or as a filter on Posture, not in the sidebar.
     base, _ = console
     _sign_in(page, base)
@@ -323,35 +323,64 @@ def test_review_filters_by_class_and_a_baseline_proposal_is_decided_where_it_ari
     assert not page.errors, page.errors
 
 
-def test_the_knowledge_library_filters_by_category_capability_and_relationship_and_links_neighbours(console, page):
+def test_the_library_is_explored_by_domain_and_collection_with_the_rest_behind_filters(console, page):
+    # The Body of Knowledge is Library · Framework · Method. The Library leads with the four assurance
+    # domains and one search; doctrine, risks and verification are collections in its address; type,
+    # archetype, capability, relationship and source wait behind Filters; archetypes live in Framework.
     base, _ = console
     _sign_in(page, base)
     page.evaluate("location.hash = '#/library'")
     res = page.locator("[data-testid=lib-results]")
     res.wait_for()
-    page.wait_for_timeout(300)
+    _settled(page)
     total = int(res.inner_text().split(" of ")[1].split()[0])
+    tabs = page.eval_on_selector_all("#asSectionBar [data-testid^=section-tab-]", "els => els.map(e => e.textContent)")
+    assert tabs == ["Library", "Framework", "Method"], tabs
+    assert page.locator("[data-testid=lib-domains] button").all_inner_texts()[1].startswith("Grounding")
+    assert page.locator("[data-testid=archetype-lenses]").count() == 0, "archetypes are a Framework page"
+    assert page.locator("[data-testid=lib-filters]").count() == 0, "filters are disclosed on request"
 
     page.locator("[data-testid=asLibC-doctrine]").click()
-    page.wait_for_timeout(200)
+    page.wait_for_function("location.hash === '#/library?c=doctrine'")
+    _settled(page)
     doctrine = page.locator("[data-testid=lib-results]").inner_text()
-    assert int(doctrine.split(" of ")[0]) < total and "Principle" in doctrine
-    page.locator("[data-testid=asLibC-all]").click()
+    assert int(doctrine.split(" of ")[0].split()[-1]) < total and "Principle" in doctrine
+    assert page.locator("[data-testid=section-view-library-doctrine]").get_attribute("style").find("#f4f4f5") > 0
+    page.locator("[data-testid=lib-collection-pages] a").first.click()
+    page.wait_for_selector("[data-testid=section-under]")
+    assert "Library › Doctrine" in page.locator("[data-testid=section-under]").inner_text()
+    page.evaluate("location.hash = '#/library'")
+    res.wait_for()
+    _settled(page)
 
-    page.locator("[data-testid=asLibR-undermines]").click()
+    page.locator("[data-testid=lib-filters-toggle]").click()
+    page.locator("[data-testid=lib-f-relationship]").select_option("undermines")
     page.wait_for_timeout(200)
     assert page.locator("[data-testid=lib-neighbours]").first.is_visible()
-    assert "Undermin" in page.locator("[data-testid=lib-results]").inner_text()
-    page.locator("[data-testid=asLibR-all]").click()
-
-    page.locator("[data-testid=lib-capabilities] button").nth(1).click()
+    assert "Relationship: Undermines" in page.locator("[data-testid=lib-active]").inner_text()
+    page.locator("[data-testid=lib-clear-rel]").click()
     page.wait_for_timeout(200)
-    assert int(page.locator("[data-testid=lib-results]").inner_text().split(" of ")[0]) < total
-    # a neighbour link opens that entry
-    page.locator("[data-testid=asLibK-all]").click()
+    assert page.locator("[data-testid=lib-neighbours]").count() == 0, "relationships show only when asked"
+
+    page.locator("[data-testid=lib-f-capability]").select_option(index=1)
+    page.wait_for_timeout(200)
+    assert int(page.locator("[data-testid=lib-results]").inner_text().split(" of ")[0].split()[-1]) < total
+    page.locator("[data-testid=lib-clear-cap]").click()
+    page.locator("[data-testid=lib-f-relationship]").select_option("undermines")
+    page.wait_for_timeout(200)
     page.locator("[data-testid=lib-neighbours] a").first.click()
     page.wait_for_timeout(300)
     assert "#/mode/" in page.url
+
+    # Framework: the domains page names Grounding's formal identifier; an archetype opens the Library filtered.
+    page.evaluate("location.hash = '#/assurance-domains'")
+    page.wait_for_selector("[data-testid=domain-formal]")
+    assert "knowledge" in page.locator("[data-testid=domain-formal]").inner_text()
+    page.evaluate("location.hash = '#/system-archetypes'")
+    page.wait_for_selector("[data-testid=archetype-lenses]")
+    page.locator("[data-testid^=systype-]:not([data-testid^=systype-row]):not([data-testid^=systype-def])").first.click()
+    page.wait_for_selector("[data-testid=lib-active]")
+    assert "Archetype:" in page.locator("[data-testid=lib-active]").inner_text()
     assert not page.errors, page.errors
 
 

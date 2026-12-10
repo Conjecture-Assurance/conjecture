@@ -9,17 +9,22 @@
 // so ("not assessed", "roadmap"); nothing illustrative is drawn as a finding.
 /* ---- Engineering assurance pages ---- */
 
+// The four assurance domains. `label`, `sub` and `icon` are presentation; the key is the ontology's
+// identifier and does not change with them. The `knowledge` domain is SHOWN as Grounding: "Knowledge"
+// is also the name of everything the Library holds, and one word with two meanings on one screen is
+// the confusion this avoids. Its entries were reviewed (12-10) and all concern source authority,
+// context and hydration, reference resolution or memory, which Grounding names.
 const AS_DIMS = {
-  cognition: {label: 'Cognition', q: 'Is probabilistic interpretation, reasoning, judgment and decision-making appropriate to the intent, context and assigned cognitive responsibility?', color: '#2563eb',
+  cognition: {label: 'Cognition', sub: 'Reasoning and intent', icon: 'brain', q: 'Is probabilistic interpretation, reasoning, judgment and decision-making appropriate to the intent, context and assigned cognitive responsibility?', color: '#2563eb',
     concerns: ['Cognitive responsibilities', 'Reasoning and agent patterns', 'Model and prompt integrity',
                'Cognitive fidelity', 'Probabilistic-to-deterministic transitions', 'Progressive authority hardening']},
-  knowledge: {label: 'Knowledge', q: 'Is cognition and execution grounded in correct, relevant, authoritative and sufficiently complete knowledge?', color: '#0d9488',
+  knowledge: {label: 'Grounding', sub: 'Context, sources and truth', icon: 'db', formal: 'knowledge', q: 'Is cognition and execution grounded in correct, relevant, authoritative and sufficiently complete knowledge?', color: '#0d9488',
     concerns: ['Epistemic grounding', 'Situational grounding', 'Memory management', 'Context engineering',
                'Information integrity', 'Information lifecycle']},
-  operations: {label: 'Operations', q: 'Are cognitive decisions translated into valid computational actions, consistent state transitions and intended outcomes?', color: '#52525b',
+  operations: {label: 'Operations', sub: 'Execution and state', icon: 'ops', q: 'Are cognitive decisions translated into valid computational actions, consistent state transitions and intended outcomes?', color: '#52525b',
     concerns: ['Execution and orchestration', 'State and continuity', 'Coordination and concurrency',
                'Resilience and recovery', 'Transaction and side-effect integrity', 'Time, space and resource economics']},
-  governance: {label: 'Governance', q: 'Is delegated autonomy exercised within legitimate authority, supervision, access and behavioural boundaries?', color: '#7c3aed',
+  governance: {label: 'Governance', sub: 'Authority and control', icon: 'shield', q: 'Is delegated autonomy exercised within legitimate authority, supervision, access and behavioural boundaries?', color: '#7c3aed',
     concerns: ['Identity and accountability', 'Responsibility and delegated authority', 'Autonomy and discretion',
                'Supervision and escalation', 'Access and exposure', 'Behaviour and operating boundaries']},
 };
@@ -1722,7 +1727,7 @@ function asSuaIntake(reg, dv, stk, pk) {
   return '<div class="card" data-testid="sua-intake"><strong style="font-size:15px">What this system brought in</strong>'
     + '<p class="muted" style="font-size:12px;margin:.2rem 0 .3rem">Everything Conjecture read from this project: declared in conjecture.yaml, ingested from the files it names, or observed by discovery. ' + own + ' knowledge entries are the project’s own.</p>'
     + '<table style="width:100%;font-size:13px;border-collapse:collapse">' + rows.join('') + '</table>'
-    + '<p class="muted" data-testid="sua-in-foundation" style="font-size:12px;margin:.5rem 0 0">Not brought in: Conjecture’s foundation, ' + found + ' entries, is part of every assessment and is shown in the Knowledge Library.</p></div>';
+    + '<p class="muted" data-testid="sua-in-foundation" style="font-size:12px;margin:.5rem 0 0">Not brought in: Conjecture’s foundation, ' + found + ' entries, is part of every assessment and is shown in the Library.</p></div>';
 }
 // System under assurance: described once, referenced by every campaign.
 // What is missing before the numbers mean something, and who acts next: computed by the same
@@ -2340,6 +2345,8 @@ async function asRelease() {
 }
 // Small stroke icons (inline SVG: emoji fonts are not on every machine).
 const AS_SVG = {
+  db: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  ops: '<rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/>',
   radio: '<circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>',
   cycle: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/>',
   timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/>',
@@ -2505,7 +2512,7 @@ function asSystemTypeCards(reg, st, items) {
       + '</div>';
   };
   const n = (v, l) => '<div><div style="font-size:22px;font-weight:700">' + v + '</div><div class="muted" style="font-size:12px">' + l + '</div></div>';
-  return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><strong>Browse by type of agentic system</strong> <span class="muted" style="font-size:12px">types overlap; applicability is decided by capability</span>'
+  return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><strong>Agentic system archetypes</strong> <span class="muted" style="font-size:12px">archetypes overlap; applicability is decided by capability. Choose one to open the Library filtered to what fits it.</span>'
     + (st.ctx ? '<a href="#/library" id="asLibCtxClear" style="font-size:12px">Show every type</a>' : '') + '</div>'
     + '<div data-testid="archetype-lenses" style="margin-top:.6rem"><div style="display:flex;gap:2.5rem;padding-bottom:.6rem;border-bottom:1px solid #f4f4f5">' + n(Object.keys(types).length || AS_SYSTEM_TYPES.length, 'Architectural archetypes') + n(Object.keys(dims).length, 'Archetype dimensions') + n(adaptive.length, 'Adaptive capability types') + '</div>'
     + groups.map(([k, label, keys]) => '<div data-testid="archlens-' + k + '" style="padding:.5rem 0;border-bottom:1px solid #f4f4f5"><div class="muted" style="font-size:12px;margin-bottom:.15rem">' + escapeHtml(label) + '</div>' + keys.map(row).join('') + '</div>').join('')
@@ -4003,7 +4010,7 @@ const AS_SECTIONS = [
   // The console follows the assurance cycle (docs/console-assurance-lifecycle.md §2): where the system
   // stands (Posture), what is assured (System & Baseline), the undertakings that establish it
   // (Campaigns, each a workspace of six stages), the decisions waiting on a person (Review), and the
-  // reference knowledge everything draws on (Knowledge Library). A page may sit in more than one
+  // reference knowledge everything draws on (Body of Knowledge). A page may sit in more than one
   // place; it keeps its address (#/<view>) wherever it is reached from.
   { key: 'posture', label: 'Posture', icon: '▦', lead: 'Where the system stands now: eligible evidence against the accepted baseline, under the project\u2019s policy. Nothing here is authored; a campaign\u2019s posture is in its workspace.', tabs: [
     { label: 'Posture', views: [['posture', 'Posture']] },
@@ -4035,12 +4042,15 @@ const AS_SECTIONS = [
   { key: 'review', label: 'Review', icon: '⌕', group: 'Assurance', lead: 'The decisions waiting on a person: proposals from agents and people, and verdicts. Each keeps its own record; each is also reviewable where it arises.', tabs: [
     { label: 'Review inbox', views: [['proposals', 'Review inbox']] },
     { label: 'Verdicts', views: [['verdicts', 'Verdicts']] }] },
-  { key: 'library', label: 'Knowledge Library', icon: '▥', group: 'Reference', lead: 'The assurance knowledge everything draws on: the model, engineering doctrine, risk knowledge, verification knowledge and method.', tabs: [
-    { label: 'Explorer', views: [['library', 'Knowledge explorer']] },
-    { label: 'Model', views: [['vocabulary', 'Ontology'], ['knowledge-layers', 'Knowledge layers'], ['knowledge-readiness', 'Relationships and readiness']] },
-    { label: 'Engineering doctrine', views: [['bok-laws', 'Principles, laws, invariants and constraints']] },
-    { label: 'Risk knowledge', views: [['risks', 'Risks'], ['failure-modes', 'Failure modes'], ['families', 'Families'], ['modes-by-type', 'By system type'], ['laws', 'Failure mode table'], ['anti-patterns', 'Construction anti-patterns']] },
-    { label: 'Verification knowledge', views: [['controls', 'Controls'], ['mitigations', 'Checks per failure mode'], ['verification', 'Verification and checks']] },
+  // Library (what we know), Framework (how we understand it), Method (how we apply it). Doctrine,
+  // Risks and Verification are collections inside the Library, not destinations beside it: their
+  // pages are tabs `under` Library, reached from the collection, and the tab row shows Library.
+  { key: 'library', label: 'Body of Knowledge', icon: '▥', group: 'Reference', lead: 'What we know about engineering assurance, how we understand it, and how we apply it.', tabs: [
+    { label: 'Library', views: [['library', 'All knowledge'], ['library?c=doctrine', 'Doctrine'], ['library?c=risks', 'Risks'], ['library?c=verification', 'Verification']] },
+    { label: 'Doctrine', under: 'Library', views: [['bok-laws', 'Principles, laws, invariants and constraints']] },
+    { label: 'Risks', under: 'Library', views: [['risks', 'Risks'], ['failure-modes', 'Failure modes'], ['families', 'Families'], ['modes-by-type', 'By system type'], ['laws', 'Failure mode table'], ['anti-patterns', 'Construction anti-patterns']] },
+    { label: 'Verification', under: 'Library', views: [['controls', 'Controls'], ['mitigations', 'Checks per failure mode'], ['verification', 'Verification and checks']] },
+    { label: 'Framework', views: [['vocabulary', 'Ontology'], ['assurance-domains', 'Assurance domains'], ['system-archetypes', 'System archetypes'], ['capabilities', 'Capabilities'], ['knowledge-layers', 'Knowledge layers'], ['knowledge-readiness', 'Relationships and readiness']] },
     { label: 'Method', views: [['method', 'Method'], ['techniques', 'Techniques'], ['packs', 'Assurance packs'], ['programs', 'Programs']] }] },
   { key: 'settings', label: 'Settings', icon: '⚙', lead: 'The projects this console assures, where knowledge comes from, the tools that contribute evidence, and the console.', footer: true, tabs: [
     { label: 'Projects', views: [['projects', 'Projects']] },
@@ -4078,20 +4088,24 @@ function asRenderSection(view) {
   if (!bar) return;
   if (!where) { bar.innerHTML = ''; return; }
   const { sec, tab } = where;
+  const shown = sec.tabs.filter(t => !t.under), lit = tab.under ? sec.tabs.find(t => t.label === tab.under) : tab;
   window._asLastSection = sec.key; if (view !== 'mode') window._asLastTab = tab.label;
-  const pill = (href, label, on, sub) => '<a href="#/' + href + '" data-testid="section-' + (sub ? 'view-' : 'tab-') + href + '" style="text-decoration:none;display:inline-block;padding:' + (sub ? '.2rem .6rem' : '.35rem .8rem') + ';border-radius:999px;font-size:' + (sub ? '12px' : '13px') + ';border:1px solid ' + (on ? '#202124' : '#e4e4e7') + ';background:' + (on ? (sub ? '#f4f4f5' : '#202124') : '#fff') + ';color:' + (on && !sub ? '#fff' : '#202124') + '">' + escapeHtml(label) + '</a>';
+  const pill = (href, label, on, sub) => '<a href="#/' + href + '" data-testid="section-' + (sub ? 'view-' : 'tab-') + href.replace('?c=', '-') + '" style="text-decoration:none;display:inline-block;padding:' + (sub ? '.2rem .6rem' : '.35rem .8rem') + ';border-radius:999px;font-size:' + (sub ? '12px' : '13px') + ';border:1px solid ' + (on ? '#202124' : '#e4e4e7') + ';background:' + (on ? (sub ? '#f4f4f5' : '#202124') : '#fff') + ';color:' + (on && !sub ? '#fff' : '#202124') + '">' + escapeHtml(label) + '</a>';
   let h = '<div class="card" style="padding:.8rem 1rem"><div style="display:flex;align-items:baseline;gap:.5rem"><span style="font-size:18px">' + sec.icon + '</span><span style="font-size:16px;font-weight:700">' + escapeHtml(sec.label) + '</span>'
     + '<span class="muted" style="font-size:12px">' + escapeHtml(sec.lead) + '</span></div>'
     // A section with one page has no tab row: the section's name is the page's name.
-    + (sec.tabs.length > 1 ? '<div style="display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.55rem;align-items:center">' + sec.tabs.map(t => (t.group ? '<span class="muted" data-testid="tab-group" style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;margin:0 .2rem 0 ' + (t === sec.tabs[0] ? '0' : '.6rem') + '">' + escapeHtml(t.group) + '</span>' : '') + pill(t.views[0][0], t.label, t === tab, false)).join('') + '</div>' : '');
+    + (shown.length > 1 ? '<div style="display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.55rem;align-items:center">' + shown.map(t => (t.group ? '<span class="muted" data-testid="tab-group" style="font-size:11px;letter-spacing:.04em;text-transform:uppercase;margin:0 .2rem 0 ' + (t === shown[0] ? '0' : '.6rem') + '">' + escapeHtml(t.group) + '</span>' : '') + pill(t.views[0][0], t.label, t === lit, false)).join('') + '</div>' : '');
   const subs = tab.views.length > 1 ? tab.views : [];
-  const onView = AS_PROGRAM_VIEWS.includes(view) ? 'programs' : view;
-  if (subs.length) h += '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem">' + subs.map(v => pill(v[0], v[1], v[0] === onView, true)).join('') + '</div>';
+  const coll = view === 'library' ? asLibCollection() : '';
+  const onView = AS_PROGRAM_VIEWS.includes(view) ? 'programs' : coll ? 'library?c=' + coll : view;
+  // A collection's own pages say which collection they belong to and lead back to it.
+  if (tab.under) h += '<div data-testid="section-under" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem;align-items:center"><a href="#/library?c=' + tab.label.toLowerCase() + '" class="muted" style="font-size:12px;text-decoration:none;margin-right:.3rem">' + escapeHtml(tab.under) + ' › ' + escapeHtml(tab.label) + '</a>' + subs.map(v => pill(v[0], v[1], v[0] === onView, true)).join('') + '</div>';
+  else if (subs.length) h += '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem">' + subs.map(v => pill(v[0], v[1], v[0] === onView, true)).join('') + '</div>';
   // When a section or a tab names the one page it holds, the page's own title card would repeat
   // that name: it is hidden, and its lead stays one click away beside the tabs.
   document.querySelectorAll('.app-view > .card:first-child').forEach(c => { c.style.display = ''; });
   let lead = '';
-  if (tab.views.length === 1 && tab.views[0][0] === view) {
+  if (tab.views.length === 1 && tab.views[0][0] === view && !tab.under) {
     const pg = document.querySelector('#view-' + view + ' > .card:first-child');
     if (pg) { pg.style.display = 'none'; lead = [...pg.querySelectorAll('.view-lead')].map(l => l.textContent.trim()).filter(Boolean).join(' '); }
   }
@@ -4286,17 +4300,22 @@ async function asProjectPicker() {
     catch (e) { s.fail(String(e)); }
   };
 }
-// The Knowledge Library's categories (console-assurance-lifecycle.md §11), by knowledge type: a closed
-// table, so an entry's category is never read from its wording. A type not listed has none.
-const AS_LIBRARY_CATEGORIES = [['doctrine', 'Engineering doctrine'], ['risk', 'Risk knowledge'], ['verification', 'Verification knowledge']];
+// The Library's collections (console-assurance-lifecycle.md §11), by knowledge type: a closed table,
+// so an entry's collection is never read from its wording. A type not listed belongs to none.
+const AS_LIBRARY_CATEGORIES = [['doctrine', 'Doctrine'], ['risks', 'Risks'], ['verification', 'Verification']];
 const AS_LIBRARY_CATEGORY_OF = {
   principle: 'doctrine', law: 'doctrine', invariant: 'doctrine', contextual_constraint: 'doctrine', constitution: 'doctrine',
   architectural_pattern: 'doctrine', engineering_practice: 'doctrine',
-  risk: 'risk', failure_mode: 'risk', failure_family: 'risk', hazard: 'risk', threat: 'risk', vulnerability: 'risk', exploit: 'risk',
-  accepted_behaviour: 'risk', anti_pattern: 'risk',
+  risk: 'risks', failure_mode: 'risks', failure_family: 'risks', hazard: 'risks', threat: 'risks', vulnerability: 'risks', exploit: 'risks',
+  accepted_behaviour: 'risks', anti_pattern: 'risks',
   control: 'verification', mitigation: 'verification', verification_requirement: 'verification', negative_verification_scenario: 'verification', check: 'verification' };
 const asLibCategory = tk => AS_LIBRARY_CATEGORY_OF[tk] || '';
 const asLibCategoryLabel = k => (AS_LIBRARY_CATEGORIES.find(c => c[0] === k) || [k, k])[1];
+// The collection is part of the address (#/library?c=risks), so it is linkable and the section bar can light it.
+function asLibCollection() {
+  const c = new URLSearchParams((location.hash.split('?')[1]) || '').get('c') || '';
+  return AS_LIBRARY_CATEGORIES.some(x => x[0] === c) ? c : '';
+}
 // A relation read from either end: the entry's own (outgoing) and the ones pointing at it (incoming).
 const AS_LIB_REL = { rests_on: ['Rests on', 'Supports'], undermines: ['Undermines', 'Undermined by'], verified_by: ['Verified by', 'Verifies'], guards: ['Guarded by', 'Guards'] };
 const asLibRelLabel = t => (AS_LIB_REL[t] || [asHumanize(t)])[0];
@@ -4316,100 +4335,182 @@ function asLibNeighbours(i, nameOf) {
   if ((i.checks || []).length) groups['Verified by'] = (groups['Verified by'] || []).concat(i.checks.map(c => '<span class="mono">' + escapeHtml(typeof c === 'string' ? c : (c.id || c.key || '')) + '</span>'));
   const ks = Object.keys(groups);
   if (!ks.length) return '';
-  return '<div data-testid="lib-neighbours" style="font-size:12px;margin-top:.15rem">' + ks.map(l => '<span class="muted">' + escapeHtml(l) + ':</span> '
-    + groups[l].slice(0, 6).join(', ') + (groups[l].length > 6 ? ' <span class="muted">+' + (groups[l].length - 6) + '</span>' : '')).join(' \u00b7 ') + '</div>';
+  return '<div data-testid="lib-neighbours" style="font-size:12px;margin-top:.2rem">' + ks.map(l => '<span class="muted">' + escapeHtml(l) + ':</span> '
+    + groups[l].slice(0, 6).join(', ') + (groups[l].length > 6 ? ' <span class="muted">+' + (groups[l].length - 6) + '</span>' : '')).join(' · ') + '</div>';
 }
-async function asLibrary() {
-  const box = document.getElementById('asLibrary'), reg = await asRegistry();
-  if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
+// Every entry the Library holds, one shape: the explorer and the Framework pages count the same rows.
+async function asLibItems(reg) {
   const fam = {}; (reg.categories || []).filter(c => c.kind === 'family').forEach(c => { fam[c.key] = c.label; });
   const items = [];
   (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', tk: 'failure_mode', types: m.system_types || [], name: m.name, domain: m.domain, text: m.definition || '', href: '#/mode/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance), prov: m.provenance, scope: m.scope, spec: m.specific_to || [], ...asLibLinks(m) }));
   (reg.categories || []).filter(c => c.kind === 'family').forEach(c => items.push({ type: 'Failure family', tk: 'failure_family', name: c.label, domain: c.parent, text: c.definition || '', href: '#/families', meta: c.status || '', prov: c.provenance === 'derived' ? 'local' : c.provenance, scope: c.scope }));
   (reg.knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || k.type, tk: k.type, types: k.system_types || [], spec: k.specific_to || [], name: k.name, domain: k.domain, text: k.definition || '', href: '#/mode/' + encodeURIComponent(k.key), meta: '', prov: k.provenance, scope: k.scope, ...asLibLinks(k) }));
-  (reg.constitution || []).forEach(r => items.push({ type: 'Constitution rule · ' + (AS_SECTION_LABEL[r.section] || r.section), tk: 'constitution', name: asHumanize(r.key), domain: r.domain, text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version, prov: 'local', scope: null }));
-  // Whose knowledge a row is: the project's own registry, or a library pack it adopts. Without this
-  // a project's own, implementation-level modes read as the library's general knowledge.
+  (reg.constitution || []).forEach(r => items.push({ type: 'Constitution rule', tk: 'constitution', name: asHumanize(r.key), domain: r.domain, text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version, prov: 'local', scope: null }));
+  return items;
+}
+// The Library: one search, the four assurance domains as the way in, the three collections, and
+// everything else (type, archetype, capability, relationship, source) behind Filters. Archetypes and
+// capabilities decide relevance; they are not how knowledge is organised, so they are filters here
+// and pages under Framework.
+async function asLibrary() {
+  const box = document.getElementById('asLibrary'), reg = await asRegistry();
+  if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
+  const items = await asLibItems(reg);
+  // Whose knowledge a row is: Conjecture's foundation, a pack the project adopts, or the project's
+  // own registry. Without this a project's own, implementation-level modes read as general knowledge.
   const srcLabel = p => asSourceOf(p, reg).label;
   const srcKind = p => !p || p === 'local' ? 'own' : p === 'foundation' ? 'foundation' : 'library';
   const defining = k => ((((reg.taxonomy || {}).system_types || {})[k] || {}).defining_capabilities) || [];
-  const scopeLabel = sc => ({ foundational: 'Foundational', capability_specific: 'Capability-specific', architecture_specific: 'Architecture-specific', implementation_specific: 'Implementation-specific' })[sc] || 'Undetermined';
+  const scopeLabel = sc => ({ foundational: 'Foundational', capability_specific: 'Capability-specific', architecture_specific: 'Architecture-specific', implementation_specific: 'Implementation-specific' })[sc] || '';
+  const archLabel = k => ((((reg.taxonomy || {}).system_types || {})[k] || {}).label) || ((AS_SYSTEM_TYPES.find(t => t.key === k) || {}).label) || asHumanize(k);
   const st = window._asLib || (window._asLib = { q: '', type: '', dom: '', ctx: '', src: '', spec: false });
-  st.cat = st.cat || ''; st.cap = st.cap || ''; st.rel = st.rel || '';
+  st.cap = st.cap || ''; st.rel = st.rel || '';
+  st.cat = asLibCollection();
   const nameOf = {}; items.forEach(i => { if (i.key) nameOf[i.key] = i.name; });
   const caps = Array.from(new Set(items.flatMap(i => i.req || []))).sort();
   const rels = Array.from(new Set(items.flatMap(i => i.relTypes || []))).sort();
+  const archs = Array.from(new Set(items.flatMap(i => i.types || [])));
+  const types = Array.from(new Set(items.map(i => i.tk)));
+  // A filter the list no longer offers would hide every row with no visible way to undo it; it is dropped.
   if (st.cap && !caps.includes(st.cap)) st.cap = '';
   if (st.rel && !rels.includes(st.rel)) st.rel = '';
-  const types = Array.from(new Set(items.map(i => i.tk)));
-  const ontoDef = {}; (((await asOntologyData()) || {}).concepts || []).forEach(c => { ontoDef[c.key] = c.definition || ''; });
-  // A filter the list no longer offers (a type renamed, a domain with no entries left) would hide
-  // every row with no visible button to undo it; it is dropped instead.
+  if (st.ctx && !archs.includes(st.ctx)) { st.ctx = ''; st.spec = false; }
   if (st.type && !types.includes(st.type)) st.type = '';
-  if (st.dom && !items.some(i => i.domain === st.dom)) st.dom = '';
+  if (st.dom && !AS_DIMS[st.dom]) st.dom = '';
+  const ontoDef = {}; (((await asOntologyData()) || {}).concepts || []).forEach(c => { ontoDef[c.key] = c.definition || ''; });
   const hasLib = items.some(i => srcKind(i.prov) === 'library');
-  // How much is the project's own and how much comes from the library, on the filter itself.
   const nOwn = items.filter(i => srcKind(i.prov) === 'own').length, nFound = items.filter(i => srcKind(i.prov) === 'foundation').length;
-  const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '" style="' + (on ? 'background:#202124;color:#fff' : '') + '">' + escapeHtml(label) + '</button>';
-  box.innerHTML = asSystemTypeCards(reg, st, items) + '<div class="card"><input class="as-field" id="asLibQ" type="search" placeholder="Search engineering knowledge…" value="' + escapeHtml(st.q) + '" >'
-    // The library's categories (console-assurance-lifecycle.md §11): three hold entries and filter here; Model and Method are pages.
-    + '<div data-testid="lib-categories" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Category</span>' + btn('asLibC', '', 'All', !st.cat)
-      + AS_LIBRARY_CATEGORIES.map(([k, l]) => btn('asLibC', k, l + ' · ' + items.filter(i => asLibCategory(i.tk) === k).length, st.cat === k)).join('')
-      + '<span class="muted" style="font-size:12px;margin-left:.3rem">and the <a href="#/vocabulary">Model</a> and <a href="#/method">Method</a> pages</span></div>'
-    + (caps.length ? '<div data-testid="lib-capabilities" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Needs capability</span>' + btn('asLibK', '', 'Any', !st.cap)
-      + caps.map(c => btn('asLibK', c, asHumanize(c) + ' · ' + items.filter(i => (i.req || []).includes(c)).length, st.cap === c)).join('') + '</div>' : '')
-    + (rels.length ? '<div data-testid="lib-relationships" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Relationship</span>' + btn('asLibR', '', 'Any', !st.rel)
-      + rels.map(r => btn('asLibR', r, asLibRelLabel(r) + ' · ' + items.filter(i => (i.relTypes || []).includes(r)).length, st.rel === r)).join('') + '</div>' : '')
-    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center"><span class="muted" style="font-size:11px">Knowledge type</span>' + btn('asLibT', '', 'All types', !st.type) + '</div>'
-    + '<div data-testid="lib-type-groups" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.35rem .9rem;margin-top:.35rem">'
-    + AS_KNOWLEDGE_GROUPS.concat([['Not in the ontology', types.filter(t => !(t in ontoDef))]])
-      .map(g => { const other = g[0] === 'Not in the ontology', ts = g[1].filter((t, i, a) => types.includes(t) && a.indexOf(t) === i && (other || t in ontoDef));
-        return ts.length ? '<div data-testid="lib-type-group"><div class="muted" style="font-size:11px;margin-bottom:.15rem">' + escapeHtml(g[0]) + '</div><div style="display:flex;flex-wrap:wrap;gap:.25rem">'
-        + ts.map(t => btn('asLibT', t, asTypeLabel(t) + ' · ' + items.filter(i => i.tk === t).length, st.type === t).replace('<button ', '<button data-tooltip="' + escapeHtml(ontoDef[t] || 'Not defined in the ontology.') + '" ')).join('') + '</div></div>' : ''; }).join('') + '</div>'
-    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Primary domain</span>' + btn('asLibD', '', 'All', !st.dom) + Object.entries(AS_DIMS).filter(([k]) => items.some(i => i.domain === k) || st.dom === k).map(([k, d]) => btn('asLibD', k, d.label, st.dom === k)).join('') + '</div>'
-    + '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">Source</span>' + btn('asLibS', '', 'All · ' + items.length, !st.src) + (nFound ? btn('asLibS', 'foundation', 'Foundation · Conjecture · ' + nFound, st.src === 'foundation') : '') + (hasLib || st.src === 'library' ? btn('asLibS', 'library', 'Packs · ' + (items.length - nOwn - nFound), st.src === 'library') : '') + btn('asLibS', 'own', 'Target system · ' + (reg.project || 'this project') + ' · ' + nOwn, st.src === 'own') + (hasLib ? '' : '<span class="muted" data-testid="asLibS-none" style="font-size:12px">no pack adopted: everything outside the foundation is the target system’s own</span>') + '</div>'
-    + (st.ctx ? '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem;align-items:center"><span class="muted" style="font-size:11px">' + escapeHtml((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx) + '</span>' + btn('asLibF', '', 'Everything that fits', !st.spec) + btn('asLibF', 'spec', 'Specific to this type', st.spec) + '</div>' : '')
-    // An axis the entries do not record is not offered as an empty filter; it is named here instead.
-    + '<p class="muted" data-testid="lib-axes" style="font-size:12px;margin:.45rem 0 0">Filters here: category, needed capability, relationship, knowledge type, primary domain, provenance and system type (the list above). Discovery lens, boundary kind and observation scope are not recorded on entries, so they are not offered.</p></div>'
+  const inColl = items.filter(i => !st.cat || asLibCategory(i.tk) === st.cat);
+  const btn = (cls, val, label, on, tip) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '"' + (tip ? ' data-tooltip="' + escapeHtml(tip) + '"' : '') + ' style="font-size:12px;' + (on ? 'background:#202124;color:#fff;border-color:#202124' : '') + '">' + escapeHtml(label) + '</button>';
+  const sel = (tid, id, any, opts, val) => '<select id="' + id + '" data-testid="' + tid + '" class="as-field" style="font-size:13px;padding:.3rem .5rem;max-width:100%"><option value="">' + escapeHtml(any) + '</option>'
+    + opts.map(([v, l]) => '<option value="' + escapeHtml(v) + '"' + (v === val ? ' selected' : '') + '>' + escapeHtml(l) + '</option>').join('') + '</select>';
+  const nAdv = [st.type, st.ctx, st.cap, st.rel, st.src].filter(Boolean).length;
+  const field = (label, body) => '<div><div class="muted" style="font-size:11px;margin-bottom:.25rem">' + escapeHtml(label) + '</div>' + body + '</div>';
+  // The four domains are the primary way in: each card filters to its domain, a second click clears it.
+  const domCard = ([k, d]) => { const on = st.dom === k, n = inColl.filter(i => i.domain === k).length;
+    return '<button type="button" class="asLibD" data-testid="lib-domain-' + k + '" data-v="' + (on ? '' : k) + '" aria-pressed="' + on + '" style="all:unset;box-sizing:border-box;cursor:pointer;display:block;padding:.7rem .8rem;border-radius:.7rem;background:' + (on ? '#fff' : '#f4f4f5') + ';box-shadow:' + (on ? 'inset 0 0 0 1.5px #2563eb' : 'inset 0 0 0 1px #e4e4e7') + '">'
+      + asIcon(d.icon, on ? '#2563eb' : '#3f3f46') + '<div style="font-size:14px;font-weight:600;margin-top:.45rem">' + escapeHtml(d.label) + '</div>'
+      + '<div class="muted" style="font-size:12px">' + escapeHtml(d.sub || '') + '</div><div class="muted" style="font-size:12px;margin-top:.25rem">' + n + ' ' + (n === 1 ? 'entry' : 'entries') + '</div></button>'; };
+  const collLink = (k, l) => { const on = st.cat === k, n = k ? items.filter(i => asLibCategory(i.tk) === k).length : items.length;
+    return '<a href="#/library' + (k ? '?c=' + k : '') + '" data-testid="asLibC-' + (k || 'all') + '" style="text-decoration:none;font-size:13px;padding:.3rem .7rem;border-radius:.5rem;' + (on ? 'background:#202124;color:#fff' : 'background:#f4f4f5;color:#202124') + '">' + escapeHtml(l) + ' <span style="opacity:.7">' + n + '</span></a>'; };
+  // What is on, in words, each removable on its own.
+  const active = [st.dom && ['dom', 'Domain: ' + AS_DIMS[st.dom].label], st.type && ['type', 'Type: ' + asTypeLabel(st.type)], st.ctx && ['ctx', 'Archetype: ' + archLabel(st.ctx) + (st.spec ? ' (specific to it)' : '')],
+    st.cap && ['cap', 'Needs: ' + asHumanize(st.cap)], st.rel && ['rel', 'Relationship: ' + asLibRelLabel(st.rel)], st.src && ['src', 'Source: ' + ({ foundation: 'Foundation', library: 'Packs', own: 'This project' })[st.src]]].filter(Boolean);
+  box.innerHTML = '<div class="card">'
+    + '<div data-testid="lib-domains" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.5rem">' + Object.entries(AS_DIMS).map(domCard).join('') + '</div>'
+    + '<div style="display:flex;gap:.5rem;margin-top:.8rem;align-items:center"><input class="as-field" id="asLibQ" type="search" placeholder="Search principles, failure modes, rules, controls…" value="' + escapeHtml(st.q) + '" style="flex:1">'
+    + '<button type="button" class="secondary" id="asLibAdv" data-testid="lib-filters-toggle" aria-expanded="' + !!st.adv + '" style="white-space:nowrap">Filters' + (nAdv ? ' · ' + nAdv : '') + '</button></div>'
+    + (st.adv ? '<div data-testid="lib-filters" style="border:1px solid #e4e4e7;border-radius:.6rem;padding:.7rem .8rem;margin-top:.5rem;display:grid;gap:.7rem">'
+      + field('Knowledge type', '<div style="display:flex;flex-wrap:wrap;gap:.25rem">' + btn('asLibT', '', 'All types', !st.type)
+        + AS_KNOWLEDGE_GROUPS.flatMap(g => g[1]).concat(types.filter(t => !AS_KNOWLEDGE_GROUPS.some(g => g[1].includes(t))))
+          .filter((t, i, a) => types.includes(t) && a.indexOf(t) === i)
+          .map(t => btn('asLibT', t, asTypeLabel(t) + ' · ' + items.filter(i => i.tk === t).length, st.type === t, ontoDef[t] || 'Not defined in the ontology.')).join('') + '</div>')
+      + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.7rem">'
+      + field('Applies to system archetype', sel('lib-f-archetype', 'asLibCtxSel', 'Any archetype', archs.map(k => [k, archLabel(k) + ' · ' + items.filter(i => (i.types || []).includes(k)).length]).sort((a, b) => a[1].localeCompare(b[1])), st.ctx)
+        + (st.ctx ? '<div style="display:flex;gap:.25rem;margin-top:.3rem">' + btn('asLibF', '', 'Everything that fits', !st.spec) + btn('asLibF', 'spec', 'Specific to it', st.spec) + '</div>' : ''))
+      + field('Needs capability', sel('lib-f-capability', 'asLibCapSel', 'Any capability', caps.map(c => [c, asHumanize(c) + ' · ' + items.filter(i => (i.req || []).includes(c)).length]), st.cap))
+      + field('Relationship', sel('lib-f-relationship', 'asLibRelSel', 'Any relationship', rels.map(r => [r, asLibRelLabel(r) + ' · ' + items.filter(i => (i.relTypes || []).includes(r)).length]), st.rel))
+      + '</div>'
+      + field('Source', '<div style="display:flex;flex-wrap:wrap;gap:.25rem;align-items:center">' + btn('asLibS', '', 'All · ' + items.length, !st.src) + (nFound ? btn('asLibS', 'foundation', 'Foundation · Conjecture · ' + nFound, st.src === 'foundation') : '') + (hasLib || st.src === 'library' ? btn('asLibS', 'library', 'Packs · ' + (items.length - nOwn - nFound), st.src === 'library') : '') + btn('asLibS', 'own', 'This project · ' + (reg.project || '') + ' · ' + nOwn, st.src === 'own') + (hasLib ? '' : '<span class="muted" data-testid="asLibS-none" style="font-size:12px">no pack adopted</span>') + '</div>')
+      + '</div>' : '')
+    + '<div data-testid="lib-categories" style="display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.7rem;align-items:center">' + collLink('', 'All') + AS_LIBRARY_CATEGORIES.map(([k, l]) => collLink(k, l)).join('') + '</div>'
+    + (active.length ? '<div data-testid="lib-active" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center">' + active.map(([k, l]) => '<span style="font-size:12px;background:#eff6ff;color:#1d4ed8;border-radius:999px;padding:.15rem .3rem .15rem .6rem">' + escapeHtml(l) + ' <button type="button" class="asLibX" data-k="' + k + '" data-testid="lib-clear-' + k + '" aria-label="Remove" style="all:unset;cursor:pointer;padding:0 .3rem">×</button></span>').join('') + '<button type="button" class="asLibX" data-k="all" style="all:unset;cursor:pointer;font-size:12px;color:#52525b;margin-left:.3rem">Clear all</button></div>' : '')
+    + '</div>'
     + '<div class="card" id="asLibRes" data-testid="lib-results"></div>';
+  const under = st.cat ? AS_SECTIONS.find(x => x.key === 'library').tabs.find(t => t.under && t.label.toLowerCase() === st.cat) : null;
   const render = () => {
     const q = st.q.trim().toLowerCase();
-    const rows = items.filter(i => (!st.cat || asLibCategory(i.tk) === st.cat) && (!st.cap || (i.req || []).includes(st.cap)) && (!st.rel || (i.relTypes || []).includes(st.rel)) && (!st.ctx || (i.types || []).includes(st.ctx)) && (!st.type || i.tk === st.type) && (!st.dom || i.domain === st.dom) && (!st.src || srcKind(i.prov) === st.src) && (!st.spec || !st.ctx || (i.spec || []).includes(st.ctx)) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q)));
-    if (!rows.length && st.src === 'library' && !items.some(i => srcKind(i.prov) === 'library')) {
-      document.getElementById('asLibRes').innerHTML = '<div style="font-size:13px">This project adopts no library pack, so every entry here is its own. <a href="#/packs">See the packs</a> it could adopt.</div>';
-      return;
-    }
-    // The specific-to-type explanation holds only when that filter alone emptied the list; with a
-    // knowledge-type, domain, source or search filter on, the general message names every filter.
-    if (!rows.length && st.spec && st.ctx && !(st.q.trim() || st.type || st.dom || st.src || st.cat || st.cap || st.rel)) {
+    const base = i => (!st.cat || asLibCategory(i.tk) === st.cat) && (!st.cap || (i.req || []).includes(st.cap)) && (!st.rel || (i.relTypes || []).includes(st.rel)) && (!st.ctx || (i.types || []).includes(st.ctx)) && (!st.type || i.tk === st.type) && (!st.src || srcKind(i.prov) === st.src) && (!st.spec || !st.ctx || (i.spec || []).includes(st.ctx)) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q));
+    // An entry with no primary domain applies across all four: a domain lens leaves it out unless asked.
+    const rows = items.filter(i => base(i) && (!st.dom || i.domain === st.dom || (st.cross && !i.domain)));
+    const nCross = st.dom ? items.filter(i => base(i) && !i.domain).length : 0;
+    const res = document.getElementById('asLibRes');
+    if (!rows.length && st.src === 'library' && !hasLib) { res.innerHTML = '<div style="font-size:13px">This project adopts no library pack, so every entry here is its own. <a href="#/packs">See the packs</a> it could adopt.</div>'; return; }
+    if (!rows.length && st.spec && st.ctx && !(q || st.type || st.dom || st.src || st.cat || st.cap || st.rel)) {
       const dc = defining(st.ctx);
-      document.getElementById('asLibRes').innerHTML = '<div style="font-size:13px">' + (dc.length ? 'No failure mode here needs ' + escapeHtml(dc.map(asHumanize).join(' or ').toLowerCase()) + ', the capability that makes a system this type. The ones that fit only do not rule it out.' : 'This type has no defining capability of its own, so nothing is specific to it.') + '</div>';
+      res.innerHTML = '<div style="font-size:13px">' + (dc.length ? 'No entry here needs ' + escapeHtml(dc.map(asHumanize).join(' or ').toLowerCase()) + ', the capability that makes a system this archetype. The ones that fit only do not rule it out.' : 'This archetype has no defining capability of its own, so nothing is specific to it.') + '</div>';
       return;
     }
+    const title = (st.cat ? asLibCategoryLabel(st.cat) : 'All engineering knowledge') + (st.dom ? ' · ' + AS_DIMS[st.dom].label : '');
+    let h = '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem"><strong style="font-size:15px">' + escapeHtml(title) + '</strong><span class="muted" style="font-size:12px">' + rows.length + ' of ' + items.length + ' entries</span></div>'
+      + (under ? '<div data-testid="lib-collection-pages" class="muted" style="font-size:12px;margin-top:.25rem">Pages in this collection: ' + under.views.map(v => '<a href="#/' + v[0] + '" style="color:#52525b">' + escapeHtml(v[1]) + '</a>').join(' · ') + '</div>' : '');
     if (!rows.length) {
-      const on = [st.q.trim() && 'search "' + st.q.trim() + '"', st.cat && 'category ' + asLibCategoryLabel(st.cat), st.cap && 'capability ' + asHumanize(st.cap), st.rel && 'relationship ' + asLibRelLabel(st.rel), st.type && 'type ' + asTypeLabel(st.type), st.dom && 'domain ' + ((AS_DIMS[st.dom] || {}).label || st.dom),
-        st.src && 'source ' + st.src, st.ctx && 'system type ' + ((AS_SYSTEM_TYPES.find(t => t.key === st.ctx) || {}).label || st.ctx) + (st.spec ? ' (specific to it)' : '')].filter(Boolean);
-      document.getElementById('asLibRes').innerHTML = '<div style="font-size:13px" data-testid="lib-empty">No entry matches ' + escapeHtml(on.join(' and ')) + '. <button type="button" class="secondary" id="asLibClearAll">Clear filters</button></div>';
-      document.getElementById('asLibClearAll').onclick = () => { Object.assign(st, { q: '', type: '', dom: '', ctx: '', src: '', spec: false, cat: '', cap: '', rel: '' }); asLibrary(); };
-      return;
+      h += '<div style="font-size:13px;margin-top:.6rem" data-testid="lib-empty">No entry matches ' + escapeHtml([q && 'the search "' + st.q.trim() + '"'].concat(active.map(a => a[1].toLowerCase())).filter(Boolean).join(', ') || 'here') + '. <button type="button" class="secondary asLibX" data-k="all">Clear filters</button></div>';
+    } else {
+      h += rows.slice(0, 200).map(i => '<div data-testid="lib-row" style="display:flex;gap:1rem;align-items:center;padding:.7rem 0;border-top:1px solid #f4f4f5;margin-top:.0rem">'
+        + '<div style="flex:1;min-width:0"><a href="' + i.href + '" style="color:inherit;text-decoration:none;font-weight:600;font-size:14px">' + escapeHtml(i.name) + '</a>'
+        + (i.text ? '<div style="font-size:13px;color:#3f3f46;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escapeHtml(i.text) + '</div>' : '')
+        + '<div class="muted" style="font-size:12px;margin-top:.1rem">' + [escapeHtml(i.type), escapeHtml(i.domain ? ((AS_DIMS[i.domain] || {}).label || i.domain) : 'Cross-domain'),
+          '<span data-testid="lib-source-' + srcKind(i.prov) + '">' + escapeHtml(srcLabel(i.prov)) + '</span>', scopeLabel(i.scope) && escapeHtml(scopeLabel(i.scope))].filter(Boolean).join(' · ') + '</div>'
+        // Relationships are advanced exploration: shown on the row once a relationship filter asks for them.
+        + (st.rel ? asLibNeighbours(i, nameOf) : '') + '</div>'
+        + '<a href="' + i.href + '" class="muted" aria-label="Open" style="text-decoration:none;font-size:18px">›</a></div>').join('')
+        + (rows.length > 200 ? '<div class="muted" style="font-size:12px;padding-top:.4rem">Showing the first 200; search or filter to narrow.</div>' : '');
     }
-    document.getElementById('asLibRes').innerHTML = '<div class="muted" style="font-size:12px;margin-bottom:.4rem">' + rows.length + ' of ' + items.length + '</div><table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="muted" style="font-size:12px"><th align="left">Definition</th><th align="left">Type</th><th align="left">Domain</th><th align="left">Source</th><th align="left">Scope</th></tr>'
-      + rows.slice(0, 200).map(i => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.35rem 0"><a href="' + i.href + '" style="color:inherit;text-decoration:none;font-weight:600">' + escapeHtml(i.name) + '</a>'
-        + (i.text ? '<div class="muted" style="font-size:12px">' + escapeHtml(i.text.length > 180 ? i.text.slice(0, 180) + '…' : i.text) + '</div>' : '') + asLibNeighbours(i, nameOf) + '</td><td style="white-space:nowrap;font-size:12px">' + escapeHtml(i.type) + '</td><td class="muted" style="font-size:12px">' + escapeHtml(i.domain ? ((AS_DIMS[i.domain] || {}).label || i.domain) : 'Cross-domain') + '</td>'
-        + '<td style="white-space:nowrap;font-size:12px" data-testid="lib-source-' + srcKind(i.prov) + '">' + (srcKind(i.prov) === 'own' ? asChip(srcLabel(i.prov), '#fff', '#202124') : asChip(srcLabel(i.prov), '#52525b', '#f4f4f5')) + '</td><td class="muted" style="white-space:nowrap;font-size:12px">' + (i.type.startsWith('Rule') ? '—' : escapeHtml(scopeLabel(i.scope))) + '</td></tr>').join('') + '</table>';
+    if (nCross) h += '<div class="muted" data-testid="lib-cross" style="font-size:12px;border-top:1px solid #f4f4f5;padding-top:.5rem;margin-top:.2rem">' + (st.cross ? 'Including ' : 'Not shown: ') + nCross + ' cross-domain ' + (nCross === 1 ? 'entry' : 'entries') + ' that apply in every domain. <button type="button" id="asLibCross" class="secondary" style="font-size:12px;padding:.1rem .5rem">' + (st.cross ? 'Hide them' : 'Include them') + '</button></div>';
+    res.innerHTML = h;
+    const cx = document.getElementById('asLibCross'); if (cx) cx.onclick = () => { st.cross = !st.cross; render(); };
+    res.querySelectorAll('.asLibX').forEach(wireClear);
   };
+  const clearOne = k => { if (k === 'all') { Object.assign(st, { q: '', type: '', dom: '', ctx: '', src: '', spec: false, cap: '', rel: '', cross: false }); if (st.cat) { location.hash = '#/library'; return; } }
+    else { st[k] = ''; if (k === 'ctx') st.spec = false; } asLibrary(); };
+  const wireClear = b => { b.onclick = () => clearOne(b.getAttribute('data-k')); };
   render();
   const qi = document.getElementById('asLibQ');
   qi.oninput = () => { st.q = qi.value; render(); };
-  box.querySelectorAll('.asLibCtx').forEach(b => { b.onclick = () => { const c = b.getAttribute('data-c'); if (!items.some(i => (i.types || []).includes(c))) return; st.ctx = st.ctx === c ? '' : c; asLibrary(); }; });
-  const clr = document.getElementById('asLibCtxClear'); if (clr) clr.onclick = e => { e.preventDefault(); st.ctx = ''; asLibrary(); };
-  box.querySelectorAll('.asLibC').forEach(b => { b.onclick = () => { st.cat = b.getAttribute('data-v'); asLibrary(); }; });
-  box.querySelectorAll('.asLibK').forEach(b => { b.onclick = () => { st.cap = b.getAttribute('data-v'); asLibrary(); }; });
-  box.querySelectorAll('.asLibR').forEach(b => { b.onclick = () => { st.rel = b.getAttribute('data-v'); asLibrary(); }; });
+  document.getElementById('asLibAdv').onclick = () => { st.adv = !st.adv; asLibrary(); };
+  box.querySelectorAll('.asLibX').forEach(wireClear);
+  const onSel = (id, k) => { const e = document.getElementById(id); if (e) e.onchange = () => { st[k] = e.value; if (k === 'ctx') st.spec = false; asLibrary(); }; };
+  onSel('asLibCtxSel', 'ctx'); onSel('asLibCapSel', 'cap'); onSel('asLibRelSel', 'rel');
   box.querySelectorAll('.asLibT').forEach(b => { b.onclick = () => { st.type = b.getAttribute('data-v'); asLibrary(); }; });
-  box.querySelectorAll('.asLibD').forEach(b => { b.onclick = () => { st.dom = b.getAttribute('data-v'); asLibrary(); }; });
+  box.querySelectorAll('.asLibD').forEach(b => { b.onclick = () => { st.dom = b.getAttribute('data-v'); st.cross = false; asLibrary(); }; });
   box.querySelectorAll('.asLibS').forEach(b => { b.onclick = () => { st.src = b.getAttribute('data-v'); asLibrary(); }; });
   box.querySelectorAll('.asLibF').forEach(b => { b.onclick = () => { st.spec = b.getAttribute('data-v') === 'spec'; asLibrary(); }; });
+}
+// Opens the Library filtered: from a Framework page (a domain, an archetype, a capability).
+window.asOpenLibrary = function (filter) {
+  const st = window._asLib || (window._asLib = { q: '', type: '', dom: '', ctx: '', src: '', spec: false });
+  Object.assign(st, { q: '', type: '', dom: '', ctx: '', src: '', spec: false, cap: '', rel: '', cross: false }, filter || {});
+  if (filter && (filter.ctx || filter.cap)) st.adv = true;
+  if (location.hash === '#/library') asLibrary(); else location.hash = '#/library';
+};
+// Framework › Assurance domains: the four domains, what each asks, what it covers, and how much
+// knowledge sits in it. The Grounding card names its formal identifier.
+async function asAssuranceDomains() {
+  const box = document.getElementById('asAssuranceDomains'), reg = await asRegistry();
+  const items = reg.available ? await asLibItems(reg) : [];
+  const cross = items.filter(i => !i.domain).length;
+  box.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:.75rem">' + Object.entries(AS_DIMS).map(([k, d]) => {
+    const n = items.filter(i => i.domain === k).length;
+    return '<div class="card" data-testid="domain-card-' + k + '" style="margin:0"><div style="display:flex;align-items:center;gap:.5rem">' + asIcon(d.icon) + '<strong style="font-size:16px">' + escapeHtml(d.label) + '</strong><span class="muted" style="font-size:12px">' + escapeHtml(d.sub || '') + '</span></div>'
+      + '<p style="font-size:13px;margin:.5rem 0">' + escapeHtml(d.q) + '</p>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:.25rem">' + d.concerns.map(c => '<span style="font-size:12px;background:#f4f4f5;border-radius:.3rem;padding:.1rem .45rem">' + escapeHtml(c) + '</span>').join('') + '</div>'
+      + (d.formal ? '<p class="muted" data-testid="domain-formal" style="font-size:12px;margin:.5rem 0 0">Formal identifier: <span class="mono">' + escapeHtml(d.formal) + '</span>. Shown as ' + escapeHtml(d.label) + ' so it is not confused with the Library, which holds all of Conjecture’s knowledge.</p>' : '')
+      + '<div style="display:flex;gap:1rem;margin-top:.6rem;font-size:13px"><a href="#/library" onclick="asOpenLibrary({dom:\'' + k + '\'});return false" style="color:inherit">' + n + ' ' + (n === 1 ? 'entry' : 'entries') + ' in the Library ›</a><a href="#/domain-' + k + '" class="muted" style="text-decoration:none">Posture in this domain ›</a></div></div>';
+  }).join('') + '</div>'
+    + '<p class="muted" style="font-size:12px;margin:.6rem 0 0">Four complementary domains, not sequential stages. A failure mode has one primary domain, the responsibility it violates; ' + cross + ' entries (mostly principles and laws) apply across all four and have none.</p>';
+}
+// Framework › System archetypes: the taxonomy's archetypes. Choosing one opens the Library with it as a filter.
+async function asSystemArchetypes() {
+  const box = document.getElementById('asSystemArchetypes'), reg = await asRegistry();
+  if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
+  box.innerHTML = asSystemTypeCards(reg, {}, await asLibItems(reg));
+  box.querySelectorAll('.asLibCtx').forEach(b => { b.onclick = () => asOpenLibrary({ ctx: b.getAttribute('data-c') }); });
+}
+// Framework › Capabilities: what a system can do that makes a class of failure possible, by domain.
+// Applicability is decided from these, not from the archetype.
+async function asCapabilities() {
+  const box = document.getElementById('asCapabilities'), reg = await asRegistry();
+  if (!reg.available) return asNoData(box, reg.hint || 'No conjecture.yaml found.');
+  const caps = ((reg.taxonomy || {}).capabilities) || {}, items = await asLibItems(reg);
+  const groups = Object.keys(AS_DIMS).map(k => [AS_DIMS[k].label, Object.entries(caps).filter(([, c]) => c.domain === k && c.family !== 'adaptive')])
+    .concat([['Adaptive, across every domain', Object.entries(caps).filter(([, c]) => c.family === 'adaptive')], ['No domain stated', Object.entries(caps).filter(([, c]) => !AS_DIMS[c.domain] && c.family !== 'adaptive')]]);
+  box.innerHTML = groups.filter(g => g[1].length).map(([label, cs]) => '<div class="card" data-testid="capability-group"><strong>' + escapeHtml(label) + '</strong>'
+    + cs.map(([k, c]) => { const n = items.filter(i => (i.req || []).includes(k)).length;
+      return '<div data-testid="capability-' + k + '" style="display:flex;gap:1rem;align-items:baseline;padding:.5rem 0;border-top:1px solid #f4f4f5;margin-top:.4rem"><div style="flex:1"><span style="font-weight:600;font-size:13px">' + escapeHtml(c.label || asHumanize(k)) + '</span>' + (c.status === 'proposed' ? ' ' + asChip('proposed', '#b45309', '#fffbeb') : '')
+        + '<div style="font-size:13px;color:#3f3f46">' + escapeHtml(c.definition || '') + '</div>' + (c.risks ? '<div class="muted" style="font-size:12px">Makes possible: ' + escapeHtml(c.risks) + '</div>' : '') + '</div>'
+        + (n ? '<a href="#/library" onclick="asOpenLibrary({cap:\'' + k + '\'});return false" style="font-size:12px;white-space:nowrap;color:#52525b">' + n + ' need it ›</a>' : '<span class="muted" style="font-size:12px;white-space:nowrap">none need it</span>') + '</div>'; }).join('') + '</div>').join('')
+    + '<p class="muted" style="font-size:12px">Whether each applies to this project is under <a href="#/applicability" style="color:#52525b">System &amp; Baseline › Applicability</a>.</p>';
 }
 const AS_APPL_STATES = [
   ['applicable', 'Applicable', '#047857', '#ecfdf5', 'It needs no capability beyond an agentic system with a model in it, or every capability it needs is declared present.'],
@@ -4438,7 +4539,7 @@ async function asApplicability() {
   const entries = [...(reg.failure_modes || []).map(m => Object.assign({ _kind: 'Failure mode' }, m)), ...(reg.knowledge || []).map(k => Object.assign({ _kind: AS_ENTRY_TYPE[k.type] || k.type || 'Entry' }, k))];
   const prov = {}; entries.forEach(m => { prov[m.provenance] = (prov[m.provenance] || 0) + 1; });
   // Determined from Context (the profile) and Knowledge (packs and registry); reached from both, authored in neither.
-  let h = '<p class="muted" data-testid="applicability-derived" style="font-size:12px;margin:0 0 .5rem">Determined from the system profile under System &amp; Baseline and the knowledge in the Knowledge Library. Nothing here is authored; change those to change it.</p>'
+  let h = '<p class="muted" data-testid="applicability-derived" style="font-size:12px;margin:0 0 .5rem">Determined from the system profile under System &amp; Baseline and the knowledge in the Library. Nothing here is authored; change those to change it.</p>'
     + '<div class="card"><strong>Knowledge available</strong> <span class="muted" style="font-size:12px">adopted or the project\'s own. Available is not applicable</span><table style="width:100%;font-size:13px;margin-top:.4rem;border-collapse:collapse">'
     + Object.entries(prov).map(([k, v]) => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(k === 'local' ? 'Your own registry' : 'Pack ' + String(k).replace('pack:', '')) + '</td><td>' + v + ' entries</td></tr>').join('')
     + '</table><p class="muted" style="font-size:12px;margin:.4rem 0 0">Packs installed: ' + ((pk.installed || []).map(i => escapeHtml(i.title)).join(', ') || 'none') + '; adopted: ' + ((pk.adopted || []).map(escapeHtml).join(', ') || 'none') + '. <a href="#/adopted-knowledge">Adopted knowledge</a></p></div>';
@@ -5240,6 +5341,9 @@ function asShowPage(v) {
   const moved = window.ConsoleViews;
   if (moved.names.includes(v)) return moved.ready.then(function () { return moved.render[v](); });
   if (v === 'library') return asLibrary();
+  if (v === 'assurance-domains') return asAssuranceDomains();
+  if (v === 'system-archetypes') return asSystemArchetypes();
+  if (v === 'capabilities') return asCapabilities();
   if (v === 'applicability') return asApplicability();
   if (v === 'adopted-knowledge') return asAdoptedKnowledge();
   if (v === 'knowledge-layers') return asKnowledgeLayers();
