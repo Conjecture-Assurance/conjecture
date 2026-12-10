@@ -1,6 +1,6 @@
 # Console redesign: the assurance life cycle
 
-**Status: specification, agreed with Walid 12-09. Nothing built.** We launch when it is done.
+**Status: specification, agreed 2026-12-09. Nothing built.** We launch when it is done.
 
 The console is organised around the concepts of Conjecture's ontology: ten sections, 53 tab pills,
 67 views and 19 more pages opened from inside them. That is logical for the architecture and hard

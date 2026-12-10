@@ -28,7 +28,7 @@ from . import governance as gv
 from . import verification_requests as vr
 
 STAGES = ("baseline", "plan", "evidence", "execute", "assess", "decide")
-# What each stage rests on (Walid, 2026-12-09): a plan is confirmed against an accepted baseline;
+# What each stage rests on (agreed 2026-12-09): a plan is confirmed against an accepted baseline;
 # evidence is gathered and an execution recorded against a confirmed plan; assessment reads a current
 # execution; a decision is taken on an assessment. A stage whose prerequisite is not satisfied never
 # reads as done: it is blocked, naming what it waits for. Records are untouched; only the reading is.

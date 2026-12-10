@@ -152,7 +152,7 @@ Ordered by what they remove. Each reuses an existing mechanism; none adds a stor
 the proposal store, change sets, registries, the constitution, the campaign workspace, the
 assessment engine and its lenses.
 
-**Open decisions (Walid).**
+**Open decisions (the maintainer's).**
 
 - **Where "test proves X" lives.** Either one home per subject (manifest for catalog checks, registry
   for failure modes, constitution for rules) with host-declared relations read as a declared source,
@@ -233,7 +233,7 @@ and 24: three declared classes name no failure mode, and each link is a case per
 | **Total decisions** | **71** (25 grouped) | **2**, plus the 3 gaps when someone chooses to settle them |
 
 The opening estimate of 5 assumed two interpretive links and two catalog-check bindings stayed proposals;
-in the measured case no link was interpretive, and the catalog bindings were already Walid's applied
+in the measured case no link was interpretive, and the catalog bindings were already the maintainer's applied
 edit.
 
 **Specialised mechanisms this removes.**
@@ -251,9 +251,9 @@ unresolved claims.
 
 **Found on the way.** Bot0's nightly gate loads tests with unittest and never collects a pytest-style
 module: 42 such modules, none in the 12-08 nightly, including the multi-turn module. Until that
-changes, the 68 established links have standing and no nightly evidence (Bot0 register B-1084). The
+changes, the 68 established links have standing and no nightly evidence (recorded in the host's own register). The
 links' standing is unaffected; their evidence status reads *insufficient*, as it should.
 
 **Remaining human acts.** Declaring the source in Bot0's `.conjecture/conjecture.yaml` (one
 project-file proposal, which now also accepts the baseline); deciding the three unresolved classes;
-deciding B-1084.
+deciding how the host's nightly runs those tests.
