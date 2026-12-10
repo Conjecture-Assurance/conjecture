@@ -216,10 +216,13 @@ def test_your_regime_shows_every_module_and_what_it_is_mapped_to(console, page, 
            "outcomes": {"tests.test_grants": {"passed": 4}, "tests.test_<b>x</b>": {"passed": 1}}}
     monkeypatch.setattr(assessment, "project_run", lambda proj, home: (run, []))
     f = repo / "conjecture.yaml"
-    f.write_text(f.read_text() + "\nchecks:\n  - {uses: tool_grants_enforced, test: tests/test_grants.py}\n")
+    f.write_text(f.read_text() + "\nchecks:\n  - {uses: tool_grants_enforced, test: [tests/test_grants.py, tests/test_never_collected.py]}\n")
     _sign_in(page, base)
     page.evaluate("location.hash = '#/regime'")
     page.wait_for_selector("[data-testid=regime-counts]")
+    # Declared as verification, never executed by the run: shown, whatever runs the host's tests.
+    ex = page.locator("[data-testid=regime-execution]").inner_text()
+    assert "1 of 2" in ex and page.locator("[data-testid=regime-not-executed]").inner_text() == "1"
     assert "1 of 2" in page.locator("[data-testid=regime-counts]").inner_text()
     assert page.locator("[data-testid=regime] tr[data-mapped=yes]").count() == 1
     assert "Mapped to nothing" in page.locator("[data-testid=regime] tr[data-mapped=no]").inner_text()

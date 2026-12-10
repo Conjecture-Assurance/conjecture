@@ -536,7 +536,9 @@ def op_test_regime(project: Optional[str] = None) -> dict[str, Any]:
     """The system's own test regime in Conjecture's terms: every test module the latest recorded run
     ran, its outcome, and the check, failure mode or rule it is mapped to, if any. Propose a mapping
     for an unmapped module (a revised project file binding it to a check, or a verified_by link),
-    citing the test; one that maps to nothing Conjecture names may be a failure mode to propose."""
+    citing the test; one that maps to nothing Conjecture names may be a failure mode to propose.
+    ``execution`` compares declared verification with executed verification: each test the project
+    names as proof, and whether the run executed it (not_executed, skipped, cannot_tell)."""
     from conjecture_behaviour_runner.regime import inventory
     proj = _project(project)
     if proj.file is None:
