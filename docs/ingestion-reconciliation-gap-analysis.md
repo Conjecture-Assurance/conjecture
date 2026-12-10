@@ -197,3 +197,63 @@ knowledge: restating a source is *established* (nothing recorded), agreeing from
 *corroborated* (recorded, not in the inbox), new knowledge or an interpretation is *proposed*,
 contradicting established content is *conflicting*, and naming what cannot be resolved is
 *unresolved* (returned, and listed as a gap). Repeating a submission changes nothing.
+
+## 5. Implemented and demonstrated on Bot0 (2026-12-10)
+
+**What was built** (branch `agent-proposes-campaign`), one commit each:
+
+| Slice | Commit | What it does |
+|-------|--------|--------------|
+| A | `247d262` | `claims.py`: the typed claim (subject, relation, object, provenance), validated against the ontology's `knowledge_relations`, reconciled against what the loader established into the five dispositions. `submit_claims`; `propose` routes its link and entry kinds through the same reconciliation. |
+| B | `e7cb9c2` | Any declared registry attaches `verified_by` and relations to an entry another source defines, local included, recording the source and its digest. A registry's and a constitution's content is a material plan dependency (`knowledge:<path>`, scheme 3). |
+| C | `7ebb398` | Applying an accepted project-file proposal accepts it as the next baseline version, by the person who accepted the proposal. |
+| D | `de8ebcf` | Run records keep each case's outcome; a check bound to a case is judged on that case, never inferred from module totals. |
+| E (Bot0) | `f349f708f` | Bot0 renders its multi-turn scripts' `failure_class` declarations into `assurance/script-verification.yaml`, attachment entries only, with a test that it is current. |
+
+**The four properties, measured on a scratch copy of Bot0** (its own installation, the real project
+file, the real registry, the real 148-case JUnit run; nothing written to Bot0's console):
+
+| Property | Result |
+|----------|--------|
+| Repeated discovery is idempotent | Submitting the 68 links again files nothing new: proposals waiting stay at 68 on the old path, 0 on the new; corroborations recorded on first agreement only (68, then 0). |
+| Authoritative declarations need no redundant approval | With the source declared, the 68 links reconcile as *established* when extracted from it and *corroborated* when an agent asserts them from the scripts: 0 proposals. |
+| A source change invalidates what depends on it | Removing one case from the source moves a confirmed plan (`knowledge:assurance/script-verification.yaml`); reformatting it moves nothing; restoring it confirms the plan again. |
+| Case-level evidence is assessed correctly | With one other failure mode's case failed, a failure mode bound to its own two cases stays *passing* while a whole-module binding goes *failing*; a run with module totals only leaves a case binding *insufficient*. |
+
+**Human decisions, recalculated.** The measured case has 22 failure modes and 68 case links (not 24
+and 24: three declared classes name no failure mode, and each link is a case per driver).
+
+| | Old path | New path |
+|--|---------|----------|
+| Link approvals | 68 (one per link; 22 if grouped per failure mode) | 0 |
+| Declaring the source / project file | 1 | 1 |
+| Baseline acceptance | 1 | 0 (the same act as the project file) |
+| Plan confirmation | 1 | 1 (asked again only for a material change) |
+| Unresolved classes a person decides | not surfaced | 3 (listed, not proposed) |
+| **Total decisions** | **71** (25 grouped) | **2**, plus the 3 gaps when someone chooses to settle them |
+
+The opening estimate of 5 assumed two interpretive links and two catalog-check bindings stayed proposals;
+in the measured case no link was interpretive, and the catalog bindings were already Walid's applied
+edit.
+
+**Specialised mechanisms this removes.**
+
+- One proposal per verification link from a host that already declares the link: replaced by a
+  declared source and the loader.
+- Baseline acceptance as a second act after approving a project file.
+- Re-confirming a plan on any byte change to a registry or constitution: now content, not layout.
+- Module-level inference for case-bound checks, which passed or failed a case on its neighbours.
+- The local-registry restriction that only a pack's entry could receive attached checks.
+
+Not removed, and not in scope: the separate `guards` and `verified_by` proposal kinds remain as
+storage for a *proposed* claim; `observation_gap` stays a proposal kind until discovery files gaps as
+unresolved claims.
+
+**Found on the way.** Bot0's nightly gate loads tests with unittest and never collects a pytest-style
+module: 42 such modules, none in the 12-08 nightly, including the multi-turn module. Until that
+changes, the 68 established links have standing and no nightly evidence (Bot0 register B-1084). The
+links' standing is unaffected; their evidence status reads *insufficient*, as it should.
+
+**Remaining human acts.** Declaring the source in Bot0's `.conjecture/conjecture.yaml` (one
+project-file proposal, which now also accepts the baseline); deciding the three unresolved classes;
+deciding B-1084.
