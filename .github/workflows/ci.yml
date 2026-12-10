@@ -4,6 +4,12 @@ name: Build and test
 # workflow runs on the pull request; main is protected, so a pull request merges only when the
 # required checks pass (Tests and checks on Python 3.11 and 3.12; Package builds and installs), and a maintainer merges it. It runs again on main after
 # the merge.
+#
+# A change that touches only documentation (docs/, top-level *.md, LICENSE, NOTICE, issue
+# templates) still runs both jobs, so the required checks report; it runs the unit tests (some read
+# the docs) and skips the browser tests, console checks, demo and package build. A path filter on
+# the trigger would skip the workflow instead, the required checks would never report, and the
+# pull request could not merge.
 on:
   pull_request:
     branches: [main]
@@ -41,6 +47,28 @@ jobs:
       CONJECTURE_TEST_POSTGRES_URL: postgresql+psycopg2://t:t@localhost:5432/t
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Decide once whether this change touches only documentation. The workflow always runs, so
+      # the required checks always report; on a documentation-only change it skips the browser,
+      # console, demo and packaging steps and still runs the unit tests, because some of them read
+      # the docs (links, section numbers, citations).
+      - name: What changed
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          docs_only=false
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && [ -n "$BASE" ] \
+             && ! echo "$BASE" | grep -qx '0*' && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BASE" HEAD)
+            code=$(printf '%s\n' "$files" | grep -Ev '^(docs/|LICENSE$|NOTICE$|\.github/ISSUE_TEMPLATE/|\.github/pull_request_template\.md$|\.github/CODEOWNERS$|[^/]+\.md$)' || true)
+            if [ -n "$files" ] && [ -z "$code" ]; then
+              docs_only=true
+            fi
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "Documentation only: $docs_only"
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -49,10 +77,15 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           # [scenarios] = PyYAML for candidate_author YAML emit/load + script I/O
-          pip install -e ".[dev,scenarios,platform,browser]"
-          # The console's browser tests (tests/browser) run in Chromium.
-          python -m playwright install --with-deps chromium
+          if [ "${{ steps.changes.outputs.docs_only }}" = "true" ]; then
+            pip install -e ".[dev,scenarios,platform]"
+          else
+            pip install -e ".[dev,scenarios,platform,browser]"
+            # The console's browser tests (tests/browser) run in Chromium.
+            python -m playwright install --with-deps chromium
+          fi
       - name: Version integrity
+        if: steps.changes.outputs.docs_only != 'true'
         run: |
           V_PY=$(python -c "from conjecture_behaviour_runner._version import __version__; print(__version__)")
           V_META=$(python -c "from importlib.metadata import version; print(version('conjecture-assurance'))")
@@ -61,24 +94,34 @@ jobs:
           test "$V_CLI" = "$V_META"
           grep -q "version = \"$V_PY\"" pyproject.toml
       - name: Set up Node (console linting only; not needed to install or run Conjecture)
+        if: steps.changes.outputs.docs_only != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "20"
           cache: npm
       - name: Console front end lints and type-checks
+        if: steps.changes.outputs.docs_only != 'true'
         run: npm ci --no-audit --no-fund && npm run check
       - name: Unit tests
-        run: pytest tests/ -q --tb=short
+        run: |
+          if [ "${{ steps.changes.outputs.docs_only }}" = "true" ]; then
+            pytest tests/ -q --tb=short --ignore=tests/browser
+          else
+            pytest tests/ -q --tb=short
+          fi
       - name: Vocabulary is consistent
+        if: steps.changes.outputs.docs_only != 'true'
         run: conjecture ontology check
       # The stack inventory matches the manifests it was read from: a changed manifest without a
       # rescan fails here. Runs once the project file (and its inventory) is in the repository.
       - name: Stack inventory is current
-        if: hashFiles('conjecture.yaml') != ''
+        if: steps.changes.outputs.docs_only != 'true' && hashFiles('conjecture.yaml') != ''
         run: conjecture stack check
       - name: Path-faithful planted bugs (signature claim)
+        if: steps.changes.outputs.docs_only != 'true'
         run: conjecture path-faithful --prove-bugs
       - name: CLI demo
+        if: steps.changes.outputs.docs_only != 'true'
         run: conjecture demo
 
   package:
@@ -86,14 +129,39 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Decide once whether this change touches only documentation. The workflow always runs, so
+      # the required checks always report; on a documentation-only change it skips the browser,
+      # console, demo and packaging steps and still runs the unit tests, because some of them read
+      # the docs (links, section numbers, citations).
+      - name: What changed
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          docs_only=false
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] && [ -n "$BASE" ] \
+             && ! echo "$BASE" | grep -qx '0*' && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BASE" HEAD)
+            code=$(printf '%s\n' "$files" | grep -Ev '^(docs/|LICENSE$|NOTICE$|\.github/ISSUE_TEMPLATE/|\.github/pull_request_template\.md$|\.github/CODEOWNERS$|[^/]+\.md$)' || true)
+            if [ -n "$files" ] && [ -z "$code" ]; then
+              docs_only=true
+            fi
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "Documentation only: $docs_only"
       - uses: actions/setup-python@v5
+        if: steps.changes.outputs.docs_only != 'true'
         with:
           python-version: "3.12"
       - name: Build sdist/wheel
+        if: steps.changes.outputs.docs_only != 'true'
         run: |
           pip install build
           python -m build
       - name: Install wheel
+        if: steps.changes.outputs.docs_only != 'true'
         run: |
           pip install dist/*.whl
           conjecture --version
