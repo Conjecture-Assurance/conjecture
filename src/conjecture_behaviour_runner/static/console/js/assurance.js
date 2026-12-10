@@ -3404,7 +3404,7 @@ async function asProposals(o) {
   // A proposal that writes a file is decided on its diff: Preview, then Accept and apply in one step.
   // Verdicts, journeys, host and release criteria are accepted as they are.
   const writes = p => !['verdict', 'journey', 'host', 'release_criteria'].includes(p.kind);
-  const card = (p, step, num) => { const st = AS_PROPOSAL_STATE[p.status] || [p.status, '#52525b', '#f4f4f5'], tg = AS_PROPOSAL_TARGET[p.kind];
+  const card = (p, step, num) => { const st = AS_PROPOSAL_STATE[p.status] || [p.status, '#52525b', '#f4f4f5'], tg = p.kind === 'verified_by' && (p.link_target || {}).kind === 'failure_mode' ? ['laws', 'Failure modes \u00b7 ' + (p.link_target.file || 'your registry')] : AS_PROPOSAL_TARGET[p.kind];
     const canReopen = (p.status === 'accepted' && p.kind !== 'verdict') || p.status === 'rejected';
     return '<div class="card" data-testid="proposal-' + escapeHtml(p.id) + '"' + (step ? ' style="margin-left:.8rem"' : '') + '><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div>' + (num ? '<span class="muted" data-testid="proposal-number" style="font-size:12px">' + num + ' \u00b7 </span>' : '') + (step ? '<span class="muted" style="font-size:12px">Step ' + step + ' \u00b7 </span>' : '') + '<strong>' + escapeHtml(AS_PROPOSAL_KIND[p.kind] || p.kind) + '</strong> ' + asChip(st[0], st[1], st[2])
       + (asProposalName(p) ? '<div data-testid="proposal-name" style="font-size:13px;margin-top:.15rem">' + asProposalName(p) + '</div>' : '')

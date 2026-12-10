@@ -389,3 +389,17 @@ def test_an_agent_proposes_a_campaign_and_a_person_makes_it(tmp_path):
     assert apply_proposal(pid, project=p)["ok"] is False  # applied once
     again = agent_api.call("propose", {"kind": "campaign", "payload": defn, "project": p, "rationale": "r", "evidence": ["x"]})
     assert again["ok"] is False and "exists already" in again["error"]
+
+
+def test_a_test_link_says_whether_it_writes_to_a_rule_or_to_a_failure_mode(tmp_path, monkeypatch):
+    """A verified_by link names what accepting it changes: a rule's checks in the constitution, or a
+    failure mode's in the project's own registry file, as apply decides it."""
+    monkeypatch.delenv("CONJECTURE_DATABASE_URL", raising=False)
+    p = _governed_project(tmp_path)
+    (tmp_path / "tests").mkdir(exist_ok=True)
+    (tmp_path / "tests" / "test_x.py").write_text("def test_x():\n    pass\n")
+    for target in ("owner_steal", "keep_pins"):
+        assert agent_api.call("propose", {"kind": "verified_by", "payload": {"target": target, "checks": ["tests/test_x.py"]},
+                                          "rationale": "why", "evidence": ["reg.yaml"], "project": p})["ok"]
+    got = {r["payload"]["target"]: r.get("link_target") for r in agent_api.op_list_proposals(project=p)["items"]}
+    assert got == {"owner_steal": {"kind": "failure_mode", "file": "reg.yaml"}, "keep_pins": {"kind": "rule", "file": "constitution"}}

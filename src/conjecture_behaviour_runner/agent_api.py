@@ -459,8 +459,30 @@ def op_list_proposals(status: str = "", project: Optional[str] = None) -> dict[s
     rows = [{**r, "review_class": REVIEW_CLASS_BY_KIND.get(r.get("kind", "")),
              **({"waits_for": w} if (w := waits_for(d, r)) else {})}
             for r in proposal_store.items(_root(d), status)]
+    _link_targets(rows, project)
     return {"count": len(rows), "items": rows, "change_sets": _change_sets(d), "scope": _review_scope(d),
             "store": __import__("conjecture_behaviour_runner.installation", fromlist=["describe"]).describe()["engine"]}
+
+
+def _link_targets(rows: list[dict[str, Any]], project: Optional[str]) -> None:
+    """A ``verified_by`` link writes to whatever its target is: a rule's checks in the constitution, a
+    failure mode's in the project's own registry. Each row says which, and where the target comes from,
+    as ``apply`` decides it, so the reviewer sees what accepting changes."""
+    links = [r for r in rows if r.get("kind") == "verified_by"]
+    if not links:
+        return
+    try:
+        proj = _project(project)
+    except Exception:  # noqa: BLE001 — no project to read: the rows say nothing rather than guess
+        return
+    rules = {r["key"] for r in proj.rules}
+    modes = {m["key"]: m for m in proj.modes if m.get("provenance") == "local"}
+    for r in links:
+        t = str((r.get("payload") or {}).get("target") or "")
+        if t in rules:
+            r["link_target"] = {"kind": "rule", "file": "constitution"}
+        elif t in modes:
+            r["link_target"] = {"kind": "failure_mode", "file": str(modes[t].get("source") or "")}
 
 
 # ---- Change sets: proposals that belong together, decided in the order they apply ----------------
