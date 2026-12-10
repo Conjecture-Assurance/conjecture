@@ -263,3 +263,23 @@ def test_a_rule_the_project_states_in_its_own_documents_is_codified_into_the_con
                                  "relation": "specialises", "reason": "x",
                                  "codify": {"id": "every_run_declares_its_spend", "principle": "p"}}])
     assert not again["ok"] and "name it as the rule" in " ".join(again["problems"])
+
+
+def test_one_rule_that_grounds_two_obligations_is_one_proposal(proj_file: str) -> None:
+    from conjecture_behaviour_runner import proposal_store
+    from conjecture_behaviour_runner.agent_api import _proposal_dir, _root
+    k0, k1 = [o["key"] for o in _summary(proj_file)["obligations"][:2]]
+    repo = Path(proj_file).parent
+    repo.joinpath("AGENTS.md").write_text("Every run declares what it may spend.\n")
+    pfile = Path(proj_file)
+    pfile.write_text(pfile.read_text().replace("  - {path: rules.yaml, kind: constitution}",
+                                               "  - {path: rules.yaml, kind: constitution}\n  - {path: AGENTS.md, kind: agent_instructions}"))
+    cod = {"id": "every_run_declares_its_spend", "principle": "Every run declares what it may spend."}
+    f = lambda k, oc: {"obligation": k, "outcome": oc, "source": "AGENTS.md", "quote": "Every run declares what it may spend",  # noqa: E731
+                       "relation": "specialises", "reason": "r", "codify": cod}
+    out = _assess(proj_file, [f(k0, "aligned"), f(k1, "partially_aligned")])
+    assert out["ok"] and out["obligations"][k0]["proposal"] == out["obligations"][k1]["proposal"]
+    (p,) = proposal_store.items(_root(_proposal_dir(proj_file)), "proposed")
+    assert p["payload"]["relations"] == [{"type": "specialises", "to": k0}, {"type": "specialises", "to": k1, "extent": "partial"}]
+    bad = _assess(proj_file, [f(k0, "aligned"), {**f(k1, "aligned"), "codify": {**cod, "principle": "Something else."}}])
+    assert not bad["ok"] and "different principles" in " ".join(bad["problems"])

@@ -129,6 +129,10 @@ def _applicability(proj: Any, m: dict[str, Any]) -> str:
 _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
+def _norm_p(s: Any) -> str:
+    return " ".join(str(s or "").split()).lower()
+
+
 def source_authority(proj: Any, source: str) -> str:
     """Whether a document governs the project: ``binding`` when the project declares it so (a
     constitution by default) or its constitution already codifies rules from it; ``context`` when it
@@ -186,6 +190,7 @@ def assess(proj: Any, findings: Any, *, by: str, observer: str = "project_agent"
         return {"ok": False, "problems": ["findings is a non-empty list, one per obligation assessed"]}
     obl, rules = _obligations(proj), {r["key"]: r for r in getattr(proj, "rules", []) or []}
     problems, seen = [], set()
+    codified_as: dict[str, str] = {}
     for i, f in enumerate(findings):
         f = f if isinstance(f, dict) else {}
         k, oc = str(f.get("obligation") or ""), str(f.get("outcome") or "")
@@ -215,6 +220,10 @@ def assess(proj: Any, findings: Any, *, by: str, observer: str = "project_agent"
                         problems.append(f"{at}: codify gives the rule's id (lower_snake_case) and its principle")
                     elif str(cod["id"]) in rules:
                         problems.append(f"{at}: rule {cod['id']} is already in the constitution; name it as the rule")
+                    elif str(cod["id"]) in codified_as and _norm_p(codified_as[str(cod["id"])]) != _norm_p(cod["principle"]):
+                        problems.append(f"{at}: rule {cod['id']} is codified twice with different principles")
+                    else:
+                        codified_as[str(cod["id"])] = str(cod["principle"])
                     if source_authority(proj, str(f.get("source") or "")) == "undeclared":
                         problems.append(f"{at}: {f.get('source')} is not declared under engineering_context in the project "
                                         "file; a rule is codified only from a document the project declares")
@@ -278,6 +287,20 @@ def assess(proj: Any, findings: Any, *, by: str, observer: str = "project_agent"
                 row["standing"] = "awaiting_review"
                 judgments.append((k, claim, row, r["reason"] if r["disposition"] == "conflicting" else str(f["reason"])))
         rows[k] = row
+    # One rule may ground several obligations: findings that codify the same rule become one proposal
+    # carrying every relation (its principle as first stated; a different one is refused above).
+    merged: dict[str, tuple[str, dict[str, Any], dict[str, Any], dict[str, Any], str]] = {}
+    for k, claim, payload, row, why in codify:
+        if payload["id"] in merged:
+            first = merged[payload["id"]]
+            first[2]["relations"].extend(payload["relations"])
+            row["shares_proposal_with"] = first[0]
+        else:
+            merged[payload["id"]] = (k, claim, payload, row, why)
+    rows_by_rule = {}
+    for k, _, payload, row, _ in codify:
+        rows_by_rule.setdefault(payload["id"], []).append(row)
+    codify = list(merged.values())
     change_set = None
     if judgments or codify:
         n = len(judgments) + len(codify)
@@ -292,9 +315,11 @@ def assess(proj: Any, findings: Any, *, by: str, observer: str = "project_agent"
         for k, claim, payload, row, why in codify:
             out = agent_api._file_claims([claim], "rule", payload, rationale=why, evidence=[claim["provenance"]["source"]],
                                          author=by, project=pf, change_set=change_set or "", require_source=True)
-            row["proposal"] = (out.get("filed") or [None])[0]
-            if not row["proposal"]:
-                row.update(standing="observed", codified=False, filing=out.get("error") or "")
+            pid = (out.get("filed") or [None])[0]
+            for r in rows_by_rule[payload["id"]]:
+                r["proposal"] = pid
+                if not pid:
+                    r.update(standing="observed", codified=False, filing=out.get("error") or "")
         for k, claim, row, why in judgments:
             kind, payload = proposal_from_claim(claim)
             out = agent_api._file_claims([claim], kind, payload, rationale=why, evidence=[claim["provenance"]["source"]],
