@@ -299,7 +299,13 @@ comparing executions names drift. Added:
    that no longer exists is a campaign problem shown beside the campaign.
 2. **A confirmed plan records the baseline version it was confirmed against.** When the baseline
    changes in a way that touches what the campaign uses, the plan reads "confirmed against an earlier
-   baseline" and needs confirming again; an unrelated change does not.
+   baseline" and needs confirming again; an unrelated change does not. What a plan uses is what it
+   computes from: the profile's access, capabilities and boundaries; the adopted knowledge and
+   policy; each binding document's content (a YAML document parsed, any other with whitespace
+   normalised); and each check the plan uses, named or all, within the lenses its scope keeps. The
+   profile's prose, a document's layout and a check outside the campaign's lenses are not, so
+   changing them leaves the plan confirmed. A confirmation records the scheme its dependencies were
+   recorded under and is compared under that scheme.
 3. **Comparison separates "baseline changed" (baseline version) from "code changed" (commit).**
 
 ## 14. Build order

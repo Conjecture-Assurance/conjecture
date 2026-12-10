@@ -258,6 +258,7 @@ def declaration(proj: Any) -> Optional[dict[str, Any]]:
         return None
     keys: dict[str, Optional[str]] = {k: None if doc.get(k) is None else _h(doc.get(k)) for k in BASELINE_KEYS}
     context: dict[str, Optional[str]] = {}
+    material: dict[str, Optional[str]] = {}
     root = project_root(Path(f))
     for e in doc.get("engineering_context") or []:
         e = e if isinstance(e, dict) else {"path": str(e)}
@@ -267,10 +268,15 @@ def declaration(proj: Any) -> Optional[dict[str, Any]]:
         d = _digest(root / ref)
         if context_authority(e) == "binding":
             keys[BINDING + ref] = d
+            material[BINDING + ref] = _content_digest(root / ref)
         else:
             context[ref] = d
-    checks = {r: _h(x) for x in doc.get("checks") or [] if (r := _check_ref(x))}
+    rows = [x for x in doc.get("checks") or [] if _check_ref(x)]
+    checks = {_check_ref(x): _h(x) for x in rows}
+    prof = doc.get("profile") if isinstance(doc.get("profile"), dict) else {}
+    material["profile"] = None if doc.get("profile") is None else _h({k: prof.get(k) for k in _PROFILE_MATERIAL})
     return {"digest": _h(keys), "keys": keys, "checks": checks, "context": context,
+            "material": material, "check_lens": _check_lenses(rows),
             "project_file_digest": _digest(Path(f))}
 
 
@@ -431,10 +437,66 @@ def accept_baseline(where: Where, proj: Any, by: str, *, now: Optional[datetime]
                                      "accepted": {"by": by[:120], "at": _now(now).isoformat()}}}
 
 
+# What of the profile decides what applies: who may see the code, the capabilities and the boundaries.
+# Its prose (architecture, descriptions) is read by people and computes nothing, so rewording it is not
+# a change to any plan.
+_PROFILE_MATERIAL = ("access", "capabilities", "boundaries")
+# The scheme a confirmation's dependencies were recorded under. A confirmation from before it is
+# compared under the scheme it was recorded with, so moving the rule neither drops nor restores one.
+_USES_SCHEME = "2"
+
+
+def _content_digest(path: Path) -> Optional[str]:
+    """A document's content as it is read: a YAML document parsed, any other with its whitespace
+    normalised, so a reformatting is not a change of content."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    if path.suffix in (".yaml", ".yml"):
+        try:
+            return _h(yaml_io.safe_load(text))
+        except yaml.YAMLError:
+            pass
+    return _h(" ".join(text.split()))
+
+
+def _check_lenses(rows: list[Any]) -> dict[str, Optional[str]]:
+    """Each declared check's lens, from the check catalog (or the row itself when it names one)."""
+    try:
+        from .assessment import load_check_catalog
+        cat = load_check_catalog()["checks"]
+    except Exception:  # noqa: BLE001 — no catalog: no lens is known, and every check counts as used
+        cat = {}
+    out = {}
+    for x in rows:
+        ref, row = _check_ref(x), x if isinstance(x, dict) else {}
+        out[ref] = (cat.get(row.get("uses") or ref) or {}).get("lens") or row.get("lens")
+    return out
+
+
 def _uses(c: dict[str, Any], decl: dict[str, Any]) -> dict[str, Optional[str]]:
-    """The digests of what this campaign's plan uses from the declaration (rule 2). A binding
-    engineering document governs every campaign: a substantive change to it asks for each plan to be
-    confirmed again."""
+    """The digests of what this campaign's plan materially depends on (rule 2): the profile as far as
+    it decides what applies, the adopted knowledge and policy, each binding engineering document by
+    its content, and each check the plan uses (named, or all, within the lenses its scope keeps) by its
+    binding. A check outside its scope, the profile's prose or a document's layout is not something
+    the plan reads, so changing it leaves the plan confirmed."""
+    mat = decl.get("material") or {}
+    out: dict[str, Optional[str]] = {"_scheme": _USES_SCHEME}
+    out.update({k: mat.get(k) if k == "profile" else decl["keys"].get(k) for k in _USED_BY_EVERY_CAMPAIGN})
+    out.update({k: mat.get(k) for k in decl["keys"] if k.startswith(BINDING)})
+    lens = decl.get("check_lens") or {}
+    out.update({f"check:{r}": d for r, d in decl["checks"].items() if uses_check(c, {"id": r}, lens.get(r))})
+    ver = (c.get("verification") or {}).get("checks", "all")
+    if ver != "all":
+        # a check the plan names that the declaration no longer has is a change too
+        out.update({f"check:{x}": decl["checks"].get(str(x), "") for x in ver or [] if uses_check(c, {"id": str(x)}, lens.get(str(x)))})
+    return out
+
+
+def _uses_v1(c: dict[str, Any], decl: dict[str, Any]) -> dict[str, Optional[str]]:
+    """The dependencies as confirmations recorded them before ``_USES_SCHEME`` 2: every key whole,
+    binding documents by their bytes, all checks as one digest. Read only to compare against them."""
     out = {k: decl["keys"].get(k) for k in _USED_BY_EVERY_CAMPAIGN}
     out.update({k: v for k, v in decl["keys"].items() if k.startswith(BINDING)})
     ver = (c.get("verification") or {}).get("checks", "all")
@@ -525,7 +587,8 @@ def plan_state(c: dict[str, Any], decl: Optional[dict[str, Any]] = None) -> dict
     hit = next((v for v in reversed(versions) if v.get("digest") == d), None)
     moved: list[str] = []
     if hit and decl is not None and (hit.get("baseline") or {}).get("uses"):
-        then, now = hit["baseline"]["uses"], _uses(c, decl)
+        then = hit["baseline"]["uses"]
+        now = _uses(c, decl) if then.get("_scheme") == _USES_SCHEME else _uses_v1(c, decl)
         moved = sorted(k for k in set(then) | set(now) if then.get(k) != now.get(k))
     return {"plan_digest": d,
             "plan_version": hit["version"] if hit and not moved else (max([v.get("version", 0) for v in versions] or [0]) + 1),

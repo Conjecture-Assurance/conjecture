@@ -250,7 +250,7 @@ def test_rule_2_a_plan_needs_confirming_again_only_when_what_it_uses_changed(tmp
     f.write_text(BASE.replace("tests/test_b.py", "tests/test_b2.py") + "agents: []\n")
     decl = cp.declaration(proj)
     st = cp.plan_state(cp.load(f, "all_checks"), decl)
-    assert st["plan_confirmed"] is None and st["plan_baseline_changed"] == ["checks"] and st["plan_version"] == 2
+    assert st["plan_confirmed"] is None and st["plan_baseline_changed"] == ["check:ck_b"] and st["plan_version"] == 2
     assert cp.plan_state(cp.load(f, "only_a"), decl)["plan_confirmed"]
     r = cp.execute(f, "all_checks", proj, REG, _assess({}), now=T0)
     assert not r["ok"] and "earlier baseline" in r["error"]
@@ -264,6 +264,47 @@ def test_rule_2_a_plan_needs_confirming_again_only_when_what_it_uses_changed(tmp
     # A capability change touches every campaign.
     f.write_text(BASE.replace("true}}", "false}}"))
     assert cp.plan_state(cp.load(f, "only_a"), cp.declaration(proj))["plan_baseline_changed"] == ["profile"]
+
+
+def test_a_plan_is_confirmed_again_only_for_a_material_change_to_what_it_reads(tmp_path):
+    """Rewording the profile's prose, reformatting a binding document or changing a check outside a
+    campaign's lenses changes nothing a plan computes, so the plan stays confirmed. A capability, a
+    binding document's content or a check the plan uses does."""
+    body = ("project: demo\nsystem: Demo\nprofile: {architecture: A monolith., capabilities: {conversational_interaction: true}}\n"
+            "engineering_context: [{path: constitution.yaml, kind: constitution}]\n"
+            "checks: [{uses: tenant_isolation, test: tests/test_t.py}, {uses: turn_time_bounded, test: tests/test_r.py}]\n")
+    (tmp_path / "constitution.yaml").write_text("rules: [{id: r1, principle: P.}]\n")
+    f, proj = _declared(tmp_path, body)
+    cp.accept_baseline(f, proj, "A. Owner", now=T0)
+    cp.create(f, {"name": "Security", "scope": {"lenses": ["security"]}}, now=T0)
+    cp.create(f, {"name": "Everything"}, now=T0)
+    for cid in ("security", "everything"):
+        assert cp.confirm_plan(f, cid, "A. Maintainer", proj=proj, now=T0)["ok"]
+    state = lambda cid: cp.plan_state(cp.load(f, cid), cp.declaration(proj))  # noqa: E731
+    # Not material: prose, layout, and a reliability check for the security campaign.
+    f.write_text(body.replace("A monolith.", "A modular monolith.").replace("tests/test_r.py", "tests/test_r2.py"))
+    (tmp_path / "constitution.yaml").write_text("rules:\n  - id: r1\n    principle: P.\n")
+    assert state("security")["plan_confirmed"] and state("security")["plan_baseline_changed"] == []
+    assert state("everything")["plan_baseline_changed"] == ["check:turn_time_bounded"]
+    # Material: a check the security campaign uses, a capability, a binding document's content.
+    f.write_text(body.replace("tests/test_t.py", "tests/test_t2.py").replace("true}}", "false}}"))
+    (tmp_path / "constitution.yaml").write_text("rules: [{id: r1, principle: Q.}]\n")
+    assert state("security")["plan_baseline_changed"] == ["binding:constitution.yaml", "check:tenant_isolation", "profile"]
+
+
+def test_a_confirmation_recorded_before_the_material_rule_is_compared_the_way_it_was_recorded(tmp_path):
+    """Moving the rule neither drops nor restores a confirmation: one recorded under the old scheme is
+    compared under the old scheme."""
+    f, proj = _declared(tmp_path, BASE)
+    cp.accept_baseline(f, proj, "A. Owner", now=T0)
+    cp.create(f, {"name": "Old"}, now=T0)
+    assert cp.confirm_plan(f, "old", "A. Maintainer", proj=proj, now=T0)["ok"]
+    c = cp.load(f, "old")
+    c["plan_versions"][-1]["baseline"]["uses"] = cp._uses_v1(c, cp.declaration(proj))
+    cp.save(f, c)
+    assert cp.plan_state(cp.load(f, "old"), cp.declaration(proj))["plan_confirmed"]
+    f.write_text(BASE.replace("tests/test_b.py", "tests/test_b2.py"))
+    assert cp.plan_state(cp.load(f, "old"), cp.declaration(proj))["plan_baseline_changed"] == ["checks"]
 
 
 def test_rule_3_comparison_separates_the_baseline_from_the_code(tmp_path):
