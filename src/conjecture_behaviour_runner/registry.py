@@ -105,12 +105,12 @@ _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 _KNOWN_KEYS = {"id", "failure_mode", "name", "law", "definition", "dimension", "domain",
                "failure_family", "context", "verified_by", "requires", "requires_any", "specialises", "overrides",
                "type", "primary_domain", "related_domains", "scope", "placement", "relations", "properties",
-               "subject_scope", "supersedes"}
+               "subject_scope", "supersedes", "locus"}
 # The fields that state what an entry IS. An entry that reuses a pack's id with any of them is
 # a competing definition unless it declares the override; with none, it attaches requirements.
 DEFINITION_KEYS = ("failure_mode", "name", "law", "definition", "dimension", "domain",
                    "failure_family", "context", "requires", "requires_any", "type", "primary_domain",
-                   "related_domains", "scope", "placement", "relations", "properties", "subject_scope")
+                   "related_domains", "scope", "placement", "relations", "properties", "subject_scope", "locus")
 # The kinds of knowledge entry a registry holds. Each is a concept of the vocabulary. A failure mode
 # is one kind among them, not the parent of the others.
 # A verification requirement states what must be established, never how (that is a procedure). A
@@ -131,6 +131,9 @@ SCOPES = ("foundational", "capability_specific", "architecture_specific", "imple
 # govern both. Not a knowledge scope, which says how far a definition travels.
 SUBJECT_SCOPES = ("system", "assurance")
 SUBJECT_SCOPED_TYPES = ("principle",)
+# Whose behaviour an anti-pattern is (vocabulary: anti_pattern_locus): a person's, an agent's, or
+# neither alone but the way the two work together. Many AI-assisted engineering anti-patterns are the last.
+ANTI_PATTERN_LOCI = ("human", "agent", "human_agent_interaction")
 # The qualities at stake (vocabulary: assurance_property). An entry bears on each at a strength.
 PROPERTIES = ("safety", "security", "reliability", "integrity", "controllability", "resilience",
               "observability", "efficiency", "maintainability", "usability")
@@ -540,8 +543,22 @@ def _mode(proj: Project, ref: str, key: str, e: dict[str, Any], provenance: str,
     mode["scope"], mode["scope_basis"] = _scope(proj, ref, key, e.get("scope"), mode["requires"] + mode["requires_any"],
                                                 stated="requires" in e and isinstance(e.get("requires") or [], list))
     mode["subject_scope"] = _subject_scope(proj, ref, key, e.get("subject_scope"), mode.get("type"))
+    mode["locus"] = _locus(proj, ref, key, e.get("locus"), mode.get("type"))
     mode["placement"] = _placement(proj, ref, key, e.get("placement"), _stated(e, mode))
     return mode
+
+
+def _locus(proj: Project, ref: str, key: str, raw: Any, etype: Any) -> Optional[str]:
+    """Whose behaviour an anti-pattern is: one of ANTI_PATTERN_LOCI. Only an anti-pattern carries it."""
+    if raw in (None, ""):
+        return None
+    if etype != "anti_pattern":
+        proj.problems.append(f"{ref}: {key} states a locus, which only an anti-pattern carries")
+        return None
+    if raw not in ANTI_PATTERN_LOCI:
+        proj.problems.append(f"{ref}: {key} locus {raw!r} is not one of {', '.join(ANTI_PATTERN_LOCI)}")
+        return None
+    return str(raw)
 
 
 def _subject_scope(proj: Project, ref: str, key: str, raw: Any, etype: Any) -> list[str]:
@@ -708,11 +725,11 @@ def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior:
 ENTRY_FIELDS = ("key", "type", "name", "definition", "domain", "related_domains", "family", "context", "provenance",
                 "overrides", "override_reason", "specialises", "attached", "source", "verified_by", "requires", "requires_any",
                 "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs",
-                "subject_scope", "supersedes", "rules")
+                "subject_scope", "supersedes", "rules", "locus")
 # Fields kept on the entry beyond its own columns, in the store's metadata.
 ENTRY_META_FIELDS = ("related_domains", "override_reason", "specialises", "attached", "verified_by", "requires", "requires_any",
                      "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs",
-                     "subject_scope", "supersedes", "rules")
+                     "subject_scope", "supersedes", "rules", "locus")
 CATEGORY_FIELDS = ("kind", "key", "label", "parent", "provenance", "description")
 # A family's own knowledge, kept on its category (empty for a domain).
 FAMILY_FIELDS = ("declared", "definition", "status", "scope", "properties", "placement", "includes", "excludes",

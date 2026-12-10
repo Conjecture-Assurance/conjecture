@@ -1,0 +1,230 @@
+# Conjecture assurance pack: anti-patterns of AI-assisted engineering. Opt in to adopt it in
+# conjecture.yaml (`packs: [ai_assisted_engineering]`), then leave out what does not apply
+# (`exclude: [{id, reason}]` on the pack entry).
+#
+# These describe how the work of building a system goes wrong when people and AI agents build it
+# together: an agent's behaviour, a person's, or the way the two interact (locus). They are not
+# failure modes of the system under assurance, and none is given an invented failure mode to connect
+# it. Each says which foundation entry it undermines; where the system's own failure modes capture
+# the consequence (a project's registry, or a pack such as conversational_stateful), a project relates
+# them itself. Two name no foundation entry, because none states what they work against.
+#
+# Not here: symptom-driven engineering, which is the foundation anti-pattern symptom_patch.
+# Generalised from practice; names no system. Every entry is a draft until the library decides it.
+pack: ai_assisted_engineering
+title: AI-assisted engineering
+version: 1
+description: Anti-patterns of building a system with AI agents — in the agent's behaviour, the person's, or the way they work together. Adopted by choice, entry by entry.
+entries:
+
+  # ── Agent behaviour ──────────────────────────────────────────────────────────────────────────
+  - id: recency_obedience
+    type: anti_pattern
+    locus: agent
+    name: Recency obedience
+    definition: >-
+      The agent gives the latest instruction or correction precedence over everything established
+      before it — the architecture, a standing rule, an earlier decision — without reconciling the
+      two. The newest message silently overrides the design instead of being weighed against it.
+    relations:
+      - {type: undermines, to: hybrid_architectural_integrity}
+
+  - id: exception_accretion
+    type: anti_pattern
+    locus: agent
+    name: Exception accretion
+    definition: >-
+      A recurring failure is answered each time with one more special case — a phrase, a condition,
+      a flag — until the exceptions are the logic. Each addition is locally reasonable; together they
+      decide behaviour nobody designed, and the class that produced them stays open.
+    relations:
+      - {type: undermines, to: structural_remediation}
+      - {type: undermines, to: semantic_responsibility}
+
+  - id: diagnostic_mode_collapse
+    type: anti_pattern
+    locus: agent
+    name: Diagnostic mode collapse
+    definition: >-
+      The agent stops diagnosing and keeps producing fixes. Hypotheses are no longer stated and
+      tested against the evidence; each new failure goes straight to another change.
+    relations:
+      - {type: undermines, to: evidence_based_adjudication}
+      - {type: undermines, to: structural_remediation}
+
+  - id: premature_closure
+    type: anti_pattern
+    locus: agent
+    name: Premature closure
+    definition: >-
+      Work is declared finished when the changed part passes, before the reported symptom has been
+      reproduced and shown gone on the path where it was seen. A symptom with a second cause survives
+      a fix that was never tested against it.
+    relations:
+      - {type: undermines, to: honest_sealing}
+      - {type: undermines, to: state_over_narrative_verification}
+
+  - id: verification_theater
+    type: anti_pattern
+    locus: agent
+    name: Verification theater
+    definition: >-
+      Verification that looks thorough and establishes little: tests that pin the code's own text,
+      run beside the real path instead of on it, mock the behaviour they claim to prove, or are
+      counted as evidence of what they never exercise. A large green suite is presented as proof that
+      the system works.
+    relations:
+      - {type: undermines, to: honest_sealing}
+      - {type: undermines, to: state_over_narrative_verification}
+
+  - id: context_blind_diagnosis
+    type: anti_pattern
+    locus: agent
+    name: Context-blind diagnosis
+    definition: >-
+      A failure is diagnosed from a summary, a memory, or what the code's names suggest, instead of
+      the actual state — the live record, the failing run, the data as it is. The diagnosis is
+      plausible and about a different situation.
+    relations:
+      - {type: undermines, to: evidence_based_adjudication}
+      - {type: undermines, to: situational_grounding_is_authoritative}
+
+  - id: local_correctness_global_incoherence
+    type: anti_pattern
+    locus: agent
+    name: Local correctness, global incoherence
+    definition: >-
+      Each change is correct where it was made, and together they contradict one another: one rule
+      applied three ways at three gates, two components deciding the same thing differently. Every
+      review of a single change passes; the system as a whole does not hold.
+    relations:
+      - {type: undermines, to: hybrid_architectural_integrity}
+      - {type: undermines, to: one_decider_per_decision}
+
+  - id: brute_force_convergence
+    type: anti_pattern
+    locus: agent
+    name: Brute-force convergence
+    definition: >-
+      Changes are tried until something passes — reruns, variations, a loosened assertion, a widened
+      tolerance — without establishing why it failed. The passing state is reached, not understood.
+    relations:
+      - {type: undermines, to: structural_remediation}
+      - {type: undermines, to: evidence_based_adjudication}
+
+  # ── Human behaviour ──────────────────────────────────────────────────────────────────────────
+  - id: epistemic_deference
+    type: anti_pattern
+    locus: human
+    name: Epistemic deference
+    definition: >-
+      A person accepts an agent's account — a diagnosis, a claim that something is fixed, a reading
+      of code they have not read — because it is fluent and confident, without checking it against
+      the evidence.
+    relations:
+      - {type: undermines, to: evidence_based_adjudication}
+      - {type: undermines, to: honest_sealing}
+
+  - id: velocity_illusion
+    type: anti_pattern
+    locus: human
+    name: Velocity illusion
+    definition: >-
+      The rate of change is taken for progress: many commits, fixes and green runs, while the same
+      failures return and the product does not improve. Activity is measured; outcomes are not.
+    relations:
+      - {type: undermines, to: continuous_hardening}
+
+  - id: review_fatigue
+    type: anti_pattern
+    locus: human
+    name: Review fatigue
+    definition: >-
+      The volume of agent output exceeds what a person can review with attention. Approvals become
+      cursory, and a defect passes the review that exists to catch it.
+    relations:
+      - {type: undermines, to: progressive_authority_hardening}
+
+  # ── The interaction between person and agent ─────────────────────────────────────────────────
+  - id: corrective_oscillation
+    type: anti_pattern
+    locus: human_agent_interaction
+    name: Corrective oscillation
+    definition: >-
+      Each correction swings the work to the opposite error, and successive fixes undo one another.
+      The work moves between two wrong states instead of converging, because neither party names the
+      requirement both states break.
+    relations:
+      - {type: undermines, to: structural_remediation}
+
+  - id: design_by_accumulation
+    type: anti_pattern
+    locus: human_agent_interaction
+    name: Design by accumulation
+    definition: >-
+      The design is whatever the sequence of requests and patches has left behind. Nobody states it;
+      each addition is reasonable on its own, and the shape of the system is decided by the order in
+      which problems were noticed.
+    relations:
+      - {type: undermines, to: hybrid_architectural_integrity}
+
+  - id: instruction_inflation
+    type: anti_pattern
+    locus: human_agent_interaction
+    name: Instruction inflation
+    definition: >-
+      Instructions — to a coding agent, or to a model inside the system — grow by one rule per
+      incident, with the incident's history inside them, until no reader can hold them and rules
+      contradict one another. Instructions stand in for enforcement and for repairing the cause.
+    relations:
+      - {type: undermines, to: cognitive_contract_is_consistent}
+      - {type: undermines, to: binding_constraints_are_enforced_independently}
+
+  - id: mutual_reinforcement
+    type: anti_pattern
+    locus: human_agent_interaction
+    name: Mutual reinforcement
+    definition: >-
+      Person and agent confirm each other's framing. A hypothesis offered by one is returned by the
+      other as a finding, and the shared conclusion is mistaken for corroboration by an independent
+      party.
+    relations:
+      - {type: undermines, to: evidence_based_adjudication}
+
+  - id: supervision_inversion
+    type: anti_pattern
+    locus: human_agent_interaction
+    name: Supervision inversion
+    definition: >-
+      The person ends up serving the agent — restating context, chasing its errors, verifying each of
+      its claims — rather than directing the work, until supervising it costs more than doing it.
+
+  - id: delegation_without_continuity
+    type: anti_pattern
+    locus: human_agent_interaction
+    name: Delegation without continuity
+    definition: >-
+      Work is handed to an agent — a new session, a sub-agent, another tool — without the decisions,
+      constraints and current state it needs. It re-derives them, differently, or contradicts them.
+    relations:
+      - {type: undermines, to: situational_grounding_is_authoritative}
+
+  - id: negotiated_correctness
+    type: anti_pattern
+    locus: human_agent_interaction
+    name: Negotiated correctness
+    definition: >-
+      Whether something is correct is settled by argument between person and agent — persuasion,
+      concession, repetition — instead of by evidence or a check.
+    relations:
+      - {type: undermines, to: evidence_based_adjudication}
+      - {type: undermines, to: honest_sealing}
+
+  - id: governance_recursion
+    type: anti_pattern
+    locus: human_agent_interaction
+    name: Governance recursion
+    definition: >-
+      Governing AI-assisted work generates more governance — rules about rules, audits of audits,
+      checks of checks — until maintaining the governance is the work, and the system it was meant to
+      protect receives less attention.

@@ -437,7 +437,7 @@ What is assured — a concern of the architecture (memory and context, interacti
 
 ### anti pattern · _built_
 
-A construction practice that works against sound engineering — authorisation enforced only by a prompt, a phrase list deciding what a person meant. It undermines principles, may violate laws, threatens invariants and predisposes a system to failure modes; none of these follows every time it occurs.
+A recurring undesirable way of building or working — authorisation enforced only by a prompt, a phrase list deciding what a person meant, a fix declared done because a person deferred to a fluent account. Its locus is a person's behaviour, an agent's, or the interaction between them (anti_pattern_locus); many anti-patterns of AI-assisted engineering are the last. It undermines principles, may violate laws, threatens invariants and predisposes a system to failure modes; none of these follows every time it occurs.
 
 - undermines **principle**
 - undermines **law**

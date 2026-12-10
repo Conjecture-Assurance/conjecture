@@ -2136,6 +2136,7 @@ async function asEntryDetail(box, reg, m) {
     + row('Provenance', escapeHtml(m.provenance === 'foundation' ? 'Conjecture foundation' : m.provenance === 'local' ? 'this project (' + (m.source || '') + ')' : m.provenance))
     + row('In packs', (m.packs || []).length ? m.packs.map(p => '<span class="mono">' + escapeHtml(p.replace(/^pack:/, '')) + '</span>').join(', ') : '<span class="muted">no adopted pack names it</span>')
     + ((m.verified_by || []).length ? row('Evaluated by', m.verified_by.map(c => '<span class="mono">' + escapeHtml(c) + '</span>').join('<br>')) : '')
+    + (m.locus ? row('Locus', '<span data-testid="entry-locus">' + asLocusChip(m) + ' <span class="muted">' + escapeHtml(AS_LOCUS[m.locus][1]) + '</span></span>') : '')
     // How the project's rules correspond to this obligation (alignment), when it is the foundation's or a pack's.
     + (AS_OBLIGATION_TYPES.includes(m.type) && m.provenance !== 'local' ? row('Alignment', '<span data-testid="entry-alignment" data-alignment-of="' + escapeHtml(m.key) + '" class="muted">reading…</span>') : '')
     + '</table><div data-testid="entry-relations" style="margin-top:.4rem"><strong style="font-size:13px">Relations</strong>' + asRelationBlock(o, reg, m) + '</div></div>';
@@ -5321,7 +5322,7 @@ async function asAntiPatterns() {
     return keys.length ? keys.map(k => '<div><span class="muted">' + escapeHtml(k) + '</span> ' + groups[k].join(', ') + '</div>').join('') : '<span class="muted">none stated</span>';
   };
   const entryRows = list => '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.3rem"><tr class="muted"><th align="left">Anti-pattern</th><th align="left">Works against</th><th align="left">Status</th></tr>'
-    + list.map(m => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td><a href="#/mode/' + encodeURIComponent(m.key) + '" style="color:inherit">' + escapeHtml(m.name || m.key) + '</a></td><td data-testid="anti-pattern-against">'
+    + list.map(m => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td><a href="#/mode/' + encodeURIComponent(m.key) + '" style="color:inherit">' + escapeHtml(m.name || m.key) + '</a>' + asLocusChip(m) + '</td><td data-testid="anti-pattern-against">'
       + against(m) + '</td><td>' + asEntryStatus(m) + '</td></tr>').join('') + '</table>';
   const section = (title, sub, body, testid) => '<div class="card" data-testid="' + testid + '"><strong>' + title + '</strong> <span class="muted" style="font-size:12px">' + sub + '</span>' + body + '</div>';
   let h = '<div class="card"><p class="muted" style="font-size:12px;margin:0">Each anti-pattern is listed under where it comes from: <strong>Foundation</strong> is Conjecture’s own and applies to every project; a <strong>Pack</strong> is knowledge a project adopted; the <strong>Target system</strong> is what the assessed system states about itself, in its registries and through its plug-ins.</p></div>';
@@ -5647,3 +5648,8 @@ async function asFillEntryAlignment(box) {
     el.innerHTML = asChip(s[0], s[1], s[2]) + ' <span class="muted">' + escapeHtml(a.outcomes[o.outcome]) + '</span>';
   });
 }
+
+// Whose behaviour an anti-pattern is: a person's, an agent's, or the way the two work together.
+const AS_LOCUS = { human: ['human', 'a person\u2019s way of working'], agent: ['agent', 'an agent\u2019s behaviour'],
+  human_agent_interaction: ['human\u2013agent', 'neither alone: the way a person and an agent work together'] };
+const asLocusChip = m => m && AS_LOCUS[m.locus] ? ' ' + asChip(AS_LOCUS[m.locus][0], '#6d28d9', '#f5f3ff') : '';
