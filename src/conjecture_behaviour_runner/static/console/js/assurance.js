@@ -4449,7 +4449,10 @@ async function asLibrary() {
       return;
     }
     const title = (st.cat ? asLibCategoryLabel(st.cat) : 'All engineering knowledge') + (st.dom ? ' · ' + AS_DIMS[st.dom].label : '');
-    let h = '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem"><strong style="font-size:15px">' + escapeHtml(title) + '</strong><span class="muted" style="font-size:12px">' + rows.length + ' of ' + items.length + ' entries</span></div>'
+    // A collection is kept in the address, so it can be on without having just been chosen: the
+    // heading that names it carries the way back to everything.
+    let h = '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem"><span><strong style="font-size:15px">' + escapeHtml(title) + '</strong>'
+      + (st.cat ? ' <a href="#/library" data-testid="lib-show-all" style="font-size:12px;color:#2563eb;text-decoration:none;margin-left:.4rem">Show all knowledge ×</a>' : '') + '</span><span class="muted" style="font-size:12px">' + rows.length + ' of ' + items.length + ' entries</span></div>'
       + (under ? '<div data-testid="lib-collection-pages" class="muted" style="font-size:12px;margin-top:.25rem">Pages in this collection: ' + under.views.map(v => '<a href="#/' + v[0] + '" style="color:#52525b">' + escapeHtml(v[1]) + '</a>').join(' · ') + '</div>' : '');
     if (!rows.length) {
       h += '<div style="font-size:13px;margin-top:.6rem" data-testid="lib-empty">No entry matches ' + escapeHtml([q && 'the search "' + st.q.trim() + '"'].concat(active.map(a => a[1].toLowerCase())).filter(Boolean).join(', ') || 'here') + '. <button type="button" class="secondary asLibX" data-k="all">Clear filters</button></div>';

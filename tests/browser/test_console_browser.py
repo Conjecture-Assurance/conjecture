@@ -348,6 +348,7 @@ def test_the_library_is_explored_by_domain_and_collection_with_the_rest_behind_f
     doctrine = page.locator("[data-testid=lib-results]").inner_text()
     assert int(doctrine.split(" of ")[0].split()[-1]) < total and "Principle" in doctrine
     assert "Collection: Doctrine" in page.locator("[data-testid=lib-active]").inner_text()
+    assert page.locator("[data-testid=lib-show-all]").is_visible(), "a collection on names the way back"
     page.locator("[data-testid=lib-collection-pages] a").first.click()
     page.wait_for_selector("[data-testid=section-under]")
     assert "Library › Doctrine" in page.locator("[data-testid=section-under]").inner_text()
