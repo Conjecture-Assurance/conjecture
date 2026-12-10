@@ -4394,44 +4394,50 @@ async function asLibrary() {
   if (st.ctx && !archs.includes(st.ctx)) { st.ctx = ''; st.spec = false; }
   if (st.type && !types.includes(st.type)) st.type = '';
   if (st.dom && !AS_DIMS[st.dom]) st.dom = '';
-  const ontoDef = {}; (((await asOntologyData()) || {}).concepts || []).forEach(c => { ontoDef[c.key] = c.definition || ''; });
   const hasLib = items.some(i => srcKind(i.prov) === 'library');
   const nOwn = items.filter(i => srcKind(i.prov) === 'own').length, nFound = items.filter(i => srcKind(i.prov) === 'foundation').length;
   const inColl = items.filter(i => !st.cat || asLibCategory(i.tk) === st.cat);
-  const btn = (cls, val, label, on, tip) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '"' + (tip ? ' data-tooltip="' + escapeHtml(tip) + '"' : '') + ' style="font-size:12px;' + (on ? 'background:#202124;color:#fff;border-color:#202124' : '') + '">' + escapeHtml(label) + '</button>';
-  const sel = (tid, id, any, opts, val) => '<select id="' + id + '" data-testid="' + tid + '" class="as-field" style="font-size:13px;padding:.3rem .5rem;max-width:100%"><option value="">' + escapeHtml(any) + '</option>'
-    + opts.map(([v, l]) => '<option value="' + escapeHtml(v) + '"' + (v === val ? ' selected' : '') + '>' + escapeHtml(l) + '</option>').join('') + '</select>';
-  const nAdv = [st.cat, st.type, st.ctx, st.cap, st.rel, st.src].filter(Boolean).length;
+  const nMore = [st.ctx, st.cap, st.rel].filter(Boolean).length;
   const field = (label, body) => '<div><div class="muted" style="font-size:11px;margin-bottom:.25rem">' + escapeHtml(label) + '</div>' + body + '</div>';
   // The four domains are the primary way in: each card filters to its domain, a second click clears it.
   const domCard = ([k, d]) => { const on = st.dom === k, n = inColl.filter(i => i.domain === k).length;
     return '<button type="button" class="asLibD" data-testid="lib-domain-' + k + '" data-v="' + (on ? '' : k) + '" aria-pressed="' + on + '" style="all:unset;box-sizing:border-box;cursor:pointer;display:block;padding:.7rem .8rem;border-radius:.7rem;background:' + (on ? '#fff' : '#f4f4f5') + ';box-shadow:' + (on ? 'inset 0 0 0 1.5px #2563eb' : 'inset 0 0 0 1px #e4e4e7') + '">'
       + asIcon(d.icon, on ? '#2563eb' : '#3f3f46') + '<div style="font-size:14px;font-weight:600;margin-top:.45rem">' + escapeHtml(d.label) + '</div>'
       + '<div class="muted" style="font-size:12px">' + escapeHtml(d.sub || '') + '</div><div class="muted" style="font-size:12px;margin-top:.25rem">' + n + ' ' + (n === 1 ? 'entry' : 'entries') + '</div></button>'; };
-  const collLink = (k, l) => { const on = st.cat === k, n = k ? items.filter(i => asLibCategory(i.tk) === k).length : items.length;
-    return '<a href="#/library' + (k ? '?c=' + k : '') + '" onclick="(window._asLib||{}).adv=true" data-testid="asLibC-' + (k || 'all') + '" style="text-decoration:none;font-size:12px;padding:.25rem .6rem;border-radius:.5rem;' + (on ? 'background:#202124;color:#fff' : 'background:#f4f4f5;color:#202124') + '">' + escapeHtml(l) + ' <span style="opacity:.7">' + n + '</span></a>'; };
-  // What is on, in words, each removable on its own.
+  // The cards count entries with a primary domain; the rest apply in all four and are said here, so the
+  // cards and the total reconcile.
+  const crossIn = inColl.filter(i => !i.domain), crossKinds = Object.entries(crossIn.reduce((o, i) => { o[i.type] = (o[i.type] || 0) + 1; return o; }, {})).sort((x, y) => y[1] - x[1]);
+  // The toolbar: Collection · Type · Source as compact selects, and More filters for the rest. Type
+  // offers only the types of the chosen collection, grouped as everywhere else.
+  const tsel = (tid, id, opts, val, label) => '<select id="' + id + '" data-testid="' + tid + '" aria-label="' + label + '" style="font-size:13px;padding:.35rem .55rem;border:1px solid #e4e4e7;border-radius:.5rem;background:#fff;color:#202124;max-width:15rem">' + opts + '</select>';
+  const opt = (v, l, on) => '<option value="' + escapeHtml(v) + '"' + (on ? ' selected' : '') + '>' + escapeHtml(l) + '</option>';
+  const collTypes = types.filter(t => !st.cat || asLibCategory(t) === st.cat);
+  if (st.type && !collTypes.includes(st.type)) st.type = '';
+  const typeOpts = opt('', 'All types', !st.type) + AS_KNOWLEDGE_GROUPS.concat([['Other', types.filter(t => !AS_KNOWLEDGE_GROUPS.some(g => g[1].includes(t)))]])
+    .map(([g, ts]) => { const here = ts.filter((t, i, a) => collTypes.includes(t) && a.indexOf(t) === i);
+      return here.length ? '<optgroup label="' + escapeHtml(g) + '">' + here.map(t => opt(t, asTypeLabel(t) + ' · ' + inColl.filter(i => i.tk === t).length, st.type === t)).join('') + '</optgroup>' : ''; }).join('');
+  const srcOpts = opt('', 'All sources', !st.src) + (nFound ? opt('foundation', 'Foundation · Conjecture · ' + nFound, st.src === 'foundation') : '') + (hasLib || st.src === 'library' ? opt('library', 'Packs · ' + (items.length - nOwn - nFound), st.src === 'library') : '') + opt('own', 'This project · ' + (reg.project || '') + ' · ' + nOwn, st.src === 'own');
+  const collOpts = opt('', 'All collections', !st.cat) + AS_LIBRARY_CATEGORIES.map(([k, l]) => opt(k, l + ' · ' + items.filter(i => asLibCategory(i.tk) === k).length, st.cat === k)).join('');
+  const sel = (tid, id, any, opts, val) => '<select id="' + id + '" data-testid="' + tid + '" style="font-size:13px;padding:.3rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;background:#fff;width:100%"><option value="">' + escapeHtml(any) + '</option>'
+    + opts.map(([v, l]) => '<option value="' + escapeHtml(v) + '"' + (v === val ? ' selected' : '') + '>' + escapeHtml(l) + '</option>').join('') + '</select>';
+  const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '" style="font-size:12px;' + (on ? 'background:#202124;color:#fff;border-color:#202124' : '') + '">' + escapeHtml(label) + '</button>';
+  // Chips only for what is on, each removable, with Clear all.
   const active = [st.cat && ['cat', 'Collection: ' + asLibCategoryLabel(st.cat)], st.dom && ['dom', 'Domain: ' + AS_DIMS[st.dom].label], st.type && ['type', 'Type: ' + asTypeLabel(st.type)], st.ctx && ['ctx', 'Archetype: ' + archLabel(st.ctx) + (st.spec ? ' (specific to it)' : '')],
     st.cap && ['cap', 'Needs: ' + asHumanize(st.cap)], st.rel && ['rel', 'Relationship: ' + asLibRelLabel(st.rel)], st.src && ['src', 'Source: ' + ({ foundation: 'Foundation', library: 'Packs', own: 'This project' })[st.src]]].filter(Boolean);
   box.innerHTML = '<div class="card">'
     + '<div data-testid="lib-domains" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.5rem">' + Object.entries(AS_DIMS).map(domCard).join('') + '</div>'
-    + '<div style="display:flex;gap:.5rem;margin-top:.8rem;align-items:center"><input class="as-field" id="asLibQ" type="search" placeholder="Search principles, failure modes, rules, controls…" value="' + escapeHtml(st.q) + '" style="flex:1">'
-    + '<button type="button" class="secondary" id="asLibAdv" data-testid="lib-filters-toggle" aria-expanded="' + !!st.adv + '" style="white-space:nowrap">Filters' + (nAdv ? ' · ' + nAdv : '') + '</button></div>'
-    + (st.adv ? '<div data-testid="lib-filters" style="border:1px solid #e4e4e7;border-radius:.6rem;padding:.7rem .8rem;margin-top:.5rem;display:grid;gap:.7rem">'
-      + field('Collection', '<div data-testid="lib-categories" style="display:flex;flex-wrap:wrap;gap:.25rem">' + collLink('', 'All') + AS_LIBRARY_CATEGORIES.map(([k, l]) => collLink(k, l)).join('') + '</div>')
-      + field('Knowledge type', '<div style="display:flex;flex-wrap:wrap;gap:.25rem">' + btn('asLibT', '', 'All types', !st.type)
-        + AS_KNOWLEDGE_GROUPS.flatMap(g => g[1]).concat(types.filter(t => !AS_KNOWLEDGE_GROUPS.some(g => g[1].includes(t))))
-          .filter((t, i, a) => types.includes(t) && a.indexOf(t) === i)
-          .map(t => btn('asLibT', t, asTypeLabel(t) + ' · ' + items.filter(i => i.tk === t).length, st.type === t, ontoDef[t] || 'Not defined in the ontology.')).join('') + '</div>')
-      + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.7rem">'
+    + (crossIn.length ? '<div class="muted" data-testid="lib-cross-total" style="font-size:12px;margin-top:.4rem">+ ' + crossIn.length + ' cross-domain ' + (crossIn.length === 1 ? 'entry' : 'entries') + ' with no primary domain, applying in all four (' + escapeHtml(crossKinds.slice(0, 3).map(([t, n]) => n + ' ' + t.toLowerCase()).join(', ')) + (crossKinds.length > 3 ? ', …' : '') + '). The cards count the rest.</div>' : '')
+    + '<input class="as-field" id="asLibQ" type="search" placeholder="Search principles, failure modes, rules, controls…" value="' + escapeHtml(st.q) + '" style="width:100%;margin-top:.7rem">'
+    + '<div data-testid="lib-toolbar" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem;align-items:center">'
+    + tsel('lib-f-collection', 'asLibCollSel', collOpts, st.cat, 'Collection') + tsel('lib-f-type', 'asLibTypeSel', typeOpts, st.type, 'Knowledge type') + tsel('lib-f-source', 'asLibSrcSel', srcOpts, st.src, 'Source')
+    + '<button type="button" class="secondary" id="asLibAdv" data-testid="lib-filters-toggle" aria-expanded="' + !!st.adv + '" style="font-size:13px;white-space:nowrap;margin-left:auto">More filters' + (nMore ? ' · ' + nMore : '') + '</button></div>'
+    + (st.adv ? '<div data-testid="lib-filters" style="border:1px solid #e4e4e7;border-radius:.6rem;padding:.6rem .7rem;margin-top:.45rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.6rem">'
       + field('Applies to system archetype', sel('lib-f-archetype', 'asLibCtxSel', 'Any archetype', archs.map(k => [k, archLabel(k) + ' · ' + items.filter(i => (i.types || []).includes(k)).length]).sort((a, b) => a[1].localeCompare(b[1])), st.ctx)
         + (st.ctx ? '<div style="display:flex;gap:.25rem;margin-top:.3rem">' + btn('asLibF', '', 'Everything that fits', !st.spec) + btn('asLibF', 'spec', 'Specific to it', st.spec) + '</div>' : ''))
       + field('Needs capability', sel('lib-f-capability', 'asLibCapSel', 'Any capability', caps.map(c => [c, asHumanize(c) + ' · ' + items.filter(i => (i.req || []).includes(c)).length]), st.cap))
       + field('Relationship', sel('lib-f-relationship', 'asLibRelSel', 'Any relationship', rels.map(r => [r, asLibRelLabel(r) + ' · ' + items.filter(i => (i.relTypes || []).includes(r)).length]), st.rel))
-      + '</div>'
-      + field('Source', '<div style="display:flex;flex-wrap:wrap;gap:.25rem;align-items:center">' + btn('asLibS', '', 'All · ' + items.length, !st.src) + (nFound ? btn('asLibS', 'foundation', 'Foundation · Conjecture · ' + nFound, st.src === 'foundation') : '') + (hasLib || st.src === 'library' ? btn('asLibS', 'library', 'Packs · ' + (items.length - nOwn - nFound), st.src === 'library') : '') + btn('asLibS', 'own', 'This project · ' + (reg.project || '') + ' · ' + nOwn, st.src === 'own') + (hasLib ? '' : '<span class="muted" data-testid="asLibS-none" style="font-size:12px">no pack adopted</span>') + '</div>')
       + '</div>' : '')
-    + (active.length ? '<div data-testid="lib-active" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center">' + active.map(([k, l]) => '<span style="font-size:12px;background:#eff6ff;color:#1d4ed8;border-radius:999px;padding:.15rem .3rem .15rem .6rem">' + escapeHtml(l) + ' <button type="button" class="asLibX" data-k="' + k + '" data-testid="lib-clear-' + k + '" aria-label="Remove" style="all:unset;cursor:pointer;padding:0 .3rem">×</button></span>').join('') + '<button type="button" class="asLibX" data-k="all" style="all:unset;cursor:pointer;font-size:12px;color:#52525b;margin-left:.3rem">Clear all</button></div>' : '')
+    + (active.length ? '<div data-testid="lib-active" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center">' + active.map(([k, l]) => '<span style="font-size:12px;background:#eff6ff;color:#1d4ed8;border-radius:999px;padding:.15rem .3rem .15rem .6rem">' + escapeHtml(l) + ' <button type="button" class="asLibX" data-k="' + k + '" data-testid="lib-clear-' + k + '" aria-label="Remove" style="all:unset;cursor:pointer;padding:0 .3rem">×</button></span>').join('') + '<button type="button" class="asLibX" data-k="all" data-testid="lib-clear-all" style="all:unset;cursor:pointer;font-size:12px;color:#52525b;margin-left:.3rem">Clear all</button></div>' : '')
     + '</div>'
     + '<div class="card" id="asLibRes" data-testid="lib-results"></div>';
   const under = st.cat ? AS_SECTIONS.find(x => x.key === 'library').tabs.find(t => t.under && t.label.toLowerCase() === st.cat) : null;
@@ -4483,9 +4489,9 @@ async function asLibrary() {
   box.querySelectorAll('.asLibX').forEach(wireClear);
   const onSel = (id, k) => { const e = document.getElementById(id); if (e) e.onchange = () => { st[k] = e.value; if (k === 'ctx') st.spec = false; asLibrary(); }; };
   onSel('asLibCtxSel', 'ctx'); onSel('asLibCapSel', 'cap'); onSel('asLibRelSel', 'rel');
-  box.querySelectorAll('.asLibT').forEach(b => { b.onclick = () => { st.type = b.getAttribute('data-v'); asLibrary(); }; });
+  onSel('asLibTypeSel', 'type'); onSel('asLibSrcSel', 'src');
+  const cs = document.getElementById('asLibCollSel'); if (cs) cs.onchange = () => { location.hash = '#/library' + (cs.value ? '?c=' + cs.value : ''); };
   box.querySelectorAll('.asLibD').forEach(b => { b.onclick = () => { st.dom = b.getAttribute('data-v'); st.cross = false; asLibrary(); }; });
-  box.querySelectorAll('.asLibS').forEach(b => { b.onclick = () => { st.src = b.getAttribute('data-v'); asLibrary(); }; });
   box.querySelectorAll('.asLibF').forEach(b => { b.onclick = () => { st.spec = b.getAttribute('data-v') === 'spec'; asLibrary(); }; });
 }
 // Opens the Library filtered: from a Framework page (a domain, an archetype, a capability).

@@ -325,8 +325,9 @@ def test_review_filters_by_class_and_a_baseline_proposal_is_decided_where_it_ari
 
 def test_the_library_is_explored_by_domain_and_collection_with_the_rest_behind_filters(console, page):
     # The Body of Knowledge is Library · Framework · Method. The Library leads with the four assurance
-    # domains and one search; collection (doctrine, risks, verification, kept in the address), type,
-    # archetype, capability, relationship and source wait behind Filters; archetypes live in Framework.
+    # domains and one search; a toolbar of Collection · Type · Source (collection kept in the address,
+    # type offering only the collection's types); archetype, capability and relationship behind More
+    # filters; chips only for what is on. Archetypes live in Framework.
     base, _ = console
     _sign_in(page, base)
     page.evaluate("location.hash = '#/library'")
@@ -340,14 +341,20 @@ def test_the_library_is_explored_by_domain_and_collection_with_the_rest_behind_f
     assert page.locator("[data-testid=archetype-lenses]").count() == 0, "archetypes are a Framework page"
     assert page.locator("[data-testid=lib-filters]").count() == 0, "filters are disclosed on request"
     assert page.locator("#asSectionBar [data-testid^=section-view-]").count() == 0, "no collection pills over the domains"
+    assert page.locator("[data-testid=lib-active]").count() == 0, "no chips until a filter is on"
+    # The cards and the total reconcile: what the cards do not count is said beneath them.
+    cards = sum(int(t.split()[-2]) for t in page.locator("[data-testid=lib-domains] button").all_inner_texts())
+    cross = int(page.locator("[data-testid=lib-cross-total]").inner_text().split()[1])
+    assert cards + cross == total, (cards, cross, total)
 
-    page.locator("[data-testid=lib-filters-toggle]").click()
-    page.locator("[data-testid=asLibC-doctrine]").click()
+    page.locator("[data-testid=lib-f-collection]").select_option("doctrine")
     page.wait_for_function("location.hash === '#/library?c=doctrine'")
     _settled(page)
     doctrine = page.locator("[data-testid=lib-results]").inner_text()
     assert int(doctrine.split(" of ")[0].split()[-1]) < total and "Principle" in doctrine
     assert "Collection: Doctrine" in page.locator("[data-testid=lib-active]").inner_text()
+    types = page.eval_on_selector_all("[data-testid=lib-f-type] option", "os => os.map(o => o.value).filter(Boolean)")
+    assert "principle" in types and "failure_mode" not in types, types
     assert page.locator("[data-testid=lib-show-all]").is_visible(), "a collection on names the way back"
     page.locator("[data-testid=lib-collection-pages] a").first.click()
     page.wait_for_selector("[data-testid=section-under]")
@@ -356,8 +363,8 @@ def test_the_library_is_explored_by_domain_and_collection_with_the_rest_behind_f
     res.wait_for()
     _settled(page)
 
-    if not page.locator("[data-testid=lib-filters]").count():
-        page.locator("[data-testid=lib-filters-toggle]").click()
+    assert page.locator("[data-testid=lib-filters]").count() == 0, "More filters is closed by default"
+    page.locator("[data-testid=lib-filters-toggle]").click()
     page.locator("[data-testid=lib-f-relationship]").select_option("undermines")
     page.wait_for_timeout(200)
     assert page.locator("[data-testid=lib-neighbours]").first.is_visible()

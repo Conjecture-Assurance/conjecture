@@ -1,126 +1,169 @@
 # Run discovery: Conjecture's own discovery agent (design, not built)
 
-Status: proposed 2026-12-10. Nothing here is implemented. It needs Walid's decisions in §9
-before any of it is built.
+Status: design agreed 2026-12-10 (Walid's decisions are in §9). Nothing is implemented yet.
 
 ## 1. Why
 
-A baseline is a person accepting a declaration. Today the only thing that checks that declaration
-against the code is a project's own coding agent running the `conjecture-discover` skill. That agent
-is recorded as `project_agent`: useful, but not independent of the project. `discovery.OBSERVERS`
-already reserves `conjecture_agent` ("independent of the project") and nothing fills it. As a
-result, a new project can reach an accepted baseline with nothing observed, and the set-up path can
-only tell the person to go and find a coding agent.
+A baseline is a person accepting a declaration. Today the only thing that checks the declaration
+against the code is the project's own coding agent running the `conjecture-discover` skill. It is
+recorded as `project_agent`: useful, but not independent of the project. `discovery.OBSERVERS`
+already reserves `conjecture_agent` ("independent of the project"), and nothing fills it. So a new
+project can reach an accepted baseline with nothing observed.
 
-Run discovery gives a person one button on System & Baseline → Overview: Conjecture reads the
-repository and files observations for them to review. It fills the empty observer kind and nothing
-else.
+Run discovery gives a person one action on System & Baseline → Overview: Conjecture examines the
+repository and files observations for them to review.
 
-## 2. What it may and may not do
+**The boundary.** Conjecture uses an agent to do assurance work; it does not become an agent
+orchestration platform. Discovery reuses the existing claim and reconciliation contract
+(`discovery.contract()`, `file_observation`, `reconcile`, Review). It adds no separate knowledge
+lifecycle, no measurement mechanism, and no general-purpose agent runtime.
 
-The contract is the existing one, `discovery.contract()`, unchanged.
+## 2. Two modes, each usable on its own
+
+| Mode | Responsibility | Needs a model |
+|------|----------------|---------------|
+| **Deterministic** | Extraction, structural validation, matching against declared identifiers, discrepancy detection | No: it works with no key and no provider |
+| **Agent-assisted** | Interpretation, semantic matching, discovery beyond structure, independent challenge of the host agent's conclusions | Yes, the project's own provider |
+
+Both ship in the first release. Agent-assisted is optional and is off until a project authorises it
+(§5).
+
+## 3. What it may and may not do
 
 | May | May not |
 |-----|---------|
-| Read files inside the project's `scope`, read-only | Write any file, run any code, or reach any network but the model endpoint |
-| File `observed_capability`, `observed_surface` and `observation_gap`, through `discovery.file_observation(observer="conjecture_agent")` | Declare a capability, decide applicability, exclude anything, record a verdict, state a discrepancy, or propose a project file |
-| Spend up to the budget the person set for this run | Start without a budget, or go past it |
+| Read files inside the project's permitted directories, read-only | Write any file, run any code, or reach any network but the authorised model endpoint |
+| File `observed_capability`, `observed_surface` and `observation_gap` through `discovery.file_observation(observer="conjecture_agent")` | Declare a capability, decide applicability, exclude anything, record a verdict, state a discrepancy, or propose a project file |
+| Spend up to the run's hard limits | Start agent-assisted work without authorisation, or exceed a limit |
 
-What it files goes to Review (Baseline class), like any observation. A person accepts or rejects
-each one; reconciliation is computed from what they accept, as today.
+What it files goes to Review (Baseline class) like any observation. A person accepts or rejects it,
+and reconciliation is computed from what they accept, as today.
 
-## 3. Shape: code reads, the model judges, code verifies
+## 4. Shape: code reads, the model judges, code verifies
 
-The model is used only where meaning has to be judged. Everything else is deterministic, so a run is
-cheap, repeatable and testable.
-
-1. **Contract** (code). `discovery.contract()`: the capabilities, the declared surfaces and the
+1. **Contract** (code). `discovery.contract()` gives the capabilities, the declared surfaces and the
    vocabulary, all taken from the ontology and taxonomy.
-2. **Inventory** (code, no model). Walk the scope, respecting `.gitignore`, and record each file's
-   path, size and language.
-   - A deny-list (`.env*`, keys, `*.pem`, credential files, binaries) is never read and never sent
-     to the model.
-   - Structural entry-point candidates are collected by syntax, not by wording: route decorators,
-     CLI entry points, MCP tool registrations, scheduled jobs.
-3. **Search plan** (one model call). The model sees the capped file tree and the capability
-   definitions. It proposes where each capability would be implemented: paths and search terms.
-   Code runs the searches and cuts bounded excerpts, with line numbers, a fixed size per capability.
-4. **Judgement** (one model call per capability, or a batch within the budget). The model sees the
-   capability's definition and its excerpts, and answers present, absent or uncertain, with a reason
-   and citations.
-5. **Verification** (code). Every citation must name a file and lines that exist, lie inside
-   `scope`, and were in the excerpts the model was shown. The existing `validate_capability` and
-   `validate_surface` checks run on top. If an observation fails, it is not filed. A gap is filed in
-   its place ("the evidence offered could not be verified") so the attempt stays visible.
-6. **Surfaces** (one call). The model places each structural candidate under one of the declared
-   product surfaces (a closed list), or leaves it undeclared.
-7. **What the budget did not reach** is filed as one gap per capability not examined ("not
-   examined: budget reached"). Running out of budget never yields a silent omission or a guess.
+2. **Inventory** (deterministic). Walk the permitted directories, respecting `.gitignore` and the
+   exclusions. Collect entry-point candidates by syntax, not wording: route decorators, CLI entry
+   points, MCP tool registrations, scheduled jobs. Match them against declared surfaces and
+   identifiers.
+   - A declared element with no structural trace becomes a gap.
+   - An entry point that matches nothing declared becomes an undeclared surface.
+3. **Search plan** (agent-assisted, one call). The model sees the capped file tree and the
+   capability definitions, and proposes where each capability would be implemented. Code runs the
+   searches and cuts bounded excerpts with line numbers. Only the context needed for one judgement is
+   sent, never the repository.
+4. **Judgement** (agent-assisted). For each capability, the model answers present, absent or
+   uncertain from its excerpts, giving a reason and citations. It may also challenge an existing
+   `project_agent` observation on the same capability.
+5. **Verification** (code). Every citation must:
+   - name a file and lines that exist;
+   - lie inside the permitted directories;
+   - come from the excerpts the model was shown.
 
-Text in the repository is data. The prompt says so, and the verification in step 5 limits what any
-instruction planted in a code comment could achieve: an observation needs evidence that exists.
+   `validate_capability` and `validate_surface` then run as today. An observation that fails is not
+   filed; a gap is filed in its place, so the attempt stays visible.
+6. **Stop when settled.** The run stops once every capability is settled or gapped, whatever budget
+   remains. The limits are ceilings, not targets.
 
-## 4. Budget
+Text in the repository is data. Step 5 limits what an instruction planted in a comment can achieve,
+because an observation must rest on evidence that exists.
 
-A run states what it may spend, and the default is zero: a run with no budget refuses to start. The
-person sets three limits on the Run discovery form:
+## 5. Provider and code sharing
 
-- model calls;
-- input tokens;
-- wall-clock seconds.
+- **Bring your own provider.** The model interface is provider-neutral and the credentials are the
+  project's. The first release supports one provider through the existing OpenAI-compatible client
+  (`candidate_author.invent_config.env_llm_complete`, already shared by scenario invention and
+  findings). There is no second abstraction.
+- **Code-sharing policy, authorised once per project and revocable.** It records:
 
-The form shows an estimate before the run starts: capabilities × calls, and tokens from the
-inventory size. A circuit breaker checks all three before every call. When one is reached, the run
-stops, files what it has verified plus the not-examined gaps, and records why it stopped. A project
-may also carry a standing cap that no run can exceed.
+  | Field | Default |
+  |-------|---------|
+  | Permitted source directories | the project's `scope` |
+  | Excluded files and sensitive information | `.env*`, keys, `*.pem`, credential and secret files, binaries, always; plus the project's own exclusions |
+  | May source excerpts leave the local environment | no, until authorised |
+  | Authorised provider and model | none, until authorised |
+  | Authorised by, and when | recorded |
 
-## 5. The model
+  Revoking the policy stops agent-assisted runs immediately; deterministic runs continue. Every run
+  records the policy it ran under.
 
-The model is a Settings entry, *Discovery model*, beside the existing scenario-invention and
-findings settings, and falls back to them as those two fall back to each other. Before the first run
-on a project, the person confirms that code excerpts will be sent to that provider. The confirmation
-is recorded with the project and shown on every run.
+## 6. Limits
 
-## 6. A run is a record
+The limits are hard, configurable on each run, and the defaults are a starting point to refine after
+representative projects:
+
+| Limit | Default |
+|-------|---------|
+| Model calls | 20 |
+| Input tokens | 150,000 |
+| Wall-clock time | 10 minutes |
+
+A circuit breaker checks all three before every call. When one is reached, the run returns what it
+has verified and files one gap per capability not assessed ("not assessed: limit reached"). It never
+omits anything silently and never guesses. The deterministic mode is bounded by time only.
+
+## 7. Independence is a standing, not a weight
+
+Independence is an assurance property. It is recorded as provenance and never becomes a score
+multiplier. An independent observation is not presumed more correct than a host observation.
+
+| Standing | Meaning | Computed from |
+|----------|---------|---------------|
+| Self-reported | The host describes its own system | the declaration, or an accepted `project_agent` observation |
+| Independently observed | An independent party examined the system | an accepted `conjecture_agent` (or named `person`) observation |
+| Corroborated | Independent observations agree | accepted observations from independent observers that agree |
+| Disputed | Observations conflict | accepted observations that disagree; both stay open for a person |
+| Independently verified | Independent verification established evidence | evidence from a check that meets the policy's independence requirement, not an observation |
+
+Corroboration is not verification: two agents reading the same AGENTS.md can agree on what it says
+without establishing that the system complies with it. Code computes the standing in `reconcile`
+from the observers on record. Independence matters only where a policy asks for it: the campaign
+policy's existing `independent_evidence` requirement makes self-reported evidence ineligible for the
+obligations it covers. That is an eligibility condition, not a bonus.
+
+## 8. A run is a record
 
 A `discovery_runs` row holds:
-- the project, the commit read, and who started the run;
-- the budget and the usage;
-- the model and prompt version;
-- the start and end times and why the run stopped;
+
+- the project, the commit read and who started the run;
+- the mode;
+- the code-sharing policy in force;
+- the limits and the usage;
+- the model and the prompt version;
+- start and end times, and why the run stopped (settled, a limit, cancelled, an error);
 - the ids of what it filed.
 
-System & Baseline → Overview shows the latest run in the set-up path's discover step. Each
-observation in Review names the run it came from. A run is a background job with step-by-step
-progress (`asBusy`), and it can be cancelled.
+The set-up path's discover step shows the latest run. Each observation in Review names its run. A
+run is a background job with step-by-step progress, and it can be cancelled.
 
-## 7. Independence, and agreement between observers
+## 9. Decisions (Walid, 2026-12-10)
 
-An observation by `conjecture_agent` is marked independent wherever it is shown. When it and a
-`project_agent` observation agree, Review says so. When they disagree, both stay open for the person
-to decide. Neither supersedes the other.
+1. Release deterministic discovery and optional model-backed judgement together; the deterministic
+   mode must stay usable without a model.
+2. The model interface is provider-neutral, with bring-your-own credentials, and one provider first.
+   Code sharing is authorised explicitly per project, with source boundaries, exclusions and
+   revocable permission, and only the necessary context is sent.
+3. The defaults are 20 model calls, 150k input tokens and 10 minutes. These are hard limits, not
+   targets. A run returns partial findings and names what it did not assess.
+4. Independence is an assurance property, not a weighting. The record distinguishes self-reported,
+   independently observed, corroborated, independently verified and disputed. Independence decides
+   eligibility only where a policy requires it.
 
-## 8. Slices
+## 10. Build order
 
-| Slice | Delivers | Model |
-|-------|----------|-------|
-| S1 | Inventory and structural surface candidates, filed as observations and gaps; the run record; the button | none |
-| S2 | Capability search plan, judgement and citation verification, under a budget | yes |
-| S3 | Surface placement under declared surfaces; agreement with `project_agent` shown in Review | yes |
-| S4 | Re-run on a new commit examines only capabilities whose evidence files changed; the agents registry | yes |
+| Slice | Delivers |
+|-------|----------|
+| S1 | Deterministic mode end to end: inventory, structural matching, observations and gaps filed as `conjecture_agent`, the run record, Run discovery on the set-up path |
+| S2 | Code-sharing policy (Settings, per project, revocable), the hard limits and the circuit breaker |
+| S3 | Agent-assisted judgement: search plan, excerpts, verification, gaps for what is not assessed |
+| S4 | Standings in `reconcile` and Review (self-reported … disputed) |
 
-Each slice is proved by a fixture repository with known capabilities and planted traps:
-- a capability implemented in an unusual place;
-- a comment that tells the model to report a capability present;
-- a cited line that does not exist.
+All four ship as one release (decision 1); the slices are the order of work and of commits. Each
+is proved with a fixture repository that has known capabilities and planted traps:
+- a capability in an unusual place;
+- a comment instructing the model;
+- a citation of a line that does not exist;
+- a secret file that must never be read.
 
-The model is a recorded stub in CI. One live run per slice is reported with what it cost.
-
-## 9. Decisions needed
-
-1. Ship S1 alone first (no model, no cost), or S1 and S2 together?
-2. Which provider, and is excerpt-level sharing of a project's code acceptable as the default, with
-   a confirmation per project?
-3. The default limits offered on the form (proposal: 40 calls, 300k input tokens, 10 minutes).
-4. Should an independent observation that agrees with the declaration count for more anywhere, such
-   as the set-up path's "observed" state? Or is independence shown and nothing more?
+In CI the model is a recorded stub. One live run is reported with what it cost.
