@@ -477,3 +477,27 @@ def test_a_selected_campaign_has_its_own_posture_with_executions_before_and_afte
     # No script error. This fixture has no assurance snapshot, so the snapshot read answers 503, as it
     # does on the standing Posture page; the page says so, as every view test allows.
     assert not page.errors
+
+
+def test_setting_up_a_system_is_one_ordered_path_and_an_unobserved_baseline_says_so(console, page):
+    """System & Baseline leads with the set-up path: declare, discover, accept the baseline, run a
+    campaign, each with its state and where to act. Nothing blocks a step taken early, but a baseline
+    accepted with nothing observed says it rests on the declaration alone."""
+    base, _ = console
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/system-under-assurance'")
+    path = page.locator("[data-testid=setup-path]")
+    path.wait_for()
+    states = {k: page.locator(f"[data-testid=setup-{k}]").get_attribute("data-state") for k in ("declare", "discover", "baseline", "campaign")}
+    # the example states no capabilities, so declaring is the step it is on; nothing after it is done
+    assert states == {"declare": "now", "discover": "later", "baseline": "later", "campaign": "later"}, states
+    assert "/conjecture-discover" in page.locator("[data-testid=setup-discover]").inner_text()
+    page.evaluate("location.hash = '#/baseline'")
+    page.locator("[data-testid=baseline-unobserved]").wait_for()
+    page.fill("[data-testid=baseline-accept-by]", "A. Owner")
+    page.locator("[data-testid=baseline-accept]").click()
+    page.wait_for_load_state("networkidle")
+    page.evaluate("location.hash = '#/system-under-assurance'")
+    page.locator("[data-testid=setup-baseline][data-state=done]").wait_for()
+    assert "declaration alone" in page.locator("[data-testid=setup-warn]").inner_text()
+    assert not page.errors, page.errors

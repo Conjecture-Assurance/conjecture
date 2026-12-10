@@ -1302,8 +1302,11 @@ async function asBaselineView() {
     + (d.accepted ? '<div class="muted" style="font-size:12px">Accepted by ' + escapeHtml(d.accepted.by) + ' on ' + escapeHtml(asWhen(d.accepted.at)) + '</div>' : '') + '</div>'
     + (d.pending ? asChip(d.version ? 'the declaration changed' : 'not established', '#b45309', '#fffbeb') : d.available ? asChip('the declaration is the accepted one', '#047857', '#ecfdf5') : '') + '</div>';
   if (!d.available) h += '<div class="muted" style="font-size:13px;margin-top:.4rem">The project file cannot be read.</div>';
+  const dv = await fetch('/api/discovery' + (window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '')).then(r => r.json()).catch(() => null);
+  const unobserved = dv && dv.available !== false && !(dv.accepted || 0);
   if (d.pending) {
     h += '<div data-testid="baseline-pending" style="margin-top:.6rem;padding:.55rem .7rem;border:1px solid #e4e4e7;border-radius:.6rem">'
+      + (unobserved ? '<div data-testid="baseline-unobserved" style="font-size:13px;color:#92400e;margin-bottom:.4rem">Nothing has been observed in the code yet: accepting now fixes the declaration as written, unchecked. <a href="#/system-under-assurance" style="color:#92400e">Set-up path ›</a></div>' : '')
       + '<div style="font-size:13px;font-weight:600">' + (d.change && d.change.event === 'established' ? 'Establish the baseline' : 'Revise the baseline to v' + ((d.version || 0) + 1)) + '</div>'
       + change(d.change)
       + '<div class="muted" style="font-size:12px;margin-top:.3rem">Accepting records your name; a campaign plan that uses what changed will ask to be confirmed again.</div>'
@@ -1743,6 +1746,51 @@ async function asReadinessCard(tries) {
         + (i.route ? ' <a href="#/' + escapeHtml(i.route) + '" style="color:inherit">' + escapeHtml(i.where) + ' \u203a</a>' : '') + '</div>')
       + '</div></div>').join('') + '</details>';
 }
+// Setting up a system, in order: declare it, discover what is there, accept the baseline, run a campaign.
+// One place says where the project is in that order and what to do next. Every step can be taken out of
+// order (nothing here blocks); a step taken early says what it rests on.
+async function asSetupPath() {
+  const el = document.getElementById('asSetup');
+  if (!el) return;
+  const q = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '', cq = typeof asCpQ === 'function' ? asCpQ() : q;
+  const [st, dv, bl, cps] = await Promise.all([fetch('/api/status' + q).then(r => r.json()).catch(() => null), fetch('/api/discovery' + q).then(r => r.json()).catch(() => null),
+    fetch('/api/campaigns/baseline' + cq).then(r => r.json()).catch(() => null), fetch('/api/campaigns' + cq).then(r => r.json()).catch(() => null)]);
+  if (!st || !st.ok) { el.innerHTML = ''; return; }
+  const item = k => (st.items || []).find(i => i.key === k) || {};
+  const seen = (dv && dv.accepted) || 0, waiting = (dv && dv.pending) || 0, camps = (cps && cps.campaigns) || [];
+  const based = bl && bl.ok && bl.version, blPending = bl && bl.pending;
+  const executed = item('campaign').state === 'done';
+  const steps = [
+    { key: 'declare', title: 'Declare the system', done: item('described').state === 'done',
+      detail: item('described').detail || 'The project file says what the system is, what it can do and what is in scope.',
+      go: ['#/system-context', 'System profile'] },
+    { key: 'discover', title: 'Discover what is there', done: seen > 0,
+      detail: seen ? seen + ' observation' + (seen === 1 ? '' : 's') + ' accepted' + (waiting ? ', ' + waiting + ' waiting in Review' : '') + '.'
+        : waiting ? waiting + ' observation' + (waiting === 1 ? '' : 's') + ' waiting for your decision in Review.'
+        : 'Nothing has been observed yet: the declaration is a claim nobody has checked against the code. A coding agent with the Conjecture skills reads the code and files what it finds (/conjecture-discover); you accept or reject each in Review. Conjecture cannot run discovery itself yet.',
+      go: waiting ? ['#/proposals', 'Review'] : ['#/system-context', 'Capabilities'] },
+    { key: 'baseline', title: 'Accept the baseline', done: !!based && !blPending,
+      detail: based ? 'Baseline v' + bl.version + (blPending ? '; the declaration changed since, so a revision waits for you.' : ' is the accepted declaration.')
+        : 'Nobody has accepted the declaration yet. Accepting records your name and fixes what every campaign is assessed against.',
+      warn: !seen && (based || blPending) ? 'Nothing has been observed: ' + (based ? 'the accepted baseline rests' : 'accepting now rests') + ' on the declaration alone.' : '',
+      go: ['#/baseline', 'Baseline'] },
+    { key: 'campaign', title: 'Plan and run a campaign', done: executed,
+      detail: camps.length ? (item('campaign').detail || camps.length + ' campaign' + (camps.length === 1 ? '' : 's') + '.') : 'No campaign yet. A campaign sets what is assured, its policy and acceptance, and records each execution.',
+      go: ['#/campaigns', camps.length ? 'Campaigns' : 'Create a campaign'] }];
+  const now = steps.findIndex(x => !x.done);
+  if (now < 0) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="card" data-testid="setup-path"><div style="font-size:17px;font-weight:600">Set up this system</div>'
+    + '<div class="muted" style="font-size:13px">' + steps.filter(x => x.done).length + ' of ' + steps.length + ' steps done</div>'
+    + steps.map((x, i) => { const cur = i === now;
+      return '<div data-testid="setup-' + x.key + '" data-state="' + (x.done ? 'done' : cur ? 'now' : 'later') + '" style="display:flex;gap:.75rem;padding:.7rem 0;border-top:1px solid #f4f4f5;align-items:flex-start">'
+        + '<span style="flex:none;width:1.6rem;height:1.6rem;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;'
+        + (x.done ? 'background:#ecfdf5;color:#047857">✓' : cur ? 'background:#202124;color:#fff">' + (i + 1) : 'background:#f4f4f5;color:#71717a">' + (i + 1)) + '</span>'
+        + '<div style="flex:1"><div style="font-size:14px;font-weight:600">' + escapeHtml(x.title) + '</div>'
+        + '<div style="font-size:13px;margin-top:.1rem"' + (x.done ? ' class="muted"' : '') + '>' + escapeHtml(x.detail) + '</div>'
+        + (x.warn ? '<div data-testid="setup-warn" style="font-size:13px;margin-top:.25rem;color:#92400e">' + escapeHtml(x.warn) + '</div>' : '') + '</div>'
+        + '<a href="' + x.go[0] + '" style="flex:none;font-size:13px;text-decoration:none;' + (cur ? 'padding:.35rem .8rem;border-radius:.6rem;background:#202124;color:#fff' : 'color:#52525b') + '">' + escapeHtml(x.go[1]) + ' ›</a></div>'; }).join('')
+    + '</div>';
+}
 async function asSuaView() {
   const box = document.getElementById('asSuaView');
   const pq = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
@@ -1754,9 +1802,10 @@ async function asSuaView() {
   let stk = { reading: true };
   // The profile, map and engineering context are the tabs beside this one, so they are not repeated
   // here as links; the agentic system type lives on the profile, beside the capabilities it rests on.
-  box.innerHTML = reg && reg.available ? '<div id="asReadiness"></div><div id="asSuaIntake">' + asSuaIntake(reg, dv, stk, pk) + '</div>'
+  box.innerHTML = reg && reg.available ? '<div id="asSetup"></div><div id="asReadiness"></div><div id="asSuaIntake">' + asSuaIntake(reg, dv, stk, pk) + '</div>'
     : '<div class="card muted" data-testid="sua-overview">' + escapeHtml((reg && reg.hint) || 'No conjecture.yaml found.') + '</div>';
   if (!reg || !reg.available) return;
+  asSetupPath();
   asReadinessCard();
   stk = await stkP;
   const at = document.getElementById('asSuaIntake');
@@ -4118,7 +4167,7 @@ async function asProjects() {
     + '<button type="button" data-testid="pj-authorize" onclick="asProjectsSend(true)"' + (st.plan && st.plan.ok ? '' : ' disabled') + ' style="padding:.4rem .9rem;border-radius:999px;border:1px solid #202124;background:' + (st.plan && st.plan.ok ? '#202124;color:#fff;cursor:pointer' : '#f4f4f5;color:#a1a1aa') + ';font-size:13px">' + (init ? (st.proposal ? 'Accept and write' : 'Authorize and write') : 'Authorize and register') + '</button><span id="pj-working" data-testid="pj-working" class="muted" style="font-size:12px;align-self:center"></span></div>';
   // What the last authorize did sits under the buttons, not below the preview, so it is seen.
   if (st.result) h += '<div data-testid="pj-result" style="margin-top:.6rem;font-size:13px;padding:.6rem .8rem;border-radius:.6rem;background:#f4f4f5">'
-    + (st.result.ok ? (init ? 'Initialized <strong>' + escapeHtml(st.result.project) + '</strong>: wrote ' + (st.result.written || []).map(w => '<span class="mono">' + escapeHtml(w) + '</span>').join(', ') + '. ' + escapeHtml(st.result.note || '') : 'Registered <strong>' + escapeHtml(st.result.project) + '</strong>.' + (st.result.synced ? ' Synced to the database.' : '')) + ' It is in the project picker.'
+    + (st.result.ok ? (init ? 'Initialized <strong>' + escapeHtml(st.result.project) + '</strong>: wrote ' + (st.result.written || []).map(w => '<span class="mono">' + escapeHtml(w) + '</span>').join(', ') + '. ' + escapeHtml(st.result.note || '') : 'Registered <strong>' + escapeHtml(st.result.project) + '</strong>.' + (st.result.synced ? ' Synced to the database.' : '')) + ' <a href="#/system-under-assurance" data-testid="pj-open-setup" onclick="asOpenProject(' + escapeHtml(JSON.stringify(st.result.project)) + ');return false" style="margin-left:.3rem;padding:.25rem .7rem;border-radius:.5rem;background:#202124;color:#fff;text-decoration:none;font-size:12px">Open its set-up ›</a>'
       : 'Nothing was written. ' + escapeHtml((st.result.problems || []).join(' '))) + '</div>';
   if (init && st.proposal && !st.result) h += '<div class="muted" data-testid="pj-needs-name" style="font-size:12px;margin-top:.3rem">Accept needs your name above: the proposal records who accepted it.</div>';
   const pl = st.plan;
@@ -4212,6 +4261,11 @@ function asBusy(title, steps) {
   return { step: i => { at = i; paint(); }, done: () => { end(); if (box) box.innerHTML = ''; },
            fail: m => { end(); failed = m; at = Math.max(at, 0); paint(); const sp = box && box.querySelector('.as-spin'); if (sp) sp.remove(); } };
 }
+// Opens a project on System & Baseline, where its set-up path says what to do next.
+window.asOpenProject = async function (name) {
+  window._asProject = name; window._asCampaign = null; _asReg = null; _asEvidence = null; window._fmSrc = null;
+  await asProjectPicker(); location.hash = '#/system-under-assurance';
+};
 async function asProjectPicker() {
   const sel = document.getElementById('asProject');
   if (!sel) return;
