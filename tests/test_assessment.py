@@ -211,6 +211,13 @@ def test_a_run_that_records_every_outcome_is_judged_test_by_test() -> None:
     # absent from a run that records everything: it did not run, which is not a pass
     absent = check_status(test, run({"suite.test_other": {"passed": 9}}), [], [], now, accept_inferred=True)
     assert absent["state"] == "insufficient" and "did not run" in absent["basis"]
+    # each shortfall names its cause from a closed set, so readers group and explain by it, not by wording
+    from conjecture_behaviour_runner.assessment import EVIDENCE_CAUSES
+    assert (skipped["cause"], absent["cause"]) == ("skipped", "not_in_run")
+    case = {**test, "test": ["tests/test_tenant.py::test_a"]}
+    assert check_status(case, run({"suite.test_tenant": {"passed": 1}}), [], [], now)["cause"] == "no_case_results"
+    assert check_status(test, run({}) | {"outcomes": None}, ["tests/test_other.py"], [], now)["cause"] == "inferred"
+    assert {"skipped", "not_in_run", "no_case_results", "inferred"} <= set(EVIDENCE_CAUSES)
     # a name that only contains the bound test's name is not the bound test
     assert check_status(test, run({"suite.test_tenant_extra": {"passed": 2}}), [], [], now)["state"] == "insufficient"
     # recorded outcomes are still judged for age

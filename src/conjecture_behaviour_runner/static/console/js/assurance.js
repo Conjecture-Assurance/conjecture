@@ -1219,80 +1219,6 @@ function asSparkHistory(ex) {
   return '<svg data-testid="campaign-history-chart" viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;max-width:' + W + 'px">' + grid + line('coverage_pct', '#16a34a') + line('established_pct', '#2563eb') + '</svg>'
     + '<div class="muted" style="font-size:12px"><span style="color:#2563eb">●</span> Established obligations · <span style="color:#16a34a">●</span> Verification coverage</div>';
 }
-function asCampaignDetail(d) {
-  const c = d.campaign, ob = d.obligations || {}, ex = d.executions || [], pol = c.policy || {};
-  const row = (k, v) => '<div style="padding:.35rem 0"><div class="muted" style="font-size:12px">' + k + '</div><div style="font-size:13px;font-weight:600">' + v + '</div></div>';
-  const go = (label, href, sub) => '<a href="' + href + '" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;color:#202124;padding:.45rem 0;border-top:1px solid #f4f4f5"><span style="font-size:13px">' + label + (sub ? ' <span class="muted" style="font-size:12px">· ' + sub + '</span>' : '') + '</span><span class="muted">›</span></a>';
-  const pct = (n, dd) => dd ? Math.round(100 * n / dd) + '%' : '—';
-  const req = [pol.accept_inferred === false || !pol.accept_inferred ? 'Explicit outcomes' : 'Inferred passes accepted', pol.independent_evidence ? 'Independent evidence' : '', pol.live_model_evaluation ? 'Live model evaluation' : '',
-    pol.max_evidence_age_days ? 'Evidence at most ' + pol.max_evidence_age_days + ' days old' : '', ...(c.evidence_requirements || [])].filter(Boolean);
-  let h = '<div class="muted" style="font-size:11px;letter-spacing:.05em;text-transform:uppercase">Campaign</div>'
-    + '<div style="font-size:17px;font-weight:700;margin-top:.2rem" data-testid="campaign-name">' + escapeHtml(c.name) + '</div>'
-    + '<div style="margin-top:.2rem" data-testid="campaign-status">' + asCampaignStatus(c) + '</div>'
-    + asCampaignStages(d.state)
-    + (c.purpose ? '<div style="font-size:13px;margin-top:.4rem">' + escapeHtml(c.purpose) + '</div>' : '')
-    + ((c.objectives || []).length ? '<ul style="font-size:12px;margin:.3rem 0;padding-left:1.1rem">' + c.objectives.map(o => '<li>' + escapeHtml(o) + '</li>').join('') + '</ul>' : '')
-    + ((c.problems || []).length ? '<div style="font-size:12px;color:#92400e;margin-top:.3rem">' + c.problems.map(escapeHtml).join('; ') + '</div>' : '')
-    + '<div style="border-top:1px solid #e4e4e7;margin-top:.6rem;padding-top:.2rem">'
-    + row('System', escapeHtml(asProjectLabel(window._asReg || {}) || 'This project'))
-    + row('Scope', escapeHtml((c.scope || {}).description || 'Every applicable obligation') + ((c.scope || {}).domains ? ' · domains: ' + c.scope.domains.map(escapeHtml).join(', ') : '') + ((c.scope || {}).lenses ? ' · lenses: ' + c.scope.lenses.map(escapeHtml).join(', ') : ''))
-    + row('Assurance policy', escapeHtml(AS_RIGOR[pol.rigor] || 'Not set'))
-    + row('Execution schedule', escapeHtml(AS_TRIGGER[(c.schedule || {}).trigger] || 'On demand'))
-    + row('Evidence requirements', escapeHtml(req.join(' · ') || 'As each check states'))
-    + row('Acceptance criteria', (c.acceptance || {}).established_min_pct != null ? 'At least ' + c.acceptance.established_min_pct + '% of included obligations established' + (c.acceptance.no_failing_checks ? ', and no failing check' : '') : '<span class="muted" style="font-weight:400">None stated</span>')
-    + '</div>';
-  const exc = (c.knowledge || {}).exclude || [];
-  h += asCampaignEditForm(c);
-  h += '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-plan"><div style="font-size:14px;font-weight:600">Assurance plan</div>'
-    + go('Knowledge selection', '#/adopted-knowledge', exc.length ? exc.length + ' left out by this campaign' : 'the project’s selection')
-    + go('Applicability assessment', '#/applicability', ob.applicable + ' applicable · ' + ob.undetermined + ' undetermined')
-    + go('Assurance obligations', '#/plan', ob.included + ' included of ' + ob.in_scope + ' in scope')
-    + go('Verification bindings', '#/risk-assessment', ob.checks + ' checks, ' + (ob.own_verification || 0) + ' entries with their own tests · ' + ob.covered + ' obligations bound')
-    + go('Evidence criteria', '#/evidence-quality', req.length ? req.length + ' stated' : 'as each check states')
-    + go('Acceptance criteria', '#/plan', (c.acceptance || {}).established_min_pct != null ? 'stated' : 'none stated')
-    + '<div style="padding:.45rem 0;border-top:1px solid #f4f4f5;font-size:13px" data-testid="campaign-plan-version">Plan version ' + c.plan_version
-    + (c.plan_confirmed ? ', confirmed by ' + escapeHtml(c.plan_confirmed.by) + ' on ' + escapeHtml(asWhen(c.plan_confirmed.at))
-      : ' is not confirmed' + (c.plan_changed_since_confirmed ? ': the plan changed after the last confirmed version'
-        : (c.plan_baseline_changed || []).length ? ': it was confirmed against an earlier baseline, and what it uses changed (' + escapeHtml(c.plan_baseline_changed.join(', ')) + ')' : '') + '. <span style="display:inline-flex;gap:.4rem;align-items:center"><input id="asCpBy" data-testid="campaign-confirm-by" placeholder="Your name" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px"><button type="button" class="secondary" data-testid="campaign-confirm" onclick="asCampaignConfirm(\'' + c.id + '\')">Confirm plan</button></span>')
-    + '<span id="asCpMsg" data-testid="campaign-message" style="font-size:12px;margin-left:.4rem"></span></div>'
-    + ((c.reference_problems || []).length ? '<div data-testid="campaign-reference-problems" style="padding:.45rem 0;border-top:1px solid #f4f4f5;font-size:13px;color:#b45309">Against the current declaration, ' + c.reference_problems.map(escapeHtml).join('; ') + '.</div>' : '')
-    + '</div>';
-  // Now, under this campaign's policy.
-  h += '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-now"><div style="font-size:14px;font-weight:600">Under its plan now <span class="muted" style="font-size:12px;font-weight:400">computed from the evidence on record</span></div>'
-    + asEvidenceAssurance(ob)
-    + '<div class="muted" style="font-size:12px;margin-top:.3rem">Verification coverage ' + pct(ob.covered, ob.included) + ' · ' + (ob.failing_checks || []).length + ' failing check' + ((ob.failing_checks || []).length === 1 ? '' : 's') + '</div></div>';
-  h += asVerificationRequests(c, d);
-  h += asGovernance(c, d);
-  // Executions and their history.
-  h += '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-executions"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:14px;font-weight:600">Executions</div>'
-    + '<button type="button" data-testid="campaign-execute" onclick="asCampaignExecute(\'' + c.id + '\')" ' + (c.plan_confirmed ? '' : 'disabled data-tooltip="Confirm the plan first: an execution always names the plan a person confirmed."') + ' style="padding:.35rem .9rem;border-radius:999px;border:1px solid #202124;background:' + (c.plan_confirmed ? '#202124;color:#fff' : '#f4f4f5;color:#a1a1aa') + ';font-size:12px">Execute campaign</button></div>'
-    + '<div class="muted" style="font-size:12px;margin:.2rem 0 .4rem">An execution reads the evidence on record through the confirmed plan; it does not run the mechanisms that produce that evidence.</div>';
-  if (!ex.length) h += '<div class="muted" style="font-size:13px" data-testid="campaign-no-executions">No execution recorded yet.</div>';
-  else {
-    const a = ex[0], b = ex[1], cmp = a.compared;
-    h += '<div style="font-size:13px;font-weight:600;margin:.3rem 0">' + escapeHtml(c.name) + ' — campaign history</div>';
-    if (b) {
-      const da = (a.posture || {}).established_pct, db = (b.posture || {}).established_pct, dr = da != null && db != null ? da - db : null;
-      h += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem" data-testid="campaign-drift">'
-        + [[asWhen(b.started_at), db != null ? db + '%' : '—', 'Established obligations'], [asWhen(a.started_at), da != null ? da + '%' : '—', 'Established obligations'],
-           ['Drift', dr == null ? '—' : (dr > 0 ? '+' : '') + dr + 'pp', dr == null ? '' : dr < 0 ? 'Assurance degradation' : dr > 0 ? 'Assurance improvement' : 'Unchanged']]
-          .map((x, i) => '<div><div class="muted" style="font-size:12px">' + escapeHtml(x[0]) + '</div><div style="font-size:22px;font-weight:700' + (i === 2 && dr < 0 ? ';color:#b91c1c' : '') + '">' + x[1] + '</div><div class="muted" style="font-size:12px">' + x[2] + '</div></div>').join('') + '</div>';
-    }
-    h += asSparkHistory(ex);
-    if (cmp) {
-      const n = xs => (xs || []).length;
-      h += '<div data-testid="campaign-compared" style="margin-top:.5rem"><div style="font-size:13px;font-weight:600">Changes between executions</div><table style="width:100%;font-size:13px;border-collapse:collapse">'
-        + [['Newly failing checks', n(cmp.newly_failing_checks)], ['Obligations no longer established', n(cmp.no_longer_established)], ['Newly established obligations', n(cmp.newly_established)],
-           ['Evidence no longer sufficiently fresh', n(cmp.newly_stale_checks)], ['Verification coverage', n(cmp.coverage_gained) || n(cmp.coverage_lost) ? '+' + n(cmp.coverage_gained) + ' / −' + n(cmp.coverage_lost) : 'Unchanged'],
-           ['Plan', cmp.plan_changed ? 'changed between them' : 'same version'], ['Baseline', cmp.baseline_changed == null ? 'not recorded' : cmp.baseline_changed ? 'the declaration changed' : 'same declaration'], ['Code', cmp.code_changed ? 'a different commit' : 'same commit']]
-          .map(x => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.25rem 0">' + x[0] + '</td><td align="right">' + x[1] + '</td></tr>').join('') + '</table></div>';
-    }
-    h += '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.5rem" data-testid="campaign-execution-list"><tr class="muted"><th align="left">Executed</th><th align="left">Plan</th><th align="left">System</th><th align="right">Established</th><th align="right">Acceptance</th></tr>'
-      + ex.map(e => '<tr style="border-top:1px solid #f4f4f5"><td>' + escapeHtml(asWhen(e.started_at)) + '</td><td>v' + e.plan_version + '</td><td class="mono">' + escapeHtml(((e.system || {}).commit || '—').slice(0, 9)) + '</td><td align="right">'
-        + ((e.posture || {}).established_pct != null ? e.posture.established_pct + '%' : '—') + '</td><td align="right">' + escapeHtml(((e.posture || {}).acceptance || 'not stated').replace('_', ' ')) + '</td></tr>').join('') + '</table>';
-  }
-  return h + '</div>';
-}
 // Editing a campaign: its definition is a draft in this form until Save. A change to the plan's
 // content makes a new plan version, which a person confirms before it executes.
 function asCampaignEditForm(c) {
@@ -1304,7 +1230,7 @@ function asCampaignEditForm(c) {
   // A yes-or-no the campaign may leave unstated: unstated inherits the project's policy, so it is a
   // third answer, never shown or saved as no.
   const tri = (id, t, v) => lab(t, sel(id, [['', 'Not stated'], ['yes', 'Yes'], ['no', 'No']], v === true ? 'yes' : v === false ? 'no' : ''));
-  return '<details data-testid="campaign-edit" style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem"><summary style="cursor:pointer;font-size:14px;font-weight:600">Edit campaign <span class="muted" style="font-size:12px;font-weight:400">purpose, policy, acceptance, what it leaves out</span></summary>'
+  return '<details data-testid="campaign-edit" style="margin-top:.8rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.55rem .75rem"><summary style="cursor:pointer;font-size:14px;font-weight:600">Edit campaign <span class="muted" style="font-size:13px;font-weight:400">purpose, policy, acceptance, what it leaves out</span></summary>'
     + '<div style="display:grid;gap:.6rem;margin-top:.5rem">'
     + lab('Purpose', '<textarea id="cpe-purpose" data-testid="cpe-purpose" rows="2" style="' + fld + ';resize:vertical">' + escapeHtml(c.purpose || '') + '</textarea>')
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.6rem">'
@@ -1414,45 +1340,155 @@ const AS_STAGE_COLOURS = { done: ['#047857', '#ecfdf5', '✓'], current: ['#fff'
 // Where each stage's work is done: Baseline in System & Baseline, the rest in the campaign's stage tabs.
 const AS_STAGE_VIEW = { baseline: 'baseline', plan: 'plan', evidence: 'evidence-artifacts', execute: 'evidence-records', assess: 'findings-stages', decide: 'remediation' };
 const AS_OWNER = { assurance_owner: 'Assurance owner', verifier: 'Verifier', release_authority: 'Release authority' };
+// Why evidence on record is not counted, by cause (assessment.EVIDENCE_CAUSES): what it means and what
+// would make it count. Grouped by cause; the obligations and the exact basis open beneath.
+const AS_EVIDENCE_CAUSE = {
+  no_case_results: ['Case-level results unavailable', 'The run records module totals, not each test case’s own result.', 'Record a run that keeps each case’s result (a case-level report).'],
+  not_in_run: ['Required verification not executed', 'The bound tests are not in the recorded run.', 'Run the missing tests in the full run and record it.'],
+  skipped: ['Tests skipped, not passed', 'The bound tests were skipped in the recorded run.', 'Run them where they are not skipped.'],
+  inferred: ['Passes inferred, not recorded', 'The run lists only failures, so a pass is inferred.', 'Record a run that lists passes, or let the policy accept inferred evidence.'],
+  too_old: ['Evidence too old', 'The evidence is older than the check allows.', 'Run the check again.'],
+  no_provenance: ['Origin not stated', 'The evidence does not say where it came from.', 'Record the run with its commit and source.'],
+  not_full_run: ['Not a full run', 'The evidence is not from a full run.', 'Record a full run.'],
+  run_incomplete: ['Run did not finish', 'The recorded run did not finish.', 'Run it to completion.'],
+  age_unknown: ['When observed is unknown', 'The evidence does not say when it was observed.', 'Record when it ran.'],
+  inconclusive: ['Inconclusive results', 'A returned result is inconclusive.', 'Ask the verifier for a conclusive result.'],
+  other_commit: ['Results at another commit', 'A returned result was made at another commit than the request asked for.', 'Verify the requested commit.'],
+  '': ['Other reasons', 'Present, but not counted under this campaign’s policy.', 'Open each to see why.'] };
+// Stage states, drawn with clear states: done, current, needs attention, blocked (with what it waits for), later.
+const AS_STAGE_LOOK = { done: ['✓', '#047857', '#ecfdf5', 'Done'], current: ['◉', '#1d4ed8', '#eff6ff', 'Now'], attention: ['!', '#b45309', '#fffbeb', 'Needs attention'],
+  blocked: ['○', '#a1a1aa', '#fafafa', 'Waiting'], upcoming: ['○', '#71717a', '#f4f4f5', 'Later'] };
 function asCampaignStages(st) {
   if (!st || !(st.stages || []).length) return '';
-  const id = st.identities || {};
-  const ids = ['Plan v' + id.plan_version + (id.plan_confirmed ? '' : ' (not confirmed)'),
-    id.baseline_version ? 'Baseline v' + id.baseline_version + (id.baseline_pending ? ' (declaration changed)' : '') : 'No baseline accepted',
-    id.execution ? 'Execution #' + id.execution : 'Not executed',
-    'target commit ' + (id.target_revision ? id.target_revision.slice(0, 7) : 'unknown')
-      // A newer commit alone does not make the execution out of date; it is shown, not acted on.
-      + (id.evaluated_revision && id.target_revision && id.evaluated_revision !== id.target_revision ? ' (last execution evaluated ' + id.evaluated_revision.slice(0, 7) + ')' : '')];
-  const n = st.next;
-  return '<div class="muted" style="font-size:12px;margin-top:.35rem" data-testid="campaign-identities">' + ids.map(escapeHtml).join(' · ') + '</div>'
-    + '<div data-testid="campaign-stages" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr));gap:.3rem;margin-top:.5rem">'
-    + st.stages.map(x => { const c = AS_STAGE_COLOURS[x.status] || AS_STAGE_COLOURS.upcoming;
-      if (x.waits_for) x = { ...x, summary: 'waits for ' + ((st.stages.find(y => y.key === x.waits_for) || {}).label || x.waits_for) + (x.summary ? ' · ' + x.summary : '') };
-      return '<a href="#/' + (AS_STAGE_VIEW[x.key] || 'campaigns') + '" data-testid="campaign-stage-' + x.key + '" data-status="' + x.status + '" data-tooltip="' + escapeHtml(x.summary || '') + '" style="text-decoration:none;border-radius:.5rem;padding:.3rem .45rem;background:' + c[1] + ';color:' + c[0] + ';font-size:12px;font-weight:600">'
-        + (c[2] ? c[2] + ' ' : '') + escapeHtml(x.label) + '<div style="font-weight:400;font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escapeHtml(x.summary || '') + '</div></a>'; }).join('')
-    + '</div>'
-    + (n ? '<div data-testid="campaign-next" style="margin-top:.45rem;padding:.45rem .6rem;border:1px solid #e4e4e7;border-radius:.6rem;font-size:13px">'
-      + '<b>Next: ' + escapeHtml(n.action) + '</b> <span class="muted" style="font-size:12px">· ' + escapeHtml(AS_OWNER[n.owner] || n.owner) + (n.assignee ? ' (' + escapeHtml(n.assignee) + ')' : '') + '</span>'
-      + '<div class="muted" style="font-size:12px">' + escapeHtml(n.why) + '</div></div>' : '');
+  return '<div data-testid="campaign-stages" style="display:grid;grid-template-columns:repeat(' + st.stages.length + ',minmax(0,1fr));gap:.4rem;margin-top:1rem">'
+    + st.stages.map(x => { const l = AS_STAGE_LOOK[x.status] || AS_STAGE_LOOK.upcoming, wait = x.waits_for ? (st.stages.find(y => y.key === x.waits_for) || {}).label || x.waits_for : '';
+      return '<a href="#/' + (AS_STAGE_VIEW[x.key] || 'campaigns') + '" data-testid="campaign-stage-' + x.key + '" data-status="' + x.status + '" data-tooltip="' + escapeHtml((wait ? 'Waits for ' + wait + '. ' : '') + (x.summary || '')) + '"'
+        + ' style="text-decoration:none;border-radius:.7rem;padding:.55rem .5rem;text-align:center;background:' + l[2] + ';color:' + l[1] + ';border:1px solid ' + (x.status === 'current' || x.status === 'attention' ? l[1] : 'transparent') + '">'
+        + '<div style="font-size:16px;line-height:1">' + l[0] + '</div><div style="font-size:13px;font-weight:600;margin-top:.25rem;color:#202124">' + escapeHtml(x.label) + '</div>'
+        + '<div style="font-size:12px;margin-top:.1rem">' + escapeHtml(wait ? 'Waits for ' + wait : l[3]) + '</div></a>'; }).join('') + '</div>';
 }
-// Two measures (§6): do we have the evidence we need, and what has it established?
-function asEvidenceAssurance(ob) {
-  const ev = ob.evidence || {}, as = ob.assurance || {};
-  const card = (title, sub, rows, tid) => '<div data-testid="' + tid + '" style="border:1px solid #e4e4e7;border-radius:.75rem;padding:.6rem .75rem">'
-    + '<div style="font-size:13px;font-weight:600">' + title + '</div><div class="muted" style="font-size:12px">' + sub + '</div>'
-    + '<div style="display:grid;grid-template-columns:repeat(' + rows.length + ',1fr);gap:.4rem;margin-top:.4rem">'
-    + rows.map(x => '<div><div style="font-size:20px;font-weight:700' + (x[2] ? ';color:' + x[2] : '') + '">' + (x[1] == null ? '—' : x[1]) + '</div><div class="muted" style="font-size:12px">' + x[0] + '</div></div>').join('') + '</div></div>';
-  const inel = ev.ineligible || [];
-  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:.5rem;margin-top:.4rem">'
-    + card('Evidence', 'Do we have what we need?', [['Required', ev.required], ['Present', ev.present], ['Eligible', ev.eligible], ['Outstanding', ev.outstanding, ev.outstanding ? '#b45309' : '']], 'campaign-evidence')
-    + card('Assurance', 'What has been established?', [['Established', as.established, '#047857'], ['Failed', as.failed, as.failed ? '#b91c1c' : ''], ['Unproven', as.unproven]], 'campaign-assurance')
-    + '</div>'
-    + (inel.length ? '<details data-testid="campaign-ineligible" style="font-size:12px;margin-top:.4rem"><summary>' + inel.length + ' piece' + (inel.length === 1 ? '' : 's') + ' of evidence present but not counted</summary>'
-      + inel.map(x => '<div style="padding:.2rem 0"><b>' + escapeHtml(x.key) + '</b> · ' + escapeHtml(x.source) + ': ' + escapeHtml(x.reason || '') + '</div>').join('') + '</details>' : '')
-    // Earlier results a newer one on the same check (or the same direct assessment) replaced: kept, not counted.
-    + ((ev.superseded || []).length ? '<details data-testid="campaign-superseded" style="font-size:12px;margin-top:.3rem"><summary>' + ev.superseded.length + ' earlier result' + (ev.superseded.length === 1 ? '' : 's') + ' superseded by a newer one</summary>'
-      + ev.superseded.map(x => '<div style="padding:.2rem 0"><b>' + escapeHtml(x.key) + '</b> · ' + escapeHtml(x.source) + ' (' + escapeHtml(x.outcome || '') + (x.at ? ', ' + escapeHtml(asWhen(x.at)) : '') + ') superseded by ' + escapeHtml(x.by) + '</div>').join('') + '</details>' : '');
+// The one next action, with why and who; its button goes where the action is taken.
+function asCampaignNext(st, c) {
+  const n = st && st.next;
+  if (!n) return '';
+  const stage = (st.stages || []).find(x => x.status === 'current' || x.status === 'attention') || {};
+  const confirm = !c.plan_confirmed && /confirm/i.test(n.action || '');
+  return '<div data-testid="campaign-next" style="margin-top:.8rem;padding:.8rem 1rem;border:1px solid #e4e4e7;border-radius:.8rem">'
+    + '<div style="font-size:16px;font-weight:600">' + escapeHtml(n.action) + '</div>'
+    + '<div style="font-size:14px;margin-top:.2rem">' + escapeHtml(n.why) + '</div>'
+    + '<div class="row" style="justify-content:space-between;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.6rem">'
+    + '<span class="muted" style="font-size:13px">Required from: ' + escapeHtml(AS_OWNER[n.owner] || n.owner) + (n.assignee ? ' (' + escapeHtml(n.assignee) + ')' : '') + '</span>'
+    + (confirm ? '<span style="display:inline-flex;gap:.4rem;align-items:center"><input id="asCpBy" data-testid="campaign-confirm-by" placeholder="Your name" style="padding:.35rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
+        + '<button type="button" data-testid="campaign-confirm" onclick="asCampaignConfirm(\'' + c.id + '\')" style="padding:.4rem 1rem;border-radius:.6rem;border:1px solid #202124;background:#202124;color:#fff;font-size:13px">Confirm plan</button></span>'
+      : '<a href="#/' + (AS_STAGE_VIEW[stage.key] || 'campaigns') + '" data-testid="campaign-next-go" style="padding:.4rem 1rem;border-radius:.6rem;background:#202124;color:#fff;font-size:13px;text-decoration:none">Go to ' + escapeHtml(stage.label || 'the stage') + '</a>')
+    + '</div><span id="asCpMsg" data-testid="campaign-message" style="font-size:13px"></span></div>';
 }
+// The posture computed now, under the campaign's current plan: never a recorded execution.
+function asCampaignNowPosture(c, ob) {
+  const as = ob.assurance || {}, req = (ob.evidence || {}).required || 0, n = v => v || 0, w = v => req ? (100 * n(v) / req) + '%' : '0';
+  const pct = req ? Math.round(1000 * n(as.established) / req) / 10 : null;
+  const fig = (v, l, col, t) => '<div data-testid="campaign-assurance-' + t + '"><div style="font-size:22px;font-weight:700' + (col ? ';color:' + col : '') + '">' + (v == null ? '—' : v) + '</div><div class="muted" style="font-size:13px">' + l + '</div></div>';
+  return '<div data-testid="campaign-assurance" style="margin-top:1.4rem"><div style="font-size:17px;font-weight:600">Current assurance posture</div>'
+    + '<div class="muted" data-testid="campaign-now-basis" style="font-size:13px">Computed now under plan v' + c.plan_version + (c.plan_confirmed ? '' : ' (not confirmed)') + ' · not a recorded execution</div>'
+    + '<div style="margin-top:.5rem"><span data-testid="campaign-now-pct" style="font-size:30px;font-weight:700">' + (pct == null ? '—' : pct + '%') + '</span> <span class="muted" style="font-size:14px">of obligations established</span></div>'
+    + '<div data-testid="campaign-now-bar" style="display:flex;height:10px;border-radius:5px;overflow:hidden;background:#d4d4d8;margin-top:.4rem">'
+    + '<div style="width:' + w(as.established) + ';background:#16a34a"></div><div style="width:' + w(as.failed) + ';background:#dc2626"></div></div>'
+    + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:.6rem">' + fig(as.established, 'Established', '#047857', 'established') + fig(as.failed, 'Failed', as.failed ? '#b91c1c' : '', 'failed') + fig(as.unproven, 'Unproven', '', 'unproven') + '</div>'
+    + asCampaignAcceptance(c, pct) + '</div>';
+}
+// Acceptance is a separate responsibility from establishing obligations: say plainly when none is stated.
+function asCampaignAcceptance(c, pct) {
+  const acc = c.acceptance || {}, rel = ((c.schedule || {}).trigger === 'before_release');
+  if (acc.established_min_pct == null) return '<div data-testid="campaign-acceptance-missing" style="margin-top:.7rem;padding:.6rem .8rem;border-radius:.6rem;background:#fffbeb;color:#92400e;font-size:13px">'
+    + '<strong>No acceptance criteria.</strong> Obligations can be established, but nothing states when ' + (rel ? 'a release is acceptable' : 'the result is acceptable') + '. Set them under Edit campaign.</div>';
+  const met = pct != null && pct >= acc.established_min_pct;
+  return '<div data-testid="campaign-acceptance" class="muted" style="margin-top:.6rem;font-size:13px">Acceptance: at least ' + acc.established_min_pct + '% established' + (acc.no_failing_checks ? ' and no failing check' : '') + ' · now <strong style="color:' + (met ? '#047857' : '#b45309') + '">' + (met ? 'met' : 'not met') + '</strong></div>';
+}
+// Do we have the evidence we need? The counts, then what is present but not counted, grouped by cause.
+function asEvidenceReadiness(ob) {
+  const ev = ob.evidence || {}, inel = ev.ineligible || [];
+  const fig = (v, l, col) => '<div><div style="font-size:22px;font-weight:700' + (col ? ';color:' + col : '') + '">' + (v == null ? '—' : v) + '</div><div class="muted" style="font-size:13px">' + l + '</div></div>';
+  const groups = {}; inel.forEach(x => { const k = AS_EVIDENCE_CAUSE[x.cause] ? x.cause : ''; (groups[k] = groups[k] || []).push(x); });
+  let h = '<div data-testid="campaign-evidence" style="margin-top:1.4rem"><div style="font-size:17px;font-weight:600">Evidence readiness</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;margin-top:.4rem">' + fig(ev.required, 'Required') + fig(ev.present, 'Present') + fig(ev.eligible, 'Eligible') + fig(ev.outstanding, 'Outstanding', ev.outstanding ? '#b45309' : '') + '</div>';
+  if (inel.length) h += '<div data-testid="campaign-ineligible" style="margin-top:.7rem"><div style="font-size:14px;font-weight:600">' + inel.length + ' evidence record' + (inel.length === 1 ? '' : 's') + ' present but not counted</div>'
+    + Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([k, xs]) => { const g = AS_EVIDENCE_CAUSE[k];
+      return '<details data-testid="campaign-ineligible-group" data-cause="' + escapeHtml(k) + '" style="margin-top:.4rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.55rem .75rem">'
+        + '<summary style="cursor:pointer;list-style:none"><div class="row" style="justify-content:space-between;gap:.5rem"><strong style="font-size:14px">' + escapeHtml(g[0]) + '</strong><span class="muted" style="font-size:13px">' + xs.length + ' record' + (xs.length === 1 ? '' : 's') + ' ›</span></div>'
+        + '<div style="font-size:13px;margin-top:.15rem">' + escapeHtml(g[1]) + '</div><div class="muted" style="font-size:13px;margin-top:.1rem">→ ' + escapeHtml(g[2]) + '</div></summary>'
+        + xs.map(x => '<div style="padding:.3rem 0;border-top:1px solid #f4f4f5;font-size:12px"><a href="#/mode/' + encodeURIComponent(x.key) + '">' + escapeHtml(asHuman(x.key)) + '</a> <code class="mono muted">' + escapeHtml(x.key) + '</code>'
+          + '<div class="muted">' + escapeHtml(x.source) + ': ' + escapeHtml(x.reason || '') + '</div></div>').join('') + '</details>'; }).join('')
+    + '<div class="muted" style="font-size:12px;margin-top:.3rem">Counted by evidence record; one obligation can have more than one.</div></div>';
+  if ((ev.superseded || []).length) h += '<details data-testid="campaign-superseded" style="font-size:12px;margin-top:.4rem"><summary style="cursor:pointer">' + ev.superseded.length + ' earlier result' + (ev.superseded.length === 1 ? '' : 's') + ' superseded by a newer one</summary>'
+    + ev.superseded.map(x => '<div style="padding:.2rem 0"><b>' + escapeHtml(x.key) + '</b> · ' + escapeHtml(x.source) + ' (' + escapeHtml(x.outcome || '') + (x.at ? ', ' + escapeHtml(asWhen(x.at)) : '') + ') superseded by ' + escapeHtml(x.by) + '</div>').join('') + '</details>';
+  return h + '</div>';
+}
+function asCampaignDetail(d) {
+  const c = d.campaign, ob = d.obligations || {}, ex = d.executions || [], pol = c.policy || {}, st = d.state || {}, id = st.identities || {};
+  const sec = (t, tid, extra) => '<div data-testid="' + tid + '" style="margin-top:1.4rem;padding-top:1rem;border-top:1px solid #e4e4e7"><div style="font-size:17px;font-weight:600">' + t + '</div>' + (extra || '');
+  const go = (label, href, sub, warn) => '<a href="' + href + '" style="display:flex;justify-content:space-between;align-items:center;text-decoration:none;color:#202124;padding:.6rem 0;border-top:1px solid #f4f4f5"><span style="font-size:14px">' + label + '</span><span style="font-size:13px;color:' + (warn ? '#b45309' : '#71717a') + '">' + sub + ' ›</span></a>';
+  const req = [pol.accept_inferred === false || !pol.accept_inferred ? 'Explicit outcomes' : 'Inferred passes accepted', pol.independent_evidence ? 'Independent evidence' : '', pol.live_model_evaluation ? 'Live model evaluation' : '',
+    pol.max_evidence_age_days ? 'Evidence at most ' + pol.max_evidence_age_days + ' days old' : '', ...(c.evidence_requirements || [])].filter(Boolean);
+  const meta = [AS_RIGOR[pol.rigor] ? AS_RIGOR[pol.rigor] + ' policy' : 'Policy not set', AS_TRIGGER[(c.schedule || {}).trigger] || 'On demand',
+    id.baseline_version ? 'Baseline v' + id.baseline_version : 'No baseline accepted', 'Plan v' + c.plan_version];
+  // Header: what we are assuring, its status, the versions it reads.
+  let h = '<div data-testid="campaign-header"><div class="row" style="justify-content:space-between;gap:.6rem;align-items:flex-start;flex-wrap:wrap"><div>'
+    + '<div data-testid="campaign-name" style="font-size:26px;font-weight:700;line-height:1.2">' + escapeHtml(c.name) + '</div>'
+    + (c.purpose ? '<div style="font-size:14px;margin-top:.3rem">' + escapeHtml(c.purpose) + '</div>' : '')
+    + '<div class="muted" data-testid="campaign-identities" style="font-size:13px;margin-top:.35rem">' + meta.map(escapeHtml).join(' · ') + '</div></div>'
+    + '<div data-testid="campaign-status">' + asCampaignStatus(c) + '</div></div>'
+    + ((c.objectives || []).length ? '<ul style="font-size:13px;margin:.4rem 0 0;padding-left:1.1rem">' + c.objectives.map(o => '<li>' + escapeHtml(o) + '</li>').join('') + '</ul>' : '')
+    + ((c.problems || []).length ? '<div style="font-size:13px;color:#92400e;margin-top:.4rem">' + c.problems.map(escapeHtml).join('; ') + '</div>' : '')
+    + ((c.reference_problems || []).length ? '<div data-testid="campaign-reference-problems" style="font-size:13px;color:#b45309;margin-top:.4rem">Against the current declaration, ' + c.reference_problems.map(escapeHtml).join('; ') + '.</div>' : '')
+    + '</div>';
+  h += asCampaignStages(st) + asCampaignNext(st, c);
+  h += asCampaignNowPosture(c, ob) + asEvidenceReadiness(ob);
+  // The plan: a compact summary; each row opens its own page.
+  const exc = (c.knowledge || {}).exclude || [], hasAcc = (c.acceptance || {}).established_min_pct != null;
+  h += sec('Assurance plan', 'campaign-plan')
+    + go('Knowledge selection', '#/adopted-knowledge', exc.length ? exc.length + ' left out by this campaign' : 'Project selection')
+    + go('Applicability', '#/applicability', ob.applicable + ' applicable' + (ob.undetermined ? ' · ' + ob.undetermined + ' undetermined' : ''))
+    + go('Obligations', '#/plan', ob.included + ' included of ' + ob.in_scope + ' in scope')
+    + go('Verification bindings', '#/risk-assessment', ob.covered + ' obligations bound · ' + ob.checks + ' checks')
+    + go('Evidence criteria', '#/evidence-quality', req.length ? req.length + ' requirement' + (req.length === 1 ? '' : 's') : 'As each check states')
+    + go('Acceptance criteria', '#/plan', hasAcc ? 'At least ' + c.acceptance.established_min_pct + '% established' : 'Not defined', !hasAcc)
+    + '<div data-testid="campaign-plan-version" class="muted" style="padding:.6rem 0;border-top:1px solid #f4f4f5;font-size:13px">Plan v' + c.plan_version
+    + (c.plan_confirmed ? ' confirmed by ' + escapeHtml(c.plan_confirmed.by) + ', ' + escapeHtml(asWhen(c.plan_confirmed.at))
+      : ' not confirmed' + (c.plan_changed_since_confirmed ? ': it changed after the last confirmed version' : (c.plan_baseline_changed || []).length ? ': what it uses changed since (' + escapeHtml(c.plan_baseline_changed.join(', ')) + ')' : ''))
+    + '</div></div>';
+  h += asCampaignEditForm(c);
+  h += asVerificationRequests(c, d);
+  h += asGovernance(c, d);
+  // History: recorded executions, each under the plan it ran. A change is shown only between
+  // executions of the same plan version; across plans the figures are not comparable.
+  h += sec('Execution history', 'campaign-executions', '<div class="row" style="justify-content:flex-end;margin-top:-1.6rem"><button type="button" data-testid="campaign-execute" onclick="asCampaignExecute(\'' + c.id + '\')" ' + (c.plan_confirmed ? '' : 'disabled data-tooltip="Confirm the plan first: an execution always names the plan a person confirmed."') + ' style="padding:.35rem .9rem;border-radius:.6rem;border:1px solid #202124;background:' + (c.plan_confirmed ? '#202124;color:#fff' : '#f4f4f5;color:#a1a1aa') + ';font-size:13px">Execute campaign</button></div>'
+    + '<div class="muted" style="font-size:13px;margin:.3rem 0 .4rem">Results as recorded at each execution, under the plan it ran. The current posture above is computed now and may differ.</div>');
+  if (!ex.length) h += '<div class="muted" style="font-size:13px" data-testid="campaign-no-executions">No execution recorded yet.</div>';
+  else {
+    const a = ex[0], b = ex[1], cmp = a.compared;
+    if (b && a.plan_version === b.plan_version) {
+      const da = (a.posture || {}).established_pct, db = (b.posture || {}).established_pct, dr = da != null && db != null ? da - db : null;
+      h += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem" data-testid="campaign-drift">'
+        + [[asWhen(b.started_at), db != null ? db + '%' : '—', 'Established obligations'], [asWhen(a.started_at), da != null ? da + '%' : '—', 'Established obligations'],
+           ['Change, same plan', dr == null ? '—' : (dr > 0 ? '+' : '') + dr + 'pp', dr == null ? '' : dr < 0 ? 'Fewer established' : dr > 0 ? 'More established' : 'Unchanged']]
+          .map((x, i) => '<div><div class="muted" style="font-size:12px">' + escapeHtml(x[0]) + '</div><div style="font-size:22px;font-weight:700' + (i === 2 && dr < 0 ? ';color:#b91c1c' : '') + '">' + x[1] + '</div><div class="muted" style="font-size:12px">' + x[2] + '</div></div>').join('') + '</div>'
+        + asSparkHistory(ex.filter(e => e.plan_version === a.plan_version));
+    } else if (b) h += '<div class="muted" data-testid="campaign-not-comparable" style="font-size:13px">The last two executions ran under different plans (v' + b.plan_version + ', v' + a.plan_version + '), so their figures are not compared.</div>';
+    if (cmp) {
+      const n = xs => (xs || []).length;
+      h += '<details data-testid="campaign-compared" style="margin-top:.5rem"><summary style="cursor:pointer;font-size:13px;font-weight:600">Changes between the last two executions</summary><table style="width:100%;font-size:13px;border-collapse:collapse">'
+        + [['Newly failing checks', n(cmp.newly_failing_checks)], ['Obligations no longer established', n(cmp.no_longer_established)], ['Newly established obligations', n(cmp.newly_established)],
+           ['Evidence no longer sufficiently fresh', n(cmp.newly_stale_checks)], ['Verification coverage', n(cmp.coverage_gained) || n(cmp.coverage_lost) ? '+' + n(cmp.coverage_gained) + ' / −' + n(cmp.coverage_lost) : 'Unchanged'],
+           ['Plan', cmp.plan_changed ? 'changed between them' : 'same version'], ['Baseline', cmp.baseline_changed == null ? 'not recorded' : cmp.baseline_changed ? 'the declaration changed' : 'same declaration'], ['Code', cmp.code_changed ? 'a different commit' : 'same commit']]
+          .map(x => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.25rem 0">' + x[0] + '</td><td align="right">' + x[1] + '</td></tr>').join('') + '</table></details>';
+    }
+    h += '<table style="width:100%;font-size:13px;border-collapse:collapse;margin-top:.5rem" data-testid="campaign-execution-list"><tr class="muted"><th align="left">Executed</th><th align="left">Plan</th><th align="left">Commit</th><th align="right">Established</th><th align="right">Acceptance</th></tr>'
+      + ex.map(e => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.3rem 0">' + escapeHtml(asWhen(e.started_at)) + '</td><td>v' + e.plan_version + '</td><td class="mono">' + escapeHtml(((e.system || {}).commit || '—').slice(0, 9)) + '</td><td align="right">'
+        + ((e.posture || {}).established_pct != null ? e.posture.established_pct + '%' : '—') + '</td><td align="right">' + escapeHtml(((e.posture || {}).acceptance || 'not stated').replace('_', ' ')) + '</td></tr>').join('') + '</table>';
+  }
+  return h + '</div>';
+}
+
 // Verification requests: what the campaign asked others to verify, and what came back (§7).
 const AS_VR_STATUS = { open: ['open', '#1d4ed8', '#eff6ff'], returned: ['evidence returned', '#047857', '#ecfdf5'],
   closed: ['closed', '#52525b', '#f4f4f5'], cancelled: ['cancelled', '#52525b', '#f4f4f5'] };
@@ -1460,9 +1496,9 @@ function asVerificationRequests(c, d) {
   const reqs = d.verification_requests || [], kinds = d.verification_kinds || [];
   const label = k => (kinds.find(x => x.key === k) || {}).label || k;
   const out = ((d.obligations || {}).evidence || {}).outstanding || 0;
-  let h = '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-verification-requests">'
-    + '<div style="font-size:14px;font-weight:600">Verification requests</div>'
-    + '<div class="muted" style="font-size:12px;margin:.2rem 0 .4rem">Evidence the campaign does not produce itself. Each request carries an id that the returned evidence names.</div>';
+  let h = '<div style="margin-top:1.4rem;padding-top:1rem;border-top:1px solid #e4e4e7" data-testid="campaign-verification-requests">'
+    + '<div style="font-size:17px;font-weight:600">Verification requests</div>'
+    + '<div class="muted" style="font-size:13px;margin:.2rem 0 .4rem">Evidence asked of others.</div>';
   h += reqs.length ? reqs.map(q => {
     const st = AS_VR_STATUS[q.status] || [q.status, '#52525b', '#f4f4f5'];
     const ret = q.returned || [];
@@ -1472,15 +1508,16 @@ function asVerificationRequests(c, d) {
       + '<div class="muted" style="font-size:12px">' + escapeHtml(q.id) + ' · requested by ' + escapeHtml((q.requested || {}).by || '') + ' on ' + escapeHtml(asWhen((q.requested || {}).at))
       + ((q.unbound_obligations || []).length ? ' · ' + q.unbound_obligations.length + ' with no check bound' : '')
       + (ret.length ? ' · returned ' + ret.length + '×, last from ' + escapeHtml(String((ret[ret.length - 1].provenance || {}).source || '')) : '') + '</div></div>';
-  }).join('') : '<div class="muted" style="font-size:12px">None yet.</div>';
+  }).join('') : '<div class="muted" style="font-size:13px">None open.</div>';
   if (c.plan_confirmed && out > 0) {
-    h += '<div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.4rem">'
+    h += '<details data-testid="verification-request-form" style="margin-top:.6rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.55rem .75rem"><summary style="cursor:pointer;font-size:14px;font-weight:600">Request verification <span class="muted" style="font-size:13px;font-weight:400">of the ' + out + ' outstanding</span></summary>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.5rem">'
       + '<select id="asVrKind" data-testid="verification-request-kind" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">' + kinds.map(k => '<option value="' + k.key + '">' + escapeHtml(k.label) + '</option>').join('') + '</select>'
       + '<input id="asVrAssignee" placeholder="Assignee (optional)" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
       + '<input id="asVrDue" type="date" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
       + '<input id="asVrBy" placeholder="Your name" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
       + '<button type="button" class="secondary" data-testid="verification-request-create" onclick="asVerificationRequest(\'' + c.id + '\')">Request verification of the ' + out + ' outstanding</button>'
-      + '<span id="asVrMsg" style="font-size:12px"></span></div>';
+      + '<span id="asVrMsg" style="font-size:12px"></span></div></details>';
   }
   return h + '</div>';
 }
@@ -1507,11 +1544,12 @@ function asGovernance(c, d) {
   const decs = d.governance || [], kinds = d.governance_kinds || [], ob = d.obligations || {}, asr = ob.assurance || {};
   const open = (asr.failed_keys || []).concat(asr.unproven_keys || []);
   const inp = (id, ph, w, val) => '<input id="' + id + '" data-testid="' + id + '" placeholder="' + ph + '"' + (val ? ' value="' + escapeHtml(val) + '"' : '') + ' style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px' + (w ? ';flex:1;min-width:' + w : '') + '">';
-  let h = '<div style="border-top:1px solid #e4e4e7;margin-top:.5rem;padding-top:.5rem" data-testid="campaign-governance">'
-    + '<div style="font-size:14px;font-weight:600">Governance decisions</div>'
-    + '<div class="muted" style="font-size:12px;margin:.2rem 0 .4rem">Waivers, risk acceptances and release decisions, each naming who had the authority. They change how the organisation responds to the result, never the result: a waived failure is still failed.</div>';
-  h += decs.length ? decs.map(x => asGovernanceRow(x, kinds, true)).join('') : '<div class="muted" style="font-size:12px">None recorded.</div>';
-  h += '<div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.5rem">'
+  let h = '<div style="margin-top:1.4rem;padding-top:1rem;border-top:1px solid #e4e4e7" data-testid="campaign-governance">'
+    + '<div style="font-size:17px;font-weight:600">Governance decisions</div>'
+    + '<div class="muted" style="font-size:13px;margin:.2rem 0 .4rem">They do not alter measured results: a waived failure stays failed.</div>';
+  h += decs.length ? decs.map(x => asGovernanceRow(x, kinds, true)).join('') : '<div class="muted" style="font-size:13px">None recorded for this campaign.</div>';
+  h += '<details data-testid="governance-form" style="margin-top:.6rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.55rem .75rem"><summary style="cursor:pointer;font-size:14px;font-weight:600">Record a decision <span class="muted" style="font-size:13px;font-weight:400">verification waiver, risk acceptance or release decision</span></summary>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.5rem">'
     + '<select id="asGdKind" data-testid="governance-kind" onchange="asGovernanceKind()" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">' + kinds.map(k => '<option value="' + k.key + '">' + escapeHtml(k.label) + '</option>').join('') + '</select>'
     + '<span id="asGdAboutBox" style="display:inline-flex;flex:1;min-width:14rem">' + inp('asGdAbout', 'Obligations (comma-separated)', '14rem') + '</span>'
     + '<select id="asGdDecision" data-testid="governance-release" style="display:none;padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px"><option value="authorised">Release authorised</option><option value="withheld">Release withheld</option><option value="deferred">Release deferred</option></select>'
@@ -1521,7 +1559,7 @@ function asGovernance(c, d) {
     + '<div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin-top:.35rem">' + inp('asGdReason', 'Why', '16rem') + inp('asGdRef', 'Reference (optional)')
     + '<input id="asGdExpires" type="date" data-tooltip="Expires (optional)" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
     + inp('asGdBy', 'Your name') + '<button type="button" class="secondary" data-testid="governance-record" onclick="asGovernanceRecord(\'' + c.id + '\')">Record</button>'
-    + '<span id="asGdMsg" style="font-size:12px"></span></div>';
+    + '<span id="asGdMsg" style="font-size:12px"></span></div></details>';
   return h + '</div>';
 }
 // Adds one obligation to what a governance decision covers. Nothing is named until a person names it.
@@ -1600,7 +1638,7 @@ async function asCampaignsView() {
   window._asReg = window._asReg || await asRegistry().catch(() => ({}));
   const sel = asSelectedCampaign(rows);
   const opt = (o, l) => Object.entries(o).map(([k, v]) => '<option value="' + k + '">' + escapeHtml(v) + '</option>').join('');
-  let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:16px;font-weight:700">Assurance campaigns</div><div class="muted" style="font-size:12px">Define, execute and compare assurance undertakings against ' + escapeHtml(asProjectLabel(window._asReg) || 'this system') + '.</div></div>'
+  let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:' + (sel ? '13px;font-weight:500" class="muted">' + escapeHtml(asProjectLabel(window._asReg) || 'This system') + ' / Campaigns' : '18px;font-weight:700">Assurance campaigns') + '</div>' + (sel ? '' : '<div class="muted" style="font-size:13px">Define, execute and compare assurance undertakings against ' + escapeHtml(asProjectLabel(window._asReg) || 'this system') + '.</div>') + '</div>'
     + '<button type="button" class="secondary" data-testid="campaign-new" onclick="window._asCpNew=!window._asCpNew;asCampaignsView()">+ New campaign</button></div>'
     + (window._asCpNew ? '<div data-testid="campaign-new-form" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem"><input id="asCpNewName" data-testid="campaign-new-name" placeholder="Campaign name" style="flex:1;min-width:12rem;padding:.35rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
       + '<select id="asCpNewRigor" style="font-size:13px">' + opt(AS_RIGOR) + '</select><select id="asCpNewTrigger" style="font-size:13px">' + opt(AS_TRIGGER) + '</select>'

@@ -757,12 +757,13 @@ def _returned_evidence(requests: list[dict[str, Any]], bound: dict[str, set[str]
             src = f"request:{q.get('id')} ({(ret.get('provenance') or {}).get('source')})"
             for r in ret.get("results") or []:
                 keys = ({str(r["obligation"])} if r.get("obligation") else bound.get(str(r.get("check")), set())) & asked
-                reason = ("the result is inconclusive" if r.get("outcome") == "inconclusive"
-                          else "made at another commit than the request asked for" if ret.get("about_requested_revision") is False
-                          else None)
+                cause = ("inconclusive" if r.get("outcome") == "inconclusive"
+                         else "other_commit" if ret.get("about_requested_revision") is False else "")
+                reason = {"inconclusive": "the result is inconclusive",
+                          "other_commit": "made at another commit than the request asked for"}.get(cause)
                 for k in keys:
                     line = f"check:{r['check']}" if r.get("check") else f"direct:{k}"
-                    out.append({"key": k, "source": src, "at": ret.get("at"), "line": line, "eligible": reason is None, "reason": reason,
+                    out.append({"key": k, "source": src, "at": ret.get("at"), "line": line, "eligible": reason is None, "reason": reason, "cause": cause,
                                 "outcome": {"passed": "passing", "failed": "failing"}.get(r.get("outcome"))})
     return out
 
@@ -802,7 +803,7 @@ def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optio
             ok = st in _ELIGIBLE_STATES
             items += [{"key": k, "source": f"check:{c.get('id')}", "line": f"check:{c.get('id')}", "at": c.get("observed_at"),
                        "eligible": ok, "outcome": st if ok else None,
-                       "reason": None if ok else str(c.get("basis") or st)} for k in keys]
+                       "reason": None if ok else str(c.get("basis") or st), "cause": None if ok else c.get("cause") or ""} for k in keys]
     inc = {m["key"] for m in included}
     items = [x for x in [*items, *_returned_evidence(requests or [], binds)] if x["key"] in inc]
     present = {x["key"] for x in items}
@@ -822,7 +823,8 @@ def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optio
             "evidence": {"required": len(inc), "present": len(present), "eligible": len(eligible),
                          "outstanding": len(inc - eligible), "outstanding_keys": sorted(inc - eligible),
                          # Present but not counted, and why.
-                         "ineligible": sorted(({k: x[k] for k in ("key", "source", "reason")} for x in items if not x["eligible"]),
+                         "ineligible": sorted(({**{k: x[k] for k in ("key", "source", "reason")}, "cause": x.get("cause") or ""}
+                                               for x in items if not x["eligible"]),
                                               key=lambda x: (x["key"], x["source"])),
                          # Eligible results a newer one on the same line replaced: kept, not counted.
                          "superseded": sorted(superseded, key=lambda x: (x["key"], x["source"]))},

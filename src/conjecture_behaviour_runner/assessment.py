@@ -363,8 +363,28 @@ EVIDENCE_TESTS = {
 }
 
 
-def _ev(ok: Optional[bool], says: str) -> dict[str, Any]:
-    return {"ok": ok, "says": says}
+def _ev(ok: Optional[bool], says: str, cause: str = "") -> dict[str, Any]:
+    """One criterion's judgement of the evidence; ``cause`` names, from EVIDENCE_CAUSES, why it falls short."""
+    return {"ok": ok, "says": says, **({"cause": cause} if cause else {})}
+
+
+# Why evidence on record does not count, as a closed set: each says what would make it count. A
+# reader groups and explains by the cause, never by the wording of ``says`` or ``basis``.
+EVIDENCE_CAUSES = {
+    "no_case_results": "The run records module totals, not each test case's own result",
+    "not_in_run": "The bound tests are not in the recorded run",
+    "skipped": "The bound tests were skipped, not passed",
+    "inferred": "The run lists only failures, so a pass is inferred, not recorded",
+    "too_old": "The evidence is older than the check allows",
+    "no_provenance": "The evidence does not say where it came from",
+    "not_full_run": "The evidence is not from a full run",
+    "run_incomplete": "The run did not finish",
+    "age_unknown": "The evidence does not say when it was observed",
+    "inconclusive": "The returned result is inconclusive",
+    "other_commit": "The returned result was made at another commit than the request asked for",
+}
+_CRITERION_CAUSE = {"freshness": "age_unknown", "provenance": "no_provenance", "scope": "not_full_run",
+                    "completeness": "run_incomplete", "sufficiency": "inferred"}
 
 
 _CASE_RANK = {"failing": 0, "insufficient": 1, "passing": 2}
@@ -395,9 +415,10 @@ def _judge_cases(sels: list[str], run: dict[str, Any], failed: list[str], ev: di
         mine = ("failing", f"failed in {where}: {', '.join(failed_now)}", _ev(True, "a failure is positive evidence"))
     elif missing:
         why = ("the run records outcomes by module, not by case" if cases is None else "not in the run")
-        mine = ("insufficient", f"{why}: {', '.join(missing)}", _ev(False, f"{why}: {', '.join(missing)}"))
+        mine = ("insufficient", f"{why}: {', '.join(missing)}",
+                _ev(False, f"{why}: {', '.join(missing)}", "no_case_results" if cases is None else "not_in_run"))
     elif skipped:
-        mine = ("insufficient", f"skipped in {where}: {', '.join(skipped)}", _ev(False, "skipped, not passed: " + ", ".join(skipped)))
+        mine = ("insufficient", f"skipped in {where}: {', '.join(skipped)}", _ev(False, "skipped, not passed: " + ", ".join(skipped), "skipped"))
     else:
         mine = ("passing", f"passed in {where}", _ev(True, f"the bound cases are recorded as passed ({ran} tests)"))
     if st is None or _CASE_RANK[mine[0]] < _CASE_RANK.get(st, 2):
@@ -439,10 +460,10 @@ def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: l
                 ev["sufficiency"] = _ev(True, "a failure is positive evidence")
                 st, basis = "failing", f"failed in {where}: {', '.join(failed_now)}"
             elif missing:
-                ev["sufficiency"] = _ev(False, "not in the run: " + ", ".join(missing))
+                ev["sufficiency"] = _ev(False, "not in the run: " + ", ".join(missing), "not_in_run")
                 st, basis = "insufficient", f"the run records every outcome, and {', '.join(missing)} did not run"
             elif only_skipped:
-                ev["sufficiency"] = _ev(False, "skipped, not passed: " + ", ".join(only_skipped))
+                ev["sufficiency"] = _ev(False, "skipped, not passed: " + ", ".join(only_skipped), "skipped")
                 st, basis = "insufficient", f"skipped in {where}: {', '.join(only_skipped)}"
             else:
                 ev["sufficiency"] = _ev(True, f"the bound tests are recorded as passed ({ran} tests)")
@@ -475,11 +496,14 @@ def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: l
     observed = (run or {}).get("ran_at") if check["kind"] == "test" else latest.get("at")
     out = {"state": st, "basis": basis, "evidence": ev, **({"observed_at": observed} if observed else {})}
     if st == "passing" and ev["freshness"]["ok"] is False or st == "failing" and ev["freshness"]["ok"] is False:
-        return {**out, "state": "stale", "last": st, "basis": f"{st} {ev['freshness']['says']}: {basis}"}
+        return {**out, "state": "stale", "last": st, "basis": f"{st} {ev['freshness']['says']}: {basis}", "cause": "too_old"}
     if st == "passing":
         short = [k for k, v in ev.items() if v["ok"] is not True]
         if short:
-            return {**out, "state": "insufficient", "basis": basis + "; not established: " + ", ".join(short)}
+            return {**out, "state": "insufficient", "basis": basis + "; not established: " + ", ".join(short),
+                    "cause": ev[short[0]].get("cause") or _CRITERION_CAUSE.get(short[0], "")}
+    if st == "insufficient":
+        return {**out, "cause": ev.get("sufficiency", {}).get("cause", "")}
     return out
 
 
