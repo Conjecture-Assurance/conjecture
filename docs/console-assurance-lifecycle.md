@@ -80,7 +80,9 @@ posture is of the current declaration and is labelled provisional. The baseline'
 revision (what must be assured) and the target software revision (what is being assured) are named
 apart. Module: `evaluation.py`; API: `GET /api/posture/standing`. The Posture page shows the
 standing posture and is never filtered by a campaign. A selected campaign's posture is the same page,
-Campaigns → Posture: every card of Posture, lens by lens, counting only what the campaign's plan
+Campaigns → Assess → Posture, and exists only once an execution of its plan is recorded (before
+that the workspace and the page say there is none yet, and Evidence readiness says what an execution
+would count): every card of Posture, lens by lens, counting only what the campaign's plan
 includes and the checks it uses, under its policy (`GET /api/assessment?campaign=<id>`,
 `campaigns.campaign_posture_assessment`; which checks a campaign uses has one owner,
 `campaigns.uses_check`). The campaign's card replaces the standing card, with the standing posture
@@ -128,7 +130,9 @@ make a new baseline version.
 
 ## 5. A campaign is a workspace with six stages
 
-Header: campaign name · plan state · `Plan v3 · Baseline v7 · Execution #24`.
+Header: campaign name · plan state · `Plan v3 · Baseline v7 · Execution #24`. The workspace's stage
+pipeline is the only navigation between stages: the stages are not repeated as a row of tabs, and
+each stage's pages lead back to the workspace.
 
 | Stage | The person's objective | What belongs here |
 |-------|------------------------|-------------------|
@@ -136,7 +140,7 @@ Header: campaign name · plan state · `Plan v3 · Baseline v7 · Execution #24`
 | **Plan** | Decide what must be established | targets, knowledge selected and excluded with reasons, applicability, risk-informed checks, acceptance rule; confirm |
 | **Evidence** | Obtain what is needed | import existing results · request verification · run available mechanisms |
 | **Execute** | Evaluate the evidence | execute against the confirmed plan and the bound baseline; execution history |
-| **Assess** | Understand the results | findings, investigations, verdicts, coverage, evidence quality, drift since the last execution |
+| **Assess** | Understand the results | the campaign's posture (after an execution), findings, investigations, verdicts, coverage, evidence quality, drift since the last execution |
 | **Decide** | Determine what to do | remediate, waive, escalate, re-run, record the release decision |
 
 Remediation and re-execution are a loop, not stages: a re-run returns to Evidence, and to Baseline
@@ -273,7 +277,7 @@ used for the framework, because a model is also an AI model inside the system as
 
 | Destination | Contents |
 |-------------|----------|
-| Library | one search over every entry; the four assurance domains (Cognition, Grounding, Operations, Governance) as the primary way in; three collections in the address (`#/library?c=doctrine`, `risks`, `verification`), each linking to its own pages |
+| Library | one search over every entry; the four assurance domains (Cognition, Grounding, Operations, Governance) as the primary way in; doctrine, risks and verification as a collection filter behind Filters (kept in the address, `#/library?c=risks`, so a collection's own pages link back to it), not as a row of pills over the domains |
 | Framework | ontology, assurance domains, system archetypes, capabilities, knowledge layers, relationships and readiness |
 | Method | method, techniques, packs, programs |
 

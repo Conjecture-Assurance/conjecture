@@ -369,7 +369,9 @@ async function asCampaignPosture() {
   if (!cid) return asNeedsCampaign(box, 'A campaign\u2019s posture is the posture read through its plan: its scope, knowledge selection, policy and checks.');
   if (_asCampaignPostureRun) return _asCampaignPostureRun;
   asReading(box, 'Reading the campaign\u2019s posture\u2026');
-  _asCampaignPostureRun = asCampaignData(cid).then(d => d.ok ? asPostureRender(d) : asNoData(box, d.error || 'The campaign could not be read.'))
+  _asCampaignPostureRun = asCampaignData(cid).then(d => !d.ok ? asNoData(box, d.error || 'The campaign could not be read.')
+    : !(d.executions || []).length ? (box.innerHTML = '<div class="card" data-testid="campaign-posture-gated" style="font-size:14px">No posture yet: <strong>' + escapeHtml(d.campaign.name) + '</strong> has no recorded execution. Its posture is read from an execution of its confirmed plan. <a href="#/campaigns" style="color:inherit">Go to the campaign ›</a></div>')
+    : asPostureRender(d))
     .finally(() => { _asCampaignPostureRun = null; });
   return _asCampaignPostureRun;
 }
@@ -1172,6 +1174,10 @@ function asReading(box, what) {
   // A page already on screen stays, dimmed, under the reading line until its replacement is
   // rendered: switching campaign or project never blanks the page while the next one is read.
   const shown = [...box.children].filter(c => c.dataset.testid !== 'as-reading');
+  // One reading line per page: when the page (or another panel on it) already says it is reading,
+  // this panel only dims what it shows. Two spinners for one wait read as two things going on.
+  const page = box.closest('.app-view'), other = page && [...page.querySelectorAll('[data-testid=as-reading]')].find(r => !box.contains(r));
+  if (other) { shown.forEach(c => { c.style.opacity = '.55'; c.style.pointerEvents = 'none'; }); return; }
   if (!shown.length) { box.innerHTML = line; return; }
   box.querySelectorAll(':scope > [data-testid=as-reading]').forEach(c => c.remove());
   shown.forEach(c => { c.style.opacity = '.55'; c.style.pointerEvents = 'none'; });
@@ -1346,7 +1352,7 @@ const AS_STAGE_COLOURS = { done: ['#047857', '#ecfdf5', '✓'], current: ['#fff'
   // A stage whose prerequisite is not satisfied: never shown as done, and says what it waits for.
   blocked: ['#a1a1aa', '#fafafa', '⏸'] };
 // Where each stage's work is done: Baseline in System & Baseline, the rest in the campaign's stage tabs.
-const AS_STAGE_VIEW = { baseline: 'baseline', plan: 'plan', evidence: 'evidence-artifacts', execute: 'evidence-records', assess: 'findings-stages', decide: 'remediation' };
+const AS_STAGE_VIEW = { baseline: 'baseline', plan: 'plan', evidence: 'evidence-artifacts', execute: 'evidence-records', assess: 'campaign-posture', decide: 'remediation' };
 const AS_OWNER = { assurance_owner: 'Assurance owner', verifier: 'Verifier', release_authority: 'Release authority' };
 // Why evidence on record is not counted, by cause (assessment.EVIDENCE_CAUSES): what it means and what
 // would make it count. Grouped by cause; the obligations and the exact basis open beneath.
@@ -1392,12 +1398,18 @@ function asCampaignNext(st, c) {
     + '</div><span id="asCpMsg" data-testid="campaign-message" style="font-size:13px"></span></div>';
 }
 // The posture computed now, under the campaign's current plan: never a recorded execution.
-function asCampaignNowPosture(c, ob) {
+function asCampaignNowPosture(c, ob, ex) {
+  // A campaign's posture is the result of executing its plan: before an execution is recorded there
+  // is none to show, only how ready the evidence is (below).
+  if (!(ex || []).length) return '<div data-testid="campaign-assurance" style="margin-top:1.4rem"><div style="font-size:17px;font-weight:600">Assurance posture</div>'
+    + '<div data-testid="campaign-posture-gated" style="font-size:14px;margin-top:.3rem">None yet. A campaign\u2019s posture is read from an execution of its confirmed plan, and is judged in Assess. '
+    + (c.plan_confirmed ? 'The plan is confirmed; execute it to record one.' : 'Confirm the plan, then execute it.') + '</div></div>';
+  const last = ex.slice().sort((a, b) => String(a.started_at || '').localeCompare(String(b.started_at || ''))).pop() || {};
   const as = ob.assurance || {}, req = (ob.evidence || {}).required || 0, n = v => v || 0, w = v => req ? (100 * n(v) / req) + '%' : '0';
   const pct = req ? Math.round(1000 * n(as.established) / req) / 10 : null;
   const fig = (v, l, col, t) => '<div data-testid="campaign-assurance-' + t + '"><div style="font-size:22px;font-weight:700' + (col ? ';color:' + col : '') + '">' + (v == null ? '—' : v) + '</div><div class="muted" style="font-size:13px">' + l + '</div></div>';
   return '<div data-testid="campaign-assurance" style="margin-top:1.4rem"><div style="font-size:17px;font-weight:600">Current assurance posture</div>'
-    + '<div class="muted" data-testid="campaign-now-basis" style="font-size:13px">Computed now under plan v' + c.plan_version + (c.plan_confirmed ? '' : ' (not confirmed)') + ' · not a recorded execution</div>'
+    + '<div class="muted" data-testid="campaign-now-basis" style="font-size:13px">Under plan v' + c.plan_version + (c.plan_confirmed ? '' : ' (not confirmed)') + ', with the evidence on record now; last executed ' + escapeHtml(asWhen(last.started_at)) + ' · <a href="#/campaign-posture" data-testid="campaign-open-posture" style="color:inherit">Full posture in Assess ›</a></div>'
     + '<div style="margin-top:.5rem"><span data-testid="campaign-now-pct" style="font-size:30px;font-weight:700">' + (pct == null ? '—' : pct + '%') + '</span> <span class="muted" style="font-size:14px">of obligations established</span></div>'
     + '<div data-testid="campaign-now-bar" style="display:flex;height:10px;border-radius:5px;overflow:hidden;background:#d4d4d8;margin-top:.4rem">'
     + '<div style="width:' + w(as.established) + ';background:#16a34a"></div><div style="width:' + w(as.failed) + ';background:#dc2626"></div></div>'
@@ -1450,7 +1462,7 @@ function asCampaignDetail(d) {
     + ((c.reference_problems || []).length ? '<div data-testid="campaign-reference-problems" style="font-size:13px;color:#b45309;margin-top:.4rem">Against the current declaration, ' + c.reference_problems.map(escapeHtml).join('; ') + '.</div>' : '')
     + '</div>';
   h += asCampaignStages(st) + asCampaignNext(st, c);
-  h += asCampaignNowPosture(c, ob) + asEvidenceReadiness(ob);
+  h += asCampaignNowPosture(c, ob, ex) + asEvidenceReadiness(ob);
   // The plan: a compact summary; each row opens its own page.
   const exc = (c.knowledge || {}).exclude || [], hasAcc = (c.acceptance || {}).established_min_pct != null;
   h += sec('Assurance plan', 'campaign-plan')
@@ -1652,7 +1664,7 @@ async function asCampaignsView() {
       + '<select id="asCpNewRigor" style="font-size:13px">' + opt(AS_RIGOR) + '</select><select id="asCpNewTrigger" style="font-size:13px">' + opt(AS_TRIGGER) + '</select>'
       + '<button type="button" data-testid="campaign-create" onclick="asCampaignNew()" style="padding:.35rem .9rem;border-radius:999px;border:1px solid #202124;background:#202124;color:#fff;font-size:13px">Create draft</button><span id="asCpNewMsg" style="font-size:12px"></span></div>' : '')
     // A selected campaign opens as its workspace, the full width; with none selected, the list.
-    + (rows.length ? (sel ? '<div style="margin-top:.6rem"><a href="#/campaigns" data-testid="campaign-all" onclick="asSelectCampaign(\'\', asCampaignsView);return false" class="muted" style="font-size:12px;text-decoration:none">‹ All campaigns</a>' + '<a href="#/campaign-posture" data-testid="campaign-open-posture" style="float:right;font-size:13px;color:#202124;text-decoration:none">This campaign\u2019s posture <span class="muted">\u2192</span></a>'
+    + (rows.length ? (sel ? '<div style="margin-top:.6rem"><a href="#/campaigns" data-testid="campaign-all" onclick="asSelectCampaign(\'\', asCampaignsView);return false" class="muted" style="font-size:12px;text-decoration:none">‹ All campaigns</a>'
         + '<div id="campaignsDetail" data-testid="campaigns-detail" style="margin-top:.4rem"></div></div>'
       : '<div id="campaignsList" data-testid="campaigns-list" style="margin-top:.6rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(18rem,1fr));gap:.5rem"></div>') : '<p class="muted" data-testid="campaigns-none" style="font-size:13px;margin:.6rem 0 0">No campaign is defined yet. A campaign is one assurance undertaking against this system: create one, set its plan, confirm it, then execute it.</p>')
     + '</div>';
@@ -4033,12 +4045,14 @@ const AS_SECTIONS = [
     { label: 'Project file', views: [['project-file', 'Project file'], ['project-schema', 'Project file schema']] }] },
   { key: 'campaigns', label: 'Campaigns', icon: '▧', group: 'Assurance', lead: 'Assurance undertakings against the system. Each is a workspace: confirm its baseline and plan, obtain the evidence, execute, assess the results and decide. The stage tabs read the campaign selected here.', tabs: [
     { label: 'Campaigns', views: [['campaigns', 'Campaigns']] },
-    { label: 'Posture', group: 'Selected campaign', views: [['campaign-posture', 'Campaign posture']] },
-    { label: 'Plan', views: [['plan', 'Assurance plan'], ['risk-assessment', 'Checks and risks'], ['applicability', 'Applicability'], ['adopted-knowledge', 'Knowledge selection']] },
-    { label: 'Evidence', views: [['evidence-artifacts', 'Artifacts'], ['run-records', 'Regression run records'], ['mechanisms', 'Run a mechanism'], ['test-assets', 'Test assets']] },
-    { label: 'Execute', views: [['evidence-records', 'Execution records']] },
-    { label: 'Assess', views: [['findings-stages', 'Findings'], ['investigations', 'Investigations'], ['verdicts', 'Verdicts'], ['evidence-quality', 'Evidence quality'], ['program-purity', 'Seal integrity'], ['assurance-gaps', 'Assurance gaps'], ['coverage-measures', 'Coverage measures'], ['verification-coverage', 'Verification coverage'], ['surface-coverage', 'Product surface coverage']] },
-    { label: 'Decide', views: [['remediation', 'Remediation'], ['residual-risk', 'Residual exposure'], ['release-readiness', 'Release readiness']] }] },
+    // The workspace's stage pipeline is the way through the stages, so they are not a second row of
+    // tabs: each stage's pages sit under Campaigns and lead back to the workspace. A campaign's posture
+    // is what Assess reads from a recorded execution, so it is the first page of Assess.
+    { label: 'Plan', under: 'Campaigns', views: [['plan', 'Assurance plan'], ['risk-assessment', 'Checks and risks'], ['applicability', 'Applicability'], ['adopted-knowledge', 'Knowledge selection']] },
+    { label: 'Evidence', under: 'Campaigns', views: [['evidence-artifacts', 'Artifacts'], ['run-records', 'Regression run records'], ['mechanisms', 'Run a mechanism'], ['test-assets', 'Test assets']] },
+    { label: 'Execute', under: 'Campaigns', views: [['evidence-records', 'Execution records']] },
+    { label: 'Assess', under: 'Campaigns', views: [['campaign-posture', 'Posture'], ['findings-stages', 'Findings'], ['investigations', 'Investigations'], ['verdicts', 'Verdicts'], ['evidence-quality', 'Evidence quality'], ['program-purity', 'Seal integrity'], ['assurance-gaps', 'Assurance gaps'], ['coverage-measures', 'Coverage measures'], ['verification-coverage', 'Verification coverage'], ['surface-coverage', 'Product surface coverage']] },
+    { label: 'Decide', under: 'Campaigns', views: [['remediation', 'Remediation'], ['residual-risk', 'Residual exposure'], ['release-readiness', 'Release readiness']] }] },
   { key: 'review', label: 'Review', icon: '⌕', group: 'Assurance', lead: 'The decisions waiting on a person: proposals from agents and people, and verdicts. Each keeps its own record; each is also reviewable where it arises.', tabs: [
     { label: 'Review inbox', views: [['proposals', 'Review inbox']] },
     { label: 'Verdicts', views: [['verdicts', 'Verdicts']] }] },
@@ -4046,7 +4060,9 @@ const AS_SECTIONS = [
   // Risks and Verification are collections inside the Library, not destinations beside it: their
   // pages are tabs `under` Library, reached from the collection, and the tab row shows Library.
   { key: 'library', label: 'Body of Knowledge', icon: '▥', group: 'Reference', lead: 'What we know about engineering assurance, how we understand it, and how we apply it.', tabs: [
-    { label: 'Library', views: [['library', 'All knowledge'], ['library?c=doctrine', 'Doctrine'], ['library?c=risks', 'Risks'], ['library?c=verification', 'Verification']] },
+    // The four domain cards are the way in and each holds doctrine, risks and verification alike, so
+    // the collections are a filter in the Library (still in its address), not a row of pills here.
+    { label: 'Library', views: [['library', 'Library']] },
     { label: 'Doctrine', under: 'Library', views: [['bok-laws', 'Principles, laws, invariants and constraints']] },
     { label: 'Risks', under: 'Library', views: [['risks', 'Risks'], ['failure-modes', 'Failure modes'], ['families', 'Families'], ['modes-by-type', 'By system type'], ['laws', 'Failure mode table'], ['anti-patterns', 'Construction anti-patterns']] },
     { label: 'Verification', under: 'Library', views: [['controls', 'Controls'], ['mitigations', 'Checks per failure mode'], ['verification', 'Verification and checks']] },
@@ -4099,7 +4115,8 @@ function asRenderSection(view) {
   const coll = view === 'library' ? asLibCollection() : '';
   const onView = AS_PROGRAM_VIEWS.includes(view) ? 'programs' : coll ? 'library?c=' + coll : view;
   // A collection's own pages say which collection they belong to and lead back to it.
-  if (tab.under) h += '<div data-testid="section-under" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem;align-items:center"><a href="#/library?c=' + tab.label.toLowerCase() + '" class="muted" style="font-size:12px;text-decoration:none;margin-right:.3rem">' + escapeHtml(tab.under) + ' › ' + escapeHtml(tab.label) + '</a>' + subs.map(v => pill(v[0], v[1], v[0] === onView, true)).join('') + '</div>';
+  const back = sec.key === 'library' ? 'library?c=' + tab.label.toLowerCase() : lit.views[0][0];
+  if (tab.under) h += '<div data-testid="section-under" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem;align-items:center"><a href="#/' + back + '" class="muted" style="font-size:12px;text-decoration:none;margin-right:.3rem">' + (sec.key === 'library' ? '' : '‹ ') + escapeHtml(sec.key === 'library' ? tab.under + ' › ' + tab.label : 'Campaign workspace · ' + tab.label) + '</a>' + subs.map(v => pill(v[0], v[1], v[0] === onView, true)).join('') + '</div>';
   else if (subs.length) h += '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem">' + subs.map(v => pill(v[0], v[1], v[0] === onView, true)).join('') + '</div>';
   // When a section or a tab names the one page it holds, the page's own title card would repeat
   // that name: it is hidden, and its lead stays one click away beside the tabs.
@@ -4384,7 +4401,7 @@ async function asLibrary() {
   const btn = (cls, val, label, on, tip) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '"' + (tip ? ' data-tooltip="' + escapeHtml(tip) + '"' : '') + ' style="font-size:12px;' + (on ? 'background:#202124;color:#fff;border-color:#202124' : '') + '">' + escapeHtml(label) + '</button>';
   const sel = (tid, id, any, opts, val) => '<select id="' + id + '" data-testid="' + tid + '" class="as-field" style="font-size:13px;padding:.3rem .5rem;max-width:100%"><option value="">' + escapeHtml(any) + '</option>'
     + opts.map(([v, l]) => '<option value="' + escapeHtml(v) + '"' + (v === val ? ' selected' : '') + '>' + escapeHtml(l) + '</option>').join('') + '</select>';
-  const nAdv = [st.type, st.ctx, st.cap, st.rel, st.src].filter(Boolean).length;
+  const nAdv = [st.cat, st.type, st.ctx, st.cap, st.rel, st.src].filter(Boolean).length;
   const field = (label, body) => '<div><div class="muted" style="font-size:11px;margin-bottom:.25rem">' + escapeHtml(label) + '</div>' + body + '</div>';
   // The four domains are the primary way in: each card filters to its domain, a second click clears it.
   const domCard = ([k, d]) => { const on = st.dom === k, n = inColl.filter(i => i.domain === k).length;
@@ -4392,15 +4409,16 @@ async function asLibrary() {
       + asIcon(d.icon, on ? '#2563eb' : '#3f3f46') + '<div style="font-size:14px;font-weight:600;margin-top:.45rem">' + escapeHtml(d.label) + '</div>'
       + '<div class="muted" style="font-size:12px">' + escapeHtml(d.sub || '') + '</div><div class="muted" style="font-size:12px;margin-top:.25rem">' + n + ' ' + (n === 1 ? 'entry' : 'entries') + '</div></button>'; };
   const collLink = (k, l) => { const on = st.cat === k, n = k ? items.filter(i => asLibCategory(i.tk) === k).length : items.length;
-    return '<a href="#/library' + (k ? '?c=' + k : '') + '" data-testid="asLibC-' + (k || 'all') + '" style="text-decoration:none;font-size:13px;padding:.3rem .7rem;border-radius:.5rem;' + (on ? 'background:#202124;color:#fff' : 'background:#f4f4f5;color:#202124') + '">' + escapeHtml(l) + ' <span style="opacity:.7">' + n + '</span></a>'; };
+    return '<a href="#/library' + (k ? '?c=' + k : '') + '" onclick="(window._asLib||{}).adv=true" data-testid="asLibC-' + (k || 'all') + '" style="text-decoration:none;font-size:12px;padding:.25rem .6rem;border-radius:.5rem;' + (on ? 'background:#202124;color:#fff' : 'background:#f4f4f5;color:#202124') + '">' + escapeHtml(l) + ' <span style="opacity:.7">' + n + '</span></a>'; };
   // What is on, in words, each removable on its own.
-  const active = [st.dom && ['dom', 'Domain: ' + AS_DIMS[st.dom].label], st.type && ['type', 'Type: ' + asTypeLabel(st.type)], st.ctx && ['ctx', 'Archetype: ' + archLabel(st.ctx) + (st.spec ? ' (specific to it)' : '')],
+  const active = [st.cat && ['cat', 'Collection: ' + asLibCategoryLabel(st.cat)], st.dom && ['dom', 'Domain: ' + AS_DIMS[st.dom].label], st.type && ['type', 'Type: ' + asTypeLabel(st.type)], st.ctx && ['ctx', 'Archetype: ' + archLabel(st.ctx) + (st.spec ? ' (specific to it)' : '')],
     st.cap && ['cap', 'Needs: ' + asHumanize(st.cap)], st.rel && ['rel', 'Relationship: ' + asLibRelLabel(st.rel)], st.src && ['src', 'Source: ' + ({ foundation: 'Foundation', library: 'Packs', own: 'This project' })[st.src]]].filter(Boolean);
   box.innerHTML = '<div class="card">'
     + '<div data-testid="lib-domains" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.5rem">' + Object.entries(AS_DIMS).map(domCard).join('') + '</div>'
     + '<div style="display:flex;gap:.5rem;margin-top:.8rem;align-items:center"><input class="as-field" id="asLibQ" type="search" placeholder="Search principles, failure modes, rules, controls…" value="' + escapeHtml(st.q) + '" style="flex:1">'
     + '<button type="button" class="secondary" id="asLibAdv" data-testid="lib-filters-toggle" aria-expanded="' + !!st.adv + '" style="white-space:nowrap">Filters' + (nAdv ? ' · ' + nAdv : '') + '</button></div>'
     + (st.adv ? '<div data-testid="lib-filters" style="border:1px solid #e4e4e7;border-radius:.6rem;padding:.7rem .8rem;margin-top:.5rem;display:grid;gap:.7rem">'
+      + field('Collection', '<div data-testid="lib-categories" style="display:flex;flex-wrap:wrap;gap:.25rem">' + collLink('', 'All') + AS_LIBRARY_CATEGORIES.map(([k, l]) => collLink(k, l)).join('') + '</div>')
       + field('Knowledge type', '<div style="display:flex;flex-wrap:wrap;gap:.25rem">' + btn('asLibT', '', 'All types', !st.type)
         + AS_KNOWLEDGE_GROUPS.flatMap(g => g[1]).concat(types.filter(t => !AS_KNOWLEDGE_GROUPS.some(g => g[1].includes(t))))
           .filter((t, i, a) => types.includes(t) && a.indexOf(t) === i)
@@ -4413,7 +4431,6 @@ async function asLibrary() {
       + '</div>'
       + field('Source', '<div style="display:flex;flex-wrap:wrap;gap:.25rem;align-items:center">' + btn('asLibS', '', 'All · ' + items.length, !st.src) + (nFound ? btn('asLibS', 'foundation', 'Foundation · Conjecture · ' + nFound, st.src === 'foundation') : '') + (hasLib || st.src === 'library' ? btn('asLibS', 'library', 'Packs · ' + (items.length - nOwn - nFound), st.src === 'library') : '') + btn('asLibS', 'own', 'This project · ' + (reg.project || '') + ' · ' + nOwn, st.src === 'own') + (hasLib ? '' : '<span class="muted" data-testid="asLibS-none" style="font-size:12px">no pack adopted</span>') + '</div>')
       + '</div>' : '')
-    + '<div data-testid="lib-categories" style="display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.7rem;align-items:center">' + collLink('', 'All') + AS_LIBRARY_CATEGORIES.map(([k, l]) => collLink(k, l)).join('') + '</div>'
     + (active.length ? '<div data-testid="lib-active" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem;align-items:center">' + active.map(([k, l]) => '<span style="font-size:12px;background:#eff6ff;color:#1d4ed8;border-radius:999px;padding:.15rem .3rem .15rem .6rem">' + escapeHtml(l) + ' <button type="button" class="asLibX" data-k="' + k + '" data-testid="lib-clear-' + k + '" aria-label="Remove" style="all:unset;cursor:pointer;padding:0 .3rem">×</button></span>').join('') + '<button type="button" class="asLibX" data-k="all" style="all:unset;cursor:pointer;font-size:12px;color:#52525b;margin-left:.3rem">Clear all</button></div>' : '')
     + '</div>'
     + '<div class="card" id="asLibRes" data-testid="lib-results"></div>';
@@ -4453,6 +4470,7 @@ async function asLibrary() {
     res.querySelectorAll('.asLibX').forEach(wireClear);
   };
   const clearOne = k => { if (k === 'all') { Object.assign(st, { q: '', type: '', dom: '', ctx: '', src: '', spec: false, cap: '', rel: '', cross: false }); if (st.cat) { location.hash = '#/library'; return; } }
+    else if (k === 'cat') { location.hash = '#/library'; return; }
     else { st[k] = ''; if (k === 'ctx') st.spec = false; } asLibrary(); };
   const wireClear = b => { b.onclick = () => clearOne(b.getAttribute('data-k')); };
   render();

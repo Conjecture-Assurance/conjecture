@@ -325,7 +325,7 @@ def test_review_filters_by_class_and_a_baseline_proposal_is_decided_where_it_ari
 
 def test_the_library_is_explored_by_domain_and_collection_with_the_rest_behind_filters(console, page):
     # The Body of Knowledge is Library · Framework · Method. The Library leads with the four assurance
-    # domains and one search; doctrine, risks and verification are collections in its address; type,
+    # domains and one search; collection (doctrine, risks, verification, kept in the address), type,
     # archetype, capability, relationship and source wait behind Filters; archetypes live in Framework.
     base, _ = console
     _sign_in(page, base)
@@ -339,13 +339,15 @@ def test_the_library_is_explored_by_domain_and_collection_with_the_rest_behind_f
     assert page.locator("[data-testid=lib-domains] button").all_inner_texts()[1].startswith("Grounding")
     assert page.locator("[data-testid=archetype-lenses]").count() == 0, "archetypes are a Framework page"
     assert page.locator("[data-testid=lib-filters]").count() == 0, "filters are disclosed on request"
+    assert page.locator("#asSectionBar [data-testid^=section-view-]").count() == 0, "no collection pills over the domains"
 
+    page.locator("[data-testid=lib-filters-toggle]").click()
     page.locator("[data-testid=asLibC-doctrine]").click()
     page.wait_for_function("location.hash === '#/library?c=doctrine'")
     _settled(page)
     doctrine = page.locator("[data-testid=lib-results]").inner_text()
     assert int(doctrine.split(" of ")[0].split()[-1]) < total and "Principle" in doctrine
-    assert page.locator("[data-testid=section-view-library-doctrine]").get_attribute("style").find("#f4f4f5") > 0
+    assert "Collection: Doctrine" in page.locator("[data-testid=lib-active]").inner_text()
     page.locator("[data-testid=lib-collection-pages] a").first.click()
     page.wait_for_selector("[data-testid=section-under]")
     assert "Library › Doctrine" in page.locator("[data-testid=section-under]").inner_text()
@@ -353,7 +355,8 @@ def test_the_library_is_explored_by_domain_and_collection_with_the_rest_behind_f
     res.wait_for()
     _settled(page)
 
-    page.locator("[data-testid=lib-filters-toggle]").click()
+    if not page.locator("[data-testid=lib-filters]").count():
+        page.locator("[data-testid=lib-filters-toggle]").click()
     page.locator("[data-testid=lib-f-relationship]").select_option("undermines")
     page.wait_for_timeout(200)
     assert page.locator("[data-testid=lib-neighbours]").first.is_visible()
@@ -458,7 +461,7 @@ def test_posture_is_the_standing_posture_and_names_what_it_is_evaluated_against(
 
 
 def test_a_selected_campaign_has_its_own_posture_with_executions_before_and_after(console, page):
-    """Campaigns → Posture: the campaign's plan evaluated now, beside the standing posture, and its
+    """Campaigns → Assess → Posture: the campaign's plan evaluated now, beside the standing posture, and its
     latest execution against the one before — each naming the commit it ran on."""
     import subprocess
 
@@ -475,6 +478,13 @@ def test_a_selected_campaign_has_its_own_posture_with_executions_before_and_afte
     cid = page.evaluate(post, ["/api/campaigns/create", {"name": "Kernel split", "acceptance": {"established_min_pct": 50}}])["campaign"]["id"]
     page.evaluate(post, ["/api/campaigns/baseline/accept", {"by": "A. Owner"}])
     assert page.evaluate(post, ["/api/campaigns/confirm-plan", {"id": cid, "by": "A. Owner"}])["ok"]
+    # No execution recorded: no posture, in the workspace or under Assess; the stages are the pipeline, not pills.
+    page.evaluate(f"asSelectCampaign('{cid}'); location.hash = '#/campaigns'")
+    page.locator("[data-testid=campaign-posture-gated]").wait_for()
+    assert page.locator("#asSectionBar [data-testid^=section-tab-]").count() == 0
+    page.evaluate("location.hash = '#/campaign-posture'")
+    page.locator("#asCampaignPosture [data-testid=campaign-posture-gated]").wait_for()
+    assert "Campaign workspace · Assess" in page.locator("[data-testid=section-under]").inner_text()
     assert page.evaluate(post, ["/api/campaigns/execute", {"id": cid}])["ok"]
     (repo / "CHANGE.md").write_text("the change\n")
     subprocess.run([*git, "add", "-A"], check=True)
