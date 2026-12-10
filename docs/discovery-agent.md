@@ -1,6 +1,7 @@
 # Run discovery: Conjecture's own discovery agent (design, not built)
 
-Status: design agreed 2026-12-10 (Walid's decisions are in §9). Nothing is implemented yet.
+Status: design agreed 2026-12-10 (Walid's decisions are in §9). S1–S4 built 2026-12-10, proved with a
+recorded model stub; no live model run has been made yet (§11).
 
 ## 1. Why
 
@@ -167,3 +168,34 @@ is proved with a fixture repository that has known capabilities and planted trap
 - a secret file that must never be read.
 
 In CI the model is a recorded stub. One live run is reported with what it cost.
+
+## 11. As built (2026-12-10)
+
+| Piece | Where |
+|-------|-------|
+| The agent: modes, policy, inventory, entry points, limits, runs | `discovery_agent.py` |
+| Model endpoint per agent (Settings, then environment variables; the key is never stored) | `model_endpoints.py` |
+| Conjecture's own agents and the skills, as Settings lists them | `conjecture_agents.py` |
+| Standings in reconciliation | `discovery.standing`, `reconcile` |
+| Run records and policies | tables `discovery_runs`, `discovery_policies` (migration `c0015`) |
+| API | `GET /api/discovery/agent`, `GET /api/conjecture-agents`, `POST /api/discovery/run`, `/cancel`, `/policy`, `POST /api/model-endpoints` |
+| Console | Settings → Agent access → Conjecture agents (agents, endpoint, policy, run, skills); the set-up path's discover step; standing chips on Capabilities; observer badge in Review |
+| Proof | `tests/test_discovery_agent.py` (fixture repository with the four planted traps, stub model); browser test `test_conjecture_agents_are_listed_and_discovery_runs_from_the_console` |
+
+Choices made while building, open to review:
+- A capability with nothing in the permitted code to read is not sent to the model; it is filed as a
+  gap ("could not be judged"). A citation needs an excerpt, so a judgement without one cannot be verified.
+- Judgements are batched four capabilities a call; a batch grows only when the calls left could not
+  otherwise cover them. One call is kept for placing entry points.
+- A run still marked running long after its time limit (the console restarted mid-run) reads as
+  abandoned, so it never blocks a new run.
+- Deterministic mode does not judge capabilities; its summary says so.
+
+Not done:
+- The console has no roles: any signed-in user can authorise or revoke a policy and set the endpoint.
+  Restricting that to the owner needs a role, which the console does not have yet.
+- The findings author and the scenario inventor still read their own environment variables; Settings
+  shows them read-only. Moving them onto `model_endpoints` is the next step.
+- `independently_verified` is defined but not computed: an evidence record does not say who produced it.
+- No live run against a real model has been made, so no cost figure exists yet.
+

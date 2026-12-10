@@ -548,3 +548,29 @@ def test_setting_up_a_system_is_one_ordered_path_and_an_unobserved_baseline_says
     page.locator("[data-testid=setup-baseline][data-state=done]").wait_for()
     assert "declaration alone" in page.locator("[data-testid=setup-warn]").inner_text()
     assert not page.errors, page.errors
+
+
+def test_conjecture_agents_are_listed_and_discovery_runs_from_the_console(console, page):
+    """Settings → Agent access → Conjecture agents lists the system's own agents with what each may and
+    may not do, and the skills; with no policy, agent-assisted is unavailable and says why; a
+    deterministic run starts from the page, finishes, and what it filed is waiting in Review with its
+    observer named as independent."""
+    base, repo = console
+    (repo / "api").mkdir()
+    (repo / "api" / "routes.py").write_text("@app.get('/health')\ndef health():\n    return 'ok'\n", encoding="utf-8")
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/conjecture-agents'")
+    page.locator("[data-testid=cj-agent-discovery]").wait_for()
+    assert page.locator("[data-testid^=cj-agent-]").count() == 3
+    assert "May not" in page.locator("[data-testid=cj-agent-discovery]").inner_text()
+    assert page.locator("[data-testid=cj-skills]").inner_text().count("conjecture-") >= 3
+    assert "cannot start" in page.locator("[data-testid=cj-assist]").inner_text()
+    assert page.locator("[data-testid=discovery-mode-assisted]").is_disabled()
+    assert "No code-sharing policy" in page.locator("[data-testid=discovery-assist-why]").inner_text()
+    page.locator("[data-testid=discovery-start]").click()
+    page.locator("[data-testid=discovery-last]").wait_for(timeout=20000)
+    assert "Finished" in page.locator("[data-testid=discovery-last]").inner_text()
+    page.locator("[data-testid=discovery-review]").click()
+    page.locator("[data-testid=proposal-observer]").first.wait_for()
+    assert "independent" in page.locator("[data-testid=proposal-observer]").first.inner_text()
+    assert not page.errors, page.errors

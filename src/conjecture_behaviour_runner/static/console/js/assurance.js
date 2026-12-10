@@ -1692,6 +1692,16 @@ const AS_TYPE_DET = {
   declared: ['Declared', '#1d4ed8', '#eff6ff'], implied: ['Implied by capabilities', '#b45309', '#fffbeb'],
   contradicted: ['Contradicted', '#b91c1c', '#fef2f2'], named_only: ['Named only', '#52525b', '#f4f4f5'],
   not_this_type: ['Not this type', '#52525b', '#f4f4f5'], undetermined: ['Undetermined', '#52525b', '#f4f4f5'] };
+// Independence is a standing, not a weight: who has examined a capability, and whether they agree.
+const AS_STANDING = { self_reported: ['self-reported', '#52525b', '#f4f4f5'], independently_observed: ['independently observed', '#1d4ed8', '#eff6ff'],
+  corroborated: ['corroborated', '#047857', '#ecfdf5'], disputed: ['disputed', '#b45309', '#fffbeb'], independently_verified: ['independently verified', '#047857', '#ecfdf5'] };
+const asStanding = (d, dv) => { const s = AS_STANDING[d && d.standing];
+  return s ? '<div data-testid="cap-standing-' + escapeHtml(d.capability || '') + '" style="margin-top:.2rem">' + asChip(s[0], s[1], s[2]) + asTip(((dv && dv.standings) || {})[d.standing] || '') + '</div>' : ''; };
+// Who made an observation, and whether that observer is independent of the project.
+const asObserverBadge = pl => { const k = pl && pl.observed_by && pl.observed_by.kind; if (!k) return '';
+  const ind = k === 'conjecture_agent' || k === 'person';
+  return '<div data-testid="proposal-observer" style="margin-top:.2rem">' + asChip('observed by ' + (AS_OBSERVER[k] || k), ind ? '#1d4ed8' : '#52525b', ind ? '#eff6ff' : '#f4f4f5')
+    + (ind ? ' ' + asChip('independent', '#1d4ed8', '#eff6ff') : '') + '</div>'; };
 const AS_OBSERVER = { project_agent: 'the project’s coding agent', conjecture_agent: 'Conjecture’s discovery agent', person: 'a person' };
 // The agentic system type: determined by code from each type's defining capabilities, as declared in
 // conjecture.yaml and as observed by discovery. The project's own list of types is one input.
@@ -1784,7 +1794,8 @@ async function asSetupPath() {
     { key: 'discover', title: 'Discover what is there', done: seen > 0,
       detail: seen ? seen + ' observation' + (seen === 1 ? '' : 's') + ' accepted' + (waiting ? ', ' + waiting + ' waiting in Review' : '') + '.'
         : waiting ? waiting + ' observation' + (waiting === 1 ? '' : 's') + ' waiting for your decision in Review.'
-        : 'Nothing has been observed yet: the declaration is a claim nobody has checked against the code. A coding agent with the Conjecture skills reads the code and files what it finds (/conjecture-discover); you accept or reject each in Review. Conjecture cannot run discovery itself yet.',
+        : 'Nothing has been observed yet: the declaration is a claim nobody has checked against the code. Run Conjecture\'s discovery agent below, or have a coding agent with the Conjecture skills read the code (/conjecture-discover); you accept or reject what each files in Review.',
+      run: true,
       go: waiting ? ['#/proposals', 'Review'] : ['#/system-context', 'Capabilities'] },
     { key: 'baseline', title: 'Accept the baseline', done: !!based && !blPending,
       detail: based ? 'Baseline v' + bl.version + (blPending ? '; the declaration changed since, so a revision waits for you.' : ' is the accepted declaration.')
@@ -1804,9 +1815,11 @@ async function asSetupPath() {
         + (x.done ? 'background:#ecfdf5;color:#047857">✓' : cur ? 'background:#202124;color:#fff">' + (i + 1) : 'background:#f4f4f5;color:#71717a">' + (i + 1)) + '</span>'
         + '<div style="flex:1"><div style="font-size:14px;font-weight:600">' + escapeHtml(x.title) + '</div>'
         + '<div style="font-size:13px;margin-top:.1rem"' + (x.done ? ' class="muted"' : '') + '>' + escapeHtml(x.detail) + '</div>'
+        + (x.run && cur ? '<div id="asSetupDiscovery"></div>' : '')
         + (x.warn ? '<div data-testid="setup-warn" style="font-size:13px;margin-top:.25rem;color:#92400e">' + escapeHtml(x.warn) + '</div>' : '') + '</div>'
         + '<a href="' + x.go[0] + '" style="flex:none;font-size:13px;text-decoration:none;' + (cur ? 'padding:.35rem .8rem;border-radius:.6rem;background:#202124;color:#fff' : 'color:#52525b') + '">' + escapeHtml(x.go[1]) + ' ›</a></div>'; }).join('')
     + '</div>';
+  asDiscoveryPanel(document.getElementById('asSetupDiscovery'), { onStart: () => {} });
 }
 async function asSuaView() {
   const box = document.getElementById('asSuaView');
@@ -2898,7 +2911,7 @@ function asCtxCapabilities(dv, rows, reg) {
     + '<table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="muted" style="font-size:12px"><th align="left" style="padding:.4rem">Capability</th><th align="left">Declared</th><th align="left">Switches on</th><th align="left">Observed</th><th align="right">Reconciliation</th></tr>'
     + rows.map(c => { const d = by[c[3]] || {}, rc = AS_RECON[d.state];
       return '<tr style="border-top:1px solid #f4f4f5"' + (c[3] ? ' data-testid="cap-' + c[3] + '"' : '') + '><td style="padding:.5rem .4rem">' + escapeHtml(c[0]) + (tc[c[3]] && tc[c[3]].status === 'proposed' ? ' ' + asChip('proposed', '#b45309', '#fffbeb') : '') + (tc[c[3]] && tc[c[3]].domain ? '<span class="muted" style="display:block;font-size:12px">' + escapeHtml(asHumanizeKey(tc[c[3]].domain)) + '</span>' : '') + '</td><td>' + yes(c[2]) + '</td><td data-testid="cap-switches-' + escapeHtml(c[3] || '') + '">' + (() => { const n = needs(c[3]); return n.length ? '<details><summary style="cursor:pointer">' + n.length + (n.length === 1 ? ' entry' : ' entries') + '</summary><div style="font-size:12px">' + n.map(x => '<div><a href="#/laws/' + encodeURIComponent(x.key) + '">' + escapeHtml(x.name || x.key) + '</a> <span class="muted">· ' + escapeHtml(AS_ENTRY_TYPE[x.type] || x.type || 'Failure mode') + '</span></div>').join('') + '</div></details>' : '<span class="muted">none yet</span>'; })() + '</td><td>' + obs(d.observed)
-        + ((d.evidence || []).length ? asTip('Evidence: ' + d.evidence.map(e => e.path + (e.lines ? ':' + e.lines : '')).join(', ')) : '') + '</td><td align="right">' + (rc ? asChip(rc[0], rc[1], rc[2]) : '<span class="muted">Not observed</span>') + '</td></tr>'; }).join('') + '</table></div>'
+        + ((d.evidence || []).length ? asTip('Evidence: ' + d.evidence.map(e => e.path + (e.lines ? ':' + e.lines : '')).join(', ')) : '') + '</td><td align="right">' + (rc ? asChip(rc[0], rc[1], rc[2]) : '<span class="muted">Not observed</span>') + asStanding(d, dv) + '</td></tr>'; }).join('') + '</table></div>'
     + '<div class="card">' + asCardHead('Assurance concerns', '', 'What each capability puts at stake: the failure families that become applicable when it is present.')
     + rows.map(c => '<details style="border-top:1px solid #f4f4f5;padding:.5rem 0"><summary style="cursor:pointer;font-size:13px;font-weight:600">' + escapeHtml(c[0]) + '</summary><div class="muted" style="font-size:12px;padding:.25rem 0 0 1rem">' + escapeHtml(c[1]) + '</div></details>').join('') + '</div>';
 }
@@ -3630,7 +3643,8 @@ function asReviewProposal(p, compact) {
     + (compact ? '<strong data-testid="proposal-name" style="font-size:13px">' + escapeHtml(asProposalTitle(p)) + '</strong>'
       : '<div class="muted" style="font-size:12px">' + escapeHtml(AS_REVIEW_CLASS[p.review_class] || '') + ' · ' + escapeHtml(AS_PROPOSAL_KIND[p.kind] || p.kind) + '</div>'
         + '<div data-testid="proposal-name" style="font-size:17px;font-weight:600;margin-top:.15rem">' + escapeHtml(asProposalTitle(p)) + '</div>')
-    + '<div class="muted" style="font-size:12px">Proposed by ' + escapeHtml(p.author || 'an agent') + ' · ' + escapeHtml(asWhen((p.proposed_at || '').slice(0, 10)) || (p.proposed_at || '').slice(0, 10)) + '</div></div>'
+    + '<div class="muted" style="font-size:12px">Proposed by ' + escapeHtml(p.author || 'an agent') + ' · ' + escapeHtml(asWhen((p.proposed_at || '').slice(0, 10)) || (p.proposed_at || '').slice(0, 10)) + '</div>'
+    + asObserverBadge(pl) + '</div>'
     + asStatusChip(p) + '</div>';
   h += '<p data-testid="proposal-lead" style="font-size:13px;margin:.5rem 0 0">' + asProposalLeadHtml(p) + '</p>';
   if (p.kind === 'project_file' && p.effect && p.effect.readable) {
@@ -4071,7 +4085,7 @@ const AS_SECTIONS = [
   { key: 'settings', label: 'Settings', icon: '⚙', lead: 'The projects this console assures, where knowledge comes from, the tools that contribute evidence, and the console.', footer: true, tabs: [
     { label: 'Projects', views: [['projects', 'Projects']] },
     { label: 'Integrations', views: [['integrations', 'Integrations'], ['providers', 'Providers']] },
-    { label: 'Agent access', views: [['agent-access', 'Tools (MCP)'], ['skills', 'Skills']] },
+    { label: 'Agent access', views: [['conjecture-agents', 'Conjecture agents'], ['agent-access', 'Tools (MCP)'], ['skills', 'Skills']] },
     { label: 'Registry sources', views: [['registry-sources', 'Registry sources']] },
     { label: 'Configuration', views: [['admin', 'Configuration']] }] },
   { key: 'help', label: 'Help', icon: '?', lead: 'How to use the console.', footer: true, tabs: [{ label: 'Help', views: [['help', 'Help']] }, { label: 'About', views: [['about', 'About Conjecture']] }] },
@@ -5393,6 +5407,7 @@ function asShowPage(v) {
   if (v === 'journey-setup') return asJourneySetup();
   if (v === 'proposals') return asProposals();
   if (v === 'agent-access') return asMcp();
+  if (v === 'conjecture-agents') return asConjectureAgents();
   if (v === 'skills') return asSkills();
   if (v === 'method') return asMethod();
   if (v === 'vocabulary') return asVocabulary();
@@ -5444,3 +5459,142 @@ function asShowPage(v) {
   // Views the main router already loaded still need their section bar and highlighted section.
   else asRenderSection(window._appView || v);
 })();
+
+/* ---- Conjecture's discovery agent: run it, watch it, cancel it (docs/discovery-agent.md) ----
+   A person starts a run; it files observations and gaps into Review like any other observer's.
+   Deterministic needs no model; agent-assisted needs the project's code-sharing policy. */
+const AS_DISC_STOP = { settled: 'Finished: every step ran.', limit_model_calls: 'Stopped at the model-call limit.',
+  limit_input_tokens: 'Stopped at the input-token limit.', limit_seconds: 'Stopped at the time limit.',
+  cancelled: 'Cancelled.', error: 'Stopped by an error.' };
+const asDiscPost = (path, o) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: asCpBody(o) })
+  .then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+const asDiscAgent = () => fetch('/api/discovery/agent' + asCpQ()).then(r => r.json()).catch(() => null);
+function asDiscRunSummary(r) {
+  const u = r.usage || {}, f = (r.filed || []).length;
+  const lines = [];
+  if (r.status === 'running') lines.push('Running · step ' + ((r.step || {}).i + 1) + ' of ' + ((r.step || {}).of || 8) + ': ' + ((r.step || {}).label || ''));
+  else lines.push((AS_DISC_STOP[(r.stop || {}).reason] || 'Ended.') + ((r.stop || {}).detail ? ' ' + r.stop.detail : ''));
+  lines.push(f + ' item' + (f === 1 ? '' : 's') + ' filed for review' + (r.already_on_record ? ', ' + r.already_on_record + ' already on record' : '') + '.');
+  if (r.mode === 'agent_assisted') lines.push(u.model_calls + ' of ' + r.limits.model_calls + ' model calls · ~' + (u.input_tokens_estimated || 0).toLocaleString() + ' of ' + r.limits.input_tokens.toLocaleString() + ' input tokens · ' + (u.seconds || 0) + ' s');
+  if (r.mode === 'deterministic' && r.status !== 'running') lines.push('Capabilities are not judged in this mode: an agent-assisted run, a coding agent or a person settles them.');
+  if ((r.not_assessed || []).length) lines.push('Not assessed: ' + r.not_assessed.join(', ') + '. Each is filed as a gap.');
+  return lines;
+}
+async function asDiscoveryPanel(box, opts) {
+  if (!box) return;
+  opts = opts || {};
+  const a = await asDiscAgent();
+  if (!a || !a.available) { box.innerHTML = '<p class="muted" style="font-size:13px">Discovery needs a project with a conjecture.yaml.</p>'; return; }
+  const last = (a.runs || [])[0], running = last && last.status === 'running';
+  const assist = a.can_assist || {};
+  let h = '<div data-testid="discovery-panel" style="margin-top:.5rem;padding:.7rem;border:1px solid #e4e4e7;border-radius:.75rem;background:#fff">';
+  if (running) {
+    h += '<div style="font-size:13px;font-weight:600">Conjecture\'s discovery agent is reading the code</div>'
+      + asDiscRunSummary(last).map(x => '<div data-testid="discovery-progress" style="font-size:13px">' + escapeHtml(x) + '</div>').join('')
+      + '<button type="button" class="btn" data-testid="discovery-cancel" style="margin-top:.4rem">Cancel</button>';
+  } else {
+    h += '<div style="font-size:13px;font-weight:600">Run Conjecture\'s discovery agent</div>'
+      + '<div class="muted" style="font-size:12px;margin:.15rem 0 .4rem">It reads the code independently of the declaration and files what it finds into Review. Nothing it files counts until you accept it.</div>'
+      + '<label style="display:block;font-size:13px"><input type="radio" name="disc-mode" value="deterministic" checked data-testid="discovery-mode-deterministic"> <strong>Deterministic</strong> · finds the ways in and checks the declared surfaces. No model; nothing leaves this machine.</label>'
+      + '<label style="display:block;font-size:13px;margin-top:.2rem' + (assist.ok ? '' : ';color:#a1a1aa') + '"><input type="radio" name="disc-mode" value="agent_assisted" data-testid="discovery-mode-assisted"' + (assist.ok ? '' : ' disabled') + '> <strong>Agent-assisted</strong> · a model judges each capability from excerpts; every citation is checked against what it was shown.'
+      + (assist.ok ? '' : '<span data-testid="discovery-assist-why" style="display:block;font-size:12px;color:#92400e">' + escapeHtml(assist.reason || 'Not available.') + ' <a href="#/conjecture-agents">Settings → Conjecture agents ›</a></span>') + '</label>'
+      + '<details style="margin-top:.35rem;font-size:12px"><summary class="muted">Limits (ceilings, not targets)</summary>'
+      + ['model_calls', 'input_tokens', 'seconds'].map(k => '<label style="display:inline-block;margin:.3rem .8rem 0 0">' + ({ model_calls: 'Model calls', input_tokens: 'Input tokens', seconds: 'Seconds' })[k]
+        + ' <input type="number" min="1" max="' + a.ceilings[k] + '" value="' + a.limits[k] + '" data-disc-limit="' + k + '" style="width:7rem"></label>').join('')
+      + '<div class="muted" style="margin-top:.2rem">A run that reaches a limit stops, files what it found, and names what it did not assess.</div></details>'
+      + '<button type="button" class="btn btn-primary" data-testid="discovery-start" style="margin-top:.5rem">Run discovery</button>'
+      + '<div data-testid="discovery-msg" style="font-size:13px;color:#92400e;margin-top:.3rem"></div>';
+    if (last) h += '<div data-testid="discovery-last" style="margin-top:.5rem;padding-top:.5rem;border-top:1px solid #f4f4f5;font-size:13px"><span class="muted">Last run · ' + escapeHtml(last.mode === 'agent_assisted' ? 'agent-assisted' : 'deterministic') + ' · ' + escapeHtml(((last.started || {}).at || '').slice(0, 16).replace('T', ' ')) + ' · by ' + escapeHtml((last.started || {}).by || '') + '</span>'
+      + asDiscRunSummary(last).map(x => '<div>' + escapeHtml(x) + '</div>').join('')
+      + ((last.filed || []).length ? '<a href="#/proposals" data-testid="discovery-review">Review what it filed ›</a>' : '') + '</div>';
+  }
+  box.innerHTML = h + '</div>';
+  const again = () => setTimeout(() => { if (document.body.contains(box)) asDiscoveryPanel(box, opts); }, 1500);
+  if (running) {
+    box.querySelector('[data-testid="discovery-cancel"]').onclick = async () => { await asDiscPost('/api/discovery/cancel', { run_id: last.run_id }); asDiscoveryPanel(box, opts); };
+    again();
+    return;
+  }
+  box.querySelector('[data-testid="discovery-start"]').onclick = async () => {
+    const mode = (box.querySelector('input[name="disc-mode"]:checked') || {}).value || 'deterministic';
+    const limits = {};
+    box.querySelectorAll('[data-disc-limit]').forEach(i => { limits[i.dataset.discLimit] = Number(i.value); });
+    const r = await asDiscPost('/api/discovery/run', { mode, limits });
+    if (!r.ok) { box.querySelector('[data-testid="discovery-msg"]').textContent = (r.problems || [r.error || 'The run did not start.']).join(' '); return; }
+    asDiscoveryPanel(box, opts);
+    if (opts.onStart) opts.onStart(r);
+  };
+}
+
+/* ---- Settings → Agent access → Conjecture agents: the system's own agents, their models, the
+   project's code-sharing policy, and the skills given to coding agents ---- */
+async function asConjectureAgents() {
+  const box = document.getElementById('asConjectureAgents');
+  asReading(box, 'Reading Conjecture’s agents…');
+  const [l, a] = await Promise.all([fetch('/api/conjecture-agents').then(r => r.json()).catch(() => null), asDiscAgent()]);
+  if (!l || !l.agents) { box.innerHTML = '<div class="card muted">The agents could not be read.</div>'; return; }
+  const li = xs => '<ul style="margin:.15rem 0 0 1.1rem;padding:0;font-size:13px">' + xs.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>';
+  let h = l.agents.map(g => {
+    const m = g.model || {};
+    return '<div class="card" data-testid="cj-agent-' + g.key + '"><div class="row" style="justify-content:space-between;gap:.5rem;flex-wrap:wrap"><strong>' + escapeHtml(g.name) + '</strong>'
+      + (m.configured ? asChip('model configured', '#166534', '#f0fdf4') : asChip(g.key === 'discovery' ? 'no model: deterministic only' : 'no model configured', '#92400e', '#fffbeb')) + '</div>'
+      + '<div style="font-size:13px;margin-top:.2rem">' + escapeHtml(g.does) + '</div>'
+      + '<div style="display:flex;gap:1.5rem;flex-wrap:wrap;margin-top:.4rem"><div style="flex:1;min-width:14rem"><span class="muted" style="font-size:12px">May</span>' + li(g.may || []) + '</div>'
+      + '<div style="flex:1;min-width:14rem"><span class="muted" style="font-size:12px">May not</span>' + li(g.may_not || []) + '</div></div>'
+      + '<div class="muted" style="font-size:12px;margin-top:.4rem">Results go to ' + escapeHtml(g.results_go_to) + ' · started from ' + escapeHtml(g.started_from) + '</div>'
+      + '<div style="font-size:12px;margin-top:.2rem"><span class="muted">Model:</span> <span class="mono">' + escapeHtml(m.model || 'none') + '</span>' + (m.base_url ? ' <span class="muted">at</span> <span class="mono">' + escapeHtml(m.base_url) + '</span>' : '')
+      + ' <span class="muted">· set by ' + escapeHtml(m.configured_by || '') + '</span></div>'
+      + (g.key === 'discovery' ? asEndpointForm(m) : '') + '</div>';
+  }).join('');
+  h += '<div class="card" data-testid="cj-policy"><strong>Code sharing for this project</strong>' + asPolicyBlock(a) + '</div>';
+  h += '<div class="card" data-testid="cj-run"><strong>Run discovery</strong><div id="asCjDiscovery"></div></div>';
+  h += '<div class="card" data-testid="cj-skills"><strong>Skills given to coding agents</strong> <span class="muted" style="font-size:12px">· ' + (l.skills || []).length + ' · how each is installed is on <a href="#/skills">Skills</a></span>'
+    + (l.skills || []).map(s => '<div style="font-size:13px;padding:.35rem 0;border-top:1px solid #f4f4f5"><span class="mono">' + escapeHtml(s.name || '') + '</span> <span class="muted">' + escapeHtml(s.description || '') + '</span></div>').join('') + '</div>';
+  box.innerHTML = h;
+  asDiscoveryPanel(document.getElementById('asCjDiscovery'));
+  const ep = box.querySelector('[data-testid="cj-endpoint-save"]');
+  if (ep) ep.onclick = async () => {
+    const v = k => (box.querySelector('[data-ep="' + k + '"]') || {}).value;
+    const r = await asDiscPost('/api/model-endpoints', { agent: 'discovery', base_url: v('base_url'), model: v('model'), timeout_s: Number(v('timeout_s')), api_key_env: v('api_key_env') });
+    if (!r.ok) { box.querySelector('[data-testid="cj-endpoint-msg"]').textContent = (r.problems || [r.error || 'Not saved.']).join(' '); return; }
+    asConjectureAgents();
+  };
+  const au = box.querySelector('[data-testid="cj-policy-authorise"]');
+  if (au) au.onclick = async () => {
+    const v = k => (box.querySelector('[data-pol="' + k + '"]') || {}).value || '';
+    const lines = s => s.split(/[\n,]/).map(x => x.trim()).filter(Boolean);
+    const r = await asDiscPost('/api/discovery/policy', { action: 'authorise', provider: v('provider'), model: v('model'),
+      excerpts_may_leave: !!(box.querySelector('[data-pol="leave"]') || {}).checked, permitted: lines(v('permitted')), exclude: lines(v('exclude')) });
+    if (!r.ok) { box.querySelector('[data-testid="cj-policy-msg"]').textContent = (r.problems || [r.error || 'Not authorised.']).join(' '); return; }
+    asConjectureAgents();
+  };
+  const rv = box.querySelector('[data-testid="cj-policy-revoke"]');
+  if (rv) rv.onclick = async () => { await asDiscPost('/api/discovery/policy', { action: 'revoke' }); asConjectureAgents(); };
+}
+function asEndpointForm(m) {
+  const f = (k, label, val, w) => '<label style="display:inline-block;margin:.3rem .8rem 0 0;font-size:12px">' + label + '<br><input data-ep="' + k + '" value="' + escapeHtml(val == null ? '' : String(val)) + '" style="width:' + w + '"></label>';
+  return '<details style="margin-top:.4rem" data-testid="cj-endpoint"><summary style="font-size:13px">Model endpoint</summary>'
+    + '<div class="muted" style="font-size:12px;margin-top:.2rem">Any OpenAI-compatible endpoint: a provider, a gateway or a local model. The key stays in an environment variable on this machine; Conjecture stores only the variable\'s name' + (m.api_key_env ? ' (<span class="mono">' + escapeHtml(m.api_key_env) + '</span> is ' + (m.api_key_set ? 'set' : '<strong>not set</strong>') + ')' : '') + '.</div>'
+    + f('base_url', 'Endpoint URL', m.base_url, '18rem') + f('model', 'Model', m.model, '12rem') + f('timeout_s', 'Timeout (s)', m.timeout_s || 120, '5rem') + f('api_key_env', 'Key variable', m.api_key_env || 'CONJECTURE_DISCOVERY_LLM_API_KEY', '18rem')
+    + '<div><button type="button" class="btn" data-testid="cj-endpoint-save" style="margin-top:.4rem">Save endpoint</button> <span data-testid="cj-endpoint-msg" style="font-size:13px;color:#92400e"></span></div></details>';
+}
+function asPolicyBlock(a) {
+  if (!a || !a.available) return '<p class="muted" style="font-size:13px">Choose a project with a conjecture.yaml.</p>';
+  const p = a.policy, live = p && !p.revoked, ep = a.endpoint || {};
+  let h = '<div class="muted" style="font-size:12px;margin-top:.2rem">Agent-assisted discovery sends excerpts of this project\'s code to one model. It needs a person to say which directories it may read, what it must never read, and the one endpoint and model the excerpts may go to. Revoking stops agent-assisted runs at once; deterministic runs go on. Secrets are never read whatever the policy says: ' + escapeHtml((a.always_excluded || []).slice(0, 6).join(', ')) + '…</div>';
+  if (p) h += '<div data-testid="cj-policy-state" style="font-size:13px;margin-top:.4rem">' + (live ? asChip('authorised', '#166534', '#f0fdf4') : asChip('revoked', '#92400e', '#fffbeb'))
+    + ' <span class="mono">' + escapeHtml(p.model) + '</span> at <span class="mono">' + escapeHtml(p.provider) + '</span> · by ' + escapeHtml((p.authorised || {}).by || '') + ' ' + escapeHtml(((p.authorised || {}).at || '').slice(0, 10))
+    + (p.revoked ? ' · revoked by ' + escapeHtml(p.revoked.by) + ' ' + escapeHtml((p.revoked.at || '').slice(0, 10)) : '')
+    + '<div class="muted" style="font-size:12px">May read: ' + escapeHtml((p.permitted || []).join(', ')) + (p.exclude && p.exclude.length ? ' · never: ' + escapeHtml(p.exclude.join(', ')) : '') + ' · excerpts ' + (p.excerpts_may_leave ? 'may leave this machine' : 'stay on this machine (a local model only)') + '</div></div>';
+  h += '<div data-testid="cj-assist" style="font-size:13px;margin-top:.3rem">' + ((a.can_assist || {}).ok ? 'Agent-assisted runs may start.' : 'Agent-assisted runs cannot start: ' + escapeHtml((a.can_assist || {}).reason || '')) + '</div>';
+  const cur = live ? p : { provider: ep.base_url || '', model: ep.model || '', permitted: [], exclude: [], excerpts_may_leave: false };
+  const inp = (k, label, val, w) => '<label style="display:inline-block;margin:.3rem .8rem 0 0;font-size:12px">' + label + '<br><input data-pol="' + k + '" value="' + escapeHtml(val) + '" style="width:' + w + '"></label>';
+  h += '<details style="margin-top:.4rem"' + (p ? '' : ' open') + '><summary style="font-size:13px">' + (live ? 'Change the policy' : 'Authorise') + '</summary>'
+    + inp('provider', 'Endpoint the excerpts go to', cur.provider, '18rem') + inp('model', 'Model', cur.model, '12rem')
+    + inp('permitted', 'Directories it may read (blank: the project\'s scope)', (cur.permitted || []).join(', '), '22rem') + inp('exclude', 'Never read (patterns)', (cur.exclude || []).join(', '), '18rem')
+    + '<label style="display:block;font-size:13px;margin-top:.35rem"><input type="checkbox" data-pol="leave"' + (cur.excerpts_may_leave ? ' checked' : '') + '> Excerpts may leave this machine</label>'
+    + '<div><button type="button" class="btn btn-primary" data-testid="cj-policy-authorise" style="margin-top:.4rem">Authorise</button>'
+    + (live ? ' <button type="button" class="btn" data-testid="cj-policy-revoke" style="margin-top:.4rem">Revoke</button>' : '')
+    + ' <span data-testid="cj-policy-msg" style="font-size:13px;color:#92400e"></span></div></details>';
+  return h;
+}

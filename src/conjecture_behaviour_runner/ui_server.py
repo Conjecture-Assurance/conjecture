@@ -840,6 +840,26 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     return
                 _json_response(self, 200, {"available": True, "project": proj.project, **reconcile(proj)})
                 return
+            if path in ("/api/discovery/agent", "/api/conjecture-agents"):
+                # Conjecture's own agents (Settings), and for one project its discovery agent: the model it
+                # would use, the code-sharing policy, whether an agent-assisted run may start, and its runs.
+                from conjecture_behaviour_runner import conjecture_agents
+                from conjecture_behaviour_runner import discovery_agent as _da
+
+                if path == "/api/conjecture-agents":
+                    _json_response(self, 200, conjecture_agents.listing())
+                    return
+                home, _store, _is_home = _campaign_target(unquote((qs.get("project") or [""])[0]))
+                if home is None or home.file is None:
+                    _json_response(self, 200, {"available": False})
+                    return
+                from conjecture_behaviour_runner.model_endpoints import resolve
+                _json_response(self, 200, {"available": True, "project": home.project, "modes": _da.MODES,
+                                           "limits": _da.LIMIT_DEFAULTS, "ceilings": _da.LIMIT_CEILINGS,
+                                           "stop_reasons": _da.STOP_REASONS, "endpoint": resolve("discovery"),
+                                           "policy": _da.policy(home), "can_assist": _da.can_assist(home),
+                                           "always_excluded": list(_da.ALWAYS_EXCLUDED), "runs": _da.runs(home, 10)})
+                return
             if path == "/api/journey-contract":
                 from conjecture_behaviour_runner import journey_agent
 
@@ -1048,6 +1068,40 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                            str(body.get("note") or ""), project=pf, decided_by=self._person(),
                                            version=body.get("version") if isinstance(body.get("version"), int) else None)
                            if known else {"ok": False, "error": f"No project {body.get('project')!r} is known to this console."})
+                    _json_response(self, 200 if out.get("ok") else 400, out)
+                    return
+                if path in ("/api/discovery/run", "/api/discovery/cancel", "/api/discovery/policy"):
+                    # A person starts or cancels Conjecture's discovery agent, or authorises or revokes the
+                    # project's code-sharing policy. Attributed to the signed-in person.
+                    from conjecture_behaviour_runner import discovery_agent as _da
+
+                    body = _read_json_body(self)
+                    if path == "/api/discovery/cancel":
+                        out = _da.cancel(str(body.get("run_id") or ""), by=self._person())
+                    else:
+                        home, _store, _is_home = _campaign_target(str(body.get("project") or ""))
+                        if home is None or home.file is None:
+                            _json_response(self, 404, {"ok": False, "error": "No conjecture.yaml was found for this project."})
+                            return
+                        if path == "/api/discovery/run":
+                            lim = body.get("limits") if isinstance(body.get("limits"), dict) else None
+                            out = _da.start(home, mode=str(body.get("mode") or ""), by=self._person(), limits=lim)
+                        elif str(body.get("action") or "") == "revoke":
+                            out = _da.revoke(home, by=self._person())
+                        else:
+                            out = _da.authorise(home, by=self._person(), provider=str(body.get("provider") or ""),
+                                                model=str(body.get("model") or ""),
+                                                excerpts_may_leave=bool(body.get("excerpts_may_leave")),
+                                                permitted=body.get("permitted") or None, exclude=body.get("exclude") or None)
+                    _json_response(self, 200 if out.get("ok") else 400, out)
+                    return
+                if path == "/api/model-endpoints":
+                    # The model one of Conjecture's agents uses: endpoint, model, timeout and the NAME of the
+                    # environment variable holding its key. The key itself is never sent or stored.
+                    from conjecture_behaviour_runner import model_endpoints
+
+                    body = _read_json_body(self)
+                    out = model_endpoints.save(str(body.get("agent") or ""), body)
                     _json_response(self, 200 if out.get("ok") else 400, out)
                     return
                 if path == "/api/journey-check":
