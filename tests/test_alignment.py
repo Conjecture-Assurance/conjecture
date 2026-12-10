@@ -219,3 +219,13 @@ def test_a_change_set_is_decided_together_at_the_versions_read(proj_file: str) -
     k0, k1 = (f["obligation"] for f in [_finding(proj_file, 0, "undetermined"), _finding(proj_file, 1, "undetermined")])
     assert (rows[k0]["outcome"], rows[k0]["standing"]) == ("partially_aligned", "established")
     assert (rows[k1]["outcome"], rows[k1]["standing"]) == ("conflicting", "established")
+
+
+def test_an_obligation_addressed_outside_the_constitution_is_recorded_from_its_quote(proj_file: str) -> None:
+    key = _summary(proj_file)["obligations"][0]["key"]
+    Path(proj_file).parent.joinpath("AGENTS.md").write_text("# Rules\n\nEvery **run** declares what it may spend.\n")
+    out = _assess(proj_file, [{"obligation": key, "outcome": "aligned", "source": "AGENTS.md",
+                               "quote": "Every run declares what it may spend", "reason": "the agent instructions hold it"}])
+    row = out["obligations"][key]
+    assert (row["outcome"], row["standing"], row["in_constitution"]) == ("aligned", "observed", False) and not out["change_set"]
+    assert "own" not in row and _summary(proj_file)["own_doctrine"] == 1

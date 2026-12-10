@@ -527,7 +527,9 @@ def op_assess_alignment(findings: Any, by: str, sources: Optional[list] = None, 
     instructions and other authoritative engineering artifacts against the foundation (read alignment
     first). One finding per obligation you assessed: obligation, outcome (aligned, partially_aligned,
     conflicting, not_addressed, undetermined), reason; a correspondence also names rule, relation, source
-    and the exact quote it rests on, and needs_judgment when a person must decide it. Each correspondence
+    and the exact quote it rests on, and needs_judgment when a person must decide it (an obligation an
+    authoritative artifact addresses but no constitution rule restates gives source and quote, no rule).
+    Each correspondence
     is reconciled as a claim: established ones need nothing, grounded ones are recorded, and only
     conflicts and what needs judgment become proposals, in one change set. Never claim compliance, and
     never treat not_addressed as a missing rule: the foundation is reference knowledge."""

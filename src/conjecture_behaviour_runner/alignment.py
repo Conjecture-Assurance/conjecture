@@ -150,6 +150,8 @@ def assess(proj: Any, findings: Any, *, by: str, observer: str = "project_agent"
     ``reason``; a correspondence also names ``rule``, ``relation``, ``source`` and the ``quote`` from the
     source it rests on, and ``needs_judgment`` when a person must decide it. Each correspondence is
     reconciled as a claim; only conflicts and what needs judgment become proposals, in one change set.
+    An obligation addressed by an authoritative artifact the constitution does not restate names no
+    rule: its source and quote ground it, and it is recorded, never filed.
     Refused, with every reason, before anything is recorded if a finding is malformed."""
     from conjecture_behaviour_runner import agent_api
     from conjecture_behaviour_runner.claims import reconcile
@@ -178,6 +180,12 @@ def assess(proj: Any, findings: Any, *, by: str, observer: str = "project_agent"
             problems.append(f"{at}: say why (reason)")
         if oc in ("aligned", "partially_aligned", "conflicting"):
             rel = str(f.get("relation") or "")
+            if not f.get("rule") and not rel and oc != "conflicting":
+                # Addressed by an authoritative artifact (agent instructions, architecture) that the
+                # constitution does not restate: grounded by its quote, no rule relation claimed.
+                if not f.get("source") or not str(f.get("quote") or "").strip():
+                    problems.append(f"{at}: say where the project addresses it (source) and quote it")
+                continue
             if str(f.get("rule") or "") not in rules:
                 problems.append(f"{at}: a correspondence names a rule of the constitution")
             if rel not in RELATIONS or (rel == "conflicts_with") != (oc == "conflicting"):
@@ -198,6 +206,13 @@ def assess(proj: Any, findings: Any, *, by: str, observer: str = "project_agent"
                        "reason": "it does not apply to this system; the finding was set aside", "set_aside": oc}
             continue
         row = {"outcome": oc, "standing": "observed", "reason": str(f["reason"]).strip()[:600]}
+        if oc in ("aligned", "partially_aligned") and not f.get("rule"):
+            unquoted = _quote_problem(proj, f["source"], f["quote"])
+            row.update(source=str(f["source"]), quote=str(f["quote"])[:600], in_constitution=False)
+            if unquoted:
+                row.update(outcome="undetermined", reason=unquoted, asserted=oc)
+            rows[k] = row
+            continue
         if oc in ("aligned", "partially_aligned", "conflicting"):
             claim = {"subject": {"type": "constitution", "id": f["rule"]}, "relation": f["relation"],
                      "object": {"type": obl[k]["type"], "id": k}, **({"extent": "partial"} if oc == "partially_aligned" else {}),

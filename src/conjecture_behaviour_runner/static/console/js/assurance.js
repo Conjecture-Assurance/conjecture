@@ -5645,7 +5645,7 @@ async function asAlignmentCard() {
   const c = a.counts || {}, order = a.order || Object.keys(AS_ALIGN), la = a.latest_assessment;
   const tile = k => '<div data-testid="align-count-' + k + '" style="flex:1;min-width:7rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.5rem .7rem"><div style="font-size:20px;font-weight:600">' + (c[k] || 0) + '</div><div class="muted" style="font-size:12px">' + escapeHtml(AS_ALIGN[k][0]) + '</div></div>';
   const ob = o => '<div style="font-size:13px;padding:.25rem 0;border-top:1px solid #f4f4f5"><a href="#/mode/' + encodeURIComponent(o.key) + '">' + escapeHtml(o.name) + '</a> <span class="muted" style="font-size:12px">· ' + escapeHtml(asHumanize(o.type))
-    + (o.standing ? ' · ' + escapeHtml(AS_ALIGN_RESTS_ON[o.standing] || o.standing) : '') + '</span>'
+    + (o.standing ? ' · ' + escapeHtml(AS_ALIGN_RESTS_ON[o.standing] || o.standing) : '') + (o.in_constitution === false ? ' · held outside the constitution' : '') + '</span>'
     + (o.rule ? '<div class="muted" style="font-size:12px;padding-left:.8rem"><span class="mono">' + escapeHtml(o.rule) + '</span> ' + escapeHtml(String(o.relation || '').replace(/_/g, ' ')) + (o.extent ? ', in part' : '') + '</div>' : '')
     + (o.quote ? '<div class="muted" style="font-size:12px;padding-left:.8rem">“' + escapeHtml(o.quote) + '” <span class="mono">' + escapeHtml(o.source || '') + '</span></div>' : '')
     + (!o.rule && o.reason && o.standing !== 'computed' ? '<div class="muted" style="font-size:12px;padding-left:.8rem">' + escapeHtml(o.reason) + '</div>' : '')
