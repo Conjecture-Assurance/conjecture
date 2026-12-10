@@ -161,3 +161,39 @@ assessment engine and its lenses.
   baseline are two human acts about the same change. They could be one.
 - **When a Conjecture-side agent is worth building.** The model needs it only for independent
   assessment. Until then the Conjecture side is deterministic.
+
+---
+
+## 4. Decisions taken and the corrected scope (2026-12-10)
+
+**Decided.**
+
+- **Verification relationships keep their homes** (manifest, registry, constitution). Their
+  semantics and reconciliation are unified; no store is added.
+- **Applying a project-file change accepts the baseline.** One human act.
+- **Conjecture-side agents are deferred.** They participate through the same claim contract when
+  built; host agents and deterministic extraction are the default.
+
+**Corrections to §2 and §3.**
+
+- **A claim is typed:** `subject` (an ontology concept and an id), `relation` (an ontology relation
+  type), `object` (concept and id), and `provenance` (source path, section, quote, revision, method
+  `extracted | asserted`, observer). The claim kinds of the proposal store become storage for a
+  proposed claim, not the contract.
+- **Five dispositions, for claims only:** established, corroborated, proposed, conflicting,
+  unresolved. Evidence is recorded and evaluated; decisions are authorised and recorded; neither
+  passes through reconciliation.
+- **An unresolved claim is a gap in understanding, not in assurance.** A test that proves nothing
+  named may be a sound functional test; it lowers no coverage figure.
+- **Authority is standing, not proof.** A declaration from an authoritative source establishes what
+  it declares (this test claims to verify that failure mode); a passing run is evidence for it, and
+  evidence quality judges that evidence. A source's authority covers the kinds of declaration it is
+  declared for, not any claim.
+
+**How reconciliation and extraction divide the work.** Authoritative declared sources are read by
+the loader, as registries already are; what they declare is established knowledge, carrying its
+source as provenance, and never becomes a proposal. A submitted claim is matched against that
+knowledge: restating a source is *established* (nothing recorded), agreeing from another observer is
+*corroborated* (recorded, not in the inbox), new knowledge or an interpretation is *proposed*,
+contradicting established content is *conflicting*, and naming what cannot be resolved is
+*unresolved* (returned, and listed as a gap). Repeating a submission changes nothing.
