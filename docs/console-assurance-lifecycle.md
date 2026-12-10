@@ -258,7 +258,7 @@ System profile · Capabilities & surfaces · Engineering context · Adopted know
 regime (existing tests, their mappings, mechanisms, programs, test assets, journeys) · Baseline
 changes (Review, baseline class) · Project file (`conjecture.yaml`, its schema, its history).
 
-The project file is the authoritative declaration of the system, not a setting. The verification
+The project file is the authoritative declaration of the system, not a setting. Accepting and applying a revised project file is accepting it as the next baseline version: one decision, recorded as accepted by the person who accepted the proposal. If the project still has a problem the file did not introduce, the file is written and the reason it is not yet the baseline is shown; a hand edit is still accepted from Campaigns. The verification
 regime is part of understanding the system. Mechanisms and test assets are project resources;
 campaigns reference them and never own copies.
 

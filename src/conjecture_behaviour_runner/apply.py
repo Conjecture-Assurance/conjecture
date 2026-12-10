@@ -7,7 +7,9 @@ project did not have, the file is restored and the apply is refused.
 
 Applied automatically: ``guards`` (a rule's guards list), ``rule`` (a new constitution rule),
 ``verified_by`` (a rule's enforced_by, or a failure mode's verified_by) and ``failure_mode`` (a new
-entry in the project's own registry) and ``skill`` (a SKILL.md in the project's skills folder). ``project_file``, ``host`` and ``release_criteria`` are shown,
+entry in the project's own registry) and ``skill`` (a SKILL.md in the project's skills folder). ``project_file`` replaces the project file and, in the same
+act, is accepted as the project's next baseline version by the person who accepted the proposal.
+``host`` and ``release_criteria`` are shown,
 never written: they change what the project IS, or the standard its own changes are judged against,
 and a person edits them by hand.
 """
@@ -307,4 +309,20 @@ def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = N
         return {"ok": False, "error": "the edit would introduce problems; the file is unchanged", "problems": introduced}
     proposal_store.transition(_root(d), id, "applied", "applied", by=rec.get("decided_by") or "person",
                               detail={"file": rel, "digest": dg}, expected_version=rec["version"])
-    return {"ok": True, "file": rel, "diff": diff, "next": "Review the diff and commit it with the rest of your change."}
+    out = {"ok": True, "file": rel, "diff": diff, "next": "Review the diff and commit it with the rest of your change."}
+    if rec.get("kind") == "project_file":
+        # Accepting a revised project file IS accepting it as the baseline: one person, one decision.
+        # The person who accepted the proposal is named as accepting the baseline it now is.
+        out["baseline"] = _accept_as_baseline(after, rec.get("decided_by") or "")
+    return out
+
+
+def _accept_as_baseline(proj, by: str) -> dict[str, Any]:
+    """The baseline version an applied project file becomes, or why it did not become one (a project
+    file that still has problems, or one identical to the accepted baseline, is not a revision)."""
+    from conjecture_behaviour_runner import campaigns
+    if not by.strip():
+        return {"ok": False, "error": "the proposal names no one who accepted it; accept the baseline in Campaigns"}
+    r = campaigns.accept_baseline(proj.file, proj, by)
+    return ({"ok": True, "version": r["baseline"]["version"], "accepted_by": by} if r.get("ok") and r.get("baseline")
+            else {"ok": bool(r.get("ok")), **{k: v for k, v in r.items() if k != "ok"}})

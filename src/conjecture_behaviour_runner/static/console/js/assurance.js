@@ -3537,6 +3537,8 @@ async function asProposals(o) {
       }
       const r = await send({ id: id, digest: ap.dataset.digest });
       if (!r.ok) { out.insertAdjacentHTML('beforeend', '<div style="font-size:12px;margin-top:.3rem">Nothing was written: ' + escapeHtml(r.error || '') + (r.problems ? ' ' + escapeHtml(r.problems.join(' ')) : '') + '</div>'); ap.disabled = false; return; }
+      // A project file becomes the baseline in the same act; when it could not, say why here.
+      if (r.baseline && !r.baseline.ok) { out.insertAdjacentHTML('beforeend', '<div data-testid="proposal-baseline-note" style="font-size:12px;margin-top:.3rem">Written, but not accepted as the baseline: ' + escapeHtml(r.baseline.error || '') + '</div>'); _asReg = null; return; }
       _asReg = null; window._asNextIn = (ap.closest('[data-change-set]') || {}).dataset ? ap.closest('[data-change-set]').dataset.changeSet : ''; again();
     };
   });

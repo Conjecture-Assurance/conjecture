@@ -186,6 +186,32 @@ def test_apply_refuses_an_edit_that_breaks_the_project(tmp_path):
     assert (tmp_path / "conjecture.yaml").read_text() == pf_before
 
 
+def test_applying_a_project_file_is_accepting_it_as_the_baseline(tmp_path):
+    """Approving a revised project file and accepting it as the baseline are one decision: the apply
+    records the next baseline version, accepted by the person who accepted the proposal. A second
+    apply of the same content is not a revision and says so."""
+    from conjecture_behaviour_runner import campaigns
+    from conjecture_behaviour_runner.apply import apply_proposal
+    from conjecture_behaviour_runner.registry import load_project
+    p = _governed_project(tmp_path)
+
+    def apply(extra):
+        text = (tmp_path / "conjecture.yaml").read_text() + extra
+        out = agent_api.call("propose", {"kind": "project_file", "payload": {"content": text}, "project": p,
+                                         "rationale": "r", "evidence": ["x"]})
+        agent_api.decide_proposal(out["id"], "accepted", decided_by="A. Owner", project=p)
+        return apply_proposal(out["id"], project=p)
+    # The project still has a problem the file did not introduce: written, not a baseline, and said.
+    first = apply("profile: {architecture: A service.}\n")
+    assert first["ok"] and first["baseline"]["ok"] is False and "not_a_mode" in first["baseline"]["error"]
+    (tmp_path / "rules.yaml").write_text("rules:\n  - id: keep_pins\n    principle: Pins survive.\n    guards: [pin_drop]\n")
+    applied = apply("scope: {}\n")
+    assert applied["ok"], applied
+    assert applied["baseline"] == {"ok": True, "version": 1, "accepted_by": "A. Owner"}
+    proj = load_project(tmp_path / "conjecture.yaml")
+    assert campaigns.accept_baseline(proj.file, proj, "B. Other")["ok"] is False  # already accepted
+
+
 def test_the_console_inspector_uses_the_real_handler_and_never_writes(tmp_path):
     p = _project(tmp_path)
     listed = mcp_server.console_exchange("tools/list")
