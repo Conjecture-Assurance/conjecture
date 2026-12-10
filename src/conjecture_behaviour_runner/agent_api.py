@@ -468,12 +468,24 @@ def op_submit_claims(claims: Any, rationale: str = "", author: str = "agent", pr
             return {"ok": False, "error": "claims must be a JSON list"}
     if not isinstance(claims, list) or not claims:
         return {"ok": False, "error": "claims must be a non-empty list"}
-    out = []
+    # One decision per subject, relation and source: the claims that one script proves one failure
+    # mode, case by case, are one proposal for a person, not one per case.
+    groups: dict[str, list[Any]] = {}
     for c in claims:
         c = {**c, "provenance": {"method": "asserted", **((c or {}).get("provenance") or {})}} if isinstance(c, dict) else c
+        key = json.dumps([(c.get("subject") or {}), c.get("relation"), (c.get("provenance") or {}).get("source")], sort_keys=True,
+                         default=str) if isinstance(c, dict) and c.get("relation") else str(len(groups))
+        groups.setdefault(key, []).append(c)
+    out = []
+    for cs in groups.values():
+        c = cs[0]
         kind, payload = _claims.proposal_from_claim(c) if isinstance(c, dict) else ("", {})
-        prov = (c or {}).get("provenance") or {}
-        out.append(_file_claims([c], kind, payload, rationale=rationale, evidence=[prov.get("source")] if prov.get("source") else [],
+        if kind == "verified_by":
+            payload = {**payload, "checks": [str((x.get("object") or {}).get("id")) for x in cs]}
+        elif kind == "guards":
+            payload = {**payload, "failure_modes": [str((x.get("object") or {}).get("id")) for x in cs]}
+        prov = (c or {}).get("provenance") or {} if isinstance(c, dict) else {}
+        out.append(_file_claims(cs, kind, payload, rationale=rationale, evidence=[prov.get("source")] if prov.get("source") else [],
                                 author=author, project=project, change_set=change_set, require_source=True))
     return {"ok": all(r.get("ok") for r in out), "results": out,
             "filed": [i for r in out for i in r.get("filed") or []], "corroborations": [i for r in out for i in r.get("corroborations") or []]}

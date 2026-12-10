@@ -142,3 +142,15 @@ def test_a_negative_verification_scenario_is_verified_by_the_checks_that_run_it(
     assert c["subject"]["type"] == "negative_verification_scenario" and claims.validate(c) == []
     assert claims.reconcile(c, proj)["disposition"] == "established"
     assert any(x["subject"]["id"] == "ok_detour" for x in claims.established_claims(proj))
+
+
+def test_claims_that_one_source_makes_about_one_subject_are_one_decision(tmp_path, monkeypatch):
+    p = _project(tmp_path, monkeypatch)
+    (tmp_path / "tests" / "test_multi.py").write_text("def test_holds():\n    pass\n")
+    cs = [_verifies("pin_drop", f"tests/test_multi.py::test_holds[{x}]", "tests/test_multi.py") for x in ("a", "b")]
+    out = _submit(p, *cs, _verifies("pin_drop", "tests/test_new.py", "tests/test_new.py"))
+    assert len(out["filed"]) == 2  # one per source
+    rec = next(r for r in agent_api.op_list_proposals(status="proposed", project=p)["items"]
+               if (r["payload"]["checks"] or [""])[0].startswith("tests/test_multi.py"))
+    assert rec["payload"]["checks"] == ["tests/test_multi.py::test_holds[a]", "tests/test_multi.py::test_holds[b]"]
+    assert _submit(p, *cs)["filed"] == [rec["id"]]  # again: the same proposal, nothing new
