@@ -3403,7 +3403,7 @@ async function asLadder() {
 const AS_PROPOSAL_KIND_HELP = {
   project_file: ['Replaces the project file (conjecture.yaml) with a revised version.', 'What the system declares (its checks, scope, packs, profile) is what every posture and campaign reads, so this changes what is measured.'],
   failure_mode: ['Adds a failure mode to the project\u2019s own registry.', 'A named way the system can fail becomes something checks can prove and the posture can count.'],
-  rule: ['Adds a rule to the engineering constitution.', 'A rule the team holds itself to becomes something the architectural lens can measure.'],
+  rule: ['Adds a rule to the project\u2019s constitution: the structured record of the rules the project states in its own documents (agent instructions, specifications, standards), each citing the document and passage it comes from.', 'A rule the team already holds itself to becomes something checks can prove and the posture can count. Nothing is restated: the document stays where the rule is written.'],
   guards: ['Links a constitution rule to the failure modes it prevents.', 'Shows what each rule protects against, so weakening a rule shows the exposure it opens.'],
   verified_by: ['Links a failure mode or rule to the tests that prove it.', 'When those tests pass in the latest full run, the posture counts it as proven; with no link it stays unproven, whatever the tests show.'],
   release_criteria: ['The standard a release gate judges against.', 'Accepting records that you hold to it. It is a person\u2019s standard, so it is copied into the file by hand.'],
@@ -3414,7 +3414,7 @@ const AS_PROPOSAL_KIND_HELP = {
   observation_gap: ['What discovery could not settle, and what would settle it.', 'Says where a person\u2019s knowledge is needed.'],
   journey: ['A journey: a scenario that crosses the system the way a person does.', 'Run, it proves behaviour end to end; failed, it names the step.'],
   verdict: ['Adjudicates a finding, failure mode or rule.', 'Records whether a weakness is real, a false positive or mitigated, so the posture stops counting it as open.'],
-  alignment: ['Says how a project rule corresponds to a foundation obligation that applies here: it specialises it, is equivalent to it, extends it or conflicts with it. Or that the obligation was assessed and no project rule restates it, so it applies directly.', 'Accepted, it is written to the constitution citing this decision. It is not proof the obligation holds: campaigns and checks verify that.'],
+  alignment: ['Says how one of the project\u2019s rules corresponds to an obligation of Conjecture\u2019s foundation that applies here: it specialises it, is equivalent to it, extends it or conflicts with it. Or that the obligation was assessed and no project rule addresses it, so it applies directly.', 'Accepted, the correspondence is recorded on the project\u2019s rule, citing this decision. It is not proof the obligation holds: campaigns and checks verify that.'],
   campaign: ['Creates an assurance campaign as a draft.', 'A campaign sets its own scope, checks and policy and compares its executions over time. Its plan is still confirmed by a person.'],
 };
 const AS_PROPOSAL_KIND = { observed_capability: 'Observed capability', observed_surface: 'Observed surface', observation_gap: 'Discovery gap', project_file: 'Project file', failure_mode: 'Failure mode', rule: 'Constitution rule',
@@ -3505,7 +3505,9 @@ function asProposalTitle(p) {
     case 'guards': return asHuman(pl.rule);
     case 'verified_by': return 'Verification for ' + asHuman(pl.target).toLowerCase();
     case 'campaign': return pl.name || asHuman(pl.id) || 'New campaign';
-    case 'alignment': return pl.relation === 'no_counterpart' ? asHuman(pl.target) + ': no project rule' : asHuman(pl.rule) + ' ' + String(pl.relation || '').replace(/_/g, ' ') + ' ' + asHuman(pl.target).toLowerCase();
+    // Two sides that often share a name: say whose each one is, or the title reads as a tautology.
+    case 'alignment': return pl.relation === 'no_counterpart' ? 'Foundation ' + (pl.target_type || 'obligation') + ' \u201c' + asHuman(pl.target).toLowerCase() + '\u201d: no project rule'
+      : 'Project rule \u201c' + asHuman(pl.rule).toLowerCase() + '\u201d ' + String(pl.relation || '').replace(/_/g, ' ') + (pl.extent === 'partial' ? ' in part' : '') + ' the foundation ' + (pl.target_type || 'obligation') + ' \u201c' + asHuman(pl.target).toLowerCase() + '\u201d';
     case 'release_criteria': return 'Release criteria';
     case 'host': return 'Host bindings';
     case 'verdict': return asHuman(pl.subject_key) + ': ' + String(pl.disposition || '').replace(/_/g, ' ');
@@ -3527,8 +3529,8 @@ function asProposalSub(p) {
   if (p.kind === 'guards') return n((pl.failure_modes || []).length, 'failure mode', 'failure modes');
   if (p.kind === 'verified_by') return pl.target + ' \u00b7 ' + n((pl.checks || []).length, 'test', 'tests');
   if (p.kind === 'campaign') return 'New campaign';
-  if (p.kind === 'alignment') return 'Alignment with ' + pl.target;
-  if (p.kind === 'rule') return pl.principle ? String(pl.principle).slice(0, 80) : 'Constitution rule';
+  if (p.kind === 'alignment') return 'Project rule ' + pl.rule + ' \u2192 foundation ' + (pl.target_type || 'obligation') + ' ' + pl.target;
+  if (p.kind === 'rule') return (pl.principle ? String(pl.principle).slice(0, 80) : 'Constitution rule') + ((pl.from || []).length ? ' \u00b7 stated in ' + pl.from.join(', ') : '');
   return AS_PROPOSAL_KIND[p.kind] || p.kind;
 }
 // One sentence: what the proposal does.
@@ -5646,7 +5648,7 @@ async function asAlignmentCard() {
   const c = a.counts || {}, order = a.order || Object.keys(AS_ALIGN), la = a.latest_assessment;
   const tile = k => '<div data-testid="align-count-' + k + '" style="flex:1;min-width:7rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.5rem .7rem"><div style="font-size:20px;font-weight:600">' + (c[k] || 0) + '</div><div class="muted" style="font-size:12px">' + escapeHtml(AS_ALIGN[k][0]) + '</div></div>';
   const ob = o => '<div style="font-size:13px;padding:.25rem 0;border-top:1px solid #f4f4f5"><a href="#/mode/' + encodeURIComponent(o.key) + '">' + escapeHtml(o.name) + '</a> <span class="muted" style="font-size:12px">· ' + escapeHtml(asHumanize(o.type))
-    + (o.standing ? ' · ' + escapeHtml(AS_ALIGN_RESTS_ON[o.standing] || o.standing) : '') + (o.in_constitution === false ? ' · held outside the constitution' : '') + '</span>'
+    + (o.standing ? ' · ' + escapeHtml(AS_ALIGN_RESTS_ON[o.standing] || o.standing) : '') + (o.source && !o.rule ? ' · stated in ' + escapeHtml(o.source) + (o.authority && o.authority !== 'binding' ? ' (' + escapeHtml(o.authority) + ')' : '') + ', not yet a structured rule' : '') + (o.codified ? ' · codified from ' + escapeHtml(o.source) : '') + '</span>'
     + (o.rule ? '<div class="muted" style="font-size:12px;padding-left:.8rem"><span class="mono">' + escapeHtml(o.rule) + '</span> ' + escapeHtml(String(o.relation || '').replace(/_/g, ' ')) + (o.extent ? ', in part' : '') + '</div>' : '')
     + (o.quote ? '<div class="muted" style="font-size:12px;padding-left:.8rem">“' + escapeHtml(o.quote) + '” <span class="mono">' + escapeHtml(o.source || '') + '</span></div>' : '')
     + (!o.rule && o.reason && o.standing !== 'computed' ? '<div class="muted" style="font-size:12px;padding-left:.8rem">' + escapeHtml(o.reason) + '</div>' : '')

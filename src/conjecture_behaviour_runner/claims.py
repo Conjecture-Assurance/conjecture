@@ -153,6 +153,14 @@ def _norm(s: Any) -> str:
     return " ".join(str(s or "").split())
 
 
+def quote_in(quote: Any, text: str) -> bool:
+    """Whether a source says what it is quoted as saying: whitespace, case and markdown emphasis
+    aside (a document's ``**run**`` is quoted as ``run``). The one check every quote passes."""
+    def norm(s: Any) -> str:
+        return " ".join(re.sub(r"[*_`>|]", "", str(s or "")).split()).lower()
+    return bool(norm(quote)) and norm(quote) in norm(text)
+
+
 def _sources_of(value: str, item: dict[str, Any], field: str) -> list[str]:
     """The sources that establish ``value`` in ``item``'s ``field``: the item's own source, and each
     source that attached it."""
@@ -184,7 +192,7 @@ def reconcile(claim: dict[str, Any], proj: Any, pending: Optional[dict[str, set]
             text = (root / str(prov["source"])).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             return out("unresolved", f"the source {prov['source']} cannot be read to check the quote")
-        if _norm(prov["quote"]) not in _norm(text):
+        if not quote_in(prov["quote"], text):
             return out("unresolved", f"the quoted text is not in {prov['source']}")
     stype, sid = str(subj.get("type")), str(subj.get("id"))
     if _is_alignment(claim):

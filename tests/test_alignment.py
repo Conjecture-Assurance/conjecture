@@ -221,11 +221,45 @@ def test_a_change_set_is_decided_together_at_the_versions_read(proj_file: str) -
     assert (rows[k1]["outcome"], rows[k1]["standing"]) == ("conflicting", "established")
 
 
-def test_an_obligation_addressed_outside_the_constitution_is_recorded_from_its_quote(proj_file: str) -> None:
+def test_a_rule_the_project_states_in_its_own_documents_is_codified_into_the_constitution(proj_file: str) -> None:
+    """A constitution is the body of rules a project states, wherever it states them. An obligation
+    held in AGENTS.md with no structured rule yet is not lesser: it is codified as a rule citing
+    AGENTS.md and its quote, through the one rule proposal, and once accepted it is established."""
+    from conjecture_behaviour_runner import proposal_store
+    from conjecture_behaviour_runner.agent_api import _proposal_dir, _root, decide_change_set
     key = _summary(proj_file)["obligations"][0]["key"]
     Path(proj_file).parent.joinpath("AGENTS.md").write_text("# Rules\n\nEvery **run** declares what it may spend.\n")
-    out = _assess(proj_file, [{"obligation": key, "outcome": "aligned", "source": "AGENTS.md",
-                               "quote": "Every run declares what it may spend", "reason": "the agent instructions hold it"}])
+    quote = "Every run declares what it may spend"
+    # Stated in a document with no rule codified: recorded from its quote, its authority said.
+    out = _assess(proj_file, [{"obligation": key, "outcome": "aligned", "source": "AGENTS.md", "quote": quote,
+                               "relation": "specialises", "reason": "the agent instructions hold it"}])
     row = out["obligations"][key]
-    assert (row["outcome"], row["standing"], row["in_constitution"]) == ("aligned", "observed", False) and not out["change_set"]
-    assert "own" not in row and _summary(proj_file)["own_doctrine"] == 1
+    assert (row["outcome"], row["standing"]) == ("aligned", "observed") and not out["change_set"]
+    assert "in_constitution" not in row and row["authority"] == "undeclared"
+    codify = {"id": "every_run_declares_its_spend", "principle": "Every run declares what it may spend."}
+    refused = _assess(proj_file, [{"obligation": key, "outcome": "aligned", "source": "AGENTS.md", "quote": quote,
+                                   "relation": "specialises", "reason": "x", "codify": codify}])
+    assert not refused["ok"] and "not declared under engineering_context" in " ".join(refused["problems"])
+    pfile = Path(proj_file)
+    pfile.write_text(pfile.read_text().replace("  - {path: rules.yaml, kind: constitution}",
+                                               "  - {path: rules.yaml, kind: constitution}\n  - {path: AGENTS.md, kind: agent_instructions}"))
+    # Codified: one rule proposal, in the change set, from AGENTS.md, carrying its relation.
+    out = _assess(proj_file, [{"obligation": key, "outcome": "aligned", "source": "AGENTS.md", "quote": quote,
+                               "relation": "specialises", "reason": "the agent instructions hold it",
+                               "codify": codify}])
+    row = out["obligations"][key]
+    assert (row["standing"], row["rule"], row["codified"]) == ("awaiting_review", "every_run_declares_its_spend", True), row
+    root = _root(_proposal_dir(proj_file))
+    waiting = proposal_store.items(root, "proposed")
+    assert [w["kind"] for w in waiting] == ["rule"] and waiting[0]["change_set"] == out["change_set"]
+    assert waiting[0]["payload"]["from"] == ["AGENTS.md"]
+    done = decide_change_set(out["change_set"], "accepted", project=proj_file, versions={w["id"]: w["version"] for w in waiting})
+    assert done["ok"], done
+    text = (Path(proj_file).parent / "rules.yaml").read_text()
+    assert "every_run_declares_its_spend" in text and "from: [AGENTS.md]" in text and f"to: {key}" in text
+    assert _row(proj_file, key)["standing"] == "established"
+    # A rule is not codified twice: the next assessment names it as the rule.
+    again = _assess(proj_file, [{"obligation": key, "outcome": "aligned", "source": "AGENTS.md", "quote": quote,
+                                 "relation": "specialises", "reason": "x",
+                                 "codify": {"id": "every_run_declares_its_spend", "principle": "p"}}])
+    assert not again["ok"] and "name it as the rule" in " ".join(again["problems"])

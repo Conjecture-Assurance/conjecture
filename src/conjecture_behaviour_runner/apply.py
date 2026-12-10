@@ -110,6 +110,8 @@ def _registry_file(proj) -> Optional[Path]:
 
 def _yaml_scalar(v: Any) -> str:
     if isinstance(v, list):
+        if v and all(isinstance(x, dict) for x in v):  # a rule's relations: [{type: .., to: ..}]
+            return "[" + ", ".join(_flow_map(x) for x in v) + "]"
         return _flow([str(x) for x in v])
     s = " ".join(str(v).split())
     return json.dumps(s) if re.search(r"[:#\[\]{},&*!|>'\"%@`]", s) or not s else s
@@ -215,8 +217,11 @@ def _edit(proj, kind: str, pl: dict[str, Any], pid: str = "") -> tuple[Optional[
         # ``from`` names the document the rule codifies and ``measured_by`` the history measure that
         # evidences a process rule: a rule written without them loses where it came from and its proof.
         order = ("version", "from", "domain", "section", "principle", "applicability", "enforcement", "verification",
-                 "enforced_by", "measured_by", "guards", "source_section")
-        return f, _append_item(text, rid, [(k, pl.get(k)) for k in order], "rules"), None
+                 "enforced_by", "measured_by", "guards", "relations", "source_section")
+        # A relation the rule is proposed with is decided with it: accepted, citing this decision.
+        rels = [{**{k: v for k, v in r.items() if k in ("type", "to", "extent")}, "status": "accepted", "proposal": pid}
+                for r in pl.get("relations") or [] if isinstance(r, dict) and r.get("type") and r.get("to")]
+        return f, _append_item(text, rid, [(k, rels if k == "relations" else pl.get(k)) for k in order], "rules"), None
     if kind == "verified_by":
         target, checks = str(pl.get("target") or ""), [str(c) for c in pl.get("checks") or []]
         from conjecture_behaviour_runner.evidence import check_exists

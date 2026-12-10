@@ -18,6 +18,28 @@ constitution rows of `knowledge_relations`); the code is `alignment.py`.
 Before this, Conjecture had applicability and assurance; alignment was a set of draft rule relations
 written straight into a constitution file, never reviewed and never summarised.
 
+## The constitution is the rules a project states, wherever it states them
+
+A constitution is a body of governing principles and rules, not a file. A team states its rules in
+AGENTS.md, CLAUDE.md, OpenSpec specifications, ADRs and engineering standards. Conjecture does not
+ask it to restate them in a Conjecture file: the constitution Conjecture keeps is a **structured
+representation** of those rules, each citing the document it comes from (`from:`) and the passage.
+
+| | Responsibility |
+|-|----------------|
+| Source documents | where the team states its rules (declared under `engineering_context`) |
+| Constitution | the collective governing rules, structured, each with its source |
+| Conjecture | discovers, structures, reconciles and assesses them |
+| Evidence | establishes whether the rules are followed |
+
+So an obligation is judged by what the project states and with what authority, never by which file
+holds it (`alignment.source_authority`: a document the project declares binding, or one its
+constitution already codifies rules from, governs). A requirement the project states in its own
+documents with no structured rule yet is not lesser: the assessment may **codify** it, and the rule,
+citing its source and quote and carrying its relation to the obligation, goes to Review as an
+ordinary rule proposal. Accepted, the rule and its relation are written together. A rule is codified
+only from a document the project file declares.
+
 ## One more application of claims
 
 Alignment has no workflow of its own. An observer (a coding agent, Conjecture's agent, a person)
@@ -31,6 +53,7 @@ like any other:
 | the constitution already accepts it | established: nothing to decide |
 | it contradicts an accepted relation, or is `conflicting` | a proposal |
 | the observer marks it `needs_judgment` (an ambiguous or new relationship) | a proposal |
+| stated in a declared document with no structured rule, and codified | a rule proposal citing that document, its relation decided with it |
 | otherwise, with a source and a quote found in that source | a grounded observation: recorded and shown, never put to anyone, and not accepted knowledge |
 | its quote is not in its source, or its rule or obligation does not exist | undetermined |
 

@@ -13,6 +13,10 @@ quoted source it rests on. Each correspondence is a claim and is reconciled like
   assessment's proposals in one change set a person decides together or one by one;
 * otherwise a grounded observation: recorded with its quote, shown, never put to anyone. It does not
   become accepted knowledge; a person who wants it in the constitution accepts a proposal for it;
+* the project states the requirement in one of its governing documents (AGENTS.md, a specification,
+  an ADR...) and the structured constitution holds no rule for it yet: the finding codifies one, and
+  that rule, citing its source and quote, is proposed the way every rule is. Where a rule is written
+  does not decide whether it governs; the source's authority does (``source_authority``);
 * a quote that is not in its source, or a rule or obligation that does not exist: undetermined.
 
 Not addressed (no relevant project rule) and undetermined are observations too, never proposals: the
@@ -23,6 +27,7 @@ not show the project follows it.
 from __future__ import annotations
 
 import copy
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -121,10 +126,26 @@ def _applicability(proj: Any, m: dict[str, Any]) -> str:
     return applicability(m.get("requires") or [], getattr(proj, "profile", None) or {}, m.get("requires_any") or [])["applicability_state"]
 
 
+_ID = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+def source_authority(proj: Any, source: str) -> str:
+    """Whether a document governs the project: ``binding`` when the project declares it so (a
+    constitution by default) or its constitution already codifies rules from it; ``context`` when it
+    is declared and does neither; ``undeclared`` when the project file does not name it."""
+    ref = str(source or "").strip()
+    entry = next((c for c in getattr(proj, "context", []) or [] if c.get("ref") == ref), None)
+    if any(ref in (r.get("from") or []) for r in getattr(proj, "rules", []) or []):
+        return "binding"
+    if entry is None:
+        return "undeclared"
+    return "binding" if entry.get("authority") == "binding" else "context"
+
+
 def _quote_problem(proj: Any, source: Any, quote: Any) -> str:
     """Why a quote does not ground a correspondence, or "": the source is a file of the project's
-    repository and the quote is in it (whitespace and markdown emphasis aside)."""
-    import re
+    repository and the quote is in it (``claims.quote_in``)."""
+    from conjecture_behaviour_runner.claims import quote_in
     root = Path(proj.file).parent if getattr(proj, "file", None) else None
     src = str(source or "").split("#")[0].split(":")[0].strip()
     path = (root / src) if root and not Path(src).is_absolute() else Path(src)
@@ -135,10 +156,7 @@ def _quote_problem(proj: Any, source: Any, quote: Any) -> str:
             text = (root.parent / src).read_text(encoding="utf-8", errors="replace")
         else:
             return f"the source {src!r} is not a readable file of the repository"
-
-    def norm(s: str) -> str:
-        return re.sub(r"\s+", " ", re.sub(r"[*_`>|]", "", s)).strip().lower()
-    return "" if norm(str(quote)) in norm(text) else f"the quote is not in {src}"
+    return "" if quote_in(quote, text) else f"the quote is not in {src}"
 
 
 # ── the consolidated assessment ──────────────────────────────────────────────────────────────
@@ -150,8 +168,11 @@ def assess(proj: Any, findings: Any, *, by: str, observer: str = "project_agent"
     ``reason``; a correspondence also names ``rule``, ``relation``, ``source`` and the ``quote`` from the
     source it rests on, and ``needs_judgment`` when a person must decide it. Each correspondence is
     reconciled as a claim; only conflicts and what needs judgment become proposals, in one change set.
-    An obligation addressed by an authoritative artifact the constitution does not restate names no
-    rule: its source and quote ground it, and it is recorded, never filed.
+    A project states its rules wherever it states them (AGENTS.md, a specification, an ADR); where
+    the structured constitution has no rule for one yet, the finding names the source and quote and
+    may ``codify`` it (id, principle, the relation): that rule is proposed citing its source, in the
+    same change set. Uncodified, the finding is recorded from its quote. A rule is codified only from
+    a document the project file declares.
     Refused, with every reason, before anything is recorded if a finding is malformed."""
     from conjecture_behaviour_runner import agent_api
     from conjecture_behaviour_runner.claims import reconcile
@@ -180,25 +201,38 @@ def assess(proj: Any, findings: Any, *, by: str, observer: str = "project_agent"
             problems.append(f"{at}: say why (reason)")
         if oc in ("aligned", "partially_aligned", "conflicting"):
             rel = str(f.get("relation") or "")
-            if not f.get("rule") and not rel and oc != "conflicting":
-                # Addressed by an authoritative artifact (agent instructions, architecture) that the
-                # constitution does not restate: grounded by its quote, no rule relation claimed.
-                if not f.get("source") or not str(f.get("quote") or "").strip():
-                    problems.append(f"{at}: say where the project addresses it (source) and quote it")
+            if not f.get("source") or not str(f.get("quote") or "").strip():
+                problems.append(f"{at}: a correspondence rests on a source and the quote from it")
+            if not f.get("rule"):
+                # The project states it in one of its governing documents and the structured
+                # constitution has no rule for it yet: the finding may codify one (id, principle),
+                # which reaches the constitution the way every rule does, as a rule proposal.
+                cod = f.get("codify")
+                if oc == "conflicting" and not cod:
+                    problems.append(f"{at}: a conflict names the rule, or codifies it from its source")
+                if cod is not None:
+                    if not isinstance(cod, dict) or not _ID.match(str(cod.get("id") or "")) or not str(cod.get("principle") or "").strip():
+                        problems.append(f"{at}: codify gives the rule's id (lower_snake_case) and its principle")
+                    elif str(cod["id"]) in rules:
+                        problems.append(f"{at}: rule {cod['id']} is already in the constitution; name it as the rule")
+                    if source_authority(proj, str(f.get("source") or "")) == "undeclared":
+                        problems.append(f"{at}: {f.get('source')} is not declared under engineering_context in the project "
+                                        "file; a rule is codified only from a document the project declares")
+                    if rel not in RELATIONS or (rel == "conflicts_with") != (oc == "conflicting"):
+                        problems.append(f"{at}: a codified rule states its relation to the obligation")
                 continue
             if str(f.get("rule") or "") not in rules:
-                problems.append(f"{at}: a correspondence names a rule of the constitution")
+                problems.append(f"{at}: {f.get('rule')!r} is not a rule of the constitution")
             if rel not in RELATIONS or (rel == "conflicts_with") != (oc == "conflicting"):
                 problems.append(f"{at}: a {oc} finding's relation is "
                                 + ("conflicts_with" if oc == "conflicting" else "one of " + ", ".join(r for r in RELATIONS if r != "conflicts_with")))
-            if not f.get("source") or not str(f.get("quote") or "").strip():
-                problems.append(f"{at}: a correspondence rests on a source and the quote from it")
     if problems:
         return {"ok": False, "problems": problems}
 
     pf = str(proj.file) if getattr(proj, "file", None) else None
     rows: dict[str, dict[str, Any]] = {}
     judgments: list[tuple[str, dict[str, Any], dict[str, Any], str]] = []
+    codify: list[tuple[str, dict[str, Any], dict[str, Any], dict[str, Any], str]] = []
     for f in findings:
         k, oc = f["obligation"], f["outcome"]
         if _applicability(proj, obl[k]) == "not_applicable":
@@ -206,11 +240,24 @@ def assess(proj: Any, findings: Any, *, by: str, observer: str = "project_agent"
                        "reason": "it does not apply to this system; the finding was set aside", "set_aside": oc}
             continue
         row = {"outcome": oc, "standing": "observed", "reason": str(f["reason"]).strip()[:600]}
-        if oc in ("aligned", "partially_aligned") and not f.get("rule"):
-            unquoted = _quote_problem(proj, f["source"], f["quote"])
-            row.update(source=str(f["source"]), quote=str(f["quote"])[:600], in_constitution=False)
+        if oc in ("aligned", "partially_aligned", "conflicting") and not f.get("rule"):
+            src = str(f["source"])
+            unquoted = _quote_problem(proj, src, f["quote"])
+            row.update(source=src, quote=str(f["quote"])[:600], authority=source_authority(proj, src))
             if unquoted:
                 row.update(outcome="undetermined", reason=unquoted, asserted=oc)
+            elif f.get("codify"):
+                cod = f["codify"]
+                row.update(rule=str(cod["id"]), relation=str(f["relation"]), codified=True,
+                           **({"extent": "partial"} if oc == "partially_aligned" else {}))
+                relation = {"type": str(f["relation"]), "to": k, **({"extent": "partial"} if oc == "partially_aligned" else {})}
+                payload = {"id": str(cod["id"]), "principle": " ".join(str(cod["principle"]).split())[:600],
+                           "from": [src], "section": str(cod.get("section") or "") or None,
+                           "source_section": str(cod.get("source_section") or "") or None, "relations": [relation]}
+                claim = {"subject": {"type": "constitution", "id": payload["id"]}, "content": {"principle": payload["principle"]},
+                         "provenance": {"source": src, "quote": str(f["quote"]), "method": "asserted", "observer": observer}}
+                row["standing"] = "awaiting_review"
+                codify.append((k, claim, payload, row, str(f["reason"])))
             rows[k] = row
             continue
         if oc in ("aligned", "partially_aligned", "conflicting"):
@@ -232,16 +279,23 @@ def assess(proj: Any, findings: Any, *, by: str, observer: str = "project_agent"
                 judgments.append((k, claim, row, r["reason"] if r["disposition"] == "conflicting" else str(f["reason"])))
         rows[k] = row
     change_set = None
-    if judgments:
-        cs = agent_api.call("open_change_set", {"title": title or f"Foundation alignment: {len(judgments)} correspondence"
-                                                + ("s" if len(judgments) > 1 else "") + " to decide",
-                                                "summary": "From one alignment assessment. Each is a correspondence between a "
-                                                           "project rule and a foundation obligation that is in conflict or needs "
-                                                           "judgment; the rest of the assessment is recorded without a decision.",
+    if judgments or codify:
+        n = len(judgments) + len(codify)
+        cs = agent_api.call("open_change_set", {"title": title or f"Foundation alignment: {n} item{'s' if n > 1 else ''} to decide",
+                                                "summary": "From one alignment assessment: rules the project states in its own "
+                                                           "documents that the structured constitution does not hold yet, each with "
+                                                           "the obligation it corresponds to, and correspondences that conflict or "
+                                                           "need judgment. The rest of the assessment is recorded without a decision.",
                                                 "author": by, **({"project": pf} if pf else {})})
         change_set = cs.get("id")
+        from conjecture_behaviour_runner.claims import proposal_from_claim
+        for k, claim, payload, row, why in codify:
+            out = agent_api._file_claims([claim], "rule", payload, rationale=why, evidence=[claim["provenance"]["source"]],
+                                         author=by, project=pf, change_set=change_set or "", require_source=True)
+            row["proposal"] = (out.get("filed") or [None])[0]
+            if not row["proposal"]:
+                row.update(standing="observed", codified=False, filing=out.get("error") or "")
         for k, claim, row, why in judgments:
-            from conjecture_behaviour_runner.claims import proposal_from_claim
             kind, payload = proposal_from_claim(claim)
             out = agent_api._file_claims([claim], kind, payload, rationale=why, evidence=[claim["provenance"]["source"]],
                                          author=by, project=pf, change_set=change_set or "", require_source=True)
