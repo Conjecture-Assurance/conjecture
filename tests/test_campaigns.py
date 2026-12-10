@@ -292,6 +292,40 @@ def test_a_plan_is_confirmed_again_only_for_a_material_change_to_what_it_reads(t
     assert state("security")["plan_baseline_changed"] == ["binding:constitution.yaml", "check:tenant_isolation", "profile"]
 
 
+def test_a_change_to_a_declared_registry_or_constitution_reaches_the_plans_that_adopt_it(tmp_path):
+    """A registry's entries and the checks it attaches, and a non-binding constitution's rules, are
+    knowledge a plan adopts: a change in what they say asks for the plan to be confirmed again; a
+    change in their layout does not."""
+    body = BASE + "registries: [mine.yaml]\nengineering_context: [{path: rules.yaml, kind: constitution, authority: context}]\n"
+    (tmp_path / "mine.yaml").write_text("entries: [{id: m1, failure_mode: M, verified_by: [tests/test_a.py]}]\n")
+    (tmp_path / "rules.yaml").write_text("rules: [{id: r1, principle: P.}]\n")
+    f, proj = _declared(tmp_path, body)
+    cp.accept_baseline(f, proj, "A. Owner", now=T0)
+    cp.create(f, {"name": "All"}, now=T0)
+    assert cp.confirm_plan(f, "all", "A. Maintainer", proj=proj, now=T0)["ok"]
+    state = lambda: cp.plan_state(cp.load(f, "all"), cp.declaration(proj))  # noqa: E731
+    (tmp_path / "mine.yaml").write_text("entries:\n  - {id: m1, failure_mode: M, verified_by: [tests/test_a.py]}\n")
+    (tmp_path / "rules.yaml").write_text("rules:\n  - {id: r1, principle: P.}\n")
+    assert state()["plan_confirmed"] and state()["plan_baseline_changed"] == []
+    (tmp_path / "mine.yaml").write_text("entries: [{id: m1, failure_mode: M, verified_by: [tests/test_b.py]}]\n")
+    (tmp_path / "rules.yaml").write_text("rules: [{id: r1, principle: Q.}]\n")
+    assert state()["plan_baseline_changed"] == ["knowledge:mine.yaml", "knowledge:rules.yaml"]
+
+
+def test_a_confirmation_under_scheme_2_does_not_read_knowledge_it_never_recorded(tmp_path):
+    body = BASE + "registries: [mine.yaml]\n"
+    (tmp_path / "mine.yaml").write_text("entries: [{id: m1, failure_mode: M}]\n")
+    f, proj = _declared(tmp_path, body)
+    cp.accept_baseline(f, proj, "A. Owner", now=T0)
+    cp.create(f, {"name": "Two"}, now=T0)
+    assert cp.confirm_plan(f, "two", "A. Maintainer", proj=proj, now=T0)["ok"]
+    c = cp.load(f, "two")
+    c["plan_versions"][-1]["baseline"]["uses"] = cp._uses(c, cp.declaration(proj), "2")
+    cp.save(f, c)
+    (tmp_path / "mine.yaml").write_text("entries: [{id: m1, failure_mode: N}]\n")
+    assert cp.plan_state(cp.load(f, "two"), cp.declaration(proj))["plan_confirmed"]
+
+
 def test_a_confirmation_recorded_before_the_material_rule_is_compared_the_way_it_was_recorded(tmp_path):
     """Moving the rule neither drops nor restores a confirmation: one recorded under the old scheme is
     compared under the old scheme."""

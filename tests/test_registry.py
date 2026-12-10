@@ -119,7 +119,36 @@ entries:
     assert p.problems == []
     assert hollow["name"] == "Hollow open" and hollow["provenance"] == "pack:convo"
     assert hollow["verified_by"] == ["tests/test_panels.py"]
-    assert hollow["attached"] == [{"source": "mine.yaml", "verified_by": ["tests/test_panels.py"]}]
+    assert [{k: v for k, v in a.items() if k != "digest"} for a in hollow["attached"]] == [
+        {"source": "mine.yaml", "verified_by": ["tests/test_panels.py"]}]
+    assert len(hollow["attached"][0]["digest"]) == 16  # the attaching source, as it was read
+
+
+def test_a_declared_registry_attaches_checks_to_another_registrys_entry_and_keeps_its_provenance(tmp_path):
+    """A second declared source — one a host generates from its own declarations, say — attaches
+    the checks that prove an entry another local registry defines. It may not redefine or override
+    it; the first definition stands. Within one file an id is still defined once."""
+    _w(tmp_path / "mine.yaml", "entries: [{id: wrong_leaf, failure_mode: Wrong leaf}]")
+    _w(tmp_path / "derived.yaml", """
+entries:
+  - {id: wrong_leaf, verified_by: ["tests/test_multi.py::test_holds[a]"]}
+  - {id: wrong_leaf, verified_by: ["tests/test_multi.py::test_holds[b]"]}
+""")
+    _w(tmp_path / "rival.yaml", """
+entries:
+  - {id: wrong_leaf, failure_mode: Another wrong leaf}
+  - {id: wrong_leaf, verified_by: [tests/x.py], overrides: {id: wrong_leaf, reason: r}}
+""")
+    _w(tmp_path / "conjecture.yaml", "system: s\nregistries: [mine.yaml, derived.yaml, rival.yaml]\n")
+    p = load_project(tmp_path / "conjecture.yaml")
+    leaf = {m["key"]: m for m in p.modes}["wrong_leaf"]
+    assert leaf["name"] == "Wrong leaf" and leaf["source"] == "mine.yaml"
+    assert leaf["verified_by"] == ["tests/test_multi.py::test_holds[a]", "tests/test_multi.py::test_holds[b]"]
+    assert [a["source"] for a in leaf["attached"]] == ["derived.yaml", "derived.yaml"]
+    assert all(len(a["digest"]) == 16 for a in leaf["attached"])
+    assert any("rival.yaml: wrong_leaf reuses mine.yaml's id with its own definition" in x for x in p.problems)
+    assert any("rival.yaml: wrong_leaf overrides mine.yaml's definition" in x for x in p.problems)
+    assert len(p.problems) == 2
 
 
 def test_an_exclusion_leaves_a_pack_entry_out_with_its_reason(tmp_path):

@@ -227,6 +227,8 @@ BASELINE_KEYS = ("profile", "scope", "agents", "agent_registry", "formations", "
 # content; a context one (AGENTS.md, a README, an architecture description, unless adopted) is
 # recorded beside the baseline, and a change to it is context drift (registry.context_authority).
 BINDING = "binding:"
+# a declared registry or constitution, by content: the knowledge a plan adopts (scheme 3)
+KNOWLEDGE = "knowledge:"
 # Of those, what every campaign's obligations are read through: what applies (capabilities,
 # surfaces, adopted knowledge), how evidence is judged, and the binding obligations. The checks a
 # campaign uses are added per check (``check:<id>``) when it names them, or as the whole key when it
@@ -271,6 +273,14 @@ def declaration(proj: Any) -> Optional[dict[str, Any]]:
             material[BINDING + ref] = _content_digest(root / ref)
         else:
             context[ref] = d
+            if (e.get("kind") or "other") == "constitution":
+                # the rules a constitution states decide what applies and what proves it, binding or not
+                material[KNOWLEDGE + ref] = _content_digest(root / ref)
+    for r in doc.get("registries") or []:
+        ref = str((r.get("path") if isinstance(r, dict) else r) or "")
+        if ref:
+            # a registry's entries and the checks it attaches are adopted knowledge, read by content
+            material[KNOWLEDGE + ref] = _content_digest(root / ref)
     rows = [x for x in doc.get("checks") or [] if _check_ref(x)]
     checks = {_check_ref(x): _h(x) for x in rows}
     prof = doc.get("profile") if isinstance(doc.get("profile"), dict) else {}
@@ -443,7 +453,7 @@ def accept_baseline(where: Where, proj: Any, by: str, *, now: Optional[datetime]
 _PROFILE_MATERIAL = ("access", "capabilities", "boundaries")
 # The scheme a confirmation's dependencies were recorded under. A confirmation from before it is
 # compared under the scheme it was recorded with, so moving the rule neither drops nor restores one.
-_USES_SCHEME = "2"
+_USES_SCHEME = "3"
 
 
 def _content_digest(path: Path) -> Optional[str]:
@@ -475,16 +485,21 @@ def _check_lenses(rows: list[Any]) -> dict[str, Optional[str]]:
     return out
 
 
-def _uses(c: dict[str, Any], decl: dict[str, Any]) -> dict[str, Optional[str]]:
+def _uses(c: dict[str, Any], decl: dict[str, Any], scheme: str = "") -> dict[str, Optional[str]]:
     """The digests of what this campaign's plan materially depends on (rule 2): the profile as far as
     it decides what applies, the adopted knowledge and policy, each binding engineering document by
     its content, and each check the plan uses (named, or all, within the lenses its scope keeps) by its
     binding. A check outside its scope, the profile's prose or a document's layout is not something
-    the plan reads, so changing it leaves the plan confirmed."""
+    the plan reads, so changing it leaves the plan confirmed. From scheme 3 the content of each
+    declared registry and constitution is read too, so a source that changes what it declares
+    reaches the plans that adopt it. ``scheme`` recomputes an older confirmation's dependencies."""
+    scheme = scheme or _USES_SCHEME
     mat = decl.get("material") or {}
-    out: dict[str, Optional[str]] = {"_scheme": _USES_SCHEME}
+    out: dict[str, Optional[str]] = {"_scheme": scheme}
     out.update({k: mat.get(k) if k == "profile" else decl["keys"].get(k) for k in _USED_BY_EVERY_CAMPAIGN})
     out.update({k: mat.get(k) for k in decl["keys"] if k.startswith(BINDING)})
+    if scheme >= "3":
+        out.update({k: v for k, v in mat.items() if k.startswith(KNOWLEDGE)})
     lens = decl.get("check_lens") or {}
     out.update({f"check:{r}": d for r, d in decl["checks"].items() if uses_check(c, {"id": r}, lens.get(r))})
     ver = (c.get("verification") or {}).get("checks", "all")
@@ -588,7 +603,7 @@ def plan_state(c: dict[str, Any], decl: Optional[dict[str, Any]] = None) -> dict
     moved: list[str] = []
     if hit and decl is not None and (hit.get("baseline") or {}).get("uses"):
         then = hit["baseline"]["uses"]
-        now = _uses(c, decl) if then.get("_scheme") == _USES_SCHEME else _uses_v1(c, decl)
+        now = _uses(c, decl, then["_scheme"]) if then.get("_scheme") in ("2", "3") else _uses_v1(c, decl)
         moved = sorted(k for k in set(then) | set(now) if then.get(k) != now.get(k))
     return {"plan_digest": d,
             "plan_version": hit["version"] if hit and not moved else (max([v.get("version", 0) for v in versions] or [0]) + 1),

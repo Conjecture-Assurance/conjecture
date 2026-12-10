@@ -418,8 +418,10 @@ def _load_modes(proj: Project, path: Path, provenance: str, kind: str, ref: str)
         # (a test file, an eval, a scenario). A registry's own `regressions:` list is read as the same.
         checks = [str(c) for c in (e.get("verified_by") or e.get("regressions") or []) if c]
         prior = proj.modes[seen[key]] if key in seen else None
-        if prior is not None and prior["provenance"] != provenance and kind == "registry":
-            loaded += _relate_to_pack(proj, ref, key, e, prior, checks)
+        # A declared registry may attach checks and relations to an entry another source defines —
+        # a pack's, or another local registry's. Within one file an id is defined once.
+        if prior is not None and kind == "registry" and (prior["provenance"] != provenance or prior["source"] != ref):
+            loaded += _relate_to_pack(proj, ref, key, e, prior, checks, digest)
             continue
         if prior is not None:
             proj.problems.append(f"{ref}: {key} is defined twice" if prior["provenance"] == provenance else
@@ -662,11 +664,18 @@ def _relations(proj: Project, ref: str, key: str, raw: Any) -> list[dict[str, st
     return out
 
 
-def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior: dict[str, Any], checks: list[str]) -> int:
-    """A local entry that names an adopted pack's id. It overrides the definition (declared, with a
-    reason) or attaches requirements: checks and relations, no other definition fields. Anything
-    else is refused and the pack's definition stands. Returns 1 when the entry was taken."""
-    over, pack = e.get("overrides"), prior["provenance"]
+def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior: dict[str, Any], checks: list[str],
+                    digest: Optional[str] = None) -> int:
+    """A local entry that names an id another source defines. Over a pack's entry it overrides the
+    definition (declared, with a reason); over any entry it attaches requirements: checks and
+    relations, no other definition fields. Anything else is refused and the first definition stands.
+    An attachment records where it came from — the source and its digest — so the link keeps its
+    provenance. Returns 1 when the entry was taken."""
+    over, pack = e.get("overrides"), (prior["provenance"] if prior["provenance"] != "local" else prior["source"])
+    if over and prior["provenance"] == "local":
+        proj.problems.append(f"{ref}: {key} overrides {pack}'s definition; an override replaces a pack's entry, "
+                             f"so change {pack} instead")
+        return 0
     if over:
         if _override_id(over) != key:
             proj.problems.append(f"{ref}: {key} overrides {_override_id(over)!r}; an override keeps the pack's id")
@@ -688,7 +697,8 @@ def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior:
     links = _relations(proj, ref, key, e.get("relations"))
     prior["verified_by"] = prior["verified_by"] + [c for c in checks if c not in prior["verified_by"]]
     prior["relations"] = prior["relations"] + [r for r in links if r not in prior["relations"]]
-    prior["attached"].append({"source": ref, "verified_by": checks, **({"relations": links} if links else {})})
+    prior["attached"].append({"source": ref, "verified_by": checks, **({"digest": digest} if digest else {}),
+                              **({"relations": links} if links else {})})
     return 1
 
 

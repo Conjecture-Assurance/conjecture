@@ -319,7 +319,7 @@ comparing executions names drift. Added:
    digests only; context documents' digests are kept beside each version for context drift. Rule 1 is `reference_problems`; rule 2 records, on each confirmed plan
    version, the digests of what the plan uses (every campaign: capabilities, surfaces, adopted
    knowledge, assessment; plus each check it names, or all checks), and a confirmation is
-   re-asked only when one of those moved (a binding document counts for every campaign); rule 3 is
+   re-asked only when one of those moved (a binding document counts for every campaign; from scheme 3, so does the content of each declared registry and constitution, `knowledge:<path>`, so a source that changes what it declares reaches the plans that adopt it, and its layout does not); rule 3 is
    `compare`'s `baseline_changed`, `code_changed`, `knowledge_changed` and `context_drift`. API: `GET /api/campaigns/baseline`, `POST /api/campaigns/baseline/accept`.
 2. The verification request record and the correlation of returned evidence (§7). **Built.**
    `verification_requests.py` (table `verification_requests`, migration c0012). A request needs
