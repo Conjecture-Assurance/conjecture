@@ -1076,6 +1076,18 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                            else _sk.install(d, names, digest=str(body.get("digest") or ""), door="console"))
                     _json_response(self, 200, out)
                     return
+                if path == "/api/proposals/decide_set":
+                    # A person decides a whole change set: each step in order, at the version they read.
+                    from conjecture_behaviour_runner.agent_api import decide_change_set
+
+                    body = _read_json_body(self)
+                    known, pf = _proposal_project(str(body.get("project") or ""))
+                    vs = body.get("versions") if isinstance(body.get("versions"), dict) else {}
+                    out = (decide_change_set(str(body.get("change_set") or ""), str(body.get("decision") or ""),
+                                             str(body.get("note") or ""), project=pf, decided_by=self._person(), versions=vs)
+                           if known else {"ok": False, "error": f"No project {body.get('project')!r} is known to this console."})
+                    _json_response(self, 200 if out.get("ok") else 400, out)
+                    return
                 if path == "/api/proposals/decide":
                     from conjecture_behaviour_runner.agent_api import decide_proposal
 

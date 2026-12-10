@@ -1,62 +1,87 @@
 """Alignment: how a project's own knowledge corresponds to the foundation knowledge that applies to it.
 
-Four responsibilities, kept apart (ontology: ``alignment``):
-
     Applicability discovers. Alignment reconciles. Review governs. Assurance verifies.
 
-Applicability (registry.applicability) says which foundation and pack obligations apply to this
-system. Alignment says, for each of them, how the project's constitution corresponds to it, and,
-the other way round, which project rules correspond to nothing in the foundation. A correspondence
-is a typed relation from a project rule to an obligation, proposed with a rationale and decided in
-Review (proposal kind ``alignment``); none is ever established silently. Nothing here adopts an
-entry, decides applicability or claims compliance: an aligned rule is not proof that the obligation
-holds, and an obligation with no project rule is not a missing obligation; it applies directly.
+Alignment is one more application of the common claim and reconciliation model (claims.py), not a
+workflow of its own. An observer (a coding agent, Conjecture's agent, a person) reads the project's
+authoritative engineering artifacts against the foundation and submits one consolidated assessment
+(``assess``): for each obligation an outcome, and for a correspondence the rule, the relation and the
+quoted source it rests on. Each correspondence is a claim and is reconciled like any other:
 
-No alignment engine: the relations are rule relations in the constitution (registry), the decision
-is a proposal, and this module only validates the proposal and reads the result.
+* the constitution already accepts it: established, nothing to decide;
+* it contradicts an accepted relation, or the observer says it needs judgment: one proposal, all of an
+  assessment's proposals in one change set a person decides together or one by one;
+* otherwise a grounded observation: recorded with its quote, shown, never put to anyone. It does not
+  become accepted knowledge; a person who wants it in the constitution accepts a proposal for it;
+* a quote that is not in its source, or a rule or obligation that does not exist: undetermined.
+
+Not addressed (no relevant project rule) and undetermined are observations too, never proposals: the
+foundation is reference knowledge, not a constitution every project must restate. Not applicable is
+computed from applicability, never asserted. Alignment is not compliance: a corresponding rule does
+not show the project follows it.
 """
 from __future__ import annotations
 
+import copy
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Optional
 
-__all__ = ["RELATIONS", "OUTCOMES", "OBLIGATION_TYPES", "validate", "summary"]
+__all__ = ["RELATIONS", "OUTCOMES", "STANDINGS", "FINDINGS", "OBLIGATION_TYPES", "validate", "assess",
+           "assessments", "summary"]
 
-# The alignment relations: what each says, and the outcome it gives the obligation once accepted.
-RELATIONS: dict[str, dict[str, str]] = {
-    "specialises": {"outcome": "aligned", "means": "makes the foundation requirement more specific to the project"},
-    "equivalent_to": {"outcome": "aligned", "means": "expresses substantially the same requirement"},
-    "extends": {"outcome": "aligned", "means": "holds the requirement and adds requirements of its own"},
-    "conflicts_with": {"outcome": "conflicting", "means": "contradicts the foundation requirement"},
+# The alignment relations and what each says. The four Walid named, and three earlier relations that
+# remain valid correspondences (claims.ALIGNMENT_RELATIONS holds all seven).
+RELATIONS: dict[str, str] = {
+    "specialises": "makes the foundation requirement more specific to the project",
+    "equivalent_to": "expresses substantially the same requirement",
+    "extends": "holds the requirement and adds requirements of its own",
+    "conflicts_with": "contradicts the foundation requirement",
+    "adopts": "takes the foundation entry into the project's doctrine as it stands",
+    "rests_on": "operationalizes it",
+    "serves": "supports it",
 }
-# Assessed, and no project rule corresponds: the obligation applies directly as the foundation states it.
 NO_COUNTERPART = "no_counterpart"
-# Rule relations from before alignment had its own relations. They still say a rule corresponds to the
-# obligation, but not which of the four ways; the obligation reads as related until one is decided.
-EARLIER_RELATIONS = ("adopts", "rests_on", "serves")
 OUTCOMES: dict[str, str] = {
-    "aligned": "a project rule specialises it, is equivalent to it or extends it",
-    "conflicting": "a project rule conflicts with it; a person decides which yields",
-    "related": "a project rule adopts, operationalizes or supports it, without saying which way it aligns",
-    "no_counterpart": "assessed: no project rule restates it, so it applies directly as the foundation states it",
-    "proposed": "a correspondence is proposed and waits for a decision",
-    "not_assessed": "nobody has assessed how the project's knowledge corresponds to it",
+    "aligned": "existing authoritative project knowledge addresses the obligation",
+    "partially_aligned": "the project addresses only part of the obligation",
+    "conflicting": "project knowledge contradicts the obligation",
+    "not_addressed": "no relevant project rule was found; the obligation applies directly as the foundation states it",
+    "not_applicable": "the obligation does not apply to this system (computed from its capabilities)",
+    "undetermined": "there is not enough information to establish alignment",
+    "not_assessed": "nobody has assessed it yet",
 }
-# Order of precedence when one obligation has more than one answer.
-_ORDER = ("conflicting", "aligned", "related", "no_counterpart", "proposed", "not_assessed")
+# How an outcome stands: what it rests on.
+STANDINGS: dict[str, str] = {
+    "established": "accepted in the project's constitution",
+    "awaiting_review": "a correspondence that needs judgment waits in Review",
+    "observed": "a grounded finding of an assessment, with its quote; recorded, not accepted knowledge",
+    "draft": "written in the constitution as a draft, never accepted",
+    "computed": "computed by Conjecture from applicability",
+}
+# What an assessment may state for an obligation (not_applicable is computed, never asserted).
+FINDINGS = ("aligned", "partially_aligned", "conflicting", "not_addressed", "undetermined")
 OBLIGATION_TYPES = ("principle", "law", "invariant", "contextual_constraint")
+ORDER = ("conflicting", "partially_aligned", "aligned", "not_addressed", "undetermined", "not_applicable", "not_assessed")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def _obligations(proj: Any) -> dict[str, dict[str, Any]]:
-    """The foundation's and adopted packs' obligations in this project (the project's own entries are
-    its doctrine, not something to align with)."""
+    """The foundation's and adopted packs' obligations (the project's own entries are its doctrine)."""
     return {m["key"]: m for m in getattr(proj, "knowledge", []) or []
             if m.get("type") in OBLIGATION_TYPES and (m.get("provenance") or "local") != "local"}
 
 
+def _outcome_of(rel: str, partial: bool) -> str:
+    return "conflicting" if rel == "conflicts_with" else "partially_aligned" if partial else "aligned"
+
+
 def validate(proj: Any, payload: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
-    """Check an alignment proposal before it is filed: a known relation (or no_counterpart), an
-    obligation this project holds, a rule that exists (none for no_counterpart), and nothing that
-    would restate or contradict an accepted answer. Returns the normalised payload and the problems."""
+    """Check an alignment proposal: a known relation (or no_counterpart), an obligation the project
+    holds, a rule that exists (none for no_counterpart), nothing restating an accepted answer."""
     rel = str(payload.get("relation") or "").strip()
     target = str(payload.get("target") or "").strip()
     rule = str(payload.get("rule") or "").strip()
@@ -86,66 +111,235 @@ def validate(proj: Any, payload: dict[str, Any]) -> tuple[dict[str, Any], list[s
                 problems.append(f"{target} is already recorded as having no project rule")
         elif any(k == rule and x["type"] == rel for k, x in accepted):
             problems.append(f"{rule} {rel} {target} is already accepted")
-    out = {"relation": rel, "target": target, **({"rule": rule} if rule else {}), **({"extent": "partial"} if extent == "partial" else {})}
+    out = {"relation": rel, "target": target, **({"target_type": obl[target]["type"]} if target in obl else {}),
+           **({"rule": rule} if rule else {}), **({"extent": "partial"} if extent == "partial" else {})}
     return out, problems
 
 
-def _pending(project_file: Optional[str]) -> list[dict[str, Any]]:
+def _applicability(proj: Any, m: dict[str, Any]) -> str:
+    from conjecture_behaviour_runner.registry import applicability
+    return applicability(m.get("requires") or [], getattr(proj, "profile", None) or {}, m.get("requires_any") or [])["applicability_state"]
+
+
+def _quote_problem(proj: Any, source: Any, quote: Any) -> str:
+    """Why a quote does not ground a correspondence, or "": the source is a file of the project's
+    repository and the quote is in it (whitespace and markdown emphasis aside)."""
+    import re
+    root = Path(proj.file).parent if getattr(proj, "file", None) else None
+    src = str(source or "").split("#")[0].split(":")[0].strip()
+    path = (root / src) if root and not Path(src).is_absolute() else Path(src)
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        if root and (root.parent / src).is_file():
+            text = (root.parent / src).read_text(encoding="utf-8", errors="replace")
+        else:
+            return f"the source {src!r} is not a readable file of the repository"
+
+    def norm(s: str) -> str:
+        return re.sub(r"\s+", " ", re.sub(r"[*_`>|]", "", s)).strip().lower()
+    return "" if norm(str(quote)) in norm(text) else f"the quote is not in {src}"
+
+
+# ── the consolidated assessment ──────────────────────────────────────────────────────────────
+
+def assess(proj: Any, findings: Any, *, by: str, observer: str = "project_agent", sources: Optional[list] = None,
+           title: str = "", project: Optional[str] = None) -> dict[str, Any]:
+    """Record one consolidated alignment assessment. ``findings``: one per obligation assessed —
+    ``obligation``, ``outcome`` (aligned, partially_aligned, conflicting, not_addressed, undetermined),
+    ``reason``; a correspondence also names ``rule``, ``relation``, ``source`` and the ``quote`` from the
+    source it rests on, and ``needs_judgment`` when a person must decide it. Each correspondence is
+    reconciled as a claim; only conflicts and what needs judgment become proposals, in one change set.
+    Refused, with every reason, before anything is recorded if a finding is malformed."""
+    from conjecture_behaviour_runner import agent_api
+    from conjecture_behaviour_runner.claims import reconcile
+    from conjecture_behaviour_runner.claims import validate as claim_shape
+    from conjecture_behaviour_runner.discovery import OBSERVERS
+    if not (by or "").strip():
+        return {"ok": False, "problems": ["say who made the assessment (by)"]}
+    if observer not in OBSERVERS:
+        return {"ok": False, "problems": [f"observer is one of {', '.join(OBSERVERS)}"]}
+    if not isinstance(findings, list) or not findings:
+        return {"ok": False, "problems": ["findings is a non-empty list, one per obligation assessed"]}
+    obl, rules = _obligations(proj), {r["key"]: r for r in getattr(proj, "rules", []) or []}
+    problems, seen = [], set()
+    for i, f in enumerate(findings):
+        f = f if isinstance(f, dict) else {}
+        k, oc = str(f.get("obligation") or ""), str(f.get("outcome") or "")
+        at = f"finding {i} ({k or 'no obligation'})"
+        if k not in obl:
+            problems.append(f"{at}: not an obligation of the foundation or an adopted pack")
+        elif k in seen:
+            problems.append(f"{at}: assessed twice; one finding per obligation")
+        seen.add(k)
+        if oc not in FINDINGS:
+            problems.append(f"{at}: outcome is one of {', '.join(FINDINGS)} (not_applicable is computed)")
+        if not str(f.get("reason") or "").strip():
+            problems.append(f"{at}: say why (reason)")
+        if oc in ("aligned", "partially_aligned", "conflicting"):
+            rel = str(f.get("relation") or "")
+            if str(f.get("rule") or "") not in rules:
+                problems.append(f"{at}: a correspondence names a rule of the constitution")
+            if rel not in RELATIONS or (rel == "conflicts_with") != (oc == "conflicting"):
+                problems.append(f"{at}: a {oc} finding's relation is "
+                                + ("conflicts_with" if oc == "conflicting" else "one of " + ", ".join(r for r in RELATIONS if r != "conflicts_with")))
+            if not f.get("source") or not str(f.get("quote") or "").strip():
+                problems.append(f"{at}: a correspondence rests on a source and the quote from it")
+    if problems:
+        return {"ok": False, "problems": problems}
+
+    pf = str(proj.file) if getattr(proj, "file", None) else None
+    rows: dict[str, dict[str, Any]] = {}
+    judgments: list[tuple[str, dict[str, Any], dict[str, Any], str]] = []
+    for f in findings:
+        k, oc = f["obligation"], f["outcome"]
+        if _applicability(proj, obl[k]) == "not_applicable":
+            rows[k] = {"outcome": "not_applicable", "standing": "computed",
+                       "reason": "it does not apply to this system; the finding was set aside", "set_aside": oc}
+            continue
+        row = {"outcome": oc, "standing": "observed", "reason": str(f["reason"]).strip()[:600]}
+        if oc in ("aligned", "partially_aligned", "conflicting"):
+            claim = {"subject": {"type": "constitution", "id": f["rule"]}, "relation": f["relation"],
+                     "object": {"type": obl[k]["type"], "id": k}, **({"extent": "partial"} if oc == "partially_aligned" else {}),
+                     "provenance": {"source": str(f["source"]), "quote": str(f["quote"]), "method": "asserted", "observer": observer}}
+            shape = claim_shape(claim)
+            r = ({"disposition": "unresolved", "reason": "; ".join(shape)} if shape
+                 else {"disposition": "unresolved", "reason": unquoted} if (unquoted := _quote_problem(proj, f["source"], f["quote"]))
+                 else reconcile(claim, proj))
+            row.update(rule=f["rule"], relation=f["relation"], source=str(f["source"]), quote=str(f["quote"])[:600],
+                       **({"extent": "partial"} if oc == "partially_aligned" else {}), claim=r["disposition"])
+            if r["disposition"] == "unresolved":
+                row.update(outcome="undetermined", standing="observed", reason=r["reason"], asserted=oc)
+            elif r["disposition"] == "established":
+                row["standing"] = "established"
+            elif r["disposition"] == "conflicting" or oc == "conflicting" or f.get("needs_judgment"):
+                row["standing"] = "awaiting_review"
+                judgments.append((k, claim, row, r["reason"] if r["disposition"] == "conflicting" else str(f["reason"])))
+        rows[k] = row
+    change_set = None
+    if judgments:
+        cs = agent_api.call("open_change_set", {"title": title or f"Foundation alignment: {len(judgments)} correspondence"
+                                                + ("s" if len(judgments) > 1 else "") + " to decide",
+                                                "summary": "From one alignment assessment. Each is a correspondence between a "
+                                                           "project rule and a foundation obligation that is in conflict or needs "
+                                                           "judgment; the rest of the assessment is recorded without a decision.",
+                                                "author": by, **({"project": pf} if pf else {})})
+        change_set = cs.get("id")
+        for k, claim, row, why in judgments:
+            from conjecture_behaviour_runner.claims import proposal_from_claim
+            kind, payload = proposal_from_claim(claim)
+            out = agent_api._file_claims([claim], kind, payload, rationale=why, evidence=[claim["provenance"]["source"]],
+                                         author=by, project=pf, change_set=change_set or "", require_source=True)
+            row["proposal"] = (out.get("filed") or [None])[0]
+            if not row["proposal"]:
+                row["standing"] = "observed"
+    for k, m in obl.items():
+        if k not in rows and _applicability(proj, m) == "not_applicable":
+            rows[k] = {"outcome": "not_applicable", "standing": "computed", "reason": OUTCOMES["not_applicable"]}
+    counts = {o: sum(1 for r in rows.values() if r["outcome"] == o) for o in ORDER}
+    counts["not_assessed"] = sum(1 for k in obl if k not in rows)
+    rec = {"assessed_at": _now().isoformat(), "by": by.strip()[:120], "observer": observer,
+           "sources": [str(s) for s in sources or []][:40], "obligations": rows, "counts": counts,
+           "change_set": change_set, "for_review": sum(1 for r in rows.values() if r.get("proposal"))}
+    from conjecture_behaviour_runner.campaigns import _pid as cp_pid
+    from conjecture_behaviour_runner.store.db import operational
+    from conjecture_behaviour_runner.store.models import AlignmentAssessment
+    with operational() as s, s.begin():
+        s.add(AlignmentAssessment(project_id=cp_pid(s, proj.file, create=True), created_at=_now(), record=rec))
+    return {"ok": True, **rec}
+
+
+def assessments(proj: Any, limit: int = 5) -> list[dict[str, Any]]:
+    """The project's alignment assessments, newest first."""
+    if getattr(proj, "file", None) is None:
+        return []
+    from sqlalchemy import select
+
+    from conjecture_behaviour_runner.campaigns import _pid as cp_pid
+    from conjecture_behaviour_runner.store.db import operational
+    from conjecture_behaviour_runner.store.models import AlignmentAssessment
+    with operational() as s:
+        pid = cp_pid(s, proj.file, create=False)
+        if pid is None:
+            return []
+        rows = s.scalars(select(AlignmentAssessment).where(AlignmentAssessment.project_id == pid)
+                         .order_by(AlignmentAssessment.seq.desc()).limit(limit)).all()
+        return [copy.deepcopy(r.record) for r in rows]
+
+
+# ── reading it ───────────────────────────────────────────────────────────────────────────────
+
+def _proposals(project_file: Optional[str]) -> dict[str, dict[str, Any]]:
     from conjecture_behaviour_runner import proposal_store
     from conjecture_behaviour_runner.agent_api import _proposal_dir, _root
-    return [p for p in proposal_store.items(_root(_proposal_dir(project_file)), "proposed") if p.get("kind") == "alignment"]
+    return {p["id"]: p for p in proposal_store.items(_root(_proposal_dir(project_file))) if p.get("kind") == "alignment"}
 
 
 def summary(proj: Any) -> dict[str, Any]:
-    """Alignment in both directions. For every obligation that applies to this system: its outcome
-    (aligned, conflicting, related, no_counterpart, proposed, not_assessed) and the correspondences
-    behind it. For every project rule: the obligations it corresponds to, or none (its own doctrine).
-    Obligations whose applicability is undetermined are counted apart; not applicable ones are left out."""
-    from conjecture_behaviour_runner.registry import applicability
+    """Alignment in both directions. Every obligation of the foundation and adopted packs with its
+    outcome and what that rests on: an accepted relation in the constitution (established), the latest
+    assessment (observed, or awaiting review), a draft in the constitution, or applicability (computed);
+    otherwise not assessed. And every project rule with the obligations it corresponds to; a rule with
+    none is the project's own doctrine."""
     obl = _obligations(proj)
-    pend = _pending(str(proj.file) if getattr(proj, "file", None) else None)
+    props = _proposals(str(proj.file) if getattr(proj, "file", None) else None)
     rules = getattr(proj, "rules", []) or []
-    findings = {f["to"]: f for f in getattr(proj, "alignment_findings", []) or []}
-    rows, undetermined = [], 0
+    found = {f["to"]: f for f in getattr(proj, "alignment_findings", []) or []}
+    latest = (assessments(proj, 1) or [None])[0]
+    seen = (latest or {}).get("obligations") or {}
+    rows = []
     for key, m in obl.items():
-        a = applicability(m.get("requires") or [], getattr(proj, "profile", None) or {}, m.get("requires_any") or [])
-        state = a["applicability_state"]
-        if state == "not_applicable":
-            continue
-        if state != "applicable":
-            undetermined += 1
-            continue
+        appl = _applicability(proj, m)
         corr = [{"rule": r["key"], "relation": x["type"], "reads_as": x.get("reads_as") or x["type"], "status": x.get("status"),
                  **({k: x[k] for k in ("extent", "proposal", "by", "date") if x.get(k)})}
                 for r in rules for x in r.get("relations") or [] if x["to"] == key]
         waiting = [{"proposal": p["id"], "rule": (p.get("payload") or {}).get("rule"), "relation": (p.get("payload") or {}).get("relation")}
-                   for p in pend if (p.get("payload") or {}).get("target") == key]
-        found: set[str] = set()
-        for c in corr:
-            if c["status"] != "accepted":
-                found.add("proposed")
-            elif c["relation"] in RELATIONS:
-                found.add(RELATIONS[c["relation"]]["outcome"])
-            elif c["relation"] in EARLIER_RELATIONS:
-                found.add("related")
-        if key in findings:
-            found.add("no_counterpart")
-        if waiting:
-            found.add("proposed")
-        outcome = next((o for o in _ORDER if o in found), "not_assessed")
+                   for p in props.values() if p.get("status") == "proposed" and (p.get("payload") or {}).get("target") == key]
+        acc = [c for c in corr if c["status"] == "accepted"]
+        row: dict[str, Any]
+        if appl == "not_applicable":
+            row = {"outcome": "not_applicable", "standing": "computed", "reason": OUTCOMES["not_applicable"]}
+        elif acc:
+            outs = {_outcome_of(c["relation"], bool(c.get("extent"))) for c in acc}
+            row = {"outcome": next(o for o in ORDER if o in outs), "standing": "established",
+                   "reason": "; ".join(f"{c['rule']} {c['reads_as']} it" + (" in part" if c.get("extent") else "") for c in acc)}
+        elif key in found:
+            row = {"outcome": "not_addressed", "standing": "established", "reason": "a person accepted that no project rule restates it"}
+        elif key in seen:
+            row = dict(seen[key])
+            p = props.get(row.get("proposal") or "")
+            if p is not None and p.get("status") not in ("proposed", "accepted", "applied"):
+                row.update(outcome="undetermined", standing="observed",
+                           reason=f"the proposed correspondence was {p.get('status')} in Review")
+            elif p is not None and p.get("status") != "proposed" and row.get("standing") == "awaiting_review":
+                row["standing"] = "observed"
+        elif waiting:
+            w = waiting[0]
+            row = {"outcome": _outcome_of(str(w["relation"]), False) if w["relation"] in RELATIONS else "not_addressed",
+                   "standing": "awaiting_review", "reason": "a proposed correspondence waits in Review"}
+        elif corr:
+            outs = {_outcome_of(c["relation"], bool(c.get("extent"))) for c in corr}
+            row = {"outcome": next(o for o in ORDER if o in outs), "standing": "draft",
+                   "reason": "; ".join(f"{c['rule']} {c['reads_as']} it" for c in corr) + " (a draft in the constitution)"}
+        elif appl != "applicable":
+            row = {"outcome": "undetermined", "standing": "computed", "reason": "whether it applies is undetermined"}
+        else:
+            row = {"outcome": "not_assessed", "standing": None, "reason": OUTCOMES["not_assessed"]}
         rows.append({"key": key, "name": m.get("name") or key, "type": m["type"], "provenance": m.get("provenance"),
-                     "domain": m.get("domain"), "outcome": outcome, "correspondences": corr, "waiting": waiting,
-                     **({"finding": findings[key]} if key in findings else {}),
-                     # Two accepted answers that cannot both stand: a person settles it.
-                     **({"contradiction": True} if "no_counterpart" in found and ({"aligned", "related", "conflicting"} & found) else {})})
-    counts = {o: sum(1 for r in rows if r["outcome"] == o) for o in _ORDER}
-    own = []
-    for r in rules:
-        to = [x for x in r.get("relations") or [] if x.get("to_type") in OBLIGATION_TYPES]
-        own.append({"rule": r["key"], "principle": r.get("principle"), "corresponds_to": [
-            {"to": x["to"], "relation": x["type"], "status": x.get("status")} for x in to]})
-    return {"applicable": len(rows), "counts": counts, "undetermined": undetermined, "obligations": rows,
-            "rules": own, "own_doctrine": sum(1 for r in own if not r["corresponds_to"]),
-            "relations": RELATIONS, "outcomes": OUTCOMES, "no_counterpart": NO_COUNTERPART,
-            "says": "An aligned rule is not proof of compliance, and an obligation with no project rule is not a missing "
-                    "obligation: it applies directly. Assurance (campaigns, checks, evidence) verifies the obligations."}
+                     "domain": m.get("domain"), "applicability": appl, "correspondences": corr, "waiting": waiting, **row})
+    counts = {o: sum(1 for r in rows if r["outcome"] == o) for o in ORDER}
+    own = [{"rule": r["key"], "principle": r.get("principle"), "corresponds_to": [
+        {"to": x["to"], "relation": x["type"], "status": x.get("status")} for x in r.get("relations") or [] if x.get("to_type") in OBLIGATION_TYPES]}
+        for r in rules]
+    # A rule an assessment found corresponding counts too: the other direction reads both.
+    for r in own:
+        r["observed"] = sorted(k for k, v in seen.items() if v.get("rule") == r["rule"] and v.get("outcome") in ("aligned", "partially_aligned", "conflicting"))
+    return {"obligations": rows, "counts": counts, "total": len(rows),
+            "applicable": sum(1 for r in rows if r["applicability"] == "applicable"),
+            "rules": own, "own_doctrine": sum(1 for r in own if not r["corresponds_to"] and not r["observed"]),
+            "latest_assessment": ({k: latest[k] for k in ("assessed_at", "by", "observer", "sources", "change_set", "for_review", "counts")}
+                                  if latest else None),
+            "relations": RELATIONS, "outcomes": OUTCOMES, "standings": STANDINGS, "order": list(ORDER),
+            "says": "Alignment is not compliance: a corresponding rule does not show the project follows it, and an obligation "
+                    "with no project rule is not a missing obligation; it applies directly. Assurance (campaigns, checks, "
+                    "evidence) verifies the obligations."}

@@ -588,7 +588,7 @@ def test_foundation_alignment_is_shown_on_the_system_and_each_obligation(console
     n = int(page.locator("[data-testid=align-count-not_assessed] div").first.inner_text())
     assert n > 0 and page.locator("[data-testid=align-count-aligned] div").first.inner_text() == "0"
     assert "1 of 1 project rules correspond to no foundation obligation" in page.locator("[data-testid=align-own-doctrine]").inner_text()
-    assert "not proof of compliance" in card.inner_text()
+    assert "Alignment is not compliance" in card.inner_text()
     page.locator("[data-testid=align-list-not_assessed] summary").click()
     page.locator("[data-testid=align-list-not_assessed] a").first.click()
     page.locator("[data-testid=entry-alignment]").wait_for()
@@ -597,4 +597,38 @@ def test_foundation_alignment_is_shown_on_the_system_and_each_obligation(console
     page.evaluate("location.hash = '#/proposals'")
     page.locator("[data-testid=review-where-foundation]").wait_for()
     assert "campaign" in page.locator("[data-testid=review-where-foundation]").inner_text()
+    assert not page.errors, page.errors
+
+
+def test_an_alignment_assessment_reaches_review_as_one_change_set_decided_together(console, page):
+    """An assessment files only its judgment calls, as one change set; a person accepts them together
+    and each is written to the constitution in order."""
+    from conjecture_behaviour_runner import agent_api, alignment
+    from conjecture_behaviour_runner.registry import load_project
+
+    base, repo = console
+    pf = str(repo / "conjecture.yaml")
+    keys = [o["key"] for o in alignment.summary(load_project(Path(pf)))["obligations"][:3]]
+    quote = "keeps its owner and its pinned record"
+    f = [{"obligation": keys[0], "outcome": "partially_aligned", "rule": "continue_keeps_its_owner", "relation": "specialises",
+          "source": "rules.yaml", "quote": quote, "reason": "covers the continue path only", "needs_judgment": True},
+         {"obligation": keys[1], "outcome": "conflicting", "rule": "continue_keeps_its_owner", "relation": "conflicts_with",
+          "source": "rules.yaml", "quote": quote, "reason": "they disagree"},
+         {"obligation": keys[2], "outcome": "not_addressed", "reason": "no rule speaks to it"}]
+    out = agent_api.call("assess_alignment", {"findings": f, "by": "browser test", "project": pf})
+    assert out["ok"] and out["for_review"] == 2, out
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/proposals'")
+    inbox = page.locator("[data-testid=review-inbox]")
+    inbox.wait_for()
+    assert "2 waiting for a decision" in inbox.inner_text()
+    assert page.locator("[data-testid=review-item]").count() == 1
+    page.locator("[data-testid=change-set-accept]").click()
+    page.wait_for_function("document.body.innerText.includes('0 waiting for a decision')")
+    text = (repo / "rules.yaml").read_text()
+    assert "extent: partial" in text and "type: conflicts_with" in text
+    page.evaluate("location.hash = '#/system-under-assurance'")
+    page.locator("[data-testid=align-latest]").wait_for()
+    assert "browser test" in page.locator("[data-testid=align-latest]").inner_text()
+    assert page.locator("[data-testid=align-count-not_addressed] div").first.inner_text() == "1"
     assert not page.errors, page.errors

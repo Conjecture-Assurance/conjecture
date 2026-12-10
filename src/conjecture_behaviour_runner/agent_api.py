@@ -314,6 +314,14 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
             problems.append("the same correspondence is already waiting in Review")
         if problems:
             return {"ok": False, "error": "; ".join(problems)}
+        if payload["relation"] != _al.NO_COUNTERPART and not supersedes:
+            # A correspondence is a claim like any other: reconciled before anything is filed.
+            if why := _check_membership(_proposal_dir(project), change_set, after):
+                return {"ok": False, "error": why}
+            prov = {"source": str((evidence or [""])[0] or ""), "method": "asserted", "observer": "project_agent"}
+            return _file_claims(_claims.claims_from_proposal(kind, payload, source=prov["source"]), kind, payload,
+                                rationale=rationale, evidence=evidence, author=author, project=project,
+                                change_set=change_set, after=after)
     if kind in CLAIM_KINDS and not supersedes and (why := _check_membership(_proposal_dir(project), change_set, after)):
         return {"ok": False, "error": why}
     if kind in CLAIM_KINDS and not supersedes:
@@ -511,6 +519,29 @@ def op_submit_claims(claims: Any, rationale: str = "", author: str = "agent", pr
                                 author=author, project=project, change_set=change_set, require_source=True))
     return {"ok": all(r.get("ok") for r in out), "results": out,
             "filed": [i for r in out for i in r.get("filed") or []], "corroborations": [i for r in out for i in r.get("corroborations") or []]}
+
+
+def op_assess_alignment(findings: Any, by: str, sources: Optional[list] = None, title: str = "",
+                         project: Optional[str] = None) -> dict[str, Any]:
+    """Record one consolidated alignment assessment, after reading the project's constitution, its agent
+    instructions and other authoritative engineering artifacts against the foundation (read alignment
+    first). One finding per obligation you assessed: obligation, outcome (aligned, partially_aligned,
+    conflicting, not_addressed, undetermined), reason; a correspondence also names rule, relation, source
+    and the exact quote it rests on, and needs_judgment when a person must decide it. Each correspondence
+    is reconciled as a claim: established ones need nothing, grounded ones are recorded, and only
+    conflicts and what needs judgment become proposals, in one change set. Never claim compliance, and
+    never treat not_addressed as a missing rule: the foundation is reference knowledge."""
+    from conjecture_behaviour_runner import alignment
+    if isinstance(findings, str):
+        try:
+            findings = json.loads(findings)
+        except ValueError:
+            return {"ok": False, "error": "findings must be a JSON list"}
+    proj = _project(project)
+    if proj.file is None:
+        return {"ok": False, "error": "no conjecture.yaml found"}
+    out = alignment.assess(proj, findings, by=by, sources=sources, title=title, project=project)
+    return out if out.get("ok") else {"ok": False, "error": "; ".join(out.get("problems") or []), "problems": out.get("problems")}
 
 
 def op_alignment(project: Optional[str] = None) -> dict[str, Any]:
@@ -966,6 +997,59 @@ def decide_proposal(id: str, decision: str, note: str = "", project: Optional[st
             "next": "Preview an accepted change and apply it (the console shows the diff), then commit it."}
 
 
+def decide_change_set(change_set: str, decision: str, note: str = "", project: Optional[str] = None,
+                      decided_by: str = "person", versions: Optional[dict[str, int]] = None) -> dict[str, Any]:
+    """A PERSON's collective decision on a change set (console / CLI); never an agent's. Each waiting
+    step is decided in order exactly as deciding it alone would, at the version the person read
+    (``versions``: id -> version; a step that changed since is refused, and so is one they did not
+    read). Accepting writes each step that changes a file, in order, before the next is decided; the
+    first that cannot be accepted or written stops the rest, which stay waiting. Rejecting all needs a
+    note saying why."""
+    from conjecture_behaviour_runner.apply import apply_proposal
+    if decision not in ("accepted", "rejected"):
+        return {"ok": False, "error": "a change set is accepted or rejected as a whole"}
+    if decision == "rejected" and not str(note or "").strip():
+        return {"ok": False, "error": "say why the whole change set is rejected (note)"}
+    d = _proposal_dir(project)
+    cs = next((c for c in _change_sets(d) if c["id"] == change_set), None)
+    if cs is None:
+        return {"ok": False, "error": f"no change set {change_set!r}"}
+    waiting = [i for i in cs["members"] if (_read_proposal(d, i) or {}).get("status") == "proposed"]
+    if not waiting:
+        return {"ok": False, "error": "nothing in this change set waits for a decision"}
+    versions = {str(k): int(v) for k, v in (versions or {}).items() if isinstance(v, int)}
+    unread = [i for i in waiting if i not in versions]
+    if unread:
+        return {"ok": False, "error": f"read every step before deciding them together ({', '.join(unread)} not read)", "stale": True}
+    done: list[dict[str, Any]] = []
+    for i in waiting:
+        out = decide_proposal(i, decision, note, project=project, decided_by=decided_by, version=versions[i])
+        if not out.get("ok"):
+            return {"ok": False, "error": f"{i}: {out.get('error')}", "decided": done, "stopped_at": i, **({"stale": True} if out.get("stale") else {})}
+        step = {"id": i, "status": decision}
+        rec = _read_proposal(d, i) or {}
+        if decision == "accepted" and _writes(rec):
+            prev = apply_proposal(i, dry_run=True, project=project)
+            res = apply_proposal(i, digest=str(prev.get("digest") or ""), project=project) if prev.get("ok") else prev
+            if not res.get("ok"):
+                return {"ok": False, "error": f"{i} was accepted, but nothing was written: {res.get('error')}",
+                        "decided": [*done, step], "stopped_at": i}
+            step.update(status="applied", file=res.get("file"))
+        done.append(step)
+    return {"ok": True, "change_set": change_set, "decision": decision, "decided": done,
+            "next": "Commit the changed files." if decision == "accepted" else "Nothing was written."}
+
+
+def _writes(rec: dict[str, Any]) -> bool:
+    """Whether accepting a proposal of this kind changes a file (the console applies it at once)."""
+    return rec.get("kind") not in NO_FILE_KINDS
+
+
+# The proposal kinds whose acceptance writes no project file (the console's asWrites mirrors it):
+# a verdict goes to the ledger, a journey to the journeys folder, and the other two are decisions.
+NO_FILE_KINDS = ("verdict", "journey", "host", "release_criteria")
+
+
 def _write_accepted_journey(pl: dict[str, Any]) -> dict[str, Any]:
     """An accepted journey goes into the journeys folder when this process may write there, and is
     checked again first: the driver or the grammar may have changed since it was proposed. It never
@@ -1136,6 +1220,9 @@ OPERATIONS: dict[str, dict[str, Any]] = {
                           "params": {"change_set": _S, "proposal": _S, "after": _S, **_PROJ}},
     "discovery_contract": {"fn": op_discovery_contract, "params": {**_PROJ}, "required": []},
     "alignment": {"fn": op_alignment, "params": {**_PROJ}, "required": []},
+    "assess_alignment": {"fn": op_assess_alignment, "required": ["findings", "by"],
+                         "params": {"findings": {"type": "array", "items": {"type": "object"}}, "by": _S,
+                                    "sources": {"type": "array", "items": _S}, "title": _S, **_PROJ}},
     "observe_capability": {"fn": op_observe_capability, "params": _DISCOVERY["observe_capability"],
                            "required": ["capability", "state", "reason"]},
     "observe_surface": {"fn": op_observe_surface, "params": _DISCOVERY["observe_surface"],
@@ -1167,7 +1254,7 @@ OPERATIONS: dict[str, dict[str, Any]] = {
 
 
 # The operations that file something for a person to review; every other operation only reads.
-WRITE_OPERATIONS = ("propose", "submit_claims", "withdraw_proposal", "reconcile_proposals", "open_change_set", "add_to_change_set", "observe_capability", "observe_surface", "note_gap", "file_scan_results", "propose_journey")
+WRITE_OPERATIONS = ("propose", "submit_claims", "assess_alignment", "withdraw_proposal", "reconcile_proposals", "open_change_set", "add_to_change_set", "observe_capability", "observe_surface", "note_gap", "file_scan_results", "propose_journey")
 
 
 def description(name: str) -> str:

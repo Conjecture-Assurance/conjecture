@@ -18,11 +18,48 @@ constitution rows of `knowledge_relations`); the code is `alignment.py`.
 Before this, Conjecture had applicability and assurance; alignment was a set of draft rule relations
 written straight into a constitution file, never reviewed and never summarised.
 
-## The relations
+## One more application of claims
 
-A correspondence is a typed relation from a project rule to an obligation (a principle, law,
-invariant or contextual constraint of the foundation or an adopted pack). There is no generic
-"maps to".
+Alignment has no workflow of its own. An observer (a coding agent, Conjecture's agent, a person)
+reads the project's constitution, agent instructions and other authoritative engineering artifacts
+against the foundation, and submits **one consolidated assessment** (`assess_alignment`): a finding
+per obligation it assessed. Each correspondence in it is a claim (`claims.py`) and is reconciled
+like any other:
+
+| The claim | What happens |
+|-----------|--------------|
+| the constitution already accepts it | established: nothing to decide |
+| it contradicts an accepted relation, or is `conflicting` | a proposal |
+| the observer marks it `needs_judgment` (an ambiguous or new relationship) | a proposal |
+| otherwise, with a source and a quote found in that source | a grounded observation: recorded and shown, never put to anyone, and not accepted knowledge |
+| its quote is not in its source, or its rule or obligation does not exist | undetermined |
+
+All of one assessment's proposals go into **one change set**, which a person decides step by step
+or together (Accept all / Reject all with a reason; `agent_api.decide_change_set`). Accepting all
+decides each step in order at the version the person read and writes each to the constitution.
+
+`not_addressed` and `undetermined` are observations, never proposals: the foundation is reference
+knowledge, not a constitution every project must restate, and an unassessed obligation does not
+need a new rule. `not_applicable` is computed from applicability, never asserted. Each assessment is
+kept (`alignment_assessments`); the summary reads the latest.
+
+## The outcomes and what they rest on
+
+| Outcome | Means |
+|---------|-------|
+| aligned | existing authoritative project knowledge addresses the obligation |
+| partially aligned | the project addresses only part of it (`extent: partial`) |
+| conflicting | project knowledge contradicts it |
+| not addressed | no relevant project rule; it applies directly as the foundation states it |
+| not applicable | it does not apply to this system (computed) |
+| undetermined | not enough information |
+| not yet assessed | nobody has assessed it |
+
+Each carries its standing: **established** (accepted in the constitution), **awaiting review**,
+**observed** (a grounded finding of an assessment), **draft** (in the constitution file, never
+accepted) or **computed**.
+
+## The relations
 
 | Relation | Means | Outcome |
 |----------|-------|---------|
@@ -30,39 +67,22 @@ invariant or contextual constraint of the foundation or an adopted pack). There 
 | `equivalent_to` | expresses substantially the same requirement | aligned |
 | `extends` | holds the requirement and adds requirements of its own | aligned |
 | `conflicts_with` | contradicts the foundation requirement | conflicting |
-| `no_counterpart` (no rule) | assessed: no project rule restates it, so it applies directly | no counterpart |
+| `adopts`, `rests_on`, `serves` | earlier relations, still valid correspondences | aligned |
 
-`extent: partial` may qualify any of the first four. Relations from before (`adopts`, `rests_on`,
-`serves`) still count as a correspondence, read as *related*, until one of the four is decided.
-
-## How a correspondence is established
-
-1. An agent reads `alignment` (MCP or `conjecture agent alignment`): every applicable obligation's
-   outcome, and every project rule's correspondences.
-2. It proposes one correspondence per proposal (`kind: alignment`, payload `rule`, `relation`,
-   `target`), with a rationale. A proposal without a rationale, to an obligation the project does
-   not hold, from a rule it does not have, restating an accepted answer, or duplicating one already
-   waiting is refused when filed.
-3. A person accepts or rejects it in Review. Accepting writes it to the constitution, citing the
-   decision: `relations: [{type: specialises, to: <id>, status: accepted, proposal: <prop id>}]`
-   (a draft of the same relation is replaced), or, for no counterpart, an item in the constitution's
-   `alignment` list. Who decided and when stay in the proposal's record.
+`extent: partial` qualifies any of them (partially aligned). A more specific relation is never forced
+just to remove ambiguity. A single correspondence can still be proposed on its own (`propose`,
+`kind: alignment`); it is reconciled the same way. No foundation entry is linked to a project's
+failure modes here: those links are established during the project's own discovery.
 
 ## What it shows
 
-On System & Baseline → Overview, *Foundation alignment* counts the applicable obligations by
-outcome (aligned, conflicting, related, no project rule, proposed, not yet assessed), lists each,
-and says how many project rules correspond to no foundation obligation: the project's own
+On System & Baseline → Overview, *Foundation alignment* counts every obligation by outcome, lists
+each with its standing, rule, relation and quote, names the last assessment and how much of it waits
+in Review, and says how many project rules correspond to no foundation obligation: the project's own
 doctrine, as legitimate as any rule that does. Each obligation's Library page shows its outcome.
-Obligations whose applicability is undetermined are counted apart, not as not assessed.
 
 ## What it does not claim
 
-An aligned rule is not proof that the obligation holds. An obligation with no project rule is not
-a missing obligation. Neither adopts an entry or decides applicability.
-
-## Not built
-
-- No agent proposes correspondences on its own yet; a coding agent does, from the operation.
-- Bot0's draft rule relations (8 obligations) predate this and were never reviewed; they read as *proposed*
-  until an alignment proposal for each is accepted.
+Alignment is not compliance. An aligned rule is not proof that the obligation holds, and an
+obligation with no project rule is not a missing obligation. Neither adopts an entry or decides
+applicability. Campaigns, checks and evidence verify the obligations.

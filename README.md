@@ -674,13 +674,14 @@ conjecture agent                             # the same operations as a JSON CLI
 conjecture agent define --term ratchet
 ```
 
-There are 40 operations (`conjecture agent` lists them). Most read: the project and `status`,
+There are 41 operations (`conjecture agent` lists them). Most read: the project and `status`,
 `survey`, failure modes, rules, packs, risk registries, the ontology (`define`), the method and its
 skills, the stack inventory, journeys, `test_regime` (the system's own tests and what each is
 mapped to), `risk_test_plan`, coverage, verdicts and `alignment` (how the project's rules
-correspond to the foundation obligations that apply, in both directions). 11 write, and
+correspond to the foundation obligations that apply, in both directions). 12 write, and
 none of them decides anything: `propose`, `propose_journey`, `submit_claims`, `open_change_set` and
-`add_to_change_set` file proposals; `withdraw_proposal` takes back an agent's own waiting proposal and
+`add_to_change_set` file proposals; `assess_alignment` records one consolidated alignment assessment
+and files only its conflicts and judgment calls, as one change set; `withdraw_proposal` takes back an agent's own waiting proposal and
 `reconcile_proposals` marks superseded the ones the project's sources already establish; `observe_capability`, `observe_surface` and `note_gap` file
 discovery observations, which are proposals too; `file_scan_results` keeps a scan log under
 `.conjecture/scans/`. Proposals are kept in the installation's database (proposals written as files

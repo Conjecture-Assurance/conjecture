@@ -242,6 +242,16 @@ class DiscoveryRun(Base):
     record: Mapped[dict] = mapped_column(JSONType)
 
 
+class AlignmentAssessment(Base):
+    """One consolidated alignment assessment of a project (alignment.py): each applicable obligation's
+    outcome with its grounds, who observed it, and the change set holding what needs judgment."""
+    __tablename__ = "alignment_assessments"
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    record: Mapped[dict] = mapped_column(JSONType)
+
+
 class DiscoveryPolicy(Base):
     """A project's code-sharing policy for agent-assisted discovery: permitted directories,
     exclusions, whether excerpts may leave the machine, the authorised provider and model, who

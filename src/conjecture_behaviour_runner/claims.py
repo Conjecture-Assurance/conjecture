@@ -49,6 +49,10 @@ _HOMES = {
     # a knowledge entry of this type keeps its checks where a failure mode does
     ("negative_verification_scenario", "verified_by"): ("verified_by", "verified_by"),
 }
+# Alignment (alignment.py): a constitution rule's correspondence to a foundation or pack obligation,
+# kept in the rule's relations, a draft until a person accepts it. Stored for a decision as kind alignment.
+ALIGNMENT_RELATIONS = ("specialises", "equivalent_to", "extends", "conflicts_with", "adopts", "rests_on", "serves")
+_OBLIGATIONS = ("principle", "law", "invariant", "contextual_constraint")
 # Registry entry types that are not failure modes but are held as entries a claim can be about.
 _KNOWLEDGE_SUBJECTS = ("negative_verification_scenario",)
 # Entry claims: which concept a proposal kind creates, and the content fields compared to settle
@@ -91,7 +95,7 @@ def validate(claim: Any, *, require_source: bool = True) -> list[str]:
         elif isinstance(subj, dict) and not any(str(subj.get("type")) in r.get("from", []) and r.get("type") == rel
                                                 and str(obj["type"]) in r.get("to", []) for r in _rows()):
             out.append(f"the ontology has no relation {subj.get('type')} {rel} {obj['type']}")
-        elif isinstance(subj, dict) and (str(subj.get("type")), str(rel)) not in _HOMES:
+        elif isinstance(subj, dict) and (str(subj.get("type")), str(rel)) not in _HOMES and not _is_alignment(claim):
             out.append(f"{subj.get('type')} {rel} is a relation the ontology allows but no project knowledge keeps yet")
     if not isinstance(prov, dict) or (require_source and not prov.get("source")):
         out.append("provenance needs a source (the file the claim rests on)")
@@ -103,6 +107,46 @@ def validate(claim: Any, *, require_source: bool = True) -> list[str]:
         if prov.get("method") == "asserted" and prov.get("observer") not in OBSERVERS:
             out.append(f"provenance.observer is one of: {', '.join(OBSERVERS)}")
     return out
+
+
+def _is_alignment(claim: dict[str, Any]) -> bool:
+    return ((claim.get("subject") or {}).get("type") == "constitution" and claim.get("relation") in ALIGNMENT_RELATIONS
+            and (claim.get("object") or {}).get("type") in _OBLIGATIONS)
+
+
+def _outcome_class(rel: str) -> str:
+    return "conflicting" if rel == "conflicts_with" else "aligned"
+
+
+def _reconcile_alignment(claim: dict[str, Any], proj: Any, pending: dict[str, set], out: Any) -> dict[str, Any]:
+    """A rule's correspondence to an obligation, against the rule's relations in the constitution:
+    the same relation accepted is established; an accepted relation that reads differently conflicts;
+    a draft of it, or none, is an interpretation for a person to decide."""
+    sid, rel, oid = str(claim["subject"]["id"]), str(claim["relation"]), str(claim["object"]["id"])
+    partial = (claim.get("extent") == "partial")
+    obl = {m["key"]: m for m in getattr(proj, "knowledge", []) or [] if m.get("type") in _OBLIGATIONS}
+    if oid not in obl or (obl[oid].get("provenance") or "local") == "local":
+        return out("unresolved", f"{oid!r} is not a principle, law, invariant or constraint of the foundation or an adopted pack")
+    if obl[oid]["type"] != str(claim["object"]["type"]):
+        return out("unresolved", f"{oid} is a {obl[oid]['type']}, not a {claim['object']['type']}")
+    rule = next((r for r in getattr(proj, "rules", []) or [] if r["key"] == sid), None)
+    if rule is None:
+        if sid in pending.get("constitution", set()):
+            return out("proposed", f"rule {sid} is itself waiting as a proposal")
+        return out("unresolved", f"no constitution rule {sid!r} is established or proposed")
+    src = str(rule.get("source") or "")
+    held = [x for x in rule.get("relations") or [] if x["to"] == oid]
+    acc = [x for x in held if x.get("status") == "accepted"]
+    if any(x["type"] == rel and (x.get("extent") == "partial") == partial for x in acc):
+        return out("established", f"{sid} {rel} {oid} is accepted in {src}", established_by=[src])
+    if acc:
+        a = acc[0]
+        return out("conflicting", f"{sid} is accepted as {a['type']}{' (in part)' if a.get('extent') else ''} {oid} in {src}"
+                   + (", which this contradicts" if _outcome_class(a["type"]) != _outcome_class(rel) else ", which this reads differently"),
+                   established_by=[src])
+    if any(x["type"] == rel for x in held):
+        return out("proposed", f"{sid} {rel} {oid} is drafted in {src} and not yet accepted")
+    return out("proposed", f"{src or 'the constitution'} does not state how {sid} corresponds to {oid}")
 
 
 def _norm(s: Any) -> str:
@@ -143,6 +187,8 @@ def reconcile(claim: dict[str, Any], proj: Any, pending: Optional[dict[str, set]
         if _norm(prov["quote"]) not in _norm(text):
             return out("unresolved", f"the quoted text is not in {prov['source']}")
     stype, sid = str(subj.get("type")), str(subj.get("id"))
+    if _is_alignment(claim):
+        return _reconcile_alignment(claim, proj, pending, out)
     modes = {m["key"]: m for m in getattr(proj, "modes", []) or []}
     rules = {r["key"]: r for r in getattr(proj, "rules", []) or []}
     held = modes if stype == "failure_mode" else rules if stype == "constitution" else (
@@ -203,6 +249,12 @@ def claims_from_proposal(kind: str, payload: dict[str, Any], *, source: str, obs
     if kind == "guards":
         return [{"subject": {"type": "constitution", "id": str(payload.get("rule") or "")}, "relation": "guards",
                  "object": {"type": "failure_mode", "id": str(m)}, "provenance": prov} for m in payload.get("failure_modes") or []]
+    if kind == "alignment":
+        if payload.get("relation") not in ALIGNMENT_RELATIONS:
+            return []  # no_counterpart records an assessment, not a relation
+        return [{"subject": {"type": "constitution", "id": str(payload.get("rule") or "")}, "relation": payload["relation"],
+                 "object": {"type": str(payload.get("target_type") or "law"), "id": str(payload.get("target") or "")},
+                 **({"extent": "partial"} if payload.get("extent") == "partial" else {}), "provenance": prov}]
     if kind == "failure_mode":
         return [{"subject": {"type": "failure_mode", "id": str(payload.get("id") or "")},
                  "content": {"name": payload.get("name") or payload.get("failure_mode"), "definition": payload.get("definition") or payload.get("law")},
@@ -235,6 +287,9 @@ def proposal_from_claim(claim: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         return "rule", {"id": subj["id"], **{k: v for k, v in c.items() if v}}
     if rel == "verified_by":
         return "verified_by", {"target": subj["id"], "checks": [obj["id"]]}
+    if _is_alignment(claim):
+        return "alignment", {"rule": subj["id"], "relation": rel, "target": obj["id"], "target_type": obj["type"],
+                             **({"extent": "partial"} if claim.get("extent") == "partial" else {})}
     return "guards", {"rule": subj["id"], "failure_modes": [obj["id"]]}
 
 

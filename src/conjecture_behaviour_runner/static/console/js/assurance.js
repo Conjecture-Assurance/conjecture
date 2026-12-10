@@ -3691,7 +3691,12 @@ function asReviewDetail(it) {
     + '<div class="row" style="justify-content:space-between;gap:.5rem"><div data-testid="proposal-name" style="font-size:17px;font-weight:600;margin-top:.15rem">' + escapeHtml(it.title) + '</div>'
     + asChip(w ? w + ' of ' + it.members.length + ' pending' : 'all decided', w ? '#1d4ed8' : '#166534', w ? '#eff6ff' : '#f0fdf4') + '</div>'
     + (it.set && it.set.summary ? '<p style="font-size:13px;margin:.4rem 0 0">' + escapeHtml(it.set.summary) + '</p>' : '')
-    + '<p class="muted" style="font-size:12px;margin:.3rem 0 0">' + (it.kind === 'set' ? 'Decide the steps in order; each is applied to the file as the step before leaves it.' : 'Each is decided on its own.') + '</p>'
+    + '<p class="muted" style="font-size:12px;margin:.3rem 0 0">' + (it.kind === 'set' ? 'Decide the steps one by one in order, or together: accepting all decides each in order as you read it and writes each to its file; rejecting all needs a reason.' : 'Each is decided on its own.') + '</p>'
+    + (it.kind === 'set' && w > 1 ? '<div class="row" data-testid="change-set-actions" style="gap:.4rem;justify-content:flex-end;margin-top:.5rem">'
+      + '<input data-set-note="' + escapeHtml(it.set.id) + '" data-testid="change-set-note" placeholder="Why (needed to reject all)" style="flex:1;font-size:12px">'
+      + '<button type="button" class="secondary" data-set-decide="rejected" data-set-id="' + escapeHtml(it.set.id) + '" data-testid="change-set-reject">Reject all ' + w + '</button>'
+      + '<button type="button" data-set-decide="accepted" data-set-id="' + escapeHtml(it.set.id) + '" data-testid="change-set-accept">Accept all ' + w + '</button></div>'
+      + '<div data-set-out="' + escapeHtml(it.set.id) + '"></div>' : '')
     + it.members.map(p => asReviewProposal(p, true)).join('');
 }
 async function asProposals(o) {
@@ -3760,6 +3765,18 @@ async function asProposals(o) {
   const decide = (id, decision) => fetch('/api/proposals/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ id: id, decision: decision, version: (window._asPropVersion || {})[id], project: window._asProject || '' }) }).then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
   box.querySelectorAll('[data-prop-decide]').forEach(b => b.onclick = async () => { b.disabled = true; await decide(b.dataset.propId, b.dataset.propDecide); again(); });
+  // A change set decided together: every waiting step at the version shown, in order.
+  box.querySelectorAll('[data-set-decide]').forEach(b => b.onclick = async () => {
+    const sid = b.dataset.setId, out = box.querySelector('[data-set-out="' + sid + '"]'), note = (box.querySelector('[data-set-note="' + sid + '"]') || {}).value || '';
+    const set = (r.change_sets || []).find(c => c.id === sid) || { members: [] };
+    const versions = Object.fromEntries(set.members.map(id => [id, (window._asPropVersion || {})[id]]));
+    b.disabled = true; out.innerHTML = '<div class="muted" style="font-size:12px;margin-top:.3rem"><span class="as-spin"></span> Deciding each step in order…</div>';
+    const res = await fetch('/api/proposals/decide_set', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ change_set: sid, decision: b.dataset.setDecide, note: note, versions: versions, project: window._asProject || '' }) }).then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
+    _asReg = null;
+    if (!res.ok) { out.innerHTML = '<div style="font-size:12px;margin-top:.3rem" data-testid="change-set-error">' + escapeHtml(res.error || '') + ((res.decided || []).length ? ' (' + res.decided.length + ' decided before it stopped)' : '') + '</div>'; b.disabled = false; return; }
+    again();
+  });
   const send = body => fetch('/api/proposals/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, project: window._asProject || '' }) })
     .then(x => x.json()).catch(e => ({ ok: false, error: String(e) }));
   const say = (out, t) => out.insertAdjacentHTML('beforeend', '<div style="font-size:12px;margin-top:.3rem">' + t + '</div>');
@@ -5613,28 +5630,36 @@ function asPolicyBlock(a) {
    apply, in both directions. Applicability discovers; alignment reconciles; Review governs; assurance
    verifies. Read only here: each correspondence is proposed (kind alignment) and decided in Review. ---- */
 const AS_OBLIGATION_TYPES = ['principle', 'law', 'invariant', 'contextual_constraint'];
-const AS_ALIGN = { aligned: ['aligned', '#047857', '#ecfdf5'], conflicting: ['conflicting', '#b91c1c', '#fef2f2'], related: ['related, way not stated', '#1d4ed8', '#eff6ff'],
-  no_counterpart: ['no project rule: applies directly', '#52525b', '#f4f4f5'], proposed: ['proposed', '#92400e', '#fffbeb'], not_assessed: ['not yet assessed', '#71717a', '#fafafa'] };
+const AS_ALIGN = { conflicting: ['conflicting', '#b91c1c', '#fef2f2'], partially_aligned: ['partially aligned', '#b45309', '#fffbeb'],
+  aligned: ['aligned', '#047857', '#ecfdf5'], not_addressed: ['not addressed: applies directly', '#52525b', '#f4f4f5'],
+  undetermined: ['undetermined', '#6d28d9', '#f5f3ff'], not_applicable: ['not applicable', '#71717a', '#fafafa'], not_assessed: ['not yet assessed', '#71717a', '#fafafa'] };
+// What an outcome rests on.
+const AS_ALIGN_RESTS_ON = { established: 'accepted in the constitution', awaiting_review: 'waiting in Review', observed: 'observed in an assessment, not accepted',
+  draft: 'a draft in the constitution file', computed: 'computed from applicability' };
 const asAlignment = () => fetch('/api/alignment' + asCpQ()).then(r => r.json()).catch(() => null);
 async function asAlignmentCard() {
   const box = document.getElementById('asAlignment');
   if (!box) return;
   const a = await asAlignment();
   if (!a || !a.available) { box.innerHTML = ''; return; }
-  const c = a.counts || {}, order = ['aligned', 'conflicting', 'related', 'no_counterpart', 'proposed', 'not_assessed'];
+  const c = a.counts || {}, order = a.order || Object.keys(AS_ALIGN), la = a.latest_assessment;
   const tile = k => '<div data-testid="align-count-' + k + '" style="flex:1;min-width:7rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.5rem .7rem"><div style="font-size:20px;font-weight:600">' + (c[k] || 0) + '</div><div class="muted" style="font-size:12px">' + escapeHtml(AS_ALIGN[k][0]) + '</div></div>';
-  const ob = o => '<div style="font-size:13px;padding:.25rem 0;border-top:1px solid #f4f4f5"><a href="#/mode/' + encodeURIComponent(o.key) + '">' + escapeHtml(o.name) + '</a> <span class="muted" style="font-size:12px">· ' + escapeHtml(asHumanize(o.type)) + '</span>'
-    + (o.contradiction ? ' ' + asChip('answers disagree', '#b91c1c', '#fef2f2') : '')
-    + o.correspondences.map(x => '<div class="muted" style="font-size:12px;padding-left:.8rem"><span class="mono">' + escapeHtml(x.rule) + '</span> ' + escapeHtml(x.reads_as) + (x.extent ? ', in part' : '') + ' · ' + escapeHtml(x.status === 'accepted' ? 'accepted' : 'draft in the constitution file') + '</div>').join('')
-    + o.waiting.map(x => '<div class="muted" style="font-size:12px;padding-left:.8rem">waiting in <a href="#/proposals">Review</a>: ' + escapeHtml(x.rule ? x.rule + ' ' + String(x.relation).replace(/_/g, ' ') : 'no project rule') + '</div>').join('') + '</div>';
+  const ob = o => '<div style="font-size:13px;padding:.25rem 0;border-top:1px solid #f4f4f5"><a href="#/mode/' + encodeURIComponent(o.key) + '">' + escapeHtml(o.name) + '</a> <span class="muted" style="font-size:12px">· ' + escapeHtml(asHumanize(o.type))
+    + (o.standing ? ' · ' + escapeHtml(AS_ALIGN_RESTS_ON[o.standing] || o.standing) : '') + '</span>'
+    + (o.rule ? '<div class="muted" style="font-size:12px;padding-left:.8rem"><span class="mono">' + escapeHtml(o.rule) + '</span> ' + escapeHtml(String(o.relation || '').replace(/_/g, ' ')) + (o.extent ? ', in part' : '') + '</div>' : '')
+    + (o.quote ? '<div class="muted" style="font-size:12px;padding-left:.8rem">“' + escapeHtml(o.quote) + '” <span class="mono">' + escapeHtml(o.source || '') + '</span></div>' : '')
+    + (!o.rule && o.reason && o.standing !== 'computed' ? '<div class="muted" style="font-size:12px;padding-left:.8rem">' + escapeHtml(o.reason) + '</div>' : '')
+    + (o.proposal && o.standing === 'awaiting_review' ? '<div class="muted" style="font-size:12px;padding-left:.8rem">to decide in <a href="#/proposals">Review</a></div>' : '') + '</div>';
   box.innerHTML = '<div class="card" data-testid="foundation-alignment">' + asCardHead('Foundation alignment', '<span class="muted" style="font-size:12px">' + a.applicable + ' applicable obligations</span>',
-    'How this project’s own rules correspond to the foundation and pack obligations that apply to it. Applicability decides what applies; alignment reconciles your rules with it; Review decides each correspondence; campaigns verify the obligations.')
+    'How this project’s own knowledge corresponds to the foundation and pack obligations that apply to it. The foundation is reference knowledge: an obligation with no project rule applies directly. Applicability decides what applies; alignment reconciles; Review decides only what needs judgment; campaigns verify.')
+    + (la ? '<div class="muted" data-testid="align-latest" style="font-size:12px;margin-bottom:.4rem">Last assessed ' + escapeHtml(asWhen((la.assessed_at || '').slice(0, 10)) || (la.assessed_at || '').slice(0, 10)) + ' by ' + escapeHtml(la.by || '') + ' (' + escapeHtml(asHumanize(la.observer || '')) + ')'
+      + (la.for_review ? ' · ' + la.for_review + ' correspondence' + (la.for_review === 1 ? '' : 's') + ' to decide, together, in <a href="#/proposals">Review</a>' : ' · nothing needed a decision') + '</div>' : '')
     + '<div class="row" style="gap:.5rem;flex-wrap:wrap">' + order.map(tile).join('') + '</div>'
-    + '<p class="muted" style="font-size:12px;margin:.5rem 0 0">' + escapeHtml(a.says) + (a.undetermined ? ' ' + a.undetermined + ' more obligation' + (a.undetermined === 1 ? '’s' : 's’') + ' applicability is undetermined, so ' + (a.undetermined === 1 ? 'it is' : 'they are') + ' not counted.' : '') + '</p>'
+    + '<p class="muted" style="font-size:12px;margin:.5rem 0 0">' + escapeHtml(a.says) + '</p>'
     + order.filter(k => c[k]).map(k => '<details data-testid="align-list-' + k + '" style="margin-top:.4rem"><summary style="cursor:pointer;font-size:13px">' + escapeHtml(AS_ALIGN[k][0][0].toUpperCase() + AS_ALIGN[k][0].slice(1)) + ' · ' + c[k] + ' <span class="muted" style="font-size:12px">' + escapeHtml(a.outcomes[k]) + '</span></summary>'
       + a.obligations.filter(o => o.outcome === k).map(ob).join('') + '</details>').join('')
     + '<div data-testid="align-own-doctrine" style="font-size:13px;margin-top:.6rem;padding-top:.5rem;border-top:1px solid #f4f4f5"><strong>The other direction:</strong> ' + a.own_doctrine + ' of ' + a.rules.length + ' project rules correspond to no foundation obligation. They are the project’s own doctrine, as legitimate as any rule that does.</div>'
-    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">A coding agent proposes correspondences (the <span class="mono">alignment</span> operation, then a proposal of kind alignment with its rationale); you decide each in <a href="#/proposals">Review</a>.</p></div>';
+    + '<p class="muted" style="font-size:12px;margin:.4rem 0 0">A coding agent reads the project’s artifacts against the foundation and submits one assessment (the <span class="mono">assess_alignment</span> operation); grounded findings are recorded, and only conflicts and judgment calls come to <a href="#/proposals">Review</a>, as one change set.</p></div>';
 }
 async function asFillEntryAlignment(box) {
   const cells = box.querySelectorAll('[data-alignment-of]');
@@ -5642,10 +5667,10 @@ async function asFillEntryAlignment(box) {
   const a = await asAlignment();
   cells.forEach(el => {
     const o = a && a.available ? (a.obligations || []).find(x => x.key === el.dataset.alignmentOf) : null;
-    if (!o) { el.textContent = 'not applicable to this system, or its applicability is undetermined'; return; }
-    const s = AS_ALIGN[o.outcome];
+    if (!o) { el.textContent = 'not an obligation of this project'; return; }
+    const s = AS_ALIGN[o.outcome] || [o.outcome, '#52525b', '#f4f4f5'];
     el.className = '';
-    el.innerHTML = asChip(s[0], s[1], s[2]) + ' <span class="muted">' + escapeHtml(a.outcomes[o.outcome]) + '</span>';
+    el.innerHTML = asChip(s[0], s[1], s[2]) + ' <span class="muted">' + escapeHtml(o.standing ? (AS_ALIGN_RESTS_ON[o.standing] || o.standing) + ' · ' : '') + escapeHtml(o.reason || a.outcomes[o.outcome]) + '</span>';
   });
 }
 

@@ -54,7 +54,7 @@ entries:
 
   - id: premature_closure
     type: anti_pattern
-    locus: agent
+    locus: human_agent_interaction
     name: Premature closure
     definition: >-
       Work is declared finished when the changed part passes, before the reported symptom has been
@@ -66,7 +66,7 @@ entries:
 
   - id: verification_theater
     type: anti_pattern
-    locus: agent
+    locus: human_agent_interaction
     name: Verification theater
     definition: >-
       Verification that looks thorough and establishes little: tests that pin the code's own text,
