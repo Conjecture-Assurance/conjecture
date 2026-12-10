@@ -257,3 +257,49 @@ links' standing is unaffected; their evidence status reads *insufficient*, as it
 **Remaining human acts.** Declaring the source in Bot0's `.conjecture/conjecture.yaml` (one
 project-file proposal, which now also accepts the baseline); deciding the three unresolved classes;
 deciding how the host's nightly runs those tests.
+
+## 6. Why a generated file, and what changed after review (2026-12-10)
+
+**The generated file is the host's adapter to the standard contract, not a second ingestion path.**
+Conjecture cannot read a host's test declarations directly without learning that host's conventions:
+in the measured case, a `failure_class` field on a Python dataclass in one module. Reading that would
+make Conjecture depend on one project. So the host renders its own declarations into the one format
+Conjecture already reads, a registry of attachment entries, and Conjecture reads it like any other
+declared registry. The rules that keep it an adapter:
+
+- **The scripts stay the source of truth.** The file is rendered from them and says so in its header;
+  a host test fails when the committed file differs from what the scripts render, so it cannot be
+  edited by hand and survive.
+- **Conjecture has no host-specific code.** It reads registries, claims and run records. The
+  attachment rule, the reconciliation and the execution comparison take no host name.
+- **Other projects need no file.** An agent submits the same links as claims (`submit_claims`,
+  method `extracted` or `asserted`); a project that wants them to stand without a decision per link
+  declares a source, in this format, rendered by whatever it uses.
+
+A file is committed rather than generated at load time because Conjecture never runs a project's
+code to read its knowledge: the declaration it reads is the one in the repository, reviewed as a
+diff.
+
+**Changes after review.**
+
+- **Execution coverage, for any host.** The regime now compares declared verification with
+  executed verification: each test the project names as proof, and whether the latest run executed
+  it, judged from the run record alone (`regime.execution`; shown in the console's regime view). On
+  the measured project against its last nightly: 128 declared, 124 executed, 3 not executed, 1 only
+  skipped. The gap that motivated this (a host runner that never collected one style of test
+  module) shows up here without Conjecture knowing how the host runs its tests.
+- **Re-reconciliation and withdrawal.** Waiting proposals are reconciled again against the
+  declared sources (`reconcile_proposals`): one whose claims are all established is superseded by
+  them. An author can withdraw its own waiting proposal, with a reason.
+- **A coarse claim agrees with a precise one.** A link from a whole test file to a failure mode
+  whose cases are established one by one is corroborated, not filed as a second link.
+- **A counterexample entry is verifiable.** The ontology's `verified_by` row admits a negative
+  verification scenario, so a script that runs one is reconciled against that entry instead of
+  being re-filed as a failure mode.
+- **One decision per subject, relation and source.** Claims a source makes about one subject are
+  one proposal; the old path's 68 link decisions are 22 under this rule.
+
+**The unresolved classes, reconciled.** Of the three declared classes no failure mode defined: one
+names an existing counterexample entry and is now attached; two match existing failure modes and
+are proposed as interpretations (no new failure mode was warranted). A rule-to-anti-pattern relation
+(`addresses`) has no project-knowledge home yet; a claim of it is returned as a gap.
