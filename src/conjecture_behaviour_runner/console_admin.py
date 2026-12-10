@@ -91,15 +91,14 @@ def console_admin_status() -> dict[str, Any]:
     host = host_runner_status()
     account = host_connection_status()
 
-    invent_key = invent.llm_api_key or _env("OPENAI_API_KEY")
-    # Display-only resolution for optional openai findings path (may fall back to invent)
-    findings_base = _env("CONJECTURE_FINDINGS_LLM_BASE_URL") or invent.llm_base_url or ""
-    findings_model = _env("CONJECTURE_FINDINGS_LLM_MODEL") or invent.llm_model or ""
-    findings_key = (
-        _env("CONJECTURE_FINDINGS_LLM_API_KEY")
-        or invent_key
-        or ""
-    )
+    from conjecture_behaviour_runner.model_endpoints import resolve
+
+    invent_key = invent.llm_api_key or ""
+    # The findings author's model, resolved as it will be called (it falls back to the inventor's).
+    fe = resolve("findings")
+    findings_base = fe["base_url"] or ""
+    findings_model = fe["model"] or ""
+    findings_key = _env(fe["api_key_env"]) if fe["api_key_env"] else ""
 
     # Portable harness title prefixes only — host monorepo may extend via driver
     title_prefixes: list[str] = ["cbr-", "conjecture-e2e", "conjecture"]
@@ -231,6 +230,7 @@ def _findings_llm_status(
         _findings_llm_configured,
         findings_enabled,
     )
+    from conjecture_behaviour_runner.model_endpoints import resolve
     from conjecture_behaviour_runner.review_backlog import findings_reviewer_mode
 
     mode = findings_reviewer_mode()
@@ -255,7 +255,7 @@ def _findings_llm_status(
         "base_url": base or "—",
         "model": model or "—",
         "api_key": _mask_secret(key),
-        "falls_back_to_invent": not bool(_env("CONJECTURE_FINDINGS_LLM_BASE_URL")),
+        "falls_back_to_invent": str(resolve("findings")["base_url_from"] or "").startswith("invent:"),
         "env_flag": _env("CONJECTURE_FINDINGS_LLM") or "(only when mode=openai)",
         "env_keys": [
             "CONJECTURE_FINDINGS_LLM",

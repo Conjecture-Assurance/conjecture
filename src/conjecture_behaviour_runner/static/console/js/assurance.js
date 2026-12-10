@@ -5570,7 +5570,7 @@ async function asConjectureAgents() {
       + '<div class="muted" style="font-size:12px;margin-top:.4rem">Results go to ' + escapeHtml(g.results_go_to) + ' · started from ' + escapeHtml(g.started_from) + '</div>'
       + '<div style="font-size:12px;margin-top:.2rem"><span class="muted">Model:</span> <span class="mono">' + escapeHtml(m.model || 'none') + '</span>' + (m.base_url ? ' <span class="muted">at</span> <span class="mono">' + escapeHtml(m.base_url) + '</span>' : '')
       + ' <span class="muted">· set by ' + escapeHtml(m.configured_by || '') + '</span></div>'
-      + (g.key === 'discovery' ? asEndpointForm(m) : '') + '</div>';
+      + asEndpointForm(m, g.key) + '</div>';
   }).join('');
   h += '<div class="card" data-testid="cj-policy"><strong>Code sharing for this project</strong>' + asPolicyBlock(a) + '</div>';
   h += '<div class="card" data-testid="cj-run"><strong>Run discovery</strong><div id="asCjDiscovery"></div></div>';
@@ -5578,13 +5578,13 @@ async function asConjectureAgents() {
     + (l.skills || []).map(s => '<div style="font-size:13px;padding:.35rem 0;border-top:1px solid #f4f4f5"><span class="mono">' + escapeHtml(s.name || '') + '</span> <span class="muted">' + escapeHtml(s.description || '') + '</span></div>').join('') + '</div>';
   box.innerHTML = h;
   asDiscoveryPanel(document.getElementById('asCjDiscovery'));
-  const ep = box.querySelector('[data-testid="cj-endpoint-save"]');
-  if (ep) ep.onclick = async () => {
-    const v = k => (box.querySelector('[data-ep="' + k + '"]') || {}).value;
-    const r = await asDiscPost('/api/model-endpoints', { agent: 'discovery', base_url: v('base_url'), model: v('model'), timeout_s: Number(v('timeout_s')), api_key_env: v('api_key_env') });
-    if (!r.ok) { box.querySelector('[data-testid="cj-endpoint-msg"]').textContent = (r.problems || [r.error || 'Not saved.']).join(' '); return; }
+  box.querySelectorAll('[data-testid="cj-endpoint-save"]').forEach(ep => ep.onclick = async () => {
+    const form = ep.closest('[data-testid="cj-endpoint"]'), agent = form.dataset.agent;
+    const v = k => (form.querySelector('[data-ep="' + k + '"]') || {}).value;
+    const r = await asDiscPost('/api/model-endpoints', { agent, base_url: v('base_url'), model: v('model'), timeout_s: Number(v('timeout_s')), api_key_env: v('api_key_env') });
+    if (!r.ok) { form.querySelector('[data-testid="cj-endpoint-msg"]').textContent = (r.problems || [r.error || 'Not saved.']).join(' '); return; }
     asConjectureAgents();
-  };
+  });
   const au = box.querySelector('[data-testid="cj-policy-authorise"]');
   if (au) au.onclick = async () => {
     const v = k => (box.querySelector('[data-pol="' + k + '"]') || {}).value || '';
@@ -5597,11 +5597,12 @@ async function asConjectureAgents() {
   const rv = box.querySelector('[data-testid="cj-policy-revoke"]');
   if (rv) rv.onclick = async () => { await asDiscPost('/api/discovery/policy', { action: 'revoke' }); asConjectureAgents(); };
 }
-function asEndpointForm(m) {
+function asEndpointForm(m, agent) {
+  const keyVar = { discovery: 'CONJECTURE_DISCOVERY_LLM_API_KEY', invent: 'CONJECTURE_INVENT_LLM_API_KEY', findings: 'CONJECTURE_FINDINGS_LLM_API_KEY' }[agent] || '';
   const f = (k, label, val, w) => '<label style="display:inline-block;margin:.3rem .8rem 0 0;font-size:12px">' + label + '<br><input data-ep="' + k + '" value="' + escapeHtml(val == null ? '' : String(val)) + '" style="width:' + w + '"></label>';
-  return '<details style="margin-top:.4rem" data-testid="cj-endpoint"><summary style="font-size:13px">Model endpoint</summary>'
+  return '<details style="margin-top:.4rem" data-testid="cj-endpoint" data-agent="' + escapeHtml(agent) + '"><summary style="font-size:13px">Model endpoint</summary>'
     + '<div class="muted" style="font-size:12px;margin-top:.2rem">Any OpenAI-compatible endpoint: a provider, a gateway or a local model. The key stays in an environment variable on this machine; Conjecture stores only the variable\'s name' + (m.api_key_env ? ' (<span class="mono">' + escapeHtml(m.api_key_env) + '</span> is ' + (m.api_key_set ? 'set' : '<strong>not set</strong>') + ')' : '') + '.</div>'
-    + f('base_url', 'Endpoint URL', m.base_url, '18rem') + f('model', 'Model', m.model, '12rem') + f('timeout_s', 'Timeout (s)', m.timeout_s || 120, '5rem') + f('api_key_env', 'Key variable', m.api_key_env || 'CONJECTURE_DISCOVERY_LLM_API_KEY', '18rem')
+    + f('base_url', 'Endpoint URL', m.base_url, '18rem') + f('model', 'Model', m.model, '12rem') + f('timeout_s', 'Timeout (s)', m.timeout_s || 120, '5rem') + f('api_key_env', 'Key variable', m.api_key_env || keyVar, '18rem')
     + '<div><button type="button" class="btn" data-testid="cj-endpoint-save" style="margin-top:.4rem">Save endpoint</button> <span data-testid="cj-endpoint-msg" style="font-size:13px;color:#92400e"></span></div></details>';
 }
 function asPolicyBlock(a) {

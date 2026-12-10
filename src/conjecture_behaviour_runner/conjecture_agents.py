@@ -9,7 +9,6 @@ the same person answers for both.
 """
 from __future__ import annotations
 
-import os
 from typing import Any
 
 AGENTS: list[dict[str, Any]] = [
@@ -27,42 +26,26 @@ AGENTS: list[dict[str, Any]] = [
              "recommendation); code checks their shape.",
      "may": ["read the run's evidence", "draft findings that code validates"],
      "may_not": ["record a verdict or change a run's outcome"],
-     "results_go_to": "the run's findings, for a person to read", "model": "env:CONJECTURE_FINDINGS_LLM",
+     "results_go_to": "the run's findings, for a person to read", "model": "findings",
      "started_from": "after a candidate run, when a findings model is configured"},
     {"key": "invent", "name": "Scenario inventor", "module": "candidate_author",
      "does": "Proposes candidate test scenarios (geometry) from a project's vocabulary.",
      "may": ["propose candidate scenarios"],
      "may_not": ["run them, or accept them as tests"],
-     "results_go_to": "candidates, for a person to review", "model": "env:CONJECTURE_INVENT_LLM",
+     "results_go_to": "candidates, for a person to review", "model": "invent",
      "started_from": "the candidates workspace"},
 ]
 
 
-def _env_model(prefix: str) -> dict[str, Any]:
-    """The model an agent still configured by its own variables uses (never the key)."""
-    base = (os.environ.get(prefix + "_BASE_URL") or "").strip()
-    model = (os.environ.get(prefix + "_MODEL") or "").strip()
-    if prefix.endswith("FINDINGS_LLM") and not base:
-        from .candidate_author.invent_config import load_invent_config
-        inv = load_invent_config()
-        base, model = inv.llm_base_url or "", model or inv.llm_model or ""
-    if prefix.endswith("INVENT_LLM"):
-        from .candidate_author.invent_config import load_invent_config
-        inv = load_invent_config()
-        base, model = inv.llm_base_url or "", inv.llm_model or ""
-    return {"base_url": base or None, "model": model or None, "configured": bool(base and model),
-            "editable": False, "configured_by": prefix + "_* environment variables"}
-
-
 def listing() -> dict[str, Any]:
     """Every Conjecture agent with its model as resolved now, and the skills given to coding agents."""
-    from .model_endpoints import resolve
+    from .model_endpoints import AGENTS as AGENTS_ENV, FALLS_BACK_TO, resolve
     from .skills import list_skills
     out = []
     for a in AGENTS:
         m = a["model"]
-        model = ({**resolve(m), "editable": True, "configured_by": "Settings, then CONJECTURE_DISCOVERY_LLM_*, "
-                  "CONJECTURE_LLM_*, OPENAI_*"} if not m.startswith("env:") else _env_model(m[4:]))
+        then = f"{AGENTS_ENV[m]}_*" + (f", then the {FALLS_BACK_TO[m]} agent's" if m in FALLS_BACK_TO else "")
+        model = {**resolve(m), "editable": True, "configured_by": f"Settings, then {then}, CONJECTURE_LLM_*, OPENAI_*"}
         out.append({**{k: v for k, v in a.items() if k != "model"}, "model": model})
     try:
         skills = [{"name": s.get("name"), "description": s.get("description"), "provenance": s.get("provenance")} for s in list_skills()]

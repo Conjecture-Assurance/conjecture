@@ -7,16 +7,20 @@ agent, in this order, the first that is set winning:
 1. the console's setting for that agent (Settings → Conjecture agents): base URL, model, timeout,
    and the NAME of the environment variable that holds the key — never the key itself;
 2. the agent's own environment variables (``CONJECTURE_<AGENT>_LLM_*``);
-3. the installation-wide ``CONJECTURE_LLM_*``;
-4. ``OPENAI_*``.
+3. for an agent that falls back to another (findings → the scenario inventor), that agent's console
+   setting and variables;
+4. the installation-wide ``CONJECTURE_LLM_*``;
+5. ``OPENAI_*``;
+6. for the scenario inventor and findings only, the public OpenAI endpoint and ``gpt-4o`` when a key
+   is set and nothing names an endpoint or model (a single ``OPENAI_API_KEY`` is enough for them, as
+   it always was). Discovery has no such default: it sends code excerpts, so its endpoint is named.
 
 A key is read from the environment at the moment of the call and never written anywhere, so a
 secret is never stored in Conjecture's database or returned by its API (``resolve`` reports only
 whether it is set).
 
-Discovery reads its model through this resolver. Scenario invention and findings still read their
-own variables (``candidate_author.invent_config``, ``findings_author``); moving them here is
-recorded as follow-up work and needs no change to their behaviour.
+Every agent reads its model through this resolver: discovery, scenario invention
+(``candidate_author.invent_config``) and findings (``findings_author``).
 """
 from __future__ import annotations
 
@@ -26,7 +30,13 @@ from typing import Any
 from urllib.parse import urlparse
 
 # The agents whose model is resolved here, and their environment prefix.
-AGENTS: dict[str, str] = {"discovery": "CONJECTURE_DISCOVERY_LLM"}
+AGENTS: dict[str, str] = {"discovery": "CONJECTURE_DISCOVERY_LLM", "invent": "CONJECTURE_INVENT_LLM",
+                          "findings": "CONJECTURE_FINDINGS_LLM"}
+# An agent whose own setting is empty uses another's before the installation-wide values.
+FALLS_BACK_TO: dict[str, str] = {"findings": "invent"}
+# Used only when a key is set and nothing names the endpoint or model (see the module docstring).
+_KEY_ONLY_DEFAULT: dict[str, tuple[str, str]] = {"invent": ("https://api.openai.com/v1", "gpt-4o"),
+                                                 "findings": ("https://api.openai.com/v1", "gpt-4o")}
 _FIELDS = ("base_url", "model", "timeout_s", "api_key_env")
 _LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1", "0.0.0.0", "host.docker.internal")
 
@@ -83,22 +93,37 @@ def _env(name: str) -> str:
     return (os.environ.get(name) or "").strip()
 
 
-def _resolved(agent: str) -> dict[str, Any]:
+def _own_chain(agent: str, field: str) -> list[tuple[str, Any]]:
     pre, own = AGENTS[agent], settings().get(agent) or {}
-    chains = {
-        "base_url": [("console", own.get("base_url")), (pre + "_BASE_URL", _env(pre + "_BASE_URL")),
-                     ("CONJECTURE_LLM_BASE_URL", _env("CONJECTURE_LLM_BASE_URL")), ("OPENAI_BASE_URL", _env("OPENAI_BASE_URL"))],
-        "model": [("console", own.get("model")), (pre + "_MODEL", _env(pre + "_MODEL")),
-                  ("CONJECTURE_LLM_MODEL", _env("CONJECTURE_LLM_MODEL")), ("OPENAI_MODEL", _env("OPENAI_MODEL"))],
-        "timeout_s": [("console", own.get("timeout_s")), (pre + "_TIMEOUT_S", _env(pre + "_TIMEOUT_S"))],
-        "api_key_env": [("console", own.get("api_key_env")), (pre + "_API_KEY", pre + "_API_KEY" if _env(pre + "_API_KEY") else ""),
-                        ("CONJECTURE_LLM_API_KEY", "CONJECTURE_LLM_API_KEY" if _env("CONJECTURE_LLM_API_KEY") else ""),
+    console = ("console", own.get(field))
+    if field == "api_key_env":
+        return [console, (pre + "_API_KEY", pre + "_API_KEY" if _env(pre + "_API_KEY") else "")]
+    suffix = {"base_url": "_BASE_URL", "model": "_MODEL", "timeout_s": "_TIMEOUT_S"}[field]
+    return [console, (pre + suffix, _env(pre + suffix))]
+
+
+def _resolved(agent: str) -> dict[str, Any]:
+    shared = {
+        "base_url": [("CONJECTURE_LLM_BASE_URL", _env("CONJECTURE_LLM_BASE_URL")), ("OPENAI_BASE_URL", _env("OPENAI_BASE_URL"))],
+        "model": [("CONJECTURE_LLM_MODEL", _env("CONJECTURE_LLM_MODEL")), ("OPENAI_MODEL", _env("OPENAI_MODEL"))],
+        "timeout_s": [],
+        "api_key_env": [("CONJECTURE_LLM_API_KEY", "CONJECTURE_LLM_API_KEY" if _env("CONJECTURE_LLM_API_KEY") else ""),
                         ("OPENAI_API_KEY", "OPENAI_API_KEY" if _env("OPENAI_API_KEY") else "")],
     }
     out: dict[str, Any] = {}
-    for k, chain in chains.items():
+    for k in shared:
+        chain = _own_chain(agent, k)
+        if agent in FALLS_BACK_TO:
+            other = FALLS_BACK_TO[agent]
+            chain += [(f"{other}: {src}", v) for src, v in _own_chain(other, k)]
+        chain += shared[k]
         src, val = next(((s, v) for s, v in chain if v not in (None, "")), (None, None))
         out[k], out[k + "_from"] = val, src
+    default = _KEY_ONLY_DEFAULT.get(agent)
+    if default and out["api_key_env"] and _env(out["api_key_env"]):
+        for k, v in zip(("base_url", "model"), default):
+            if not out[k]:
+                out[k], out[k + "_from"] = v, "default (a key alone)"
     return out
 
 
@@ -116,7 +141,7 @@ def resolve(agent: str) -> dict[str, Any]:
             "configured": bool(base and r["model"] and key_env and _env(key_env))}
 
 
-def complete(agent: str, prompt: str, *, system_prompt: str) -> str:
+def complete(agent: str, prompt: str, *, system_prompt: str | None = None) -> str:
     """One chat completion through the agent's resolved endpoint (OpenAI-compatible)."""
     from .candidate_author.invent_config import InventConfig, env_llm_complete
     e = resolve(agent)
