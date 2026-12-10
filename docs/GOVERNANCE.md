@@ -3,7 +3,16 @@
 Who may decide what in Conjecture, how a change reaches `main`, and how an exception is made.
 [CONTRIBUTING.md](../CONTRIBUTING.md) says how to make a change; this page says who decides.
 
-## Agents propose; a person decides
+## Agents propose; decisions follow governance
+
+Who may take a decision is a matter of governance, set by the organisation that runs the system:
+how its agents work as coders and in execution, and under which supervision, is declared in its
+project (engineering context, constitution, agents, formations) and assured by Conjecture against
+evidence.
+
+For Conjecture's own records the policy is fixed today, and these rules state it. A configurable
+decision-authority policy, letting an organisation say who may take each class of decision, is
+proposed (console-assurance-lifecycle.md §8); until it exists, these rules hold everywhere.
 
 - An agent, a model or a code path may **propose** a change to a project's knowledge: its project
   file, failure modes, constitution rules, links, journeys, skills and verdicts. Only a person

@@ -82,8 +82,9 @@ From knowledge to assurance, in five steps:
   the same as being established.
 - **Governed adjudication and release gates:** findings adjudicated under the project's governance,
   and a CI gate that answers met, not met, insufficient evidence or undecidable.
-- **Agent and developer interfaces:** CLI and MCP operations. Agents propose, people decide, and
-  nothing is applied without that decision.
+- **Agent and developer interfaces:** CLI and MCP operations. Agents propose; decisions are taken
+  under the organisation's governance, and nothing is applied without one. Today Conjecture reserves
+  every decision on its own records for a signed-in person.
 
 **How it differs from neighbouring tools**
 
@@ -162,6 +163,7 @@ runnable battery and the known gaps: [docs/MATURITY.md](docs/MATURITY.md).
 | The scenario language (described paths compiled into scripts) and candidate discovery | experimental |
 | Baseline versions, assurance campaigns (plan, evidence, execute, assess, decide) and the standing posture | built |
 | A risk registry (146 risks, 31 frameworks); waivers, risk acceptances and release decisions | built |
+| A decision-authority policy: who may take each class of decision (a person, a named role, or an agent under a named supervision mode), set by the organisation; until then every decision on Conjecture's records is a signed-in person's | proposed |
 | SARIF and eval-result evidence · evidence stamped with its environment (the environments are named; stamping is not built) | proposed |
 | Release readiness (gate decision plus residual risk) on one page | proposed |
 | Packs for the other five system types | proposed |
@@ -205,10 +207,13 @@ whether that evidence is enough.
   Evidence from   pytest · Playwright · eval frameworks · MLflow · security scanners · CI/CD
 ```
 
-Its operating rule applies to coding agents as much as to people: **an agent chooses the means, a
-person sets the standard, and code gives the verdict.** Release criteria, risks, waivers and verdicts
-belong to people. Agents read, and they propose. A person decides what is accepted. The gate's
-decision is deterministic code and never a model's opinion.
+Its operating rule applies to coding agents as much as to people: **an agent chooses the means,
+the organisation's governance sets the standard, and code gives the verdict.** How the
+organisation's agents work, as coders and in execution, and under which supervision, is the
+organisation's governance: the project declares it (its engineering context, constitution, agents
+and formations) and Conjecture assures it against evidence. Release criteria, risks, waivers and
+verdicts are decided under that governance; agents read, and they propose. The gate's decision is
+deterministic code and never a model's opinion.
 
 ---
 
@@ -830,7 +835,7 @@ installation creates `admin` / `admin`, and the console says so until it is chan
 (beside Sign out) changes your password and adds another person; `conjecture user password <name>`
 does both from a terminal. A decision made in the console is recorded as made by whoever signed in.
 
-**Agents propose; people decide.** The agent doors (`conjecture agent`, MCP) have no operation that
+**Agents propose; today a person decides.** The agent doors (`conjecture agent`, MCP) have no operation that
 accepts, rejects or applies, and what an agent files is recorded as an agent's whatever name it
 gives: it cannot file as a person or as Conjecture's own discovery agent. A decision is made by a
 signed-in person in the console, or from the CLI with `--as <name>` and that person's console

@@ -5,7 +5,7 @@ philosophy to land useful work.**
 
 Conjecture is Agentic Engineering Assurance: it keeps the argument from a principle to a release
 decision connected (principle → risk → failure mode → verification requirement → check → evidence → gate →
-gate decision), and agents propose while a person decides. A contribution lands at one of four
+gate decision), and agents propose while decisions follow the governance in force. A contribution lands at one of four
 levels:
 
 | Level | What lives there | Good first contributions |
@@ -217,6 +217,6 @@ Nobody pushes to `main` directly.
 - No host-private goldens in this repo  
 - Fail closed on unknown kinds  
 - A new concept is a row in the ontology registry first; `conjecture ontology check` stays clean  
-- Agents propose; a person decides. No code path records a verdict or accepts a proposal on its own  
+- Agents propose; a person decides (today's fixed policy, see docs/GOVERNANCE.md). No code path records a verdict or accepts a proposal on its own  
 
 Contributions are made under the Apache License 2.0 (see LICENSE). Welcome.
