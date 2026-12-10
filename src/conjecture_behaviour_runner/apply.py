@@ -154,7 +154,8 @@ def _edit(proj, kind: str, pl: dict[str, Any]) -> tuple[Optional[Path], Optional
         return f, _append_item(text, rid, [(k, pl.get(k)) for k in order], "rules"), None
     if kind == "verified_by":
         target, checks = str(pl.get("target") or ""), [str(c) for c in pl.get("checks") or []]
-        missing = [c for c in checks if not (proj.root / c).exists()]
+        from conjecture_behaviour_runner.evidence import check_exists
+        missing = [c for c in checks if not check_exists(proj.root, c)]  # a case selector names its file
         if not target or not checks or missing:
             return None, None, "verified_by needs a target and checks that exist" + (f" (missing: {', '.join(missing)})" if missing else "")
         if any(r["key"] == target for r in proj.rules):

@@ -367,6 +367,44 @@ def _ev(ok: Optional[bool], says: str) -> dict[str, Any]:
     return {"ok": ok, "says": says}
 
 
+_CASE_RANK = {"failing": 0, "insufficient": 1, "passing": 2}
+
+
+def _judge_cases(sels: list[str], run: dict[str, Any], failed: list[str], ev: dict[str, Any],
+                 st: Optional[str], basis: str) -> tuple[dict[str, Any], str, str]:
+    """Case-level selectors, judged on the run's ``cases`` (each case id → passed, failed, errored or
+    skipped). A case reported failed is failing on any run; a pass needs the case's own record, so a
+    run that keeps only module totals leaves a case-level check insufficient, never inferred. Combined
+    with the module-level selectors' state (``st``), the worse one stands."""
+    from .evidence import _binds
+    where = run.get("file") or "the latest full run"
+    cases = run.get("cases") if isinstance(run.get("cases"), dict) else None
+    failed_now, missing, skipped, ran = [], [], [], 0
+    for sel in sels:
+        bad = [f for f in failed if _binds(sel, {"id": f})]
+        got = [o for cid, o in (cases or {}).items() if _binds(sel, {"id": cid})]
+        if bad or any(o in ("failed", "errored") for o in got):
+            failed_now.append(sel)
+        elif cases is None or not got:
+            missing.append(sel)
+        elif not any(o == "passed" for o in got):
+            skipped.append(sel)
+        else:
+            ran += sum(1 for o in got if o == "passed")
+    if failed_now:
+        mine = ("failing", f"failed in {where}: {', '.join(failed_now)}", _ev(True, "a failure is positive evidence"))
+    elif missing:
+        why = ("the run records outcomes by module, not by case" if cases is None else "not in the run")
+        mine = ("insufficient", f"{why}: {', '.join(missing)}", _ev(False, f"{why}: {', '.join(missing)}"))
+    elif skipped:
+        mine = ("insufficient", f"skipped in {where}: {', '.join(skipped)}", _ev(False, "skipped, not passed: " + ", ".join(skipped)))
+    else:
+        mine = ("passing", f"passed in {where}", _ev(True, f"the bound cases are recorded as passed ({ran} tests)"))
+    if st is None or _CASE_RANK[mine[0]] < _CASE_RANK.get(st, 2):
+        return {**ev, "sufficiency": mine[2]}, mine[0], mine[1]
+    return ev, st, basis
+
+
 def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: list[str],
                  scan_rows: list[dict[str, Any]], now: Optional[float] = None,
                  accept_inferred: bool = False) -> dict[str, Any]:
@@ -378,7 +416,10 @@ def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: l
     if check["kind"] == "test":
         if not run:
             return {"state": "not_run", "basis": "no complete full regression run is recorded", "evidence": {}}
-        names = [t.split("::")[0].split("/")[-1].removesuffix(".py") for t in check["test"]]
+        # A selector that names a case (``module.py::test[x]``) is judged on that case's own record;
+        # a module's totals say nothing about one case in it, in either direction.
+        case_sel = [t for t in check["test"] if "::" in t and t.split("::")[0].endswith(".py")]
+        names = [t.split("::")[0].split("/")[-1].removesuffix(".py") for t in check["test"] if t not in case_sel]
         bad = [n for n in names if any(n in f for f in failed)]
         age = _age_days(run.get("ran_at") or "", now)
         ev = {"provenance": _ev(bool(run.get("commit")), f"{run.get('file') or 'run'} at commit {run.get('commit') or 'not recorded'}"),
@@ -414,6 +455,8 @@ def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: l
             ev["sufficiency"] = _ev(accept_inferred or not inferred, "inferred: the run lists only failures, and these were not among them"
                                     + (" (the project accepts inferred evidence)" if accept_inferred else "") if inferred else "the bound tests are recorded as passed")
             st, basis = "passing", f"passed in {run.get('file') or 'the latest full run'}"
+        if case_sel:
+            ev, st, basis = _judge_cases(case_sel, run, failed, ev, st if names else None, basis if names else "")
     else:
         tool = check["scan"].lower()
         latest = next((s for s in scan_rows if tool in s["tools"]), None)
@@ -573,6 +616,8 @@ def project_run(proj: Any, *, home: bool) -> tuple[Optional[dict[str, Any]], lis
                 run, failed = full, [str(x) for x in (d.get("failed") or []) + (d.get("errored") or [])]
                 if isinstance(d.get("outcomes"), dict):   # every outcome recorded: judged test by test
                     run = {**full, "outcomes": d["outcomes"], "passed": d.get("passed")}
+                if isinstance(d.get("cases"), dict):      # and, when kept, every case's own outcome
+                    run = {**run, "cases": d["cases"]}
         except Exception:  # no run catalog here: test checks read as not run
             run, failed = None, []
     return run, failed
