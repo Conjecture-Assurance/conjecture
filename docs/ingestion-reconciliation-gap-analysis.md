@@ -1,0 +1,163 @@
+# Ingestion and reconciliation: gap analysis
+
+**Status:** analysis for decision, 2026-12-10. Nothing here is built. The campaign workspace and the
+assessment engine are out of scope: they consume established knowledge and stay as they are.
+
+**The model it measures against.** One ontology and methodology; optional reference knowledge
+(failure modes, risks, principles); two discovery paths (host-side, the default; Conjecture-side,
+deterministic extraction and optionally its own agent); one claim contract and one reconciliation;
+claims, evidence and decisions kept apart; one assessment, indifferent to the path. Provenance and
+observer identity distinguish self-reported, corroborated and independently verified.
+
+**The test applied throughout.** Adding a failure mode, a source format or a kind of claim must not
+need a new end-to-end mechanism.
+
+**Measure of success.** The human decisions a change needs. The Bot0 change of 2026-12-10 (the
+control-plane multi-turn scripts proving 24 failure modes) needed 24 link approvals, a project-file
+approval, a baseline acceptance and a plan confirmation: **27**. Every link restated a `failure_class`
+the scripts already declare. Under the rules in §2 it needs **5**: 22 links are read from the
+scripts' declarations and established; 2 (from a test that declares no class) and the binding of two
+catalog checks stay proposals because they are interpretations; then the baseline acceptance and the
+plan confirmation.
+
+---
+
+## 1. What enters Conjecture today, mapped to the model
+
+*Host* = the project's agent over the agent API. *Conjecture* = read by Conjecture itself. "Kept" =
+the provenance on the established item, not on the proposal record.
+
+| What enters | Model | Host path | Conjecture path | Today's disposition | Where it ends up | Provenance kept | A source change is noticed |
+|---|---|---|---|---|---|---|---|
+| Failure mode in an adopted pack | reference knowledge | – | pack | established by adopting the pack | pack | pack id | at execution compare only (`knowledge_digest`) |
+| Failure mode in the project's registry | claim, authoritative | – | registry read | established | registry file | file | at execution compare only |
+| New failure mode | claim, new | `propose failure_mode` | – | proposal → apply | registry file | none after apply | – |
+| Rule in a constitution file | claim, authoritative | – | constitution read | established | constitution | file; `source_section` if written | baseline and plans (binding document) |
+| Rule read from prose (AGENTS.md) | claim, interpreted | `propose rule` | – | proposal → apply | constitution | `source_section`; no quote, not checked | – |
+| Rule guards failure mode | relation claim | `propose guards`, **and** `guards` inside `propose rule` | – | proposal → apply | constitution | none | baseline and plans |
+| Test proves a catalog check | relation claim | `propose project_file` | – | proposal → apply → baseline → plan | manifest `checks` | none | baseline and plans |
+| Test proves a failure mode | relation claim | `propose verified_by` | `test_regime` lists unmapped modules | proposal → apply | registry `verified_by` / `regressions` | none | at execution compare only |
+| Test proves a rule | relation claim | `propose verified_by` | – | proposal → apply | constitution `enforced_by` | none | baseline and plans |
+| Test declares what it guards (e.g. Bot0 `failure_class`) | relation claim, authoritative | – | **nothing reads it** | – | – | – | – |
+| Capability | claim | `observe_capability` | manifest `profile` | declared: established; observed: proposal, then **reconciled by code** | profile / accepted observations | observer, typed (`project_agent`, `conjecture_agent`, `person`) | baseline and plans |
+| Surface | claim | `observe_surface` | manifest `scope` | as capability | scope / accepted observations | observer, typed | baseline and plans |
+| What discovery could not settle | gap | `note_gap` | – | **proposal** (a person accepts a gap) | accepted observations | observer | – |
+| Technology stack | claim | – | CycloneDX inventory | established | inventory | files | inventory freshness check |
+| Risk in an adopted registry | reference knowledge | – | `risk_registries` | established by adoption | risk registry | registry id | baseline and plans |
+| Verification asset (journey) | asset | `propose_journey` (validated first) | – | proposal → apply | journeys folder | none after apply | – |
+| Methodology (skill) | Conjecture's methodology | `propose skill` | – | proposal | skills | author | – |
+| Host block, release criteria | manifest config / decision | `propose host`, `propose release_criteria` | – | proposal, **copied by hand** | manifest | none | not part of the baseline |
+| Campaign | decision | `propose campaign` | console | proposal or console | campaign store | author | – |
+| Verdict, waiver, risk acceptance, release decision | decision | `propose verdict` | console | recorded | verdict ledger, governance | name typed by the decider (free text) | – |
+| The manifest as a whole | authority designation + declarations | `propose project_file` | – | proposal → apply → **baseline acceptance** → plan confirmation | `conjecture.yaml` | Git revision of the baseline | baseline and plans |
+| Test result (JUnit) | evidence | – | run catalog | recorded | run record, **module totals only** | commit, time, source | – |
+| Scan result (SARIF) | evidence | `file_scan_results` | – | recorded | scans | author (free text) | – |
+
+**What the table shows.**
+
+1. **Reconciliation exists once.** Capabilities and surfaces have it: a declaration and observations
+   with a typed observer, compared by code (`discovery.py`). This is the model's reference
+   implementation, and it is not used for anything else.
+2. **`propose` never matches.** Apart from a campaign id, every claim is filed as a proposal whether or
+   not it is already established. Only `apply` later refuses a duplicate failure mode. That is why
+   claims that restate an authoritative source reach the inbox.
+3. **One relation, four homes.** "This test proves X" is stored in the manifest (`checks`), the
+   registry (`verified_by` / `regressions`), the constitution (`enforced_by`), and, unread, in the
+   host's own tests. A change is noticed differently in each: a manifest change asks plans to be
+   confirmed again, and a registry change is seen only when two executions are compared.
+4. **Conjecture-side discovery is deterministic only.** Registries, constitution, manifest,
+   inventory, run catalog. No Conjecture-side agent exists. `conjecture_agent` is reserved as an
+   observer kind.
+5. **Provenance is kept where it was needed once** (`source_section` on rules, the observer on
+   observations, the commit on evidence) and is lost elsewhere when a proposal is applied.
+6. **Decisions are mixed into the claim inbox** (verdict, campaign, release criteria), and their
+   authority is a typed name.
+7. **Evidence granularity is lost in the record, not in binding.** The binder accepts a single case
+   (`tests/x.py::test_y`). The run record keeps only module totals. So 74 scripts in one module prove
+   or fail together, and adding a module to a binding uncounts the evidence until a full run has it
+   (the eight "present but not counted" on Bot0's Release Assurance).
+
+---
+
+## 2. Authority and reconciliation rules
+
+**Authority is granted once, by the accepted baseline.** The manifest names each source and its
+authority, and a person accepting the baseline grants it. This already exists for engineering
+documents (`engineering_context[].authority`: `binding` or `context`, `registry.context_authority`).
+The rule extends the same field to every declared source: registries, the constitution, declared test
+sources and evidence reports.
+
+**One reconciliation, six outcomes.** Every claim, from either path, is matched by id against
+established knowledge. This generalises what `discovery.py` does for capabilities, not a new engine.
+
+| Outcome | When | What happens | Human |
+|---|---|---|---|
+| Corroborated | the claim matches what is established | its observer is recorded beside it | none |
+| Established | from a source the baseline made authoritative, and every id it names resolves | registered, with its provenance | none (the baseline was the decision) |
+| Proposed | an interpretation (prose), or new knowledge (an unknown id) | a proposal | accept or reject |
+| Conflict | contradicts what is established, or two authoritative sources disagree | a proposal marked as a conflict, naming both sides | resolve |
+| Gap | a declared source yields nothing resolvable, or a test proves nothing named | recorded, listed with the coverage it costs | none until someone acts |
+| Evidence | an execution result | recorded against the established checks it binds at its granularity | none |
+
+**Decisions are not claims.** Verdicts, waivers, risk acceptances, release decisions, campaigns,
+baseline acceptance and plan confirmation are recorded with who decided. They are never reconciled,
+and an agent never files one as established.
+
+**Standing of a claim**, from what is recorded, never declared by the claimant:
+
+- **self-reported:** one observer, and it is the project (its agent or its own source);
+- **corroborated:** two observers agree, at least one of them independent of the project;
+- **independently verified:** evidence for it was produced or checked outside the project's own agent.
+
+**A claim is a declared intent; evidence fulfils it.** A test registered as proving a failure mode
+counts only when a run passes it. The risk that remains is a test that claims more than it proves.
+The answer is the existing audit after the fact (seal over-claims, the evidence-quality view), not a
+gate in front of every link.
+
+---
+
+## 3. Minimum changes
+
+Ordered by what they remove. Each reuses an existing mechanism; none adds a store or a service.
+
+1. **Match at submission.** `propose` reconciles the claim before filing it (the six outcomes): a
+   corroboration or an authoritative registration never reaches the inbox. *Reuses* the proposal
+   store and change sets, and `discovery.py`'s comparison. *Removes* most inbox items.
+2. **Declared sources carry authority.** `authority: binding | context` on any declared source, not
+   only engineering documents. *Reuses* `context_authority` and the baseline.
+3. **A source format is one extractor that emits claims.** A test source declaring what it guards
+   (Bot0's `failure_class`) is the first new format. It is a file reader that feeds rule 1, not a
+   multi-turn check kind. *Reuses* `test_regime`'s inventory as the listing of gaps.
+4. **Provenance on the established item.** Source (path, section, quote), method (extracted or
+   asserted) and observer (typed: host agent, Conjecture agent, extractor, person), written by `apply`
+   as `source_section` already is. A quoted source is checked by code to exist at that place.
+   *Reuses* discovery's `observed_by`.
+5. **Case-level run records.** Keep each case's outcome in the run record beside the module totals,
+   so a binding to `module::case` is judged on its own case. *Reuses* the binder, which already
+   accepts cases.
+6. **One rule for noticing a change.** A change to an authoritative source's content is noticed as
+   the manifest's is: in the baseline, and in a plan only when material (the material-dependency
+   rule now applies to the manifest, and extends to registry and constitution content).
+
+**Consolidate or eliminate.**
+
+- The separate `guards` kind duplicates `guards` inside `rule`: keep one.
+- `host` and `release_criteria` proposals are "copied by hand": `host` is part of the manifest
+  (`project_file`), and `release_criteria` is a decision (governance).
+- `observation_gap` stops being a proposal: a gap is recorded, not accepted.
+- Decisions leave the claim inbox's Knowledge and Baseline sections. They are already their own
+  Governance and Assurance classes.
+
+**Not changing.** The ontology, the agent API's operations (they gain matching, not new verbs),
+the proposal store, change sets, registries, the constitution, the campaign workspace, the
+assessment engine and its lenses.
+
+**Open decisions (Walid).**
+
+- **Where "test proves X" lives.** Either one home per subject (manifest for catalog checks, registry
+  for failure modes, constitution for rules) with host-declared relations read as a declared source,
+  or a single home. The first is the smaller change.
+- **One act or two for a manifest change.** Accepting a `project_file` proposal and accepting the
+  baseline are two human acts about the same change. They could be one.
+- **When a Conjecture-side agent is worth building.** The model needs it only for independent
+  assessment. Until then the Conjecture side is deterministic.
