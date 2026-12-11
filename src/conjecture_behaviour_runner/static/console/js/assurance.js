@@ -2122,21 +2122,36 @@ function asNeeds(x, label) {
   const all = (x.requires || []).map(label), any = (x.requires_any || []).map(label);
   return [all.length ? 'needs ' + all.join(', ') : '', any.length ? 'needs one of ' + any.join(' or ') : ''].filter(Boolean).join('; ');
 }
+// Whether an entry is Conjecture's reference knowledge (foundation or a pack) rather than the project's own.
+function asIsReference(reg, key, heldBy) {
+  const t = asEntryOf(reg, key);
+  if (t) return t.provenance !== 'local';
+  return !!heldBy;
+}
 function asEntryRelations(o, reg, m) {
-  const out = (m.relations || []).map(r => '<li data-relation-out="' + escapeHtml(r.type) + '"><span class="muted">' + escapeHtml(asReadsAs(o, m.type, r.type, asTypeOf(reg, r.to))) + '</span> ' + asEntryLink(reg, r.to) + '</li>');
-  if (m.specialises) out.push('<li><span class="muted">specialises</span> ' + asEntryLink(reg, m.specialises) + '</li>');
+  const mine = m.provenance !== 'local', tag = (k, li) => li.replace('<li', '<li data-kind="' + k + '"');
+  const out = (m.relations || []).map(r => tag(asRelationKind(mine, asIsReference(reg, r.to, r.held_by), r.type),
+    '<li data-relation-out="' + escapeHtml(r.type) + '"><span class="muted">' + escapeHtml(asReadsAs(o, m.type, r.type, asTypeOf(reg, r.to))) + '</span> ' + asEntryLink(reg, r.to) + '</li>'));
+  if (m.specialises) out.push(tag(asRelationKind(mine, asIsReference(reg, m.specialises, m.specialises_held_by), 'specialises'),
+    '<li><span class="muted">specialises</span> ' + asEntryLink(reg, m.specialises) + '</li>'));
   (m.supersedes || (m.metadata && m.metadata.supersedes) || []).forEach(k => out.push('<li data-testid="entry-supersedes"><span class="muted">supersedes</span> <span class="mono">' + escapeHtml(k) + '</span> <span class="muted">(retired; its construction rule moved to the engineering practices pack)</span></li>'));
   const inn = (m.related_from || []).map(r => { const src = asEntryOf(reg, r.from);
-    return '<li data-relation-in="' + escapeHtml(r.type) + '">' + asEntryLink(reg, r.from) + ' <span class="muted">' + escapeHtml(asReadsAs(o, src ? src.type : '', r.type, m.type)) + ' this</span></li>'; });
+    return tag(asRelationKind(asIsReference(reg, r.from), mine, r.type), '<li data-relation-in="' + escapeHtml(r.type) + '">' + asEntryLink(reg, r.from) + ' <span class="muted">' + escapeHtml(asReadsAs(o, src ? src.type : '', r.type, m.type)) + ' this</span></li>'); });
   // The project's constitution rules that relate to this entry: a semantic mapping, a draft until accepted.
-  (m.rules || []).forEach(r => inn.push('<li data-testid="entry-rule-relation"><span class="mono">' + escapeHtml(r.rule) + '</span> <span class="muted">(project rule) ' + escapeHtml(r.reads_as) + ' this' + (r.extent === 'partial' ? ', in part' : '') + '</span> ' + asRuleRelationChip(r) + '</li>'));
+  (m.rules || []).forEach(r => inn.push(tag(asRelationKind(false, mine, r.type), '<li data-testid="entry-rule-relation"><span class="mono">' + escapeHtml(r.rule) + '</span> <span class="muted">(project rule) ' + escapeHtml(r.reads_as) + ' this' + (r.extent === 'partial' ? ', in part' : '') + '</span> ' + asRuleRelationChip(r) + '</li>')));
   return { out, inn };
 }
 function asRelationBlock(o, reg, m) {
   const { out, inn } = asEntryRelations(o, reg, m);
   if (!out.length && !inn.length) return '<p class="muted" style="font-size:12px;margin:.3rem 0">No relations stated yet.</p>';
-  return (out.length ? '<div style="font-size:12px;margin-top:.3rem"><span class="muted">This entry</span><ul style="margin:.15rem 0;padding-left:1.1rem">' + out.join('') + '</ul></div>' : '')
-    + (inn.length ? '<div style="font-size:12px;margin-top:.3rem"><span class="muted">Related to it</span><ul style="margin:.15rem 0;padding-left:1.1rem">' + inn.join('') + '</ul></div>' : '');
+  // Grouped by the kind of relationship, each read in its own direction within the group.
+  return ['within', 'reference', 'correspondence', 'library'].map(k => {
+    const o2 = out.filter(li => li.includes('data-kind="' + k + '"')), i2 = inn.filter(li => li.includes('data-kind="' + k + '"'));
+    if (!o2.length && !i2.length) return '';
+    return '<div data-testid="relation-kind" data-relation-kind="' + k + '" style="font-size:12px;margin-top:.4rem"><div style="font-weight:600">' + escapeHtml(AS_RELATION_KIND[k]) + '</div>'
+      + (o2.length ? '<div class="muted" style="margin-top:.1rem">This entry</div><ul style="margin:.15rem 0;padding-left:1.1rem">' + o2.join('') + '</ul>' : '')
+      + (i2.length ? '<div class="muted" style="margin-top:.1rem">Related to it</div><ul style="margin:.15rem 0;padding-left:1.1rem">' + i2.join('') + '</ul>' : '') + '</div>';
+  }).join('');
 }
 // One knowledge entry that is not a failure mode, at #/mode/<key>.
 async function asEntryDetail(box, reg, m) {
@@ -2164,18 +2179,18 @@ const AS_NORMATIVE = [['principle', 'Principles', 'Foundational engineering doct
   ['law', 'Laws', 'A normative rule governing permissible construction or behaviour within a declared scope'],
   ['invariant', 'Invariants', 'A property or condition that must remain true within a declared scope, including state, relationships, transitions, trajectories and truth claims'],
   ['contextual_constraint', 'Contextual constraints', 'A restriction on permissible construction or behaviour under specified contextual conditions']];
-const AS_SUBJECT = { system: 'System', assurance: 'Assurance' };
+const AS_SUBJECT = { system: 'System', engineering: 'Engineering work', assurance: 'Assurance' };
 let asLawsDomain = '';
 let asLawsSubject = '';
 async function asLaws() {
   const box = document.getElementById('asLaws');
   const [reg, o] = await Promise.all([asRegistry(), asOntologyData()]);
   const all = (reg.knowledge || []).filter(k => AS_NORMATIVE.some(t => t[0] === k.type));
-  const inDom = k => !asLawsDomain || (asLawsDomain === 'cross' ? !k.domain : k.domain === asLawsDomain);
+  const inDom = k => !asLawsDomain || (asLawsDomain === 'cross' ? k.domain === AS_CROSS_DOMAIN : asLawsDomain === 'unclassified' ? asUnclassified(k) : k.domain === asLawsDomain || (k.related_domains || []).includes(asLawsDomain));
   const inSubject = k => !asLawsSubject || k.type !== 'principle' || (k.subject_scope || []).includes(asLawsSubject);
   const shown = all.filter(k => inDom(k) && inSubject(k));
   const n = t => all.filter(k => k.type === t).length;
-  const doms = [['', 'All'], ...Object.entries(AS_DIMS).map(([k, d]) => [k, d.label]), ['cross', 'Cross-cutting']];
+  const doms = [['', 'All'], ...Object.entries(AS_DIMS).map(([k, d]) => [k, d.label]), ['cross', 'Cross-domain'], ...(all.some(asUnclassified) ? [['unclassified', 'Unclassified']] : [])];
   const typeOf = key => (asEntryOf(reg, key) || {}).type;
   const principleOf = k => (k.relations || []).filter(r => r.type === 'rests_on' && typeOf(r.to) === 'principle').map(r => asEntryLink(reg, r.to));
   const links = (label, keys) => keys.length ? '<div class="muted" style="font-size:12px">' + label + ' ' + keys.map(x => asEntryLink(reg, x)).join(', ') + '</div>' : '';
@@ -2187,7 +2202,7 @@ async function asLaws() {
     + AS_NORMATIVE.map(t => '<div><div style="font-size:24px;font-weight:700" data-testid="normative-count-' + t[0] + '">' + (n(t[0]) || '—') + '</div><div class="muted" style="font-size:12px">' + t[1] + '</div></div>').join('') + '</div>'
     + '<div class="row" style="gap:.35rem;flex-wrap:wrap;margin-top:.6rem">' + doms.map(d => '<button type="button" class="' + (asLawsDomain === d[0] ? '' : 'secondary') + '" data-laws-domain="' + d[0] + '">' + escapeHtml(d[1]) + '</button>').join('') + '</div>'
     + '<div class="row" style="gap:.35rem;flex-wrap:wrap;margin-top:.4rem;align-items:center" data-testid="principle-subject-filter"><span class="muted" style="font-size:12px">Principles that govern</span>'
-    + [['', 'Either'], ['system', 'The system'], ['assurance', 'Its assurance']].map(d => '<button type="button" class="' + (asLawsSubject === d[0] ? '' : 'secondary') + '" data-laws-subject="' + d[0] + '">' + escapeHtml(d[1]) + '</button>').join('') + '</div></div>';
+    + [['', 'Any'], ['system', 'The system'], ['engineering', 'Its engineering work'], ['assurance', 'Its assurance']].map(d => '<button type="button" class="' + (asLawsSubject === d[0] ? '' : 'secondary') + '" data-laws-subject="' + d[0] + '">' + escapeHtml(d[1]) + '</button>').join('') + '</div></div>';
   AS_NORMATIVE.forEach(([t, label, what]) => {
     const rows = shown.filter(k => k.type === t);
     h += '<div class="card" data-testid="normative-' + t + '"><strong>' + label + '</strong> <span class="muted" style="font-size:12px">' + escapeHtml(what) + '</span>'
@@ -3597,11 +3612,25 @@ function asTerm(t) {
 // A link proposal as the statement it asks the person to accept: subject, the ontology's verb, objects.
 // Which of the three relationships a link is: within the project's own knowledge, from the project to
 // Conjecture's reference knowledge (foundation or pack), or a correspondence between the two.
+// A relation that states the two say the same thing, or one is the other's narrower form, is a
+// correspondence; any other relation from the project to reference knowledge is a reference.
+const AS_CORRESPONDENCE = ['specialises', 'equivalent_to', 'extends', 'conflicts_with', 'adopts'];
+const AS_RELATION_KIND = {
+  within: 'Within your project\u2019s knowledge',
+  reference: 'Your project \u2192 Conjecture reference knowledge',
+  correspondence: 'Correspondence between Conjecture and your project',
+  library: 'Within Conjecture reference knowledge'};
+function asRelationKind(fromRef, toRef, type) {
+  if (!fromRef && !toRef) return 'within';
+  if (fromRef && toRef) return 'library';
+  if (AS_CORRESPONDENCE.includes(type)) return 'correspondence';
+  return fromRef ? 'correspondence' : 'reference';
+}
 function asRelationshipScope(rel) {
-  const terms = [rel.subject, ...(rel.objects || [])], ref = t => t.origin === 'foundation' || t.origin === 'pack';
-  if (terms.every(t => !ref(t))) return 'Within your project\u2019s knowledge';
-  if (!ref(rel.subject) && (rel.objects || []).every(ref)) return 'Your project \u2192 Conjecture reference knowledge';
-  return 'Correspondence between Conjecture and your project';
+  const ref = t => t.origin === 'foundation' || t.origin === 'pack', objs = rel.objects || [];
+  if (!ref(rel.subject) && objs.every(t => !ref(t))) return AS_RELATION_KIND.within;
+  if (!ref(rel.subject) && objs.every(ref)) return AS_RELATION_KIND[asRelationKind(false, true, rel.type)];
+  return AS_RELATION_KIND.correspondence;
 }
 function asRelation(rel) {
   return '<div data-testid="proposal-relation" style="margin-top:.6rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.4rem .7rem">'

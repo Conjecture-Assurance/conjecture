@@ -668,3 +668,29 @@ def test_library_filters_combine_and_unadopted_packs_are_a_source(console, page)
     _settled(page)
     assert "Source: Installed, not adopted" in page.locator("[data-testid=lib-active]").inner_text()
     assert all("not adopted" in t for t in page.locator("[data-testid=lib-row]").all_inner_texts())
+
+
+def test_an_entrys_relations_are_grouped_by_the_kind_of_relationship(console, page):
+    """The Library separates relations within the project's knowledge, from the project to
+    Conjecture's reference knowledge, correspondences between the two, and relations inside the
+    reference knowledge, as Review does."""
+    base, repo = console
+    with (repo / "failure-modes.yaml").open("a") as f:
+        f.write("  - id: parallel_flags\n    type: anti_pattern\n    primary_domain: operations\n    subject_scope: [system]\n"
+                "    name: Parallel ownership flags\n    definition: Ownership kept in flags beside the ledger.\n"
+                "    relations: [{type: undermines, to: one_store_of_record}, {type: makes_likely, to: owner_steal}]\n")
+    rules = repo / "rules.yaml"
+    rules.write_text(rules.read_text().replace("    guards: [owner_steal]\n",
+                                               "    guards: [owner_steal]\n    relations: [{type: specialises, to: one_store_of_record}]\n", 1))
+    _sign_in(page, base)
+    kinds = lambda: page.eval_on_selector_all("[data-testid=relation-kind]", "els => els.map(e => e.dataset.relationKind)")
+    page.evaluate("location.hash = '#/mode/parallel_flags'")
+    page.locator("[data-testid=relation-kind]").first.wait_for()
+    assert kinds() == ["within", "reference"]
+    assert "Your project → Conjecture reference knowledge" in page.locator("[data-relation-kind=reference]").inner_text()
+    page.evaluate("location.hash = '#/mode/one_store_of_record'")
+    page.wait_for_function("document.querySelectorAll('[data-testid=relation-kind]').length >= 3")
+    assert kinds() == ["reference", "correspondence", "library"]
+    assert "Parallel ownership flags" in page.locator("[data-relation-kind=reference]").inner_text()
+    assert "continue_keeps_its_owner" in page.locator("[data-relation-kind=correspondence]").inner_text()
+    assert not page.errors, page.errors
