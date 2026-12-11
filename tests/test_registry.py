@@ -315,3 +315,20 @@ entries:
     assert modes["our_menu"]["specialises_held_by"] == "conversational_stateful"
     assert not any("our_menu" in x for x in p.problems)
     assert any("orphan specialises 'no_such_mode'" in x for x in p.problems)
+
+
+def test_cross_domain_is_a_stated_classification_and_no_domain_is_unclassified(tmp_path):
+    """Cross-domain applicability is stated, never inferred from a missing domain: cross_domain is a
+    classification, not a fifth domain, and the foundation leaves nothing unclassified."""
+    _w(tmp_path / "mine.yaml", """
+entries:
+  - {id: everywhere, type: law, name: Everywhere, definition: Applies in every domain., primary_domain: cross_domain}
+  - {id: two, failure_mode: Two, primary_domain: cognition, related_domains: [governance]}
+""")
+    _w(tmp_path / "conjecture.yaml", "project: demo\nregistries: [mine.yaml]\n")
+    p = load_project(tmp_path / "conjecture.yaml")
+    assert not p.problems
+    assert "cross_domain" not in {c["key"] for c in p.categories if c["kind"] == "domain"}
+    k = {e["key"]: e for e in [*p.modes, *p.knowledge]}
+    assert k["everywhere"]["domain"] == "cross_domain" and k["two"]["related_domains"] == ["governance"]
+    assert [e["key"] for e in p.knowledge if e.get("provenance") == "foundation" and not e.get("domain")] == []

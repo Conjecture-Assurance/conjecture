@@ -806,7 +806,8 @@ def _categories(proj: Project, declared: Any) -> None:
                                      **({"declared": True, **_family(proj, c, key)} if kind == "family" else {})}
     for m in [*proj.modes, *proj.knowledge]:  # undeclared values become categories, labelled as written
         for d in [m["domain"], *m["related_domains"]]:
-            if d and ("domain", d) not in cats:
+            # cross_domain is a classification (deliberately applies in every domain), not a domain
+            if d and d != CROSS_DOMAIN and ("domain", d) not in cats:
                 cats[("domain", d)] = {"kind": "domain", "key": d, "label": d.title(),
                                        "parent": None, "description": None, "provenance": "derived"}
         if m["family"]:
@@ -1719,6 +1720,9 @@ def taxonomy() -> dict[str, Any]:
 
 # The four architectural domains a capability belongs to.
 CAPABILITY_DOMAINS = ("cognition", "knowledge", "operations", "governance")
+# An entry's primary_domain may instead say it deliberately applies in every domain. That is a stated
+# classification, recorded like any placement; an entry with no domain is unclassified, never cross-domain.
+CROSS_DOMAIN = "cross_domain"
 
 
 def system_archetypes() -> list[str]:

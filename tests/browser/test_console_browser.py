@@ -345,9 +345,12 @@ def test_the_library_is_explored_by_domain_and_collection_with_the_rest_behind_f
     assert page.locator("#asSectionBar [data-testid^=section-view-]").count() == 0, "no collection pills over the domains"
     assert page.locator("[data-testid=lib-active]").count() == 0, "no chips until a filter is on"
     # The cards and the total reconcile: what the cards do not count is said beneath them.
-    cards = sum(int(t.split()[-2]) for t in page.locator("[data-testid=lib-domains] button").all_inner_texts())
-    cross = int(page.locator("[data-testid=lib-cross-total]").inner_text().split()[1])
-    assert cards + cross == total, (cards, cross, total)
+    # An entry counts in every domain it is placed in; a deliberately cross-domain one counts in all
+    # four. Unclassified is its own state, never folded into the domains.
+    cards = [int(t.split()[-2]) for t in page.locator("[data-testid=lib-domains] button").all_inner_texts()]
+    summary = page.locator("[data-testid=lib-cross-total]")
+    cross = int(summary.inner_text().split()[0]) if summary.count() and "cross-domain" in summary.inner_text() else 0
+    assert all(n >= cross for n in cards) and max(cards) <= total, (cards, cross, total)
 
     page.locator("[data-testid=lib-f-collection]").select_option("doctrine")
     page.wait_for_function("location.hash === '#/library?c=doctrine'")
