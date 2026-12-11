@@ -36,6 +36,11 @@ def _matches(module: str, name: str) -> bool:
     return module == name or module.endswith("." + name) or module.endswith("/" + name)
 
 
+def _tails(module: str) -> list[str]:
+    """Every name ``_matches`` accepts for this module: itself, and what follows each "." or "/"."""
+    return [module] + [module[i + 1:] for i, ch in enumerate(module) if ch in "./"]
+
+
 def _links(proj: Any) -> list[tuple[str, dict[str, Any]]]:
     """(module name, what it is mapped to) for every test the project names."""
     out: list[tuple[str, dict[str, Any]]] = []
@@ -59,6 +64,17 @@ def _links(proj: Any) -> list[tuple[str, dict[str, Any]]]:
 EXECUTION_STATES = ("executed", "skipped", "not_executed", "cannot_tell")
 
 
+def _prefixed(sorted_ids: list[str], prefix: str) -> list[str]:
+    """The ids in ``sorted_ids`` that begin with ``prefix`` (the only ones ``_binds`` can accept)."""
+    import bisect
+    i = bisect.bisect_left(sorted_ids, prefix)
+    out = []
+    while i < len(sorted_ids) and sorted_ids[i].startswith(prefix):
+        out.append(sorted_ids[i])
+        i += 1
+    return out
+
+
 def _ran(c: dict[str, Any]) -> int:
     return sum(int(c.get(k) or 0) for k in ("passed", "failed", "errors"))
 
@@ -79,6 +95,10 @@ def execution(proj: Any, run: Optional[dict[str, Any]]) -> dict[str, Any]:
         refs.setdefault(x["ref"], []).append({k: x[k] for k in ("kind", "id")})
     outcomes = (run or {}).get("outcomes") if isinstance((run or {}).get("outcomes"), dict) else None
     cases = (run or {}).get("cases") if isinstance((run or {}).get("cases"), dict) else None
+    # Case ids sorted, so a declared case finds its own (the id itself, or ids it is a prefix of)
+    # by bisection rather than by testing every case of the run against every declaration.
+    case_ids = sorted(cases) if cases is not None else []
+    module_ids = sorted(outcomes) if outcomes is not None else []
     rows = []
     for ref, by in sorted(refs.items()):
         mod, node = check_module(ref)
@@ -88,11 +108,11 @@ def execution(proj: Any, run: Optional[dict[str, Any]]) -> dict[str, Any]:
             if cases is None:
                 st, why = "cannot_tell", "the run records outcomes by module, not by case"
             else:
-                got = [o for cid, o in cases.items() if _binds(ref, {"id": cid})]
+                got = [cases[cid] for cid in _prefixed(case_ids, f"{mod}.{node}") if _binds(ref, {"id": cid})]
                 st = ("not_executed" if not got else "executed" if any(o != "skipped" for o in got) else "skipped")
                 why = f"{len(got)} cases"
         else:
-            hit = [c for m, c in outcomes.items() if m == mod or m.startswith(mod + ".")]
+            hit = [outcomes[m] for m in _prefixed(module_ids, mod) if m == mod or m.startswith(mod + ".")]
             st = ("not_executed" if not hit else "executed" if any(_ran(c) for c in hit) else "skipped")
             why = f"{sum(_ran(c) for c in hit)} tests ran" if hit else "not in the run"
         rows.append({"ref": ref, "state": st, "basis": why, "declared_by": by})
@@ -124,11 +144,17 @@ def inventory(proj: Any, *, home: bool, run: Optional[dict[str, Any]] = None) ->
                                               "records failures only, not every outcome; the next full run that records "
                                               "every outcome will show here", "named": len({n for n, _ in links}),
                 "execution": ex}
+    # Links by name, so each module looks up its own tails instead of testing every link (the same
+    # rule as _matches; a run of 3,000 modules against 500 links was 1.5 million comparisons).
+    by_name: dict[str, list[dict[str, Any]]] = {}
+    for n, x in links:
+        by_name.setdefault(n, []).append(x)
     modules, seen = [], set()
     for m in sorted(outcomes):
         c = outcomes[m] or {}
-        mapped = [x for n, x in links if _matches(m, n)]
-        seen.update(n for n, _ in links if _matches(m, n))
+        names = [t for t in dict.fromkeys(_tails(m)) if t in by_name]
+        mapped = [x for n in names for x in by_name[n]]
+        seen.update(names)
         modules.append({"module": m, "state": _state(c),
                         "tests": sum(int(c.get(k) or 0) for k in ("passed", "failed", "errors", "skipped")),
                         "mapped_to": mapped})

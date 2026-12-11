@@ -176,10 +176,11 @@ def _slug(root: Path) -> str:
 
 # ── records ─────────────────────────────────────────────────────────────────────────────────────
 
-def _record(s, p: Proposal) -> dict[str, Any]:
+def _record(s, p: Proposal, evs: Optional[list] = None) -> dict[str, Any]:
     """The proposal as the files had it: its fields, its current decision, and the decisions it
-    had before a reopening."""
-    evs = s.scalars(select(ProposalEvent).where(ProposalEvent.proposal_id == p.id).order_by(ProposalEvent.id)).all()
+    had before a reopening. ``evs`` are its events when the caller read them for many at once."""
+    if evs is None:
+        evs = s.scalars(select(ProposalEvent).where(ProposalEvent.proposal_id == p.id).order_by(ProposalEvent.id)).all()
     r: dict[str, Any] = {"id": p.id, "kind": p.kind, "payload": p.payload, "rationale": p.rationale or "",
                          "evidence": list(p.evidence or []), "author": _actor_label(p.author_id),
                          "status": p.status, "proposed_at": _iso(p.proposed_at), "version": p.version,
@@ -254,7 +255,24 @@ def get(root: Path, pid: str) -> Optional[dict[str, Any]]:
         return _record(s, p) if p is not None else None
 
 
+def change_marker() -> tuple:
+    """Moves whenever a proposal is filed, decided, revised or applied anywhere: the newest proposal,
+    the newest event, and the sum of every proposal's version. A kept project build is reused only
+    while this is unchanged (registry._kept_or_built)."""
+    from sqlalchemy import func
+    with operational() as s:
+        return (s.scalar(select(func.max(Proposal.seq))), s.scalar(select(func.max(ProposalEvent.id))),
+                s.scalar(select(func.coalesce(func.sum(Proposal.version), 0))))
+
+
 def items(root: Path, status: str = "") -> list[dict[str, Any]]:
+    """The project's proposals, in order (only those at ``status`` when given). Read once per
+    console read (request_scope): several parts of one page ask for them."""
+    from .request_scope import once
+    return once(("proposal_items", str(Path(root).resolve()), status), lambda: _items(root, status))
+
+
+def _items(root: Path, status: str = "") -> list[dict[str, Any]]:
     _ensure_imported(root)
     with operational() as s, s.begin():
         pid = _find(s, root)
@@ -263,7 +281,14 @@ def items(root: Path, status: str = "") -> list[dict[str, Any]]:
         q = select(Proposal).where(Proposal.project_id == pid).order_by(Proposal.seq)
         if status:
             q = q.where(Proposal.status == status)
-        return [_record(s, p) for p in s.scalars(q).all()]
+        rows = s.scalars(q).all()
+        # Every proposal's events in one query, not one query per proposal.
+        events: dict[Any, list] = {}
+        if rows:
+            ids = [p.id for p in rows]
+            for e in s.scalars(select(ProposalEvent).where(ProposalEvent.proposal_id.in_(ids)).order_by(ProposalEvent.id)).all():
+                events.setdefault(e.proposal_id, []).append(e)
+        return [_record(s, p, events.get(p.id, [])) for p in rows]
 
 
 def transition(root: Path, pid: str, event: str, new_status: str, *, by: str, by_kind: str = "person",

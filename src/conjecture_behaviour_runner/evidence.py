@@ -231,6 +231,22 @@ def check_module(check: str) -> tuple[str, str]:
     return path[:-3].replace("/", ".").strip("."), node.replace("::", ".")
 
 
+def ids_bound(check: str, sorted_ids: list[str]) -> list[str]:
+    """The ids in ``sorted_ids`` (sorted) that ``check`` binds when an outcome is known by its id
+    alone: found by bisection on the module's dotted name, then judged by ``_binds`` itself."""
+    import bisect
+    mod, node = check_module(check)
+    if not mod:
+        return []
+    want = f"{mod}.{node}" if node else mod
+    i, out = bisect.bisect_left(sorted_ids, want), []
+    while i < len(sorted_ids) and sorted_ids[i].startswith(want):
+        if _binds(check, {"id": sorted_ids[i]}):
+            out.append(sorted_ids[i])
+        i += 1
+    return out
+
+
 def _binds(check: str, ob: dict[str, Any]) -> bool:
     """Exact binding, never by substring or suffix. A Python module binds its dotted id and anything
     under it (and is errored by an import failure of a package above it); any check binds a report's

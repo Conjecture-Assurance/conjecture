@@ -41,9 +41,8 @@ def _now() -> str:
 def _dir(project: Optional[str] = None) -> Path:
     """The console's own state folder (the known projects, recorded test runs). Not where verdicts
     and operations are kept any more."""
-    from conjecture_behaviour_runner.registry import load_project
-    p = load_project(Path(project) if project else None)
-    d = (p.root if p.file else Path.cwd()) / ".conjecture"
+    from conjecture_behaviour_runner.registry import project_location
+    d = project_location(Path(project) if project else None) / ".conjecture"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -51,9 +50,8 @@ def _dir(project: Optional[str] = None) -> Path:
 def _root(project: Optional[str] = None) -> Path:
     """The repository the records concern: the project's root, or the working folder when there is
     no project. Nothing is created there."""
-    from conjecture_behaviour_runner.registry import load_project
-    p = load_project(Path(project) if project else None)
-    return (p.root if p.file else Path.cwd()).resolve()
+    from conjecture_behaviour_runner.registry import project_location
+    return project_location(Path(project) if project else None).resolve()
 
 
 def _when(at: Any) -> datetime:

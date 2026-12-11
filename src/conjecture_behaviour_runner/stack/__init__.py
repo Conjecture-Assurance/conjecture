@@ -90,10 +90,19 @@ def manifests(root: Path, exclude: list[str] | None = None, lockfiles: bool = Fa
     Lockfiles are listed only when ``lockfiles`` (packages come from cdxgen, which reads them)."""
     root = Path(root).resolve()
     ex = [e.strip("/") for e in exclude or [] if e.strip("/")]
+    # The walk is kept with the timestamp of every folder it read: a file is added, removed or
+    # renamed only by changing its folder's timestamp, so checking those few hundred stats answers
+    # "has anything changed?" without reading tens of thousands of entries again.
+    key = (str(root), tuple(ex), lockfiles)
+    kept = _WALKS.get(key)
+    if kept is not None and all(_mtime(d) == t for d, t in kept[0]):
+        return list(kept[1])
     out: list[tuple[str, str]] = []
+    seen_dirs: list[tuple[str, Optional[int]]] = []
 
     def walk(d: str, prefix: str, depth: int) -> None:
         # os.scandir and plain strings: a pathlib walk spent seconds on path arithmetic over a large repository
+        seen_dirs.append((d, _mtime(d)))
         try:
             with os.scandir(d) as it:
                 entries = sorted(it, key=lambda e: e.name)
@@ -113,7 +122,18 @@ def manifests(root: Path, exclude: list[str] | None = None, lockfiles: bool = Fa
             elif is_file and (k := _kind(Path(e.name))) and (lockfiles or k not in LOCKFILE_KINDS):
                 out.append((rel, k))
     walk(str(root), "", 0)
+    _WALKS[key] = (seen_dirs, list(out))
     return out
+
+
+_WALKS: dict[tuple, tuple[list[tuple[str, Optional[int]]], list[tuple[str, str]]]] = {}
+
+
+def _mtime(d: str) -> Optional[int]:
+    try:
+        return os.stat(d).st_mtime_ns
+    except OSError:
+        return None
 
 
 # ── readers: one per manifest kind, each returning (ecosystem, name, version, extra) ───────────

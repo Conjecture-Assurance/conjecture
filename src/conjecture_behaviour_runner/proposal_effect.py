@@ -20,12 +20,24 @@ from .registry import project_root
 _ITEMIZED = ("registries", "checks")
 
 
+_PARSED: dict[str, bytes] = {}
+
+
 def _load(text: str) -> dict[str, Any]:
-    try:
-        doc = yaml_io.safe_load(text) or {}
-    except yaml.YAMLError:
-        return {}
-    return doc if isinstance(doc, dict) else {}
+    """The project file a text holds. It depends on the text alone, so each text is parsed once;
+    every caller gets its own copy."""
+    import hashlib
+    import pickle
+    key = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    if key not in _PARSED:
+        try:
+            doc = yaml_io.safe_load(text) or {}
+        except yaml.YAMLError:
+            doc = {}
+        if len(_PARSED) > 256:
+            _PARSED.clear()
+        _PARSED[key] = pickle.dumps(doc if isinstance(doc, dict) else {})
+    return pickle.loads(_PARSED[key])
 
 
 def _paths(doc: dict[str, Any]) -> list[str]:
