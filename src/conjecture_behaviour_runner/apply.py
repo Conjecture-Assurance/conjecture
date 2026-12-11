@@ -225,18 +225,29 @@ def _classification_edit(proj, pl: dict[str, Any], pid: str) -> tuple[Optional[P
         i, j, ind = it
         names = ("domain",) if k in rules else ("primary_domain", "dimension", "domain")
         def put(field_names, value, after):
+            """(lines added, whether the value changed). A trailing comment on the line is kept."""
             for n in range(i + 1, j):
                 if any(lines[n].startswith(ind + fn + ":") for fn in field_names):
-                    lines[n] = f"{ind}{lines[n][len(ind):].split(':', 1)[0]}: {_yaml_scalar(value)}"
-                    return 0
+                    name, rest = lines[n][len(ind):].split(":", 1)
+                    old, hash_, comment = rest.partition("#")
+                    if old.strip() == _yaml_scalar(value):
+                        return 0, False
+                    lines[n] = f"{ind}{name}: {_yaml_scalar(value)}" + (f"        #{comment}" if hash_ else "")
+                    return 0, True
             lines.insert(after, f"{ind}{field_names[0]}: {_yaml_scalar(value)}")
-            return 1
-        j += put(names, e["primary_domain"], i + 1)
+            return 1, True
+        added, dom_changed = put(names, e["primary_domain"], i + 1)
+        j += added
         rel = [str(x) for x in e.get("related_domains") or []]
+        rel_changed = False
         if rel:
-            j += put(("related_domains",), rel, i + 1)  # right after the id: never inside a nested block
+            added, rel_changed = put(("related_domains",), rel, i + 1)  # right after the id: never inside a nested block
+            j += added
         rec = "{proposal: " + pid + "}"
-        decided = ["primary_domain"] + (["related_domains"] if rel else [])
+        # A field this decision leaves as it was keeps the record of whoever decided it.
+        decided = (["primary_domain"] if dom_changed else []) + (["related_domains"] if rel_changed else [])
+        if not decided:
+            continue
         pl_line = next((n for n in range(i + 1, j) if lines[n].startswith(ind + "placement:")), None)
         if pl_line is None:
             lines.insert(j, f"{ind}placement: {{" + ", ".join(f"{d}: {rec}" for d in decided) + "}")

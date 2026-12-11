@@ -500,3 +500,33 @@ def test_a_classification_organises_the_projects_own_entries_in_one_file(tmp_pat
     assert (rules["keep_pins"]["domain"], rules["keep_pins"]["related_domains"]) == ("operations", ["governance"])
     assert rules["fix_at_cause"]["domain"] == "cross_domain"
     assert rules["keep_pins"]["placement"]["primary_domain"]["proposal"] == pid
+
+
+def test_a_classification_keeps_what_it_does_not_change(tmp_path):
+    """A field the decision leaves as it was keeps its line, its comment and the record of whoever
+    decided it; a field it changes keeps the line's comment and cites this decision."""
+    from conjecture_behaviour_runner.apply import apply_proposal
+    from conjecture_behaviour_runner.registry import load_project
+    p = _governed_project(tmp_path)
+    (tmp_path / "rules.yaml").write_text(
+        "rules:\n  - id: keep_pins\n    principle: Pins survive.\n"
+        "    domain: governance        # it allocates decision rights\n"
+        "    placement:\n      primary_domain: {by: Walid, date: \"2026-12-05\", record: \"review part 17\"}\n"
+        "  - id: fix_at_cause\n    principle: Fix at the cause.\n    domain: operations   # first guess\n")
+    (tmp_path / "conjecture.yaml").write_text(
+        "project: demo\nregistries: [reg.yaml]\ncategories:\n  domains:\n    - {key: operations, label: Operations}\n    - {key: governance, label: Governance}\n"
+        "engineering_context:\n  - {path: rules.yaml, kind: constitution}\n")
+    pid = _accepted(p, "classification", {"entries": [
+        {"id": "keep_pins", "primary_domain": "governance", "related_domains": ["operations"], "reason": "also state"},
+        {"id": "fix_at_cause", "primary_domain": "governance", "reason": "who may fix"}]})
+    assert apply_proposal(pid, project=p)["ok"]
+    text = (tmp_path / "rules.yaml").read_text()
+    assert "domain: governance        # it allocates decision rights" in text
+    assert "# first guess" in text
+    proj = load_project(tmp_path / "conjecture.yaml")
+    assert not proj.problems, proj.problems
+    rules = {r["key"]: r for r in proj.rules}
+    assert rules["keep_pins"]["placement"]["primary_domain"]["by"] == "Walid"
+    assert rules["keep_pins"]["placement"]["related_domains"]["proposal"] == pid
+    assert rules["fix_at_cause"]["domain"] == "governance"
+    assert rules["fix_at_cause"]["placement"]["primary_domain"]["proposal"] == pid
