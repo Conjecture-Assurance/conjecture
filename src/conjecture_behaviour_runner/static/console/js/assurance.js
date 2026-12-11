@@ -4539,8 +4539,8 @@ async function asLibrary() {
     + opts.map(([v, l]) => '<option value="' + escapeHtml(v) + '"' + (v === val ? ' selected' : '') + '>' + escapeHtml(l) + '</option>').join('') + '</select>';
   const btn = (cls, val, label, on) => '<button type="button" class="secondary ' + cls + '" data-testid="' + cls + '-' + (val || 'all') + '" data-v="' + val + '" style="font-size:12px;' + (on ? 'background:#202124;color:#fff;border-color:#202124' : '') + '">' + escapeHtml(label) + '</button>';
   // Chips only for what is on, each removable, with Clear all.
-  const active = [st.cat && ['cat', 'Collection: ' + asLibCategoryLabel(st.cat)], st.dom && ['dom', 'Domain: ' + AS_DIMS[st.dom].label], st.type && ['type', 'Type: ' + asTypeLabel(st.type)], st.ctx && ['ctx', 'Archetype: ' + archLabel(st.ctx) + (st.spec ? ' (specific to it)' : '')],
-    st.cap && ['cap', 'Needs: ' + asHumanize(st.cap)], st.rel && ['rel', 'Relationship: ' + asLibRelLabel(st.rel)], st.src && ['src', 'Source: ' + ({ foundation: 'Foundation', library: 'Packs', own: 'This project' })[st.src]]].filter(Boolean);
+  const active = [st.cat && ['cat', 'Collection: ' + asLibCategoryLabel(st.cat)], st.dom && ['dom', 'Domain: ' + (st.dom === 'unclassified' ? 'Unclassified' : AS_DIMS[st.dom].label)], st.type && ['type', 'Type: ' + asTypeLabel(st.type)], st.ctx && ['ctx', 'Archetype: ' + archLabel(st.ctx) + (st.spec ? ' (specific to it)' : '')],
+    st.cap && ['cap', 'Needs: ' + asHumanize(st.cap)], st.rel && ['rel', 'Relationship: ' + asLibRelLabel(st.rel)], st.src && ['src', 'Source: ' + ({ foundation: 'Foundation', library: 'Adopted packs', installed: 'Installed, not adopted', own: 'This project' })[st.src]]].filter(Boolean);
   box.innerHTML = '<div class="card">'
     + '<div data-testid="lib-domains" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.5rem">' + Object.entries(AS_DIMS).map(domCard).join('') + '</div>'
     + ((crossIn.length || unclIn.length) ? '<div class="muted" data-testid="lib-cross-total" style="font-size:12px;margin-top:.4rem">'

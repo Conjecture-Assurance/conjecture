@@ -646,3 +646,25 @@ def test_an_alignment_assessment_reaches_review_as_one_change_set_decided_togeth
     assert "browser test" in page.locator("[data-testid=align-latest]").inner_text()
     assert page.locator("[data-testid=align-count-not_addressed] div").first.inner_text() == "1"
     assert not page.errors, page.errors
+
+
+def test_library_filters_combine_and_unadopted_packs_are_a_source(console, page):
+    """Type and Source narrow together, each shown as a chip; an installed pack the project has not
+    adopted is browsable as its own source; Unclassified is a filter of its own."""
+    base, _ = console
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/library'")
+    page.locator("[data-testid=lib-results]").wait_for()
+    _settled(page)
+    page.locator("[data-testid=lib-f-type]").select_option("anti_pattern")
+    _settled(page)
+    page.locator("[data-testid=lib-f-source]").select_option("foundation")
+    _settled(page)
+    chips = page.locator("[data-testid=lib-active]").inner_text()
+    assert "Type: Anti-pattern" in chips and "Source: Foundation" in chips
+    rows = page.locator("[data-testid=lib-row]")
+    assert rows.count() > 0 and all("Foundation" in t for t in rows.all_inner_texts())
+    page.locator("[data-testid=lib-f-source]").select_option("installed")
+    _settled(page)
+    assert "Source: Installed, not adopted" in page.locator("[data-testid=lib-active]").inner_text()
+    assert all("not adopted" in t for t in page.locator("[data-testid=lib-row]").all_inner_texts())
