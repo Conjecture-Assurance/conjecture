@@ -4464,6 +4464,8 @@ async function asLibItems(reg) {
   (reg.failure_modes || []).forEach(m => items.push({ type: 'Failure mode', tk: 'failure_mode', types: m.system_types || [], name: m.name, domain: m.domain, rel: m.related_domains || [], text: m.definition || '', href: '#/mode/' + encodeURIComponent(m.key), meta: (fam[m.family] || '') + (m.provenance === 'local' ? '' : ' · ' + m.provenance), prov: m.provenance, scope: m.scope, spec: m.specific_to || [], ...asLibLinks(m) }));
   (reg.categories || []).filter(c => c.kind === 'family').forEach(c => items.push({ type: 'Failure family', tk: 'failure_family', name: c.label, domain: c.parent, text: c.definition || '', href: '#/families', meta: c.status || '', prov: c.provenance === 'derived' ? 'local' : c.provenance, scope: c.scope }));
   (reg.knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || k.type, tk: k.type, types: k.system_types || [], spec: k.specific_to || [], name: k.name, domain: k.domain, rel: k.related_domains || [], text: k.definition || '', href: '#/mode/' + encodeURIComponent(k.key), meta: '', prov: k.provenance, scope: k.scope, ...asLibLinks(k) }));
+  // Installed packs the project has not adopted: browsable and referenceable without adopting them.
+  (reg.installed_knowledge || []).forEach(k => items.push({ type: AS_ENTRY_TYPE[k.type] || (k.type === 'failure_mode' ? 'Failure mode' : k.type), tk: k.type, types: k.system_types || [], spec: k.specific_to || [], name: k.name, domain: k.domain, rel: k.related_domains || [], text: k.definition || '', href: '#/packs', meta: '', prov: k.provenance, installed: true, scope: k.scope, ...asLibLinks(k) }));
   (reg.constitution || []).forEach(r => items.push({ type: 'Constitution rule', tk: 'constitution', name: asHumanize(r.key), domain: r.domain, rel: r.related_domains || [], text: r.principle, href: '#/constitution-' + ({ principle: 'principles', constraint: 'constraints' }[r.section] || r.section), meta: 'v' + r.version, prov: 'local', scope: null }));
   return items;
 }
@@ -4479,6 +4481,8 @@ async function asLibrary() {
   // own registry. Without this a project's own, implementation-level modes read as general knowledge.
   const srcLabel = p => asSourceOf(p, reg).label;
   const srcKind = p => !p || p === 'local' ? 'own' : p === 'foundation' ? 'foundation' : 'library';
+  // An installed pack's entry the project has not adopted is its own source: available, not held to.
+  const srcKindOf = i => i.installed ? 'installed' : srcKind(i.prov);
   const defining = k => ((((reg.taxonomy || {}).system_types || {})[k] || {}).defining_capabilities) || [];
   const scopeLabel = sc => ({ foundational: 'Foundational', capability_specific: 'Capability-specific', architecture_specific: 'Architecture-specific', implementation_specific: 'Implementation-specific' })[sc] || '';
   const archLabel = k => ((((reg.taxonomy || {}).system_types || {})[k] || {}).label) || ((AS_SYSTEM_TYPES.find(t => t.key === k) || {}).label) || asHumanize(k);
@@ -4496,9 +4500,12 @@ async function asLibrary() {
   if (st.ctx && !archs.includes(st.ctx)) { st.ctx = ''; st.spec = false; }
   if (st.type && !types.includes(st.type)) st.type = '';
   if (st.dom && !AS_DIMS[st.dom] && st.dom !== 'unclassified') st.dom = '';
-  const hasLib = items.some(i => srcKind(i.prov) === 'library');
-  const nOwn = items.filter(i => srcKind(i.prov) === 'own').length, nFound = items.filter(i => srcKind(i.prov) === 'foundation').length;
-  const inColl = items.filter(i => !st.cat || asLibCategory(i.tk) === st.cat);
+  const hasLib = items.some(i => srcKindOf(i) === 'library');
+  const nInst = items.filter(i => i.installed).length;
+  // What the project holds is shown by default; an unadopted pack's entries when that source is chosen.
+  const held = i => st.src === 'installed' ? i.installed : !i.installed;
+  const nOwn = items.filter(i => srcKindOf(i) === 'own').length, nFound = items.filter(i => srcKindOf(i) === 'foundation').length;
+  const inColl = items.filter(i => held(i) && (!st.cat || asLibCategory(i.tk) === st.cat));
   const nMore = [st.ctx, st.cap, st.rel].filter(Boolean).length;
   const field = (label, body) => '<div><div class="muted" style="font-size:11px;margin-bottom:.25rem">' + escapeHtml(label) + '</div>' + body + '</div>';
   // The four domains are the primary way in: each card filters to its domain, a second click clears it.
@@ -4518,7 +4525,7 @@ async function asLibrary() {
   const typeOpts = opt('', 'All types', !st.type) + AS_KNOWLEDGE_GROUPS.concat([['Other', types.filter(t => !AS_KNOWLEDGE_GROUPS.some(g => g[1].includes(t)))]])
     .map(([g, ts]) => { const here = ts.filter((t, i, a) => collTypes.includes(t) && a.indexOf(t) === i);
       return here.length ? '<optgroup label="' + escapeHtml(g) + '">' + here.map(t => opt(t, asTypeLabel(t) + ' · ' + inColl.filter(i => i.tk === t).length, st.type === t)).join('') + '</optgroup>' : ''; }).join('');
-  const srcOpts = opt('', 'All sources', !st.src) + (nFound ? opt('foundation', 'Foundation · Conjecture · ' + nFound, st.src === 'foundation') : '') + (hasLib || st.src === 'library' ? opt('library', 'Packs · ' + (items.length - nOwn - nFound), st.src === 'library') : '') + opt('own', 'This project · ' + (reg.project || '') + ' · ' + nOwn, st.src === 'own');
+  const srcOpts = opt('', 'All sources', !st.src) + (nFound ? opt('foundation', 'Foundation · Conjecture · ' + nFound, st.src === 'foundation') : '') + (hasLib || st.src === 'library' ? opt('library', 'Adopted packs · ' + items.filter(i => srcKindOf(i) === 'library').length, st.src === 'library') : '') + (nInst ? opt('installed', 'Installed, not adopted · ' + nInst, st.src === 'installed') : '') + opt('own', 'This project · ' + (reg.project || '') + ' · ' + nOwn, st.src === 'own');
   const collOpts = opt('', 'All collections', !st.cat) + AS_LIBRARY_CATEGORIES.map(([k, l]) => opt(k, l + ' · ' + items.filter(i => asLibCategory(i.tk) === k).length, st.cat === k)).join('');
   const sel = (tid, id, any, opts, val) => '<select id="' + id + '" data-testid="' + tid + '" style="font-size:13px;padding:.3rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;background:#fff;width:100%"><option value="">' + escapeHtml(any) + '</option>'
     + opts.map(([v, l]) => '<option value="' + escapeHtml(v) + '"' + (v === val ? ' selected' : '') + '>' + escapeHtml(l) + '</option>').join('') + '</select>';
@@ -4547,7 +4554,7 @@ async function asLibrary() {
   const under = st.cat ? AS_SECTIONS.find(x => x.key === 'library').tabs.find(t => t.under && t.label.toLowerCase() === st.cat) : null;
   const render = () => {
     const q = st.q.trim().toLowerCase();
-    const base = i => (!st.cat || asLibCategory(i.tk) === st.cat) && (!st.cap || (i.req || []).includes(st.cap)) && (!st.rel || (i.relTypes || []).includes(st.rel)) && (!st.ctx || (i.types || []).includes(st.ctx)) && (!st.type || i.tk === st.type) && (!st.src || srcKind(i.prov) === st.src) && (!st.spec || !st.ctx || (i.spec || []).includes(st.ctx)) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q));
+    const base = i => (!st.cat || asLibCategory(i.tk) === st.cat) && (!st.cap || (i.req || []).includes(st.cap)) && (!st.rel || (i.relTypes || []).includes(st.rel)) && (!st.ctx || (i.types || []).includes(st.ctx)) && (!st.type || i.tk === st.type) && (!st.src ? !i.installed : srcKindOf(i) === st.src) && (!st.spec || !st.ctx || (i.spec || []).includes(st.ctx)) && (!q || (i.name + ' ' + i.text + ' ' + i.meta).toLowerCase().includes(q));
     // An entry with no primary domain applies across all four: a domain lens leaves it out unless asked.
     // A domain view holds the entries placed in it (primary or related) and, unless excluded, the
     // entries deliberately classified cross-domain. Unclassified entries are never assumed to belong.
@@ -4564,7 +4571,7 @@ async function asLibrary() {
     // A collection is kept in the address, so it can be on without having just been chosen: the
     // heading that names it carries the way back to everything.
     let h = '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem"><span><strong style="font-size:15px">' + escapeHtml(title) + '</strong>'
-      + (st.cat ? ' <a href="#/library" data-testid="lib-show-all" style="font-size:12px;color:#2563eb;text-decoration:none;margin-left:.4rem">Show all knowledge ×</a>' : '') + '</span><span class="muted" style="font-size:12px">' + rows.length + ' of ' + items.length + ' entries</span></div>'
+      + (st.cat ? ' <a href="#/library" data-testid="lib-show-all" style="font-size:12px;color:#2563eb;text-decoration:none;margin-left:.4rem">Show all knowledge ×</a>' : '') + '</span><span class="muted" style="font-size:12px">' + rows.length + ' of ' + items.filter(held).length + ' entries</span></div>'
       + (under ? '<div data-testid="lib-collection-pages" class="muted" style="font-size:12px;margin-top:.25rem">Pages in this collection: ' + under.views.map(v => '<a href="#/' + v[0] + '" style="color:#52525b">' + escapeHtml(v[1]) + '</a>').join(' · ') + '</div>' : '');
     if (!rows.length) {
       h += '<div style="font-size:13px;margin-top:.6rem" data-testid="lib-empty">No entry matches ' + escapeHtml([q && 'the search "' + st.q.trim() + '"'].concat(active.map(a => a[1].toLowerCase())).filter(Boolean).join(', ') || 'here') + '. <button type="button" class="secondary asLibX" data-k="all">Clear filters</button></div>';
@@ -4573,7 +4580,7 @@ async function asLibrary() {
         + '<div style="flex:1;min-width:0"><a href="' + i.href + '" style="color:inherit;text-decoration:none;font-weight:600;font-size:14px">' + escapeHtml(i.name) + '</a>'
         + (i.text ? '<div style="font-size:13px;color:#3f3f46;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escapeHtml(i.text) + '</div>' : '')
         + '<div class="muted" style="font-size:12px;margin-top:.1rem">' + [escapeHtml(i.type), escapeHtml(asDomainLabel(i)),
-          '<span data-testid="lib-source-' + srcKind(i.prov) + '">' + escapeHtml(srcLabel(i.prov)) + '</span>', scopeLabel(i.scope) && escapeHtml(scopeLabel(i.scope))].filter(Boolean).join(' · ') + '</div>'
+          '<span data-testid="lib-source-' + srcKindOf(i) + '">' + escapeHtml(srcLabel(i.prov) + (i.installed ? ', not adopted' : '')) + '</span>', scopeLabel(i.scope) && escapeHtml(scopeLabel(i.scope))].filter(Boolean).join(' · ') + '</div>'
         // Relationships are advanced exploration: shown on the row once a relationship filter asks for them.
         + (st.rel ? asLibNeighbours(i, nameOf) : '') + '</div>'
         + '<a href="' + i.href + '" class="muted" aria-label="Open" style="text-decoration:none;font-size:18px">›</a></div>').join('')

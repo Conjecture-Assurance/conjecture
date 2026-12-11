@@ -1609,6 +1609,23 @@ def _installed_entries() -> dict[str, dict[str, Any]]:
     return out
 
 
+def installed_unadopted_entries(adopted: set[str], root: Optional[Path] = None) -> list[dict[str, Any]]:
+    """The entries of every installed pack the project has not adopted, read the way an adopted pack is
+    read, each marked adopted: false. A person can browse and reference them; adopting a pack is what
+    makes its entries part of what the project holds itself to."""
+    out: list[dict[str, Any]] = []
+    for pk in available_packs():
+        if pk["name"] in adopted:
+            continue
+        path = _pack_path(pk["name"], root or Path.cwd())
+        if path is None:
+            continue
+        tmp = Project(root=root or Path.cwd(), file=None, project="", system="")
+        _load_modes(tmp, path, f"pack:{pk['name']}", "pack", pk["name"])
+        out += [{**entry_row(m), "adopted": False} for m in tmp.modes]
+    return out
+
+
 def _resolve_rule_relations(proj: Project) -> None:
     """A rule's relation names an entry of this project, or of any installed pack: referencing a pack
     entry does not adopt the pack, and the relation says which pack holds it. The ontology decides

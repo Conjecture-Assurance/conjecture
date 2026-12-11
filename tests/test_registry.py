@@ -332,3 +332,18 @@ entries:
     k = {e["key"]: e for e in [*p.modes, *p.knowledge]}
     assert k["everywhere"]["domain"] == "cross_domain" and k["two"]["related_domains"] == ["governance"]
     assert [e["key"] for e in p.knowledge if e.get("provenance") == "foundation" and not e.get("domain")] == []
+
+
+def test_installed_packs_the_project_has_not_adopted_can_be_browsed(tmp_path, monkeypatch):
+    """A person can discover and reference a pack's knowledge without adopting it: the registry lists
+    the entries of every installed pack the project has not adopted, marked so, and leaves out the
+    packs it adopted (their entries are the project's knowledge)."""
+    from conjecture_behaviour_runner.registry_api import registry
+    monkeypatch.delenv("CONJECTURE_DATABASE_URL", raising=False)
+    _w(tmp_path / "conjecture.yaml", "project: demo\npacks: [engineering_practices]\n")
+    d = registry(str(tmp_path / "conjecture.yaml"))
+    inst = d["installed_knowledge"]
+    packs = {m["provenance"] for m in inst}
+    assert "pack:ai_assisted_engineering" in packs and "pack:engineering_practices" not in packs
+    assert all(m["adopted"] is False for m in inst)
+    assert any(m["key"] == "recency_obedience" and m["definition"] for m in inst)

@@ -28,6 +28,13 @@ def _with_applicability(d: dict[str, Any]) -> dict[str, Any]:
             if surfaces:
                 m["surface_applicability"] = {sf["name"]: surface_applicability(m.get("requires") or [], sf, d.get("profile"), m.get("requires_any"))["applicability_state"]
                                               for sf in surfaces}
+        # Installed packs the project has not adopted: browsable and referenceable, not adopted.
+        from .registry import installed_unadopted_entries
+        adopted = {str(m.get("provenance") or "")[5:] for m in (d.get("failure_modes") or []) + (d.get("knowledge") or [])
+                   if str(m.get("provenance") or "").startswith("pack:")}
+        d["installed_knowledge"] = installed_unadopted_entries(adopted)
+        for m in d["installed_knowledge"]:
+            m.update(applicability(m.get("requires") or [], d.get("profile"), m.get("requires_any")))
         d["taxonomy"] = taxonomy()
     return d
 
