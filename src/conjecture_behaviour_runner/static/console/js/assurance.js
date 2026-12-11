@@ -3434,7 +3434,7 @@ const AS_PROPOSAL_KIND_HELP = {
   campaign: ['Creates an assurance campaign as a draft.', 'A campaign sets its own scope, checks and policy and compares its executions over time. Its plan is still confirmed by a person.'],
 };
 const AS_PROPOSAL_KIND = { observed_capability: 'Observed capability', observed_surface: 'Observed surface', observation_gap: 'Discovery gap', project_file: 'Project file', failure_mode: 'Failure mode', rule: 'Constitution rule',
-  guards: 'Rule guards failure modes', verified_by: 'Verified by checks', host: 'Host bindings', verdict: 'Verdict', skill: 'Skill',
+  guards: 'Link a rule to failure modes', verified_by: 'Verified by checks', host: 'Host bindings', verdict: 'Verdict', skill: 'Skill',
   release_criteria: 'Release criteria', campaign: 'Campaign', alignment: 'Foundation alignment' };
 const AS_PROPOSAL_STATE = { proposed: ['waiting', '#1d4ed8', '#eff6ff'], accepted: ['accepted', '#166534', '#f0fdf4'], applied: ['applied', '#166534', '#f0fdf4'], rejected: ['rejected', '#991b1b', '#fef2f2'], superseded: ['superseded', '#52525b', '#f4f4f5'], withdrawn: ['withdrawn', '#52525b', '#f4f4f5'] };
 // Knowledge that is still a draft is waiting on the maintainer too, so it is listed in the same review.
@@ -3518,7 +3518,7 @@ function asProposalTitle(p) {
     }
     case 'failure_mode': return pl.name || asHuman(pl.id);
     case 'rule': return pl.name || asHuman(pl.id);
-    case 'guards': return asHuman(pl.rule);
+    case 'guards': return asHuman(pl.rule) + ' prevents ' + ((pl.failure_modes || []).length === 1 ? 'a failure mode' : (pl.failure_modes || []).length + ' failure modes');
     case 'verified_by': return 'Verification for ' + asHuman(pl.target).toLowerCase();
     case 'campaign': return pl.name || asHuman(pl.id) || 'New campaign';
     // Two sides that often share a name: say whose each one is, or the title reads as a tautology.
@@ -3542,7 +3542,7 @@ function asProposalSub(p) {
     if (c.sources) return n(c.entries, 'entry', 'entries') + (l ? ' · ' + n(l, 'link', 'links') : '');
     return n(asEffectParts(p.effect).length, 'change', 'changes') + ' to the declaration';
   }
-  if (p.kind === 'guards') return n((pl.failure_modes || []).length, 'failure mode', 'failure modes');
+  if (p.kind === 'guards') return 'Rule and failure modes are both your project\u2019s';
   if (p.kind === 'verified_by') return pl.target + ' \u00b7 ' + n((pl.checks || []).length, 'test', 'tests');
   if (p.kind === 'campaign') return 'New campaign';
   if (p.kind === 'alignment') return 'Project rule ' + pl.rule + ' \u2192 foundation ' + (pl.target_type || 'obligation') + ' ' + pl.target;
@@ -3564,8 +3564,8 @@ function asProposalLead(p) {
 // Where a term comes from: Conjecture's foundation ontology, an adopted pack, or the project's own knowledge.
 const AS_ORIGIN = { foundation: ['\u25c6', 'Foundation', '#5b21b6', '#f5f3ff'], pack: ['\u25a3', 'Pack', '#92400e', '#fffbeb'], project: ['\u25cf', 'Your project', '#1d4ed8', '#eff6ff'] };
 // Each ontology verb in plain words: what the recorded association says, and that it is only that.
-const AS_VERB_GLOSS = { verified_by: 'is proved by', guards: 'is meant to prevent' };
-const AS_TERM_KIND = { failure_mode: 'failure mode', rule: 'rule', test: 'test', negative_verification_scenario: 'counterexample', knowledge: 'knowledge entry' };
+const AS_VERB_GLOSS = { verified_by: 'is proved by', guards: 'prevents' };
+const AS_TERM_KIND = { failure_mode: 'failure mode', anti_pattern: 'anti-pattern', rule: 'rule', test: 'test', negative_verification_scenario: 'counterexample', knowledge: 'knowledge entry' };
 function asOriginBadge(origin, kind) {
   const o = AS_ORIGIN[origin] || AS_ORIGIN.project;
   return '<span data-testid="term-origin" data-origin="' + escapeHtml(origin || 'project') + '" style="display:inline-block;font-size:11px;padding:.05rem .4rem;border-radius:.4rem;color:' + o[2] + ';background:' + o[3] + ';white-space:nowrap">'
@@ -3579,13 +3579,16 @@ function asTerm(t) {
   return '<div data-testid="relation-term" style="padding:.3rem 0">' + asOriginBadge(t.origin, t.kind) + (t.exists === false ? ' ' + asChip('new', '#991b1b', '#fef2f2') : '')
     + '<div style="font-size:13px;font-weight:600;margin-top:.15rem">' + (link ? '<a href="' + link + '">' + escapeHtml(label) + '</a>' : escapeHtml(label)) + '</div>'
     + '<code class="mono muted" style="font-size:12px">' + escapeHtml(id) + '</code>'
-    + (t.source ? '<div class="muted" data-testid="term-source" style="font-size:11px">defined in <span class="mono">' + escapeHtml(t.source) + '</span></div>' : '') + '</div>';
+    + (t.source ? '<div class="muted" data-testid="term-source" style="font-size:11px">defined in <span class="mono">' + escapeHtml(t.source) + '</span></div>' : '')
+    + ((t.addresses || []).length ? '<div class="muted" data-testid="term-addresses" style="font-size:11px;margin-top:.15rem">Already addresses ' + t.addresses.map(a => escapeHtml(a.name || asHuman(a.id))
+      + (a.exists === false ? ' (not in the knowledge this project adopts)'
+        : ' (' + escapeHtml(AS_TERM_KIND[a.kind] || String(a.kind || 'entry').replace(/_/g, ' ')) + ', ' + ({ foundation: 'Conjecture foundation', pack: 'Conjecture pack' }[a.origin] || 'your project') + ')')).join(', ') + '</div>' : '') + '</div>';
 }
 // A link proposal as the statement it asks the person to accept: subject, the ontology's verb, objects.
 function asRelation(rel) {
   return '<div data-testid="proposal-relation" style="margin-top:.6rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.4rem .7rem">'
     + asTerm(rel.subject)
-    + '<div data-testid="relation-verb" style="font-size:12px;margin:.2rem 0 .2rem .4rem" class="muted">\u2502<br>\u2514\u2500 <code class="mono" style="color:#202124">' + escapeHtml(rel.verb) + '</code> \u2192 <span>' + escapeHtml(AS_VERB_GLOSS[rel.verb] || 'ontology relation') + '</span></div>'
+    + '<div data-testid="relation-verb" data-verb="' + escapeHtml(rel.verb) + '" style="font-size:12px;margin:.2rem 0 .2rem .4rem" class="muted">\u2502<br>\u2514\u2500 <strong style="color:#202124">' + escapeHtml(AS_VERB_GLOSS[rel.verb] || rel.verb) + '</strong></div>'
     + '<div style="margin-left:1.2rem">' + rel.objects.map(asTerm).join('') + '</div></div>';
 }
 // The lead with the subject named exactly: its id in code font, linked, and what it is and where it is
@@ -3595,7 +3598,11 @@ function asProposalLeadHtml(p) {
   const lt = p.link_target || {}, what = lt.kind === 'rule' ? 'rule' : lt.kind === 'knowledge' ? 'entry' : 'failure mode';
   const where = lt.file ? ', defined in <span class="mono">' + escapeHtml(lt.file) + '</span>' : '';
   if (p.relation && p.kind === 'verified_by') return 'Proposes linking an existing ' + (AS_TERM_KIND[p.relation.subject.kind] || 'entry') + ' to ' + ((pl.checks || []).length === 1 ? 'the test that proves it' : 'the tests that prove it') + '. This is an association the agent drew; it proves nothing until the tests run.';
-  if (p.relation && p.kind === 'guards') return 'Proposes linking an existing rule to the failure modes it is meant to prevent. This is an association the agent drew from the rule and the failure modes; it enforces nothing.';
+  if (p.relation && p.kind === 'guards') {
+    const r = p.relation, own = [r.subject, ...r.objects].every(t => t.origin === 'project' && t.exists !== false);
+    return 'Records that this rule prevents ' + (r.objects.length === 1 ? 'this failure mode' : 'these ' + r.objects.length + ' failure modes') + '. '
+      + (own ? 'All of them are already in your project; only the link is new.' : 'Terms marked new or from Conjecture are named below.');
+  }
   return escapeHtml(asProposalLead(p));
 }
 // What accepting means, in consequences; the last line says what accepting does not establish.
@@ -3610,7 +3617,7 @@ function asProposalMeans(p) {
     return [out, 'Declaring relationships does not establish that any failure mode is handled: the next full run settles that.'];
   }
   if (p.kind === 'verified_by') return [['The association is recorded: these tests are the proof for ' + asHuman(pl.target).toLowerCase() + '.', 'The posture counts it proven when they pass in the latest full run.'], 'Accepting does not judge whether they pass.'];
-  if (p.kind === 'guards') return [['The association is recorded: this rule is meant to prevent these ' + (pl.failure_modes || []).length + ' failure modes.', 'Weakening or removing the rule then shows these failure modes as exposed.'], 'Nothing is enforced or checked by accepting: the checks bound to the rule do that.'];
+  if (p.kind === 'guards') return [['The rule is recorded as preventing ' + ((pl.failure_modes || []).length === 1 ? 'this failure mode' : 'these ' + (pl.failure_modes || []).length + ' failure modes') + ', in your constitution.', 'If the rule is later weakened or removed, these failure modes show as exposed.'], 'Accepting enforces nothing: the checks bound to the rule do that.'];
   if (p.kind === 'release_criteria' || p.kind === 'host') return [['Recorded as your standard.', 'Copy it into the project file and commit it; until then it has no effect.'], ''];
   if (p.kind === 'campaign') return [['The campaign is created as a draft.'], 'Its plan is confirmed separately.'];
   if (p.kind === 'verdict') return [['Recorded on the verdict ledger, which is append-only.'], 'A later verdict supersedes it.'];

@@ -184,7 +184,7 @@ def test_review_is_a_decision_list_beside_the_decision_in_full(console, page):
     assert [x.strip() for x in page.locator("[data-testid=review-detail] [data-testid=proposal-act]").all_inner_texts()] == ["Accept binding"] * 2
     # Each link reads as subject, the ontology's verb, objects; each term says where it comes from.
     rel = page.locator("[data-testid=review-detail] [data-testid=proposal-relation]").first
-    assert "verified_by" in rel.locator("[data-testid=relation-verb]").inner_text()
+    assert rel.locator("[data-testid=relation-verb]").get_attribute("data-verb") == "verified_by"
     assert rel.locator("[data-testid=term-origin]").first.get_attribute("data-origin") == "project"
     assert "owner_steal" in rel.inner_text() and ("tests/test_x.py" in rel.inner_text() or "tests/test_y.py" in rel.inner_text())
     page.locator("[data-testid=review-detail] [data-prop-decide=rejected]").first.click()

@@ -793,6 +793,7 @@ def _relations(rows: list[dict[str, Any]], project: Optional[str]) -> None:
     for k in getattr(proj, "knowledge", None) or []:
         terms.setdefault(k["key"], {"kind": str(k.get("type") or "knowledge"), "name": k.get("name") or "",
                                     "origin": _origin(k.get("provenance")), "source": str(k.get("source") or "")})
+    rules = {ru["key"]: ru for ru in proj.rules}
     for ru in proj.rules:
         terms[ru["key"]] = {"kind": "rule", "name": "", "origin": "project", "source": str(ru.get("source") or "")}
 
@@ -807,7 +808,13 @@ def _relations(rows: list[dict[str, Any]], project: Optional[str]) -> None:
                              "objects": [{"id": str(c), "kind": "test", "name": "", "origin": "project", "exists": True}
                                          for c in pl.get("checks") or []]}
         else:
-            r["relation"] = {"subject": term(str(pl.get("rule") or ""), "rule"), "verb": "guards",
+            rule = str(pl.get("rule") or "")
+            subject = term(rule, "rule")
+            # What the rule already addresses (an anti-pattern, often from a pack): the reviewer sees
+            # where Conjecture's knowledge meets the project's, and that the link is project to project.
+            subject["addresses"] = [term(str(x.get("to") or "")) for x in (rules.get(rule) or {}).get("relations") or []
+                                    if x.get("type") == "addresses" and x.get("to")]
+            r["relation"] = {"subject": subject, "verb": "guards",
                              "objects": [term(str(f), "failure_mode") for f in pl.get("failure_modes") or []]}
 
 

@@ -439,3 +439,36 @@ def test_a_test_link_says_whether_it_writes_to_a_rule_or_to_a_failure_mode(tmp_p
                                           "rationale": "why", "evidence": ["reg.yaml"], "project": p})["ok"]
     got = {r["payload"]["target"]: r.get("link_target") for r in agent_api.op_list_proposals(project=p)["items"]}
     assert got == {"owner_steal": {"kind": "failure_mode", "file": "reg.yaml"}, "keep_pins": {"kind": "rule", "file": "constitution"}}
+
+
+def test_a_rule_link_names_what_the_rule_already_addresses(tmp_path):
+    """A rule-to-failure-mode link shows the rule's own anchor in Conjecture's knowledge (the
+    anti-pattern it addresses, from a pack), so a reviewer reads that the link itself is between the
+    project's own rule and the project's own failure modes."""
+    p = _governed_project(tmp_path)
+    (tmp_path / "rules.yaml").write_text(
+        "rules:\n  - id: keep_pins\n    principle: Pins survive.\n"
+        "    relations: [{type: addresses, to: free_text_sole_arbiter}]\n")
+    (tmp_path / "conjecture.yaml").write_text(
+        "project: demo\nregistries: [reg.yaml]\npacks: [engineering_practices]\n"
+        "engineering_context:\n  - {path: rules.yaml, kind: constitution}\n")
+    assert agent_api.call("propose", {"kind": "guards", "payload": {"rule": "keep_pins", "failure_modes": ["owner_steal"]},
+                                      "project": p, "rationale": "r", "evidence": ["x"]})["ok"]
+    rel = next(x for x in agent_api.op_list_proposals(project=p)["items"] if x["kind"] == "guards")["relation"]
+    assert rel["subject"]["origin"] == "project" and [o["origin"] for o in rel["objects"]] == ["project"]
+    [a] = rel["subject"]["addresses"]
+    assert (a["id"], a["kind"], a["origin"]) == ("free_text_sole_arbiter", "anti_pattern", "pack")
+
+
+def test_a_rule_link_says_when_what_the_rule_addresses_is_not_adopted(tmp_path):
+    """The rule names an anti-pattern from a pack the project has not adopted: the link says so
+    rather than presenting it as the project's own."""
+    p = _governed_project(tmp_path)
+    (tmp_path / "rules.yaml").write_text(
+        "rules:\n  - id: keep_pins\n    principle: Pins survive.\n"
+        "    relations: [{type: addresses, to: free_text_sole_arbiter}]\n")
+    assert agent_api.call("propose", {"kind": "guards", "payload": {"rule": "keep_pins", "failure_modes": ["owner_steal"]},
+                                      "project": p, "rationale": "r", "evidence": ["x"]})["ok"]
+    rel = next(x for x in agent_api.op_list_proposals(project=p)["items"] if x["kind"] == "guards")["relation"]
+    [a] = rel["subject"]["addresses"]
+    assert a["id"] == "free_text_sole_arbiter" and a["exists"] is False
