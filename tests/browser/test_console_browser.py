@@ -186,6 +186,8 @@ def test_review_is_a_decision_list_beside_the_decision_in_full(console, page):
     rel = page.locator("[data-testid=review-detail] [data-testid=proposal-relation]").first
     assert rel.locator("[data-testid=relation-verb]").get_attribute("data-verb") == "verified_by"
     assert rel.locator("[data-testid=term-origin]").first.get_attribute("data-origin") == "project"
+    # Which of the three relationships it is: here both ends are the project's own knowledge.
+    assert rel.locator("[data-testid=relationship-scope]").inner_text() == "Within your project\u2019s knowledge"
     assert "owner_steal" in rel.inner_text() and ("tests/test_x.py" in rel.inner_text() or "tests/test_y.py" in rel.inner_text())
     page.locator("[data-testid=review-detail] [data-prop-decide=rejected]").first.click()
     page.wait_for_function("document.querySelectorAll('[data-testid=review-detail] [data-testid=proposal-act]').length === 1")

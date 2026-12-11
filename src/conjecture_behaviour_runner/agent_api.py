@@ -775,6 +775,14 @@ def _origin(provenance: str) -> str:
     return "foundation" if p == "foundation" else "pack" if p.startswith("pack:") else "project"
 
 
+def _reads_as(frm: str, verb: str, to: str) -> str:
+    """The ontology's own reading of a relation, so the console says what the ontology says."""
+    from conjecture_behaviour_runner.ontology import ontology
+    row = next((x for x in ontology().get("knowledge_relations") or []
+                if x.get("type") == verb and frm in (x.get("from") or []) and to in (x.get("to") or [])), None)
+    return str((row or {}).get("reads_as") or verb)
+
+
 def _relations(rows: list[dict[str, Any]], project: Optional[str]) -> None:
     """A link proposal as the relationship it asserts: subject, the ontology's verb, objects, each term
     with its name and origin (foundation, pack or the project), and whether it already exists. The
@@ -804,17 +812,21 @@ def _relations(rows: list[dict[str, Any]], project: Optional[str]) -> None:
     for r in links:
         pl = r.get("payload") or {}
         if r["kind"] == "verified_by":
-            r["relation"] = {"subject": term(str(pl.get("target") or "")), "verb": "verified_by",
+            r["relation"] = {"subject": term(str(pl.get("target") or "")), "verb": "verified_by", "reads_as": _reads_as("failure_mode", "verified_by", "check"),
                              "objects": [{"id": str(c), "kind": "test", "name": "", "origin": "project", "exists": True}
                                          for c in pl.get("checks") or []]}
         else:
             rule = str(pl.get("rule") or "")
             subject = term(rule, "rule")
-            # What the rule already addresses (an anti-pattern, often from a pack): the reviewer sees
-            # where Conjecture's knowledge meets the project's, and that the link is project to project.
-            subject["addresses"] = [term(str(x.get("to") or "")) for x in (rules.get(rule) or {}).get("relations") or []
-                                    if x.get("type") == "addresses" and x.get("to")]
-            r["relation"] = {"subject": subject, "verb": "guards",
+            # The rule's references to Conjecture's reference knowledge, as the registry resolved them:
+            # an entry of the foundation or of a pack, which a reference does not adopt (in_project says
+            # whether the project adopted it). The reviewer sees where the project's knowledge meets
+            # Conjecture's, apart from the link being decided, which is within the project.
+            subject["references"] = [{"type": x["type"], "reads_as": x.get("reads_as") or x["type"], "id": x["to"],
+                                      "name": x.get("to_name") or "", "kind": x.get("to_type") or "",
+                                      "held_by": x.get("pack") or "", "in_project": bool(x.get("in_project"))}
+                                     for x in (rules.get(rule) or {}).get("relations") or [] if x.get("pack")]
+            r["relation"] = {"subject": subject, "verb": "guards", "reads_as": _reads_as("constitution", "guards", "failure_mode"),
                              "objects": [term(str(f), "failure_mode") for f in pl.get("failure_modes") or []]}
 
 

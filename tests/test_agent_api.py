@@ -456,13 +456,14 @@ def test_a_rule_link_names_what_the_rule_already_addresses(tmp_path):
                                       "project": p, "rationale": "r", "evidence": ["x"]})["ok"]
     rel = next(x for x in agent_api.op_list_proposals(project=p)["items"] if x["kind"] == "guards")["relation"]
     assert rel["subject"]["origin"] == "project" and [o["origin"] for o in rel["objects"]] == ["project"]
-    [a] = rel["subject"]["addresses"]
-    assert (a["id"], a["kind"], a["origin"]) == ("free_text_sole_arbiter", "anti_pattern", "pack")
+    [a] = rel["subject"]["references"]
+    assert (a["id"], a["kind"], a["held_by"], a["in_project"]) == ("free_text_sole_arbiter", "anti_pattern", "engineering_practices", True)
+    assert rel["reads_as"] == "guards against"
 
 
-def test_a_rule_link_says_when_what_the_rule_addresses_is_not_adopted(tmp_path):
-    """The rule names an anti-pattern from a pack the project has not adopted: the link says so
-    rather than presenting it as the project's own."""
+def test_a_rule_link_shows_a_reference_to_a_pack_the_project_has_not_adopted(tmp_path):
+    """Referencing Conjecture knowledge is not adopting it: a rule names an anti-pattern of an installed
+    pack the project has not adopted, and the link shows it as a reference, held by that pack."""
     p = _governed_project(tmp_path)
     (tmp_path / "rules.yaml").write_text(
         "rules:\n  - id: keep_pins\n    principle: Pins survive.\n"
@@ -470,5 +471,5 @@ def test_a_rule_link_says_when_what_the_rule_addresses_is_not_adopted(tmp_path):
     assert agent_api.call("propose", {"kind": "guards", "payload": {"rule": "keep_pins", "failure_modes": ["owner_steal"]},
                                       "project": p, "rationale": "r", "evidence": ["x"]})["ok"]
     rel = next(x for x in agent_api.op_list_proposals(project=p)["items"] if x["kind"] == "guards")["relation"]
-    [a] = rel["subject"]["addresses"]
-    assert a["id"] == "free_text_sole_arbiter" and a["exists"] is False
+    [a] = rel["subject"]["references"]
+    assert (a["id"], a["reads_as"], a["held_by"], a["in_project"]) == ("free_text_sole_arbiter", "prohibits", "engineering_practices", False)
