@@ -1212,6 +1212,82 @@ def op_get_journey_run(name: str) -> dict[str, Any]:
     return r if r else {"ok": False, "error": f"no run {name!r}"}
 
 
+_CAMPAIGN_SAYS = ("A campaign governs a change: its plan names what must be established, its executions record what "
+                  "was, and a person decides. You read campaigns, return the evidence their verification requests ask "
+                  "for, and may propose a campaign (propose, kind campaign). Creating one, confirming its plan, "
+                  "accepting a baseline, executing and deciding are a person's.")
+
+
+def _execution_summary(e: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    if not e:
+        return None
+    system, posture = e.get("system") or {}, e.get("posture") or {}
+    return {"id": e.get("id"), "finished_at": e.get("finished_at"), "plan_version": e.get("plan_version"),
+            "commit": system.get("commit"), "established_pct": posture.get("established_pct"),
+            "coverage_pct": posture.get("coverage_pct"), "acceptance": posture.get("acceptance")}
+
+
+def _campaign_summary(c: dict[str, Any], where: Any) -> dict[str, Any]:
+    from conjecture_behaviour_runner import verification_requests as vr
+    open_requests = [r for r in vr.requests(where, c.get("id")) if r.get("status") == "open"]
+    return {"id": c.get("id"), "name": c.get("name"), "status": c.get("status"), "purpose": c.get("purpose"),
+            "trigger": (c.get("schedule") or {}).get("trigger"), "checks": (c.get("verification") or {}).get("checks"),
+            "plan": {"version": c.get("plan_version"), "confirmed": c.get("plan_confirmed"),
+                     "changed_since_confirmed": c.get("plan_changed_since_confirmed"),
+                     "baseline_changed_since": c.get("plan_baseline_changed") or []},
+            "executions": c.get("executions"), "latest_execution": _execution_summary(c.get("latest_execution")),
+            "open_verification_requests": len(open_requests),
+            "problems": (c.get("problems") or []) + (c.get("reference_problems") or [])}
+
+
+def _campaign_store(project: Optional[str]) -> tuple[Any, Any]:
+    proj = _project(project)
+    return proj, getattr(proj, "file", None)
+
+
+def op_list_campaigns(status: str = "", project: Optional[str] = None) -> dict[str, Any]:
+    """The project's assurance campaigns, each with its status, plan state, latest execution and open
+    verification requests, and the baseline they run against. Read this before work a campaign may
+    govern: the change you are about to make may be one a campaign exists to assure, and its evidence
+    belongs there. Reading decides nothing."""
+    from conjecture_behaviour_runner import campaigns as cp
+    from conjecture_behaviour_runner.registry_api import registry
+    proj, where = _campaign_store(project)
+    if where is None:
+        return {"ok": False, "error": "no conjecture.yaml"}
+    items = [_campaign_summary(c, where) for c in cp.list_campaigns(where, proj, registry(project))]
+    if status:
+        items = [c for c in items if c.get("status") == status]
+    b = cp.baseline_state(where, proj) or {}
+    # Campaigns are kept per project file, by its path: the same file reached by another path (a second
+    # mount) reads as a project with none. Name the file so an empty answer can be told from that.
+    return {"ok": True, "project_file": str(where), "count": len(items), "campaigns": items,
+            "baseline": {"version": b.get("version"), "accepted": b.get("accepted"), "pending": b.get("pending"),
+                         "pending_change": b.get("change") if b.get("pending") else None},
+            "says": _CAMPAIGN_SAYS}
+
+
+def op_get_campaign(id: str, project: Optional[str] = None) -> dict[str, Any]:
+    """One campaign in full: its definition (purpose, objectives, scope, policy, verification, evidence
+    requirements, acceptance), its plan state, every execution in summary and its verification requests."""
+    from conjecture_behaviour_runner import campaigns as cp
+    from conjecture_behaviour_runner import verification_requests as vr
+    from conjecture_behaviour_runner.registry_api import registry
+    proj, where = _campaign_store(project)
+    if where is None:
+        return {"ok": False, "error": "no conjecture.yaml"}
+    c = next((x for x in cp.list_campaigns(where, proj, registry(project)) if x.get("id") == id), None)
+    if c is None:
+        known = [x.get("id") for x in cp.list_campaigns(where, proj, None)]
+        return {"ok": False, "error": f"no campaign {id!r}", "campaigns": known}
+    definition = {k: c.get(k) for k in ("id", "name", "status", "purpose", "objectives", "scope", "knowledge", "policy",
+                                         "verification", "evidence_requirements", "acceptance", "schedule", "packs")
+                  if c.get(k) is not None}
+    return {"ok": True, "campaign": definition, "summary": _campaign_summary(c, where),
+            "executions": [_execution_summary(e) for e in cp.executions(where, id)],
+            "verification_requests": vr.requests(where, id), "says": _CAMPAIGN_SAYS}
+
+
 def op_status(project: Optional[str] = None) -> dict[str, Any]:
     """What is missing before this project's assurance numbers mean something, and who acts next.
     Call it first, every session: each item is done or missing, with who acts (a person, or an agent
@@ -1229,6 +1305,7 @@ _S, _I = {"type": "string"}, {"type": "integer"}
 from conjecture_behaviour_runner.discovery import tool_params as _discovery_params  # noqa: E402
 _DISCOVERY = _discovery_params()
 _PROJ = {"project": {"type": "string", "description": "Path to conjecture.yaml (default: search upward)"}}
+from conjecture_behaviour_runner.campaigns import STATUSES as _CAMPAIGN_STATUSES  # noqa: E402
 
 OPERATIONS: dict[str, dict[str, Any]] = {
     "status": {"fn": op_status, "params": {**_PROJ}, "required": []},
@@ -1274,6 +1351,9 @@ OPERATIONS: dict[str, dict[str, Any]] = {
     "discovery_contract": {"fn": op_discovery_contract, "params": {**_PROJ}, "required": []},
     "alignment": {"fn": op_alignment, "params": {**_PROJ}, "required": []},
     "verification_requests": {"fn": op_verification_requests, "params": {**_PROJ}, "required": []},
+    "list_campaigns": {"fn": op_list_campaigns, "required": [],
+                       "params": {"status": {"type": "string", "enum": ["", *_CAMPAIGN_STATUSES]}, **_PROJ}},
+    "get_campaign": {"fn": op_get_campaign, "params": {"id": _S, **_PROJ}, "required": ["id"]},
     "assess_alignment": {"fn": op_assess_alignment, "required": ["findings", "by"],
                          "params": {"findings": {"type": "array", "items": {"type": "object"}}, "by": _S,
                                     "sources": {"type": "array", "items": _S}, "title": _S, **_PROJ}},

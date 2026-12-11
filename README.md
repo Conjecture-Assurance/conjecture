@@ -154,7 +154,7 @@ runnable battery and the known gaps: [docs/MATURITY.md](docs/MATURITY.md).
 | Verdicts: a person's adjudications, append-only | built |
 | Agent doors: one operation catalog over a JSON CLI and an MCP server | built |
 | Proposals, and applying an accepted proposal as a reviewable diff | built |
-| The assurance method (7 stages) and its skills | built; 3 of 7 stages have a skill so far |
+| The assurance method (7 stages) and its skills | built; 5 of 7 stages have a skill so far (diagnose and adjudicate have none) |
 | Release gates for CI/CD (JUnit and run-record evidence) | built (first slice) |
 | Behavioural verification: multi-turn scripts, invariant checks, pinned cognition | built |
 | Content evaluation: retrieve · select · answer | built |
@@ -674,9 +674,9 @@ conjecture agent                             # the same operations as a JSON CLI
 conjecture agent define --term ratchet
 ```
 
-There are 42 operations (`conjecture agent` lists them). Most read: the project and `status`,
+There are 44 operations (`conjecture agent` lists them). Most read: the project and `status`,
 `survey`, failure modes, rules, packs, risk registries, the ontology (`define`), the method and its
-skills, the stack inventory, journeys, `test_regime` (the system's own tests and what each is
+skills, the stack inventory, journeys, campaigns (`list_campaigns`, `get_campaign`: status, plan, baseline, executions and open verification requests), `test_regime` (the system's own tests and what each is
 mapped to), `risk_test_plan`, coverage, verdicts and `alignment` (how the project's rules
 correspond to the foundation obligations that apply, in both directions). 12 write, and
 none of them decides anything: `propose`, `propose_journey`, `submit_claims`, `open_change_set` and

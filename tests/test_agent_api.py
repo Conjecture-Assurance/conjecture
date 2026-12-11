@@ -530,3 +530,30 @@ def test_a_classification_keeps_what_it_does_not_change(tmp_path):
     assert rules["keep_pins"]["placement"]["related_domains"]["proposal"] == pid
     assert rules["fix_at_cause"]["domain"] == "governance"
     assert rules["fix_at_cause"]["placement"]["primary_domain"]["proposal"] == pid
+
+
+def test_an_agent_lists_the_campaigns_and_reads_one(tmp_path):
+    # The campaigns are read where a person keeps them; reading decides nothing.
+    from conjecture_behaviour_runner import campaigns as cp
+    p = _project(tmp_path)
+    assert agent_api.call("list_campaigns", {"project": p})["count"] == 0
+    assert cp.create(Path(p), {"name": "Release Assurance", "purpose": "Ship safely"})["ok"]
+    assert cp.create(Path(p), {"name": "Nightly Assurance", "schedule": {"trigger": "nightly"}})["ok"]
+    out = agent_api.call("list_campaigns", {"project": p})
+    assert out["ok"] and out["project_file"] == p and out["count"] == 2
+    rows = {c["id"]: c for c in out["campaigns"]}
+    assert rows["release_assurance"]["purpose"] == "Ship safely" and rows["nightly_assurance"]["trigger"] == "nightly"
+    assert all(c["status"] == "draft" and c["executions"] == 0 and c["open_verification_requests"] == 0
+               for c in rows.values())
+    assert agent_api.call("list_campaigns", {"status": "active", "project": p})["count"] == 0
+    one = agent_api.call("get_campaign", {"id": "release_assurance", "project": p})
+    assert one["ok"] and one["campaign"]["name"] == "Release Assurance"
+    assert one["executions"] == [] and one["verification_requests"] == []
+    missing = agent_api.call("get_campaign", {"id": "nope", "project": p})
+    assert missing["ok"] is False and set(missing["campaigns"]) == set(rows)
+
+
+def test_the_campaign_skill_ships_with_a_known_stage():
+    from conjecture_behaviour_runner import skills
+    s = skills.get_skill("conjecture-read-campaigns")
+    assert s and s["problems"] == [] and "list_campaigns" in s["body"] and "get_campaign" in s["body"]
