@@ -3148,14 +3148,20 @@ function asRuleRelationChip(r) {
 }
 // How a rule relates to library knowledge. A rule with none is the project's own doctrine; a target
 // in a pack the project has not adopted is said so, for information, and is not an error.
+// Where the related entry is held: Conjecture's foundation, a named pack, or this project's own knowledge.
+function asRelationOrigin(x) {
+  const o = x.pack === 'foundation' ? AS_ORIGIN.foundation : x.pack ? AS_ORIGIN.pack : AS_ORIGIN.project;
+  const label = x.pack === 'foundation' ? 'Foundation' : x.pack ? asHumanize(x.pack) + ' pack' : 'This project';
+  return '<span data-testid="rule-relation-origin" data-origin="' + (x.pack === 'foundation' ? 'foundation' : x.pack ? 'pack' : 'project') + '" style="font-size:11px;padding:.05rem .4rem;border-radius:.4rem;white-space:nowrap;color:' + o[2] + ';background:' + o[3] + '">' + o[0] + ' ' + escapeHtml(label) + '</span>';
+}
 function asRuleRelations(reg, r) {
   const rel = r.relations || [];
   if (!rel.length) return '<div class="muted" data-testid="rule-relations" style="font-size:.76rem;margin-top:.3rem">The project\u2019s own doctrine: no library entry is related to it.</div>';
   return '<div data-testid="rule-relations" style="font-size:.78rem;margin-top:.3rem"><span class="muted">Library knowledge</span><ul style="margin:.15rem 0;padding-left:1.1rem">'
     + rel.map(x => '<li><span class="muted">' + escapeHtml(x.reads_as) + (x.extent === 'partial' ? ' (in part)' : '') + '</span> '
       + (x.in_project ? asEntryLink(reg, x.to) : escapeHtml(x.to_name) + ' <span class="muted" style="font-size:11px">' + escapeHtml((AS_ENTRY_TYPE[x.to_type] || x.to_type).toLowerCase()) + '</span>')
-      + ' ' + asRuleRelationChip(x)
-      + (x.in_project ? '' : ' <span class="muted" data-testid="rule-relation-pack">in the ' + escapeHtml(asHumanize(x.pack || '')) + ' pack, which this project has not adopted</span>') + '</li>').join('')
+      + ' ' + asRuleRelationChip(x) + ' ' + asRelationOrigin(x)
+      + (x.in_project ? '' : ' <span class="muted" data-testid="rule-relation-pack">referenced; this project has not adopted the pack</span>') + '</li>').join('')
     + '</ul></div>';
 }
 async function asRules(section, boxId) {

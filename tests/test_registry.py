@@ -288,3 +288,30 @@ engineering_context:
     assert by == {"a": ["AGENTS.md"], "b": ["NOTES.md"], "c": []}
     assert [x for x in p.problems if "codified from" in x] == [
         "rules.yaml: b is codified from NOTES.md, which engineering_context does not declare"]
+
+
+def test_a_project_entry_references_an_installed_pack_without_adopting_it(tmp_path):
+    """Referencing and adoption are the same for every kind of knowledge: a failure mode may
+    specialise, and an entry may relate to, an entry of an installed pack the project has not
+    adopted. The reference names the pack that holds it; an id no installed pack holds is still refused."""
+    _w(tmp_path / "mine.yaml", """
+entries:
+  - {id: our_menu, failure_mode: Our prose menu, specialises: wrong_delivery_leaf}
+  - {id: orphan, failure_mode: Orphan, specialises: no_such_mode}
+  - id: laundry_is_banned
+    type: law
+    name: Laundry is banned
+    definition: No phrase lists as the arbiter of meaning.
+    relations: [{type: specialises, to: one_decider_per_decision}]
+  - id: our_regex
+    type: anti_pattern
+    name: Our regex
+    definition: A regex decides meaning.
+    relations: [{type: undermines, to: semantic_responsibility}]
+""")
+    _w(tmp_path / "conjecture.yaml", "project: demo\nregistries: [mine.yaml]\n")
+    p = load_project(tmp_path / "conjecture.yaml")
+    modes = {m["key"]: m for m in p.modes}
+    assert modes["our_menu"]["specialises_held_by"] == "conversational_stateful"
+    assert not any("our_menu" in x for x in p.problems)
+    assert any("orphan specialises 'no_such_mode'" in x for x in p.problems)

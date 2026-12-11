@@ -843,10 +843,19 @@ def _resolve_relations(proj: Project) -> None:
     # A relation to an entry the project excluded has no target here; that is the exclusion's
     # consequence, stated with its reason, not a broken relation.
     excluded = {x["key"] for x in proj.exclusions}
+    installed = _installed_entries()
     for m in entries.values():
         out = [*m["relations"], *([{"type": "specialises", "to": m["specialises"]}] if m.get("specialises") else [])]
         for r in m["relations"]:
             if r["to"] in excluded:
+                continue
+            if r["to"] not in entries and r["to"] not in families and r["to"] in installed:
+                # an entry of an installed pack the project has not adopted: a reference, not adoption
+                to_type = installed[r["to"]]["type"]
+                r["held_by"] = installed[r["to"]]["pack"]
+                if allowed and not any(m["type"] in row["from"] and r["type"] == row["type"] and to_type in row["to"] for row in allowed):
+                    proj.problems.append(f"{m['source']}: {m['key']} {r['type']} {r['to']}: the ontology allows no "
+                                         f"{r['type']} relation from a {m['type']} to a {to_type}")
                 continue
             if r["to"] not in entries and r["to"] not in families:
                 proj.problems.append(f"{m['source']}: {m['key']} relation {r['type']} names {r['to']!r}, which is not an entry or a family here" + _retired_note(r["to"]))
@@ -1383,8 +1392,13 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
             continue
         _load_modes(proj, p, "local", "registry", ref)
     keys = {m["key"] for m in proj.modes}
+    installed = _installed_entries()
     for m in proj.modes:
-        if m.get("specialises") and m["specialises"] not in keys:
+        # A specialisation may name an entry of any installed pack: referencing it does not adopt the
+        # pack, the same as a rule's relation (_resolve_rule_relations).
+        if m.get("specialises") and m["specialises"] not in keys and m["specialises"] in installed:
+            m["specialises_held_by"] = installed[m["specialises"]]["pack"]
+        elif m.get("specialises") and m["specialises"] not in keys:
             proj.problems.append(f"{m['source']}: {m['key']} specialises {m['specialises']!r}, which is not an entry here" + _retired_note(m["specialises"]))
         elif m.get("specialises") == m["key"]:
             proj.problems.append(f"{m['source']}: {m['key']} specialises itself; a specialisation takes its own id")
@@ -1581,6 +1595,16 @@ def _rule_relations(proj: Project, ref: str, key: str, raw: Any) -> list[dict[st
         out.append({**r, "status": status, **({"by": str(src["by"]), "date": str(src["date"])} if status == "accepted" and src.get("by") else {}),
                     **({"proposal": prop} if prop else {}),
                     **({"extent": "partial"} if extent else {})})
+    return out
+
+
+def _installed_entries() -> dict[str, dict[str, Any]]:
+    """Every entry of every installed pack, by id, with the pack that holds it: what a project may
+    reference without adopting."""
+    out: dict[str, dict[str, Any]] = {}
+    for p in available_packs():
+        for e in p["entries"]:
+            out.setdefault(e["id"], {**e, "pack": p["name"]})
     return out
 
 
