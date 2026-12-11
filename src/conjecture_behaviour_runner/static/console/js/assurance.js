@@ -4512,7 +4512,7 @@ async function asLibrary() {
     st.cap && ['cap', 'Needs: ' + asHumanize(st.cap)], st.rel && ['rel', 'Relationship: ' + asLibRelLabel(st.rel)], st.src && ['src', 'Source: ' + ({ foundation: 'Foundation', library: 'Packs', own: 'This project' })[st.src]]].filter(Boolean);
   box.innerHTML = '<div class="card">'
     + '<div data-testid="lib-domains" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.5rem">' + Object.entries(AS_DIMS).map(domCard).join('') + '</div>'
-    + (crossIn.length ? '<div class="muted" data-testid="lib-cross-total" style="font-size:12px;margin-top:.4rem">+ ' + crossIn.length + ' cross-domain ' + (crossIn.length === 1 ? 'entry' : 'entries') + ' with no primary domain, applying in all four (' + escapeHtml(crossKinds.slice(0, 3).map(([t, n]) => n + ' ' + t.toLowerCase()).join(', ')) + (crossKinds.length > 3 ? ', …' : '') + '). The cards count the rest.</div>' : '')
+    + (crossIn.length ? '<div class="muted" data-testid="lib-cross-total" style="font-size:12px;margin-top:.4rem">+ ' + crossIn.length + ' ' + (crossIn.length === 1 ? 'entry' : 'entries') + ' with no domain stated (' + escapeHtml(crossKinds.slice(0, 3).map(([t, n]) => n + ' ' + t.toLowerCase()).join(', ')) + (crossKinds.length > 3 ? ', …' : '') + '): not yet placed, or meant to apply in every domain; nothing records which. The cards count the rest.</div>' : '')
     + '<input class="as-field" id="asLibQ" type="search" placeholder="Search principles, failure modes, rules, controls…" value="' + escapeHtml(st.q) + '" style="width:100%;margin-top:.7rem">'
     + '<div data-testid="lib-toolbar" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem;align-items:center">'
     + tsel('lib-f-collection', 'asLibCollSel', collOpts, st.cat, 'Collection') + tsel('lib-f-type', 'asLibTypeSel', typeOpts, st.type, 'Knowledge type') + tsel('lib-f-source', 'asLibSrcSel', srcOpts, st.src, 'Source')
@@ -4559,7 +4559,7 @@ async function asLibrary() {
         + '<a href="' + i.href + '" class="muted" aria-label="Open" style="text-decoration:none;font-size:18px">›</a></div>').join('')
         + (rows.length > 200 ? '<div class="muted" style="font-size:12px;padding-top:.4rem">Showing the first 200; search or filter to narrow.</div>' : '');
     }
-    if (nCross) h += '<div class="muted" data-testid="lib-cross" style="font-size:12px;border-top:1px solid #f4f4f5;padding-top:.5rem;margin-top:.2rem">' + (st.cross ? 'Including ' : 'Not shown: ') + nCross + ' cross-domain ' + (nCross === 1 ? 'entry' : 'entries') + ' that apply in every domain. <button type="button" id="asLibCross" class="secondary" style="font-size:12px;padding:.1rem .5rem">' + (st.cross ? 'Hide them' : 'Include them') + '</button></div>';
+    if (nCross) h += '<div class="muted" data-testid="lib-cross" style="font-size:12px;border-top:1px solid #f4f4f5;padding-top:.5rem;margin-top:.2rem">' + (st.cross ? 'Including ' : 'Not shown: ') + nCross + ' ' + (nCross === 1 ? 'entry' : 'entries') + ' with no domain stated, which may belong here. <button type="button" id="asLibCross" class="secondary" style="font-size:12px;padding:.1rem .5rem">' + (st.cross ? 'Hide them' : 'Include them') + '</button></div>';
     res.innerHTML = h;
     const cx = document.getElementById('asLibCross'); if (cx) cx.onclick = () => { st.cross = !st.cross; render(); };
     res.querySelectorAll('.asLibX').forEach(wireClear);
