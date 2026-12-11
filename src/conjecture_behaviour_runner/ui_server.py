@@ -352,6 +352,13 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
             return False
 
         def do_GET(self) -> None:  # noqa: N802
+            # A read builds each project and registry once (request_scope); a write never does.
+            from conjecture_behaviour_runner.request_scope import read_scope
+
+            with read_scope():
+                self._get()
+
+        def _get(self) -> None:
             self._t0 = time.monotonic()
             if self._refuse_non_local(False):
                 return
@@ -1213,14 +1220,14 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     if sign_in and self.user:
                         body["by"] = self.user
                     if path == "/api/campaigns/create":
-                        r = _cp.create(store, body, standing=getattr(home, "assessment", None))
+                        r = _cp.create(store, body, standing=getattr(home, "assessment", None), standing_packs=getattr(home, "standing_packs", None))
                     elif path == "/api/campaigns/save":
                         c = _cp.load(store, cid)
                         if c is None:
                             r = {"ok": False, "error": "No campaign has that id."}
                         else:
                             editable = ("name", "purpose", "objectives", "status", "scope", "knowledge", "policy", "verification",
-                                        "evidence_requirements", "acceptance", "schedule")
+                                        "evidence_requirements", "acceptance", "schedule", "packs")
                             r = _cp.save(store, {**c, **{k: body[k] for k in editable if k in body}})
                     elif path == "/api/campaigns/confirm-plan":
                         r = _cp.confirm_plan(store, cid, str(body.get("by") or ""), proj=home)
@@ -1299,6 +1306,46 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                   if not ln.startswith(("---", "+++"))]
                         _json_response(self, 200, {"ok": False, "read_only": True, "text": edit["text"], "change": change, "path": cur["path"],
                                                    "error": "This console cannot write conjecture.yaml here. Make this change in your editor (lines marked + are added, − removed); the whole edited file is below it."})
+                        return
+                    out = project_file.save(edit["text"], cur["digest"])
+                    if out.get("ok"):
+                        from conjecture_behaviour_runner.registry_api import sync
+
+                        out["sync"] = sync()
+                    _json_response(self, 200 if out.get("ok") else 409, out)
+                    return
+                if path == "/api/project-file/pack":
+                    # Adopt an installed pack, or stop adopting it: the same text edit, check and save as a
+                    # foundation exclusion. A read-only file returns the edit to make in an editor.
+                    import re as _re
+
+                    from conjecture_behaviour_runner import project_file
+                    from conjecture_behaviour_runner.registry_api import packs as _packs
+
+                    body = _read_json_body(self)
+                    name = str(body.get("name") or "")
+                    if not _re.match(r"^[a-z][a-z0-9_]*$", name) or name not in {str(x.get("name")) for x in (_packs().get("installed") or [])}:
+                        _json_response(self, 400, {"ok": False, "error": "Not an installed pack."})
+                        return
+                    cur = project_file.read()
+                    if not cur.get("ok"):
+                        _json_response(self, 404, cur)
+                        return
+                    edit = project_file.with_pack(cur["text"], name, not body.get("drop"))
+                    if not edit.get("ok"):
+                        _json_response(self, 400, edit)
+                        return
+                    verdict = project_file.check(edit["text"])
+                    if not verdict.get("ok"):
+                        _json_response(self, 400, {**verdict, "error": "Not saved: adopting this pack would add a problem to the project file."})
+                        return
+                    if not cur.get("writable"):
+                        import difflib as _difflib
+
+                        change = [ln for ln in _difflib.unified_diff(cur["text"].splitlines(), edit["text"].splitlines(), lineterm="", n=2)
+                                  if not ln.startswith(("---", "+++"))]
+                        _json_response(self, 200, {"ok": False, "read_only": True, "text": edit["text"], "change": change, "path": cur["path"],
+                                                   "error": "This console cannot write conjecture.yaml here. Make this change in your editor (lines marked + are added, − removed)."})
                         return
                     out = project_file.save(edit["text"], cur["digest"])
                     if out.get("ok"):

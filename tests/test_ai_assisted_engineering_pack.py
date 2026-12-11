@@ -14,7 +14,8 @@ import yaml
 
 from conjecture_behaviour_runner.registry import ANTI_PATTERN_LOCI, available_packs, load_project
 
-PACK = Path(__file__).resolve().parents[1] / "src" / "conjecture_behaviour_runner" / "packs" / "ai_assisted_engineering" / "knowledge.yaml"
+# The pack points at these entries; they are defined on a library shelf (docs/adr/0002).
+PACK = Path(__file__).resolve().parents[1] / "src" / "conjecture_behaviour_runner" / "knowledge" / "library" / "ai_assisted_engineering_anti_patterns.yaml"
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "gate"
 
 

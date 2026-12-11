@@ -1,6 +1,5 @@
-# Conjecture assurance pack: engineering practices and architectural patterns for multi-turn agentic
-# systems. Opt in to adopt it in conjecture.yaml (`packs: [engineering_practices]`), then leave out
-# what the project does not follow (`exclude: [{id, reason}]` on the pack entry).
+# Conjecture library shelf: engineering patterns and practices. Definitions only; a pack points at them.
+# Moved from the engineering_practices pack (docs/adr/0002): the pack now lists these by id.
 #
 # These are NOT foundation. Each failed the admission test: a competently engineered system with the
 # same capabilities could build or work differently and still be correct, safe and governed. A pattern
@@ -9,15 +8,17 @@
 # that works against the foundation. Each says which foundation entry it upholds, replaces or
 # undermines. Generalised from engineering practice; names no system. Every entry is a draft until the
 # library decides it.
-pack: engineering_practices
-title: Engineering practices and architectural patterns
-version: 1
-description: How multi-turn agentic systems are built, changed and proved — patterns, practices, mitigations and the anti-patterns they replace. Adopted by choice, entry by entry.
+shelf: engineering_patterns_and_practices
+title: Engineering patterns and practices
+description: How multi-turn agentic systems are built, changed and proved — patterns, practices, mitigations and the anti-patterns they replace.
 entries:
 
   # ── Architectural patterns: how the system is built ──────────────────────────────────────────
   - id: hydrated_call_brief
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): gives a model call what is true now. No placement until the maintainer decides it.
+    primary_domain: knowledge
+    related_domains: [cognition]
     name: A code-built brief for each model call
     definition: >-
       Before a model call, code projects what is true now for that call — the open work, its
@@ -33,6 +34,9 @@ entries:
 
   - id: deterministic_commit_of_model_proposals
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): where a proposal's authority ends and code's begins. No placement until the maintainer decides it.
+    primary_domain: governance
+    related_domains: [cognition]
     name: A model proposes; deterministic code commits
     definition: >-
       Output from a model may propose an act, a label or a value. Only deterministic code commits a
@@ -44,6 +48,9 @@ entries:
       - {type: addresses, to: model_as_runtime}
   - id: candidate_transition_state_machine
     type: architectural_pattern
+    # Draft domain (maintainer's direction, 2026-12-11): state transitions are execution; code owning the legal moves is the governance it also touches. No placement until it is recorded.
+    primary_domain: operations
+    related_domains: [governance]
     name: The model picks among the legal next steps of a code-owned state machine
     definition: >-
       Code owns the phases of a piece of work and the legal moves out of each. The model is shown
@@ -56,6 +63,9 @@ entries:
 
   - id: bounded_classifier_call
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): the shape of one model decision. No placement until the maintainer decides it.
+    primary_domain: cognition
+    related_domains: [governance]
     name: A model call answers from a closed set of labels
     definition: >-
       A call that decides what something is returns one label from an enumerated set, through a
@@ -67,6 +77,9 @@ entries:
 
   - id: semantic_compiler
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): the model reads meaning; code decides what may exist. No placement until the maintainer decides it.
+    primary_domain: cognition
+    related_domains: [governance]
     name: The model parses meaning; a compiler decides what may legally exist
     definition: >-
       For structured artefacts such as process graphs, the model extracts typed meaning with its
@@ -81,6 +94,9 @@ entries:
 
   - id: staged_extraction
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): facts with their evidence before typing. No placement until the maintainer decides it.
+    primary_domain: knowledge
+    related_domains: [cognition]
     name: Extract facts first, then reconcile, then type
     definition: >-
       Extraction from a long source runs in stages: domain-neutral rules, then the facts the source
@@ -92,6 +108,9 @@ entries:
 
   - id: adjudication_before_repair
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): who may decide comes before any repair. No placement until the maintainer decides it.
+    primary_domain: governance
+    related_domains: [knowledge]
     name: A validation finding is routed to who may decide before anything repairs it
     definition: >-
       When validation finds a problem, the finding is first routed: a structural repair that
@@ -103,6 +122,9 @@ entries:
 
   - id: thin_control_state
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): what routing state holds. No placement until the maintainer decides it.
+    primary_domain: operations
+    related_domains: [knowledge]
     name: Control state holds references, not documents
     definition: >-
       The state that decides who owns the next turn holds only identifiers, the phase and a
@@ -114,6 +136,9 @@ entries:
 
   - id: projection_with_journal
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): current owner apart from history. No placement until the maintainer decides it.
+    primary_domain: operations
+    related_domains: [knowledge]
     name: A live projection for routing, an append-only journal for history
     definition: >-
       Who owns the work now is kept in a small projection read on every turn; what happened is kept
@@ -126,6 +151,9 @@ entries:
 
   - id: claimed_turn_loop
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): the execution of one turn. No placement until the maintainer decides it.
+    primary_domain: operations
+    related_domains: [governance]
     name: Each turn is claimed, decided, handled, applied and released
     definition: >-
       A turn runs as one loop: claim the conversation so no second turn runs on it, decide the act
@@ -138,6 +166,9 @@ entries:
 
   - id: take_once_handoff
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): an act crossing agents. No placement until the maintainer decides it.
+    primary_domain: operations
+    related_domains: [governance]
     name: A handed-off act is claimed once by its named owner
     definition: >-
       An act handed to another agent carries its owner, its typed arguments and resolved
@@ -149,6 +180,8 @@ entries:
 
   - id: declared_stickiness_grade
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): continuity across detours. No placement until the maintainer decides it.
+    primary_domain: operations
     name: Each multi-turn flow declares how it survives a detour
     definition: >-
       Every multi-turn flow states one grade: it returns to the same step after any detour; it
@@ -160,6 +193,9 @@ entries:
 
   - id: armed_next_step
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): an offer arms its reply. No placement until the maintainer decides it.
+    primary_domain: operations
+    related_domains: [cognition]
     name: Offering a next step arms the reply that accepts it
     definition: >-
       When work completes and code offers the next step, the same turn records that offer, so a
@@ -171,6 +207,9 @@ entries:
 
   - id: typed_affordances_for_finite_acts
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): code owns finite acts. No placement until the maintainer decides it.
+    primary_domain: governance
+    related_domains: [operations]
     name: Finite next acts are offered as typed controls, not prose menus
     definition: >-
       When code owns a finite set of next acts, they reach the person as typed controls that send
@@ -183,6 +222,9 @@ entries:
 
   - id: primary_act_with_delivery_companions
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): one owned act per turn. No placement until the maintainer decides it.
+    primary_domain: operations
+    related_domains: [governance]
     name: One primary act per turn, with delivery-only companions
     definition: >-
       A turn that asks for several things has one primary act with an owner and side effects, and
@@ -195,6 +237,9 @@ entries:
 
   - id: deterministic_condensation
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): code decides what history survives. No placement until the maintainer decides it.
+    primary_domain: knowledge
+    related_domains: [operations]
     name: Code decides what history is summarised, dropped or kept as a pointer
     definition: >-
       Before a model call in long-running work, a deterministic rule condenses prior turns:
@@ -208,6 +253,8 @@ entries:
 
   - id: one_contract_per_model_call
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): each model call states its contract. No placement until the maintainer decides it.
+    primary_domain: cognition
     name: Each model call has one stated contract
     definition: >-
       Every model call states, before it is built, what it is responsible for in one sentence, its
@@ -220,6 +267,8 @@ entries:
 
   - id: risk_tiered_authority
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): authority scaled by effect. No placement until the maintainer decides it.
+    primary_domain: governance
     name: How much the model may decide is set by the risk of the effect
     definition: >-
       Authority is scaled by what an action can do. Read-only or reversible effects may be chosen
@@ -232,6 +281,9 @@ entries:
 
   - id: human_edits_take_the_validated_path
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): no write bypasses validation. No placement until the maintainer decides it.
+    primary_domain: governance
+    related_domains: [operations]
     name: A person's edit goes through the same validated path as any other write
     definition: >-
       When a person changes the state of work mid-flow, the change skips the model but not
@@ -244,6 +296,9 @@ entries:
 
   - id: only_declared_owners_take_the_turn
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): who may own a turn. No placement until the maintainer decides it.
+    primary_domain: governance
+    related_domains: [operations]
     name: Only declared agents own a turn; skills and observers never do
     definition: >-
       Components are of three kinds: agents, which may own a turn; single-call skills, which add to
@@ -255,6 +310,9 @@ entries:
 
   - id: control_plane_over_execution_leaves
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): one deterministic authority. No placement until the maintainer decides it.
+    primary_domain: governance
+    related_domains: [operations]
     name: One deterministic control plane; execution frameworks as leaves beneath it
     definition: >-
       Who may act, in which phase and with which pins is decided by deterministic code. Tool loops,
@@ -267,6 +325,8 @@ entries:
 
   - id: memory_by_kind
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): each kind of memory in its own store. No placement until the maintainer decides it.
+    primary_domain: knowledge
     name: Memory is named by kind and kept in its own store
     definition: >-
       The durable transcript, the window a call is shown, the record of who owns open and paused
@@ -281,6 +341,9 @@ entries:
 
   - id: contract_first_setup
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): the commit's schema drives setup. No placement until the maintainer decides it.
+    primary_domain: operations
+    related_domains: [cognition]
     name: A multi-turn setup collects what the commit operation requires
     definition: >-
       The fields a multi-turn setup gathers are derived from the schema of the operation that will
@@ -292,6 +355,9 @@ entries:
 
   - id: validator_driven_elicitation
     type: architectural_pattern
+    # Draft domain (maintainer's direction, 2026-12-11): what to ask next is an inference the validator constrains; the setup's progress is operations. No placement until it is recorded.
+    primary_domain: cognition
+    related_domains: [operations]
     name: What to ask next is decided by what the validator says is missing
     definition: >-
       In a structured multi-turn setup, the next question comes from the validator's list of
@@ -303,6 +369,9 @@ entries:
 
   - id: source_signals_override_structural_guesses
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): stated structure beats a structural guess. No placement until the maintainer decides it.
+    primary_domain: knowledge
+    related_domains: [cognition]
     name: An explicit signal in the source overrides the model's structural guess
     definition: >-
       Where the source states structure explicitly — a numbered sequence, a table, a catalogue
@@ -313,6 +382,9 @@ entries:
 
   - id: declared_meanings_per_step
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): which meanings of a reply a step reads. No placement until the maintainer decides it.
+    primary_domain: cognition
+    related_domains: [operations]
     name: Each open step declares the meanings of a reply it can act on
     definition: >-
       An open step in multi-turn work declares which meanings of a reply it reads — advance, a
@@ -324,6 +396,8 @@ entries:
 
   - id: paused_work_has_a_lifetime
     type: architectural_pattern
+    # Draft domain (agent, 2026-12-11): the lifecycle of paused work. No placement until the maintainer decides it.
+    primary_domain: operations
     name: Paused work keeps a stable handle and a stated lifetime
     definition: >-
       Work set aside in a conversation is kept as a checkpoint with a stable handle and a stated
@@ -337,6 +411,8 @@ entries:
   # ── Mitigations: properties built into the system ────────────────────────────────────────────
   - id: first_signal_budget
     type: mitigation
+    # Draft domain (agent, 2026-12-11): time before the person sees anything. No placement until the maintainer decides it.
+    primary_domain: operations
     name: A declared limit on silence before the person sees something
     definition: >-
       Each interactive path declares how long it may stay silent before the person sees a
@@ -348,6 +424,9 @@ entries:
 
   - id: turn_and_churn_caps
     type: mitigation
+    # Draft domain (agent, 2026-12-11): bounded execution. No placement until the maintainer decides it.
+    primary_domain: operations
+    related_domains: [governance]
     name: A wall-clock cap per turn and a ceiling on agent-to-agent hops
     definition: >-
       One turn has a hard time limit distinct from each model call's timeout, and internal
@@ -358,6 +437,9 @@ entries:
 
   - id: repair_contraction_test
     type: mitigation
+    # Draft domain (agent, 2026-12-11): a repair keeps fidelity to the source. No placement until the maintainer decides it.
+    primary_domain: knowledge
+    related_domains: [operations]
     name: A repair is kept only if it fixes its target and regresses nothing established
     definition: >-
       An automatic repair succeeds only when the targeted problem improves, overall structural
@@ -368,6 +450,9 @@ entries:
 
   - id: binding_request_when_underdetermined
     type: mitigation
+    # Draft domain (agent, 2026-12-11): ask instead of inventing. No placement until the maintainer decides it.
+    primary_domain: knowledge
+    related_domains: [governance]
     name: Where the source does not decide, ask for a binding with evidence
     definition: >-
       When structure is underdetermined — an outcome with no proved owner, a connection the source
@@ -378,6 +463,9 @@ entries:
 
   - id: proof_carrying_shortcut
     type: mitigation
+    # Draft domain (agent, 2026-12-11): a skip needs its proof. No placement until the maintainer decides it.
+    primary_domain: governance
+    related_domains: [cognition]
     name: A deterministic shortcut past review carries its proof
     definition: >-
       A deterministic step may skip a judgement step only when it carries an allowed proof that
@@ -388,6 +476,9 @@ entries:
 
   - id: staged_validation_after_model_output
     type: mitigation
+    # Draft domain (agent, 2026-12-11): checks before anything commits. No placement until the maintainer decides it.
+    primary_domain: governance
+    related_domains: [cognition]
     name: Model output passes structural, semantic, policy and currency checks before it commits
     definition: >-
       A model's output is checked in stages before anything commits: its shape, cross-field rules,
@@ -401,6 +492,9 @@ entries:
 
   - id: trust_labelled_input
     type: mitigation
+    # Draft domain (agent, 2026-12-11): the provenance and trust of what a model is shown. No placement until the maintainer decides it.
+    primary_domain: knowledge
+    related_domains: [governance]
     name: Everything a model call is shown carries its provenance and trust
     definition: >-
       The input built for a model call labels each part by where it came from and how far it is
@@ -413,6 +507,8 @@ entries:
 
   - id: versioned_writes_and_idempotency_keys
     type: mitigation
+    # Draft domain (agent, 2026-12-11): duplicate and stale writes are refused. No placement until the maintainer decides it.
+    primary_domain: operations
     name: Versioned state and idempotency keys on every mutating action
     definition: >-
       A mutating action carries an idempotency key and the version of the state it was decided on;
@@ -425,6 +521,8 @@ entries:
   # ── Engineering practices: how the team works on the system ──────────────────────────────────
   - id: proof_on_the_users_path
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): how any change is made and proved, whichever domain it touches. No placement until the maintainer decides it.
+    primary_domain: cross_domain
     name: A fix is proved on the path the person takes
     definition: >-
       A fix counts only when shown on the same entry point, concurrency and state the person
@@ -436,6 +534,8 @@ entries:
 
   - id: remeasure_before_acting
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): how any change is made and proved, whichever domain it touches. No placement until the maintainer decides it.
+    primary_domain: cross_domain
     name: Re-measure a finding before acting on it
     definition: >-
       A measurement is true the day it is taken; a conclusion drawn from it decays. A finding not
@@ -446,6 +546,8 @@ entries:
 
   - id: change_every_gate_of_a_rule
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): how any change is made and proved, whichever domain it touches. No placement until the maintainer decides it.
+    primary_domain: cross_domain
     name: A change to a rule covers every place it is applied
     definition: >-
       When the thing changed is a rule rather than a bug, every place that applies it is listed
@@ -457,6 +559,8 @@ entries:
 
   - id: stop_after_the_third_attempt
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): how any change is made and proved, whichever domain it touches. No placement until the maintainer decides it.
+    primary_domain: cross_domain
     name: Stop patching after the third attempt; write the contract
     definition: >-
       After three fix attempts on the same area, patching stops and a typed contract with its
@@ -469,6 +573,8 @@ entries:
 
   - id: every_failure_becomes_a_fixture
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): the artefacts are model failures. No placement until the maintainer decides it.
+    primary_domain: cognition
     name: Every model failure becomes a replayable fixture
     definition: >-
       An input that made a model call fail, with the model's raw answer, is saved and replayed by a
@@ -479,6 +585,9 @@ entries:
 
   - id: declared_run_budget
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): narrows work_is_bounded to proving runs. No placement until the maintainer decides it.
+    primary_domain: operations
+    related_domains: [governance]
     name: Every proving run declares what it may spend
     definition: >-
       A run that exercises the real system declares its limit on model calls and time up front, is
@@ -488,6 +597,8 @@ entries:
 
   - id: say_which_kind_of_check
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): how any change is made and proved, whichever domain it touches. No placement until the maintainer decides it.
+    primary_domain: cross_domain
     name: Say which kind of check you have
     definition: >-
       A one-off check on the real path, a committed regression test, a behaviour test and coverage
@@ -499,6 +610,8 @@ entries:
 
   - id: before_and_after_on_one_input
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): how any change is made and proved, whichever domain it touches. No placement until the maintainer decides it.
+    primary_domain: cross_domain
     name: Compare before and after on the same stored input
     definition: >-
       A claimed improvement is measured on the same stored input, on the real path, before and
@@ -509,6 +622,8 @@ entries:
 
   - id: prompt_is_a_specification
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): the artefact is a prompt. No placement until the maintainer decides it.
+    primary_domain: cognition
     name: A runtime prompt specifies behaviour once; its history lives elsewhere
     definition: >-
       A prompt states each required behaviour once. How a rule was discovered lives in fixtures and
@@ -519,6 +634,9 @@ entries:
 
   - id: verify_the_served_prompt
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): what the runtime actually serves. No placement until the maintainer decides it.
+    primary_domain: cognition
+    related_domains: [operations]
     name: Check the prompt the runtime serves, not the publish result
     definition: >-
       Before publishing a prompt, the live version is compared with the source so an edit made
@@ -529,6 +647,8 @@ entries:
 
   - id: prove_in_the_deployment_unit
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): deployment. No placement until the maintainer decides it.
+    primary_domain: operations
     name: Prove a dependency where the code runs
     definition: >-
       A change to what a component imports or reads is proved inside the deployment unit that runs
@@ -539,6 +659,9 @@ entries:
 
   - id: one_owner_per_extracted_fact
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): one writer per fact. No placement until the maintainer decides it.
+    primary_domain: knowledge
+    related_domains: [cognition]
     name: Each extracted fact has one extractor
     definition: >-
       When a dedicated step owns a kind of fact, the general extractor's output schema stops
@@ -548,6 +671,8 @@ entries:
 
   - id: concurrent_agents_ship_the_ratchet
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): how any change is made and proved, whichever domain it touches. No placement until the maintainer decides it.
+    primary_domain: cross_domain
     name: With several coding agents, the check is the defence and coordination the backup
     definition: >-
       When more than one agent changes the same code, each change carries the check that fails
@@ -561,6 +686,9 @@ entries:
 
   - id: record_each_model_call
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): a model call's audit trail. No placement until the maintainer decides it.
+    primary_domain: cognition
+    related_domains: [operations]
     name: Record each model call by its inputs, contract and outcome, not its reasoning
     definition: >-
       Each model call records the fingerprint of what it was shown, the prompt version, its
@@ -572,6 +700,8 @@ entries:
 
   - id: trace_every_pipeline_attempt
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): pipeline execution. No placement until the maintainer decides it.
+    primary_domain: operations
     name: Trace every pipeline attempt, the rejected ones too
     definition: >-
       Each run of a multi-stage pipeline records which stage failed and under which rule, whether
@@ -582,6 +712,8 @@ entries:
 
   - id: register_in_every_owning_table
     type: engineering_practice
+    # Draft domain (agent, 2026-12-11): how any change is made and proved, whichever domain it touches. No placement until the maintainer decides it.
+    primary_domain: cross_domain
     name: A new label, act or call is registered everywhere its vocabulary is owned
     definition: >-
       Adding a label to a closed set, a new act, a new model call or a new tool means registering it
@@ -594,6 +726,8 @@ entries:
   # ── Anti-patterns these replace ──────────────────────────────────────────────────────────────
   - id: free_text_sole_arbiter
     type: anti_pattern
+    # Draft domain (agent, 2026-12-11): pattern matching decides meaning. No placement until the maintainer decides it.
+    primary_domain: cognition
     name: Pattern matching as the sole arbiter of meaning
     definition: >-
       Code decides what natural-language input means with a phrase list, keyword match or regular
@@ -605,6 +739,9 @@ entries:
       - {type: undermines, to: semantic_responsibility}
   - id: cold_model_call
     type: anti_pattern
+    # Draft domain (agent, 2026-12-11): a model call with no situation. No placement until the maintainer decides it.
+    primary_domain: knowledge
+    related_domains: [cognition]
     name: A model call with no grounding in the current situation
     definition: >-
       A model call in ongoing work is made without the current phase, owner or permitted acts, so
@@ -615,6 +752,9 @@ entries:
 
   - id: history_as_current_state
     type: anti_pattern
+    # Draft domain (agent, 2026-12-11): the transcript stands in for state. No placement until the maintainer decides it.
+    primary_domain: knowledge
+    related_domains: [operations]
     name: Appending history in place of current state
     definition: >-
       The whole history is passed on every call and the model is left to reconstruct what is true
@@ -625,6 +765,9 @@ entries:
 
   - id: model_as_runtime
     type: anti_pattern
+    # Draft domain (agent, 2026-12-11): the model holds every authority. No placement until the maintainer decides it.
+    primary_domain: governance
+    related_domains: [operations]
     name: One model call as the whole runtime
     definition: >-
       A single model call is asked to remember, set the phase, choose the act, change state, call
@@ -636,6 +779,9 @@ entries:
 
   - id: code_reinterprets_language
     type: anti_pattern
+    # Draft domain (agent, 2026-12-11): a second interpreter of meaning. No placement until the maintainer decides it.
+    primary_domain: cognition
+    related_domains: [governance]
     name: Code re-reads the language the model already interpreted
     definition: >-
       After a model has assigned meaning, code interprets the same free text again with its own
@@ -646,6 +792,9 @@ entries:
 
   - id: unconstrained_fallthrough
     type: anti_pattern
+    # Draft domain (agent, 2026-12-11): unowned generation fabricates. No placement until the maintainer decides it.
+    primary_domain: cognition
+    related_domains: [knowledge]
     name: An unhandled case falls through to unconstrained generation
     definition: >-
       When a handler misses, the request passes to an unconstrained model that produces tables,
@@ -657,6 +806,9 @@ entries:
 
   - id: prose_option_menu
     type: anti_pattern
+    # Draft domain (agent, 2026-12-11): delivery with no owner. No placement until the maintainer decides it.
+    primary_domain: operations
+    related_domains: [governance]
     name: A growing prose menu of replies after the meaning was unclear
     definition: >-
       After an unclear reply, code answers with a growing list of words the person could type,
@@ -667,6 +819,9 @@ entries:
 
   - id: ownerless_composite_reply
     type: anti_pattern
+    # Draft domain (agent, 2026-12-11): delivery with no owner. No placement until the maintainer decides it.
+    primary_domain: operations
+    related_domains: [governance]
     name: A reply assembled from contributors with no owner
     definition: >-
       Several components each append to one reply, so a fact is stated more than once, an
@@ -677,6 +832,8 @@ entries:
 
   - id: proof_off_the_users_path
     type: anti_pattern
+    # Draft domain (agent, 2026-12-11): how any change is made and proved, whichever domain it touches. No placement until the maintainer decides it.
+    primary_domain: cross_domain
     name: Declaring a fix proved on a path the person does not take
     definition: >-
       A fix is declared done after a sibling script, a direct call or a different configuration

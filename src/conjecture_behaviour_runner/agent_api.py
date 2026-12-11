@@ -29,8 +29,8 @@ __all__ = ["OPERATIONS", "call", "PROPOSAL_KINDS", "REVIEW_CLASSES", "REVIEW_CLA
 PROPOSAL_KINDS = {
     "project_file": "A starter or revised conjecture.yaml (payload.content: the YAML text)",
     "failure_mode": "A failure mode for the project's own registry (payload: id, name, definition, domain, family)",
-    "rule": "An engineering-constitution rule (payload: id, principle, section, enforcement, …)",
-    "guards": "Link a rule to the failure modes it prevents (payload: rule, failure_modes[])",
+    "rule": "A rule for the engineering constitution — a principle, law, invariant, constraint, remediation or verification rule, by its section (payload: id, principle, section, enforcement, …)",
+    "guards": "Link a constitution rule to the failure modes it guards against (payload: rule = the rule's id, failure_modes[])",
     "verified_by": "Link a failure mode or rule to the checks that prove it (payload: target, checks[])",
     "release_criteria": "The release criteria a pipeline's gate judges against (payload.content: the YAML text). "
                         "A person's standard: shown for review, applied by hand",
@@ -154,7 +154,7 @@ def op_list_categories(project: Optional[str] = None) -> dict[str, Any]:
 
 
 def op_list_rules(section: str = "", status: str = "", project: Optional[str] = None) -> dict[str, Any]:
-    """Engineering-constitution rules, by section (principle, constraint, …) and status."""
+    """The constitution's rules, by section (principle, constraint, …) and status."""
     rows = [{k: r.get(k) for k in ("key", "version", "domain", "section", "enforcement", "status", "principle")}
             for r in _project(project).rules
             if (not section or r.get("section") == section) and (not status or r.get("status") == status)]
@@ -813,7 +813,10 @@ def _relations(rows: list[dict[str, Any]], project: Optional[str]) -> None:
                                     "origin": _origin(k.get("provenance")), "source": str(k.get("source") or "")})
     rules = {ru["key"]: ru for ru in proj.rules}
     for ru in proj.rules:
-        terms[ru["key"]] = {"kind": "rule", "name": "", "origin": "project", "source": str(ru.get("source") or "")}
+        # A constitution rule is a principle, law, invariant, constraint, remediation or verification
+        # rule; its section says which, so the term carries it rather than calling every rule a principle.
+        terms[ru["key"]] = {"kind": "rule", "section": str(ru.get("section") or ""), "name": "", "origin": "project",
+                            "source": str(ru.get("source") or "")}
 
     def term(i: str, kind: str = "") -> dict[str, Any]:
         t = terms.get(i)
@@ -1150,7 +1153,7 @@ def op_list_concepts(band: str = "") -> dict[str, Any]:
             "concepts": [{k: c[k] for k in ("key", "band", "status", "definition") if k in c}
                          for c in ontology.concepts(band)],
             "relation_types": {k: v.get("definition") for k, v in (o.get("relation_types") or {}).items()},
-            "argument": o.get("argument")}
+            "argument": o.get("argument"), "doctrine": o.get("doctrine")}
 
 
 def op_define(term: str) -> dict[str, Any]:
@@ -1282,7 +1285,7 @@ OPERATIONS: dict[str, dict[str, Any]] = {
     "stack_inventory": {"fn": op_stack_inventory, "params": {**_PROJ}, "required": []},
     "test_regime": {"fn": op_test_regime, "params": {**_PROJ}, "required": []},
     "risk_test_plan": {"fn": op_risk_test_plan, "required": [],
-                       "params": {"lens": {"type": "string", "enum": ["", "security", "safety", "reliability"]}, **_PROJ}},
+                       "params": {"lens": {"type": "string", "enum": ["", "security", "safety", "reliability", "performance_efficiency"]}, **_PROJ}},
     "file_scan_results": {"fn": op_file_scan_results, "required": ["sarif", "author", "scope"],
                           "params": {"sarif": {"type": "object", "description": "A SARIF 2.1 log, as produced by the scanner"},
                                      "author": {"type": "string", "description": "Who ran and filed it (agent and model name)"},

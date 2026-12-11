@@ -127,6 +127,10 @@ def problems(root: Optional[Path] = None) -> list[str]:
     for a, b in zip(steps, steps[1:]):
         if frozenset((a, b)) not in edges:
             out.append(f"argument: {a} → {b} is not joined by any relation")
+    keys = {c["key"] for c in concepts()}
+    for d in o.get("doctrine") or []:
+        if d.get("concept") not in keys:
+            out.append(f"doctrine: {d.get('concept')!r} is not a concept")
     for name, d in (o.get("domains") or {}).items():
         try:
             code = _code_values(str(d.get("source") or ""))
@@ -171,6 +175,14 @@ def markdown() -> str:
     for n, a in enumerate(o.get("argument") or [], 1):
         lines.append(f"{n}. **{label(a['concept'])}** — {a['asks']}")
     lines.append("")
+    if o.get("doctrine"):
+        lines += ["### Around the argument: the kinds of doctrine", "",
+                  "Two cuts decide most cases: is it about the system or about the engineering work, and is it "
+                  "stated as what to hold to or as what goes wrong?", "",
+                  "| Kind | About | Contributes | Tells it apart |", "|------|-------|-------------|----------------|"]
+        lines += [f"| **{label(d['concept'])}** | {d.get('about', '')} | {d.get('says', '')} | {d.get('asks', '')} |"
+                  for d in o["doctrine"]]
+        lines.append("")
     for b in o.get("bands") or []:
         lines += [f"## {b['label']}", ""]
         for c in concepts(b["key"]):

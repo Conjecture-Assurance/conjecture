@@ -1,46 +1,15 @@
-# Conjecture assurance pack: conversational and stateful agentic systems.
+# Conjecture library shelf: failure modes of conversational and stateful agentic systems.
 # Generated from a production conversational multi-agent platform's failure-mode registry; do not
-# edit here (regenerate upstream). These failure modes are CONTEXTUAL, not universal laws: they
-# apply to systems with conversational interaction and persistent task state. Adopt the pack in
-# conjecture.yaml (`packs: [conversational_stateful]`). Relate your own knowledge to an entry by
-# declaring it: a new id with `specialises:`, `overrides: {id, reason}`, `exclude:` on the pack, or an
-# entry with only `verified_by` to attach your checks. Reusing an id any other way is a problem.
+# edit here (regenerate upstream). Definitions only: the conversational_stateful pack points at them.
+# These failure modes are CONTEXTUAL, not universal laws: they apply to systems with conversational
+# interaction and persistent task state. Relate your own knowledge to an entry by declaring it: a new
+# id with `specialises:`, `overrides: {id, reason}`, `exclude:` on a pack, or an entry with only
+# `verified_by` to attach your checks. Reusing an id any other way is a problem.
 # An entry with a `type` is not a failure mode (an anti-pattern, a negative verification scenario) and
 # is never counted as one. Every classification here is a draft until the library decides it.
-pack: conversational_stateful
-title: Conversational and stateful agentic systems
-version: 1
-context: conversational_stateful
+shelf: conversational_failure_modes
+title: Failure modes of conversational and stateful agentic systems
 description: Conversational authority, continuity, memory, delivery, semantic control and structural integrity.
-includes:
-- cognitive_responsibility
-- progressive_authority_hardening
-- separation_of_grounding
-- state_over_narrative_verification
-checks:
-- one_owner_per_turn
-- task_continuity_after_detours
-- deferred_work_keeps_its_task
-- executed_result_reported_faithfully
-- identifiers_verified
-- turn_time_bounded
-- model_hops_bounded
-skills:
-- conjecture-check-before-change
-categories:
-  domains:
-  - key: cognition
-    label: Cognition
-    description: How the system reasons, and how a model's proposal hardens into an authoritative act
-  - key: knowledge
-    label: Knowledge
-    description: 'Grounding, memory, hydration: what the system holds as true'
-  - key: operations
-    label: Operations
-    description: Execution, continuity, delivery, side effects
-  - key: governance
-    label: Governance
-    description: Who has the authority to act, and within which boundaries
 entries:
 - id: act_reinterpreted
   failure_mode: Act reinterpreted downstream

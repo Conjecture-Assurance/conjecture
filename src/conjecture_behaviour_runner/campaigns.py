@@ -57,7 +57,10 @@ STATUSES = ("draft", "active", "retired")
 RIGOR = ("strict", "standard", "routine")
 TRIGGERS = ("manual", "before_release", "on_change", "nightly", "weekly")
 # The fields that make up the plan: a change to any of them is a new plan version.
-PLAN_FIELDS = ("scope", "knowledge", "policy", "verification", "evidence_requirements", "acceptance")
+PLAN_FIELDS = ("scope", "knowledge", "policy", "verification", "evidence_requirements", "acceptance", "packs")
+# A plan field an older campaign never had: absent, it is left out of the plan rather than read as
+# empty, so a campaign that names no packs keeps the plan (and the digest) it was confirmed with.
+OPTIONAL_PLAN_FIELDS = ("packs",)
 # The campaign's explicit exception policy for release (``acceptance.release_exceptions``): which
 # active governance responses let a release be authorised with an included obligation failed or
 # unproven. Stated by nobody, none does.
@@ -171,7 +174,7 @@ def _now(now: Optional[datetime]) -> datetime:
 
 
 def plan_of(c: dict[str, Any]) -> dict[str, Any]:
-    return {k: copy.deepcopy(c.get(k)) for k in PLAN_FIELDS}
+    return {k: copy.deepcopy(c.get(k)) for k in PLAN_FIELDS if k not in OPTIONAL_PLAN_FIELDS or k in c}
 
 
 def plan_digest(c: dict[str, Any]) -> str:
@@ -205,6 +208,8 @@ def check_definition(c: dict[str, Any]) -> list[str]:
         if not (isinstance(x, dict) and x.get("id") and str(x.get("reason") or "").strip()):
             out.append("every knowledge exclusion names an id and its reason")
             break
+    if "packs" in c and not (isinstance(c["packs"], list) and all(isinstance(x, str) and _ID.match(x) for x in c["packs"])):
+        out.append("packs is a list of pack names")
     acc = c.get("acceptance") or {}
     if "established_min_pct" in acc and not (isinstance(acc["established_min_pct"], int) and 0 <= acc["established_min_pct"] <= 100):
         out.append("acceptance established_min_pct is a whole number from 0 to 100")
@@ -252,9 +257,10 @@ def declaration(proj: Any) -> Optional[dict[str, Any]]:
     baseline (keys) as a whole. None when the project file cannot be read."""
     from .registry import context_authority, project_root
     f = getattr(proj, "file", None)
+    from .registry import _read
     try:
-        doc = yaml_io.safe_load(Path(f).read_text(encoding="utf-8")) if f else None
-    except (OSError, yaml.YAMLError):
+        doc = _read(Path(f))[0] if f else None
+    except (OSError, UnicodeDecodeError, ValueError, yaml.YAMLError):
         return None
     if not isinstance(doc, dict):
         return None
@@ -459,15 +465,18 @@ _USES_SCHEME = "3"
 def _content_digest(path: Path) -> Optional[str]:
     """A document's content as it is read: a YAML document parsed, any other with its whitespace
     normalised, so a reformatting is not a change of content."""
+    if path.suffix in (".yaml", ".yml"):
+        from .registry import _read
+        try:
+            return _h(_read(path)[0])  # parsed once per change of the file
+        except (OSError, UnicodeDecodeError):
+            return None
+        except (yaml.YAMLError, ValueError):
+            pass
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return None
-    if path.suffix in (".yaml", ".yml"):
-        try:
-            return _h(yaml_io.safe_load(text))
-        except yaml.YAMLError:
-            pass
     return _h(" ".join(text.split()))
 
 
@@ -500,6 +509,8 @@ def _uses(c: dict[str, Any], decl: dict[str, Any], scheme: str = "") -> dict[str
     out.update({k: mat.get(k) for k in decl["keys"] if k.startswith(BINDING)})
     if scheme >= "3":
         out.update({k: v for k, v in mat.items() if k.startswith(KNOWLEDGE)})
+    for n in c.get("packs") or []:
+        out[f"pack:{n}"] = pack_digest(str(n))
     lens = decl.get("check_lens") or {}
     out.update({f"check:{r}": d for r, d in decl["checks"].items() if uses_check(c, {"id": r}, lens.get(r))})
     ver = (c.get("verification") or {}).get("checks", "all")
@@ -507,6 +518,18 @@ def _uses(c: dict[str, Any], decl: dict[str, Any], scheme: str = "") -> dict[str
         # a check the plan names that the declaration no longer has is a change too
         out.update({f"check:{x}": decl["checks"].get(str(x), "") for x in ver or [] if uses_check(c, {"id": str(x)}, lens.get(str(x)))})
     return out
+
+
+def pack_digest(name: str) -> Optional[str]:
+    """A pack by the content of what it points at: its pointers and every definition they resolve to,
+    so a change to the pack or to a library entry it names reaches the plans that adopt it."""
+    from .registry import pack_entries
+    r = pack_entries([name])
+    if r["missing"]:
+        return None
+    body = {"packs": r["packs"], "risks": r["risks"], "checks": r["checks"],
+            "entries": sorted((json.dumps({k: v for k, v in e.items() if k != "packs"}, sort_keys=True, default=str) for e in r["entries"]))}
+    return hashlib.sha256(json.dumps(body, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
 def _uses_v1(c: dict[str, Any], decl: dict[str, Any]) -> dict[str, Optional[str]]:
@@ -531,9 +554,17 @@ def reference_problems(c: dict[str, Any], reg: dict[str, Any], proj: Any = None)
     domains = {str(m.get("domain")) for m in entries if m.get("domain")} | {
         str(x.get("key")) for x in getattr(proj, "categories", None) or [] if x.get("kind") == "domain"}
     out = []
+    if c.get("packs"):
+        from .registry import pack_entries
+        keys |= {str(m["key"]) for m in pack_entries(list(c["packs"]))["entries"]}
     gone = [str(x.get("id")) for x in (c.get("knowledge") or {}).get("exclude") or [] if str(x.get("id")) not in keys]
     if gone:
         out.append(f"it leaves out {', '.join(gone)}, which the knowledge it adopts does not hold")
+    if c.get("packs"):
+        from .registry import available_packs
+        installed = {p["name"] for p in available_packs()}
+        if bad := [str(x) for x in c["packs"] if str(x) not in installed]:
+            out.append(f"it adopts the pack{'s' if len(bad) > 1 else ''} {', '.join(bad)}, which {'are' if len(bad) > 1 else 'is'} not installed")
     sc = c.get("scope") or {}
     if bad := [str(d) for d in sc.get("domains") or [] if str(d) not in domains]:
         out.append(f"its scope names the domain{'s' if len(bad) > 1 else ''} {', '.join(bad)}, which no adopted entry has")
@@ -637,7 +668,7 @@ def save(where: Where, c: dict[str, Any]) -> dict[str, Any]:
 
 
 def create(where: Where, raw: dict[str, Any], *, now: Optional[datetime] = None,
-           standing: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+           standing: Optional[dict[str, Any]] = None, standing_packs: Optional[list[str]] = None) -> dict[str, Any]:
     """A draft campaign. It starts from the standing posture's requirements: every applicable
     obligation, all checks, and a copy of the project's policy (``standing``: the project's
     ``assessment``). A copy, not a link: narrowing the campaign never changes the standing posture,
@@ -649,6 +680,9 @@ def create(where: Where, raw: dict[str, Any], *, now: Optional[datetime] = None,
          "purpose": str(raw.get("purpose") or "").strip(), "objectives": [str(x) for x in raw.get("objectives") or []],
          "scope": raw.get("scope") or {"description": "Every applicable obligation"},
          "knowledge": raw.get("knowledge") or {"exclude": []},
+         # A campaign adopts packs (docs/adr/0002). It starts from the project's standing packs, a
+         # copy like the policy: adding a release pack here never changes what the project holds.
+         "packs": [str(x) for x in (raw.get("packs") if raw.get("packs") is not None else (standing_packs or []))],
          "policy": raw.get("policy") or {"rigor": "standard", **{k: v for k, v in (standing or {}).items()
                                                                  if k in POLICY_FIELDS and v is not None}},
          "verification": raw.get("verification") or {"checks": "all"},
@@ -783,6 +817,19 @@ def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optio
     none fails it, unproven otherwise; established + failed + unproven = required. What stands is
     decided by ``_supersede``: the newest eligible result per line."""
     entries = [*(reg.get("failure_modes") or []), *(reg.get("knowledge") or [])]
+    via: dict[str, list[str]] = {}
+    packs = (campaign or {}).get("packs")
+    if packs is not None:
+        # A campaign that adopts packs assures the foundation, the project's own knowledge and what its
+        # packs point at -- whether or not the project holds those packs itself (docs/adr/0002).
+        from .registry import applicability, pack_entries
+        chosen = pack_entries([str(x) for x in packs])
+        via = {m["key"]: [p[5:] for p in m.get("packs") or []] for m in chosen["entries"]}
+        held = {m["key"] for m in entries}
+        extra = [{**m, **applicability(m.get("requires") or [], reg.get("profile"), m.get("requires_any"))}
+                 for m in chosen["entries"] if m["key"] not in held]
+        entries = [m for m in [*entries, *extra]
+                   if (m.get("provenance") or "local") in ("foundation", "local") or m["key"] in via]
     state = lambda m: m.get("applicability_state") or "undetermined"  # noqa: E731
     applicable = [m for m in entries if state(m) in ("applicable", "conditionally_applicable")]
     project_out = {x.get("key") for x in reg.get("exclusions") or []}
@@ -834,6 +881,14 @@ def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optio
             # What the campaign includes and which declared checks it uses: Posture reads its sections
             # through these, so a campaign's posture is its own and never the whole system's.
             "included_keys": sorted(inc),
+            # Each included obligation and why it is in: the foundation, the project's own knowledge, or
+            # the packs that bring it; and why it applies (what it needs and what the system declares).
+            "included_items": [{"key": m["key"], "name": m.get("name") or m["key"], "type": m.get("type") or "failure_mode",
+                                "provenance": m.get("provenance") or "local", "via": via.get(m["key"]) or [],
+                                "domain": m.get("domain"), "applicability_state": state(m),
+                                "applicability_basis": m.get("applicability_basis") or {}}
+                               for m in sorted(included, key=lambda x: x["key"])],
+            "packs": None if packs is None else [str(x) for x in packs],
             "checks_used": sorted(c["id"] for c in checks if not c.get("own_verification")),
             "checks": sum(1 for c in checks if not c.get("own_verification")),
             "own_verification": sum(1 for c in checks if c.get("own_verification")),

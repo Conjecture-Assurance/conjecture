@@ -17,6 +17,22 @@ Conjecture keeps this chain connected — why a check is necessary, which risk i
 7. **gate** — Does the evidence meet the release criteria?
 8. **gate decision** — Met, not met, insufficient, or undecidable?
 
+### Around the argument: the kinds of doctrine
+
+Two cuts decide most cases: is it about the system or about the engineering work, and is it stated as what to hold to or as what goes wrong?
+
+| Kind | About | Contributes | Tells it apart |
+|------|-------|-------------|----------------|
+| **principle** | either | Why it matters | Which engineering value is at stake? Too general to be breached directly: a law states it precisely. |
+| **law** | system | What must hold | Which requirement, precise enough that a breach can be recognised? It guards the failure modes that breach it. |
+| **invariant** | system | What must always be true of state | Which condition holds at every moment, not only after an act? |
+| **failure mode** | system | What goes wrong in the running system | How does the system fail — the breach of a law, observed in behaviour? |
+| **anti pattern** | engineering work | How the work goes wrong | Which recurring way of building or fixing undermines a principle or a law, and so introduces failure modes, without being one? |
+| **engineering practice** | engineering work | How the work is done well | Which way of working addresses an anti-pattern before a failure exists? |
+| **architectural pattern** | system | How the system is shaped to hold | Which structure makes a law hold by construction? |
+| **mitigation** | system | What prevents or detects a failure | Which control stops a failure mode, or catches it when it happens? |
+| **constitution rule** | either | Where a project states its own doctrine | Which section? A principle, law, invariant or constraint says what to hold to; a remediation rule says how a found failure is fixed (diagnose, seal the class); a verification rule says how a fix is proved; a practice rule says how the work is done. |
+
 ## The system under assurance
 
 ### system · _declared_
@@ -349,9 +365,7 @@ A recurring way of constructing an agentic system — a turn-ownership ledger, a
 
 ### principle · _built_
 
-Foundational engineering doctrine that guides construction, operation or assurance. A project's constitution holds its principles with an id, a version, a section, an enforcement level and the checks that enforce them.
-
-Also called: rule, constitution rule, engineering rule.
+Foundational engineering doctrine that guides construction, operation or assurance. A project's constitution may state principles among its rules; a rule in its principle section is one.
 
 - is part of **constitution**
 - is classified by **enforcement level**
@@ -363,6 +377,20 @@ Also called: rule, constitution rule, engineering rule.
 - guards against **failure mode**
 - is verified by **check**
 - _Not boundary:_ A boundary is the system's own design line; a principle is the engineering rule the team holds itself to, which may state a boundary.
+
+### constitution rule · _built_
+
+One statement of a project's constitution, with an id, a version, a section, an enforcement level and the checks that enforce it. Its section says what kind of doctrine it states — a principle, a law, an invariant, a constraint, or a remediation, verification, practice or governance rule — so a constitution rule is not by itself a principle.
+
+Also called: rule, constitution rule, engineering rule.
+
+- is part of **constitution**
+- is classified by **enforcement level**
+- guards against **failure mode**
+- is verified by **check**
+- adopts **principle**
+- _Not principle:_ A principle is one kind of doctrine; a constitution rule is the project's statement of some doctrine, and its section says which kind.
+- Values: `principle`, `constraint`, `remediation`, `verification`, `practice`, `governance`
 
 ### constitution · _declared_
 
@@ -831,7 +859,7 @@ A mechanism for evaluating a verification requirement against the system or its 
 
 ### declared check · _declared_
 
-A check a project declares for a lens — security, safety or reliability — as exactly one of a test, a scan by a named tool, or a person's review, naming the risks it bears on. Its state (passing, failing, not run, awaiting review) is read only from what is on record; a lens's measure is the declared checks that pass.
+A check a project declares for a lens — security, safety, reliability or performance efficiency — as exactly one of a test, a scan by a named tool, or a person's review, naming the risks it bears on. Its state (passing, failing, not run, awaiting review) is read only from what is on record; a lens's measure is the declared checks that pass.
 
 - is a kind of **check**
 - addresses **risk**
@@ -1278,7 +1306,7 @@ Also called: assurance approach.
 
 ### discovery lens · _built_
 
-An engineering discipline's question about the system — functional (how could intended functionality fail?), architectural, security, safety, reliability — each discovering in its own way; risk allocation works downstream of them, setting priority, depth and the burden of evidence. Posture is drawn by lens, and a lens with no data says it is not assessed.
+An engineering discipline's question about the system — functional (how could intended functionality fail?), architectural, security, safety, reliability, performance efficiency (does it fulfil its responsibilities within acceptable time and resource budgets?) — each discovering in its own way; risk allocation works downstream of them, setting priority, depth and the burden of evidence. Posture is drawn by lens, and a lens with no data says it is not assessed.
 
 Also called: lens, analytical starting point.
 

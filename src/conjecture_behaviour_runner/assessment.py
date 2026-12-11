@@ -29,7 +29,9 @@ from typing import Any, Optional
 
 from . import yaml_io
 
-LENSES = ("security", "safety", "reliability")
+# Performance efficiency: does the system fulfil its responsibilities within acceptable time and
+# resource budgets? A system can be secure, safe and reliable and still unacceptable in cost or latency.
+LENSES = ("security", "safety", "reliability", "performance_efficiency")
 CHECK_KINDS = ("test", "scan", "review")
 EVIDENCE_KINDS = ("static_analysis", "dependency_audit", "secret_scan", "dynamic_test",
                   "behavioural_scenario", "model_evaluation", "manual_review")
@@ -69,10 +71,17 @@ def installed_risk_registries() -> list[dict[str, Any]]:
             if f.parent.name in seen:
                 continue
             seen.add(f.parent.name)
-            doc = yaml_io.safe_load(f.read_text(encoding="utf-8")) or {}
-            out.append({"name": f.parent.name, "title": doc.get("title") or f.parent.name,
-                        "risks": len(doc.get("risks") or []), "frameworks": len(doc.get("frameworks") or [])})
+            key = (str(f), f.stat().st_mtime_ns)
+            if key not in _SUMMARY:
+                doc = yaml_io.safe_load(f.read_text(encoding="utf-8")) or {}
+                _SUMMARY[key] = {"name": f.parent.name, "title": doc.get("title") or f.parent.name,
+                                 "risks": len(doc.get("risks") or []), "frameworks": len(doc.get("frameworks") or [])}
+            out.append(dict(_SUMMARY[key]))
     return out
+
+
+# Each installed registry's summary, read once per change of its file (as load_risk_registry is).
+_SUMMARY: dict[tuple, dict[str, Any]] = {}
 
 
 _CACHE: dict[tuple, dict[str, Any]] = {}
@@ -116,6 +125,9 @@ def _project_registry_file(name: str, root: Optional[Path]) -> Optional[Path]:
     except ValueError:
         return None
     f = d / "risks.yaml"
+    from .request_scope import seen
+    seen(f)
+    seen(d / "crosswalk.yaml")
     return f if f.is_file() else None
 
 
@@ -182,6 +194,8 @@ def load_check_catalog() -> dict[str, Any]:
     """The checks Conjecture recommends for agentic systems (``checks/catalog.yaml``), by id."""
     f = Path(os.getenv("CONJECTURE_CHECK_CATALOG") or Path(__file__).parent / "checks" / "catalog.yaml")
     key = (str(f), f.stat().st_mtime_ns if f.is_file() else 0)
+    from .request_scope import seen
+    seen(f)
     if key not in _CATALOG:
         doc = (yaml_io.safe_load(f.read_text(encoding="utf-8")) or {}) if f.is_file() else {}
         _CATALOG[key] = {"title": doc.get("title") or "", "status": doc.get("status") or "",
@@ -316,28 +330,50 @@ def finding_risks(finding: dict[str, Any], regs: list[dict[str, Any]]) -> list[s
 
 def scans(project_root: Optional[Path], host_dir: Optional[Path]) -> list[dict[str, Any]]:
     """Every scan on record, newest first: SARIF files filed under the project's .conjecture/scans/,
-    and the host's scan reports."""
+    and the host's scan reports. Each report is read once per change of its file."""
     rows = []
     if project_root is not None:
         for f in (project_root / ".conjecture" / "scans").glob("*.sarif*") if (project_root / ".conjecture" / "scans").is_dir() else []:
-            try:
-                doc = json.loads(f.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                continue
-            fs = from_sarif(doc)
-            meta = doc.get("conjecture") or {}
-            rows.append({"name": f.name, "at": meta.get("filed_at") or "", "tools": sorted({x["tool"] for x in fs} | set(meta.get("tools") or [])),
-                         "findings": fs, "source": "filed", "filed_by": meta.get("filed_by") or "", "scope": meta.get("scope") or ""})
+            row = _scan_row(f, _filed_scan_row)
+            if row is not None:
+                rows.append(row)
     if host_dir is not None and host_dir.is_dir():
         for f in host_dir.glob("security_scan_*.json"):
-            try:
-                doc = json.loads(f.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                continue
-            ran = [t for t, v in (doc.get("tools") or {}).items() if (v or {}).get("status") == "ok"]
-            rows.append({"name": f.name, "at": doc.get("created_at") or "", "tools": sorted(ran),
-                         "findings": from_scan_report(doc), "source": "host"})
+            row = _scan_row(f, _host_scan_row)
+            if row is not None:
+                rows.append(row)
     return sorted(rows, key=lambda r: r["at"], reverse=True)
+
+
+_SCAN_ROWS: dict[tuple, Optional[str]] = {}
+
+
+def _scan_row(f: Path, build: Any) -> Optional[dict[str, Any]]:
+    try:
+        st = f.stat()
+    except OSError:
+        return None
+    key = (str(f), st.st_mtime_ns, st.st_size)
+    if key not in _SCAN_ROWS:
+        try:
+            doc = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        _SCAN_ROWS[key] = json.dumps(build(f, doc))  # kept serialised: each reader gets its own copy
+    return json.loads(_SCAN_ROWS[key])
+
+
+def _filed_scan_row(f: Path, doc: dict[str, Any]) -> dict[str, Any]:
+    fs = from_sarif(doc)
+    meta = doc.get("conjecture") or {}
+    return {"name": f.name, "at": meta.get("filed_at") or "", "tools": sorted({x["tool"] for x in fs} | set(meta.get("tools") or [])),
+            "findings": fs, "source": "filed", "filed_by": meta.get("filed_by") or "", "scope": meta.get("scope") or ""}
+
+
+def _host_scan_row(f: Path, doc: dict[str, Any]) -> dict[str, Any]:
+    ran = [t for t, v in (doc.get("tools") or {}).items() if (v or {}).get("status") == "ok"]
+    return {"name": f.name, "at": doc.get("created_at") or "", "tools": sorted(ran),
+            "findings": from_scan_report(doc), "source": "host"}
 
 
 # ── status and measures ──────────────────────────────────────────────────────────────────
@@ -396,13 +432,14 @@ def _judge_cases(sels: list[str], run: dict[str, Any], failed: list[str], ev: di
     skipped). A case reported failed is failing on any run; a pass needs the case's own record, so a
     run that keeps only module totals leaves a case-level check insufficient, never inferred. Combined
     with the module-level selectors' state (``st``), the worse one stands."""
-    from .evidence import _binds
+    from .evidence import ids_bound
     where = run.get("file") or "the latest full run"
     cases = run.get("cases") if isinstance(run.get("cases"), dict) else None
     failed_now, missing, skipped, ran = [], [], [], 0
+    failed_ids, case_ids = sorted(failed), sorted(cases or {})
     for sel in sels:
-        bad = [f for f in failed if _binds(sel, {"id": f})]
-        got = [o for cid, o in (cases or {}).items() if _binds(sel, {"id": cid})]
+        bad = ids_bound(sel, failed_ids)
+        got = [cases[cid] for cid in ids_bound(sel, case_ids)] if cases else []
         if bad or any(o in ("failed", "errored") for o in got):
             failed_now.append(sel)
         elif cases is None or not got:
@@ -424,6 +461,21 @@ def _judge_cases(sels: list[str], run: dict[str, Any], failed: list[str], ev: di
     if st is None or _CASE_RANK[mine[0]] < _CASE_RANK.get(st, 2):
         return {**ev, "sufficiency": mine[2]}, mine[0], mine[1]
     return ev, st, basis
+
+
+_TAILS: dict[str, Any] = {}
+
+
+def _modules_by_tail(mods: dict[str, Any]) -> dict[str, list[str]]:
+    """The run's modules by every name a bound test may give them: the module itself and what follows
+    each "." or "/" (the rule check_status binds by). Built once per run, not once per check."""
+    if _TAILS.get("mods") is not mods:
+        idx: dict[str, list[str]] = {}
+        for m in mods:
+            for t in dict.fromkeys([m] + [m[i + 1:] for i, ch in enumerate(m) if ch in "./"]):
+                idx.setdefault(t, []).append(m)
+        _TAILS.update(mods=mods, index=idx)
+    return _TAILS["index"]
 
 
 def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: list[str],
@@ -451,7 +503,8 @@ def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: l
         if isinstance(mods, dict) and not bad:
             # The run records every outcome: judge each bound test on its own record, never by absence.
             where = run.get("file") or "the latest full run"
-            got = {n: [c for m, c in mods.items() if m == n or m.endswith("." + n) or m.endswith("/" + n)] for n in names}
+            by_tail = _modules_by_tail(mods)
+            got = {n: [mods[m] for m in by_tail.get(n, [])] for n in names}
             missing = [n for n, cs in got.items() if not cs]
             failed_now = [n for n, cs in got.items() if any(c.get("failed") or c.get("errors") for c in cs)]
             only_skipped = [n for n, cs in got.items() if cs and not any(c.get("passed") for c in cs) and n not in failed_now]

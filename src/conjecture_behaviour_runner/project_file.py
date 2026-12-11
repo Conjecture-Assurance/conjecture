@@ -277,3 +277,58 @@ def with_foundation_exclusion(text: str, key: str, reason: Optional[str]) -> dic
     if after != expected:
         return {"ok": False, "error": "The edit did not come out as intended, so nothing was changed; edit the file in your editor."}
     return {"ok": True, "text": new}
+
+
+def _adopted(doc: Any) -> list[str]:
+    items = (doc or {}).get("packs") if isinstance(doc, dict) else None
+    out = []
+    for x in items or []:
+        name = x.get("name") if isinstance(x, dict) else x
+        if name:
+            out.append(str(name))
+    return out
+
+
+def with_pack(text: str, name: str, adopt: bool) -> dict[str, Any]:
+    """``text`` with one installed pack adopted (added to ``packs:``) or no longer adopted. Only that
+    list is touched, as text, so comments and every other line stay as written. A pack with its own
+    exclusions is not dropped here: its reasons would be lost, so that is left to the editor. The
+    result is parsed again and refused unless the list changed exactly as asked."""
+    import re
+    from .registry import _yaml
+    doc = _yaml().safe_load(text) or {}
+    before = _adopted(doc)
+    lines = text.splitlines(keepends=True)
+    head = next((i for i, ln in enumerate(lines) if re.match(r"^packs:\s*(#.*)?$", ln)), None)
+    other = "The packs list is written in a form this page does not edit; change it in your editor."
+    if adopt:
+        if name in before:
+            return {"ok": False, "error": f"{name} is already adopted."}
+        item = "  - name: %s\n" % name
+        if head is None:
+            if "packs" in doc:
+                return {"ok": False, "error": other}
+            sep = "" if not text or text.endswith("\n") else "\n"
+            new = text + sep + "\n# Knowledge packs this project adopts.\npacks:\n" + item
+        else:
+            end = head + 1
+            while end < len(lines) and (lines[end].startswith("  ") or not lines[end].strip()):
+                end += 1
+            while end > head + 1 and not lines[end - 1].strip():
+                end -= 1
+            new = "".join(lines[:end]) + item + "".join(lines[end:])
+    else:
+        if name not in before:
+            return {"ok": False, "error": f"{name} is not adopted."}
+        hits = [i for i, ln in enumerate(lines) if re.match(r"^  - (name: )?%s\s*(#.*)?$" % re.escape(name), ln)]
+        if len(hits) != 1:
+            return {"ok": False, "error": other}
+        nxt = lines[hits[0] + 1] if hits[0] + 1 < len(lines) else ""
+        if nxt.startswith("    "):
+            return {"ok": False, "error": f"{name} carries its own settings (exclusions or overrides) in conjecture.yaml; remove it in your editor so their reasons are not lost."}
+        new = "".join(lines[:hits[0]] + lines[hits[0] + 1:])
+    after = _adopted(_yaml().safe_load(new) or {})
+    expected = before + [name] if adopt else [k for k in before if k != name]
+    if after != expected:
+        return {"ok": False, "error": "The edit did not come out as intended, so nothing was changed; edit the file in your editor."}
+    return {"ok": True, "text": new}

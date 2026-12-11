@@ -272,11 +272,25 @@ concepts:
     status: built
     where: registry.py
     symbol: _load_rules
-    also_called: [rule, constitution rule, engineering rule]
-    definition: Foundational engineering doctrine that guides construction, operation or assurance. A project's constitution holds its principles with an id, a version, a section, an enforcement level and the checks that enforce them.
+    definition: Foundational engineering doctrine that guides construction, operation or assurance. A project's constitution may state principles among its rules; a rule in its principle section is one.
     relations: [{type: part_of, to: constitution}, {type: classified_by, to: enforcement_level}, {type: classified_by, to: subject_scope}, {type: classified_by, to: knowledge_scope}, {type: classified_by, to: ownership_level}, {type: adopts, to: principle}, {type: addresses, to: risk}, {type: guards, to: failure_mode}, {type: verified_by, to: check}]
     boundaries:
       - {term: boundary, says: "A boundary is the system's own design line; a principle is the engineering rule the team holds itself to, which may state a boundary."}
+  - key: constitution_rule
+    band: knowledge
+    status: built
+    where: registry.py
+    symbol: _load_rules
+    also_called: [rule, constitution rule, engineering rule]
+    definition: >-
+      One statement of a project's constitution, with an id, a version, a section, an enforcement level
+      and the checks that enforce it. Its section says what kind of doctrine it states — a principle, a
+      law, an invariant, a constraint, or a remediation, verification, practice or governance rule — so a
+      constitution rule is not by itself a principle.
+    domain: rule_section
+    relations: [{type: part_of, to: constitution}, {type: classified_by, to: enforcement_level}, {type: guards, to: failure_mode}, {type: verified_by, to: check}, {type: adopts, to: principle}]
+    boundaries:
+      - {term: principle, says: "A principle is one kind of doctrine; a constitution rule is the project's statement of some doctrine, and its section says which kind."}
   - key: constitution
     band: knowledge
     status: declared
@@ -628,7 +642,7 @@ concepts:
     band: verification
     status: declared
     where: "conjecture.yaml: checks"
-    definition: A check a project declares for a lens — security, safety or reliability — as exactly one of a test, a scan by a named tool, or a person's review, naming the risks it bears on. Its state (passing, failing, not run, awaiting review) is read only from what is on record; a lens's measure is the declared checks that pass.
+    definition: A check a project declares for a lens — security, safety, reliability or performance efficiency — as exactly one of a test, a scan by a named tool, or a person's review, naming the risks it bears on. Its state (passing, failing, not run, awaiting review) is read only from what is on record; a lens's measure is the declared checks that pass.
     relations: [{type: is_a, to: check}, {type: addresses, to: risk}]
     boundaries:
       - {term: check, says: "A check is any unit a verification requirement names; a declared check is one a project states for a lens, so the lens has a measure."}
@@ -1062,7 +1076,7 @@ concepts:
     where: static/console/js/assurance.js
     symbol: asLensRows
     also_called: [lens, analytical starting point]
-    definition: An engineering discipline's question about the system — functional (how could intended functionality fail?), architectural, security, safety, reliability — each discovering in its own way; risk allocation works downstream of them, setting priority, depth and the burden of evidence. Posture is drawn by lens, and a lens with no data says it is not assessed.
+    definition: An engineering discipline's question about the system — functional (how could intended functionality fail?), architectural, security, safety, reliability, performance efficiency (does it fulfil its responsibilities within acceptable time and resource budgets?) — each discovering in its own way; risk allocation works downstream of them, setting priority, depth and the burden of evidence. Posture is drawn by lens, and a lens with no data says it is not assessed.
     boundary: An assurance direction names the entry type an effort starts from; a lens names the discipline asking. Two lenses can share a direction — functional and reliability both start from failure modes and ask different questions.
     relations: [{type: uses, to: assurance_direction}]
     boundaries:
@@ -1322,6 +1336,22 @@ argument:
   - {concept: evidence, asks: "What was observed, and at which commit?"}
   - {concept: gate, asks: "Does the evidence meet the release criteria?"}
   - {concept: gate_decision, asks: "Met, not met, insufficient, or undecidable?"}
+
+# Around the argument: what each kind of doctrine contributes to it, and the question that tells it
+# from its neighbours. Two cuts decide most cases. Is it about the SYSTEM (how it must behave or what
+# goes wrong in it) or about the ENGINEERING WORK (how people and agents build and fix it)? Is it stated
+# as what to hold to, or as what goes wrong? A remediation rule and an anti-pattern are often one idea
+# from both sides ("seal the class" and "symptom patch"): the rule addresses the anti-pattern.
+doctrine:
+  - {concept: principle, about: either, says: "Why it matters", asks: "Which engineering value is at stake? Too general to be breached directly: a law states it precisely."}
+  - {concept: law, about: system, says: "What must hold", asks: "Which requirement, precise enough that a breach can be recognised? It guards the failure modes that breach it."}
+  - {concept: invariant, about: system, says: "What must always be true of state", asks: "Which condition holds at every moment, not only after an act?"}
+  - {concept: failure_mode, about: system, says: "What goes wrong in the running system", asks: "How does the system fail — the breach of a law, observed in behaviour?"}
+  - {concept: anti_pattern, about: engineering work, says: "How the work goes wrong", asks: "Which recurring way of building or fixing undermines a principle or a law, and so introduces failure modes, without being one?"}
+  - {concept: engineering_practice, about: engineering work, says: "How the work is done well", asks: "Which way of working addresses an anti-pattern before a failure exists?"}
+  - {concept: architectural_pattern, about: system, says: "How the system is shaped to hold", asks: "Which structure makes a law hold by construction?"}
+  - {concept: mitigation, about: system, says: "What prevents or detects a failure", asks: "Which control stops a failure mode, or catches it when it happens?"}
+  - {concept: constitution_rule, about: either, says: "Where a project states its own doctrine", asks: "Which section? A principle, law, invariant or constraint says what to hold to; a remediation rule says how a found failure is fixed (diagnose, seal the class); a verification rule says how a fix is proved; a practice rule says how the work is done."}
 
 # The typed relationships between kinds of knowledge entry: which relation may join which types.
 # Each row uses a relation type above; reads_as is how the relation reads between those two types.

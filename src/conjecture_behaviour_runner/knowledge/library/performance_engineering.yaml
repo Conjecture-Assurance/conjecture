@@ -1,0 +1,417 @@
+# Conjecture library shelf: performance engineering. Definitions only; a pack points at them.
+#
+# The maintainer's taxonomy of 2026-12-11, written as entries by an agent. Every entry is a draft
+# (no placement record). The performance_engineering pack points at it; a project holds itself to
+# these entries only by adopting that pack. Read through the performance efficiency lens: does the system fulfil its
+# responsibilities within acceptable time and resource budgets? Most of it belongs to operations,
+# though it applies in every domain.
+#
+# Three parts: the failure modes (what goes wrong in the running system), the anti-patterns (how
+# engineers and coding agents introduce them during development), and the doctrine that governs
+# them (principles, laws, an invariant, practices). Four laws keep four obligations apart, and a
+# system can satisfy any of them while violating another:
+#   limits          work is bounded (the foundation law work_is_bounded, related to, not restated)
+#   efficiency      computational work is proportionate
+#   performance     performance budgets are declared and satisfied
+#   sustainability  resources have a managed lifecycle
+# One failure mode may be guarded by more than one law, each for its own reason. A failure mode no law
+# guards is a knowledge gap, recorded as such, not a link to invent.
+#
+# Drawn first from a measured incident in Conjecture's own console: one page compared 3,177 test
+# modules with 234 declared tests pair by pair (1.5 million comparisons) and rebuilt the project up
+# to 17 times per request, so a local, file-backed console took seconds per click.
+# Generalised from engineering practice; names no system.
+shelf: performance_engineering
+title: Performance engineering
+description: How a system fulfils its responsibilities within acceptable time and resource budgets — failure modes, the engineering anti-patterns that introduce them, and the doctrine that governs them.
+entries:
+
+  # ── Doctrine: principles ──────────────────────────────────────────────────────────────────────
+  - id: computational_proportionality
+    type: principle
+    primary_domain: operations
+    subject_scope: system
+    name: Computational proportionality
+    definition: Computational effort is proportionate to the work being performed.
+    properties: {direct: [efficiency]}
+
+  - id: resource_efficiency
+    type: principle
+    primary_domain: operations
+    subject_scope: system
+    name: Resource efficiency
+    definition: Resources are not consumed without a corresponding engineering or user benefit.
+    properties: {direct: [efficiency]}
+
+  - id: operational_fitness
+    type: principle
+    primary_domain: operations
+    subject_scope: system
+    name: Operational fitness
+    definition: >-
+      A system delivers its intended outcomes within the time, capacity and resource constraints of its
+      operating environment.
+    properties: {direct: [efficiency, usability]}
+
+  # ── Doctrine: laws and an invariant ───────────────────────────────────────────────────────────
+  - id: computational_work_is_proportionate
+    type: law
+    primary_domain: operations
+    name: Computational work is proportionate to the required outcome
+    definition: >-
+      An operation does not perform redundant or disproportionately growing computational work
+      without an established engineering justification.
+    properties: {direct: [efficiency]}
+    relations:
+      - {type: rests_on, to: computational_proportionality}
+      - {type: guards, to: computational_amplification}
+      - {type: guards, to: redundant_computation}
+      - {type: guards, to: redundant_data_loading}
+      # Model calls or tokens beyond what the task requires; work_is_bounded addresses the same failure
+      # mode where consumption passes a declared limit.
+      - {type: guards, to: excessive_model_consumption}
+      # Unnecessary multiplication of downstream operations. work_is_bounded addresses the same
+      # failure mode for a different reason (fan-out without a limit); both may guard it.
+      - {type: guards, to: request_amplification}
+
+  # Generalises the earlier draft "response-time accountability": latency, throughput and resource
+  # consumption are one obligation, performance adequacy, distinct from boundedness (can it grow
+  # without limit?) and proportionality (is the work necessary?). It rests on operational fitness.
+  - id: declared_performance_budgets
+    type: law
+    primary_domain: operations
+    name: Performance budgets are declared and satisfied
+    definition: >-
+      Operations with material performance requirements have measurable latency, throughput and
+      resource-consumption budgets, verified under representative workload conditions.
+    properties: {direct: [efficiency, usability]}
+    relations:
+      - {type: rests_on, to: operational_fitness}
+      - {type: guards, to: excessive_response_latency}
+      - {type: guards, to: throughput_degradation}
+      - {type: guards, to: performance_regression}
+      - {type: guards, to: load_induced_degradation}
+      - {type: guards, to: contention_induced_delay}
+      - {type: guards, to: cascading_performance_degradation}
+      # Exceeding a declared resource-consumption budget is a measurable performance failure.
+      - {type: guards, to: resource_exhaustion}
+
+  # Resource sustainability: what is acquired or retained is owned and released. Distinct from
+  # work_is_bounded, which limits one unit of work: a leak can stay within every unit's limit and still
+  # exhaust the system across many.
+  - id: resources_have_a_managed_lifecycle
+    type: law
+    primary_domain: operations
+    name: Resources have a managed lifecycle
+    definition: >-
+      Resources acquired or retained by a system have defined ownership, retention conditions and
+      release or reclamation mechanisms.
+    properties: {direct: [efficiency], related: [reliability]}
+    relations:
+      - {type: rests_on, to: resource_efficiency}
+      - {type: guards, to: unbounded_resource_growth}
+      # Where exhaustion results from resources never reclaimed; declared_performance_budgets guards
+      # exhaustion as a breached consumption budget.
+      - {type: guards, to: resource_exhaustion}
+
+  - id: cache_consistency
+    type: invariant
+    primary_domain: knowledge
+    related_domains: [operations]
+    name: Cache consistency
+    definition: Reused information satisfies the declared freshness requirements of its authoritative source.
+    properties: {direct: [integrity], related: [efficiency]}
+    relations:
+      - {type: rests_on, to: separation_of_grounding}
+      - {type: guards, to: cache_coherence_failure}
+
+  # ── Doctrine: practices ───────────────────────────────────────────────────────────────────────
+  - id: representative_scale_verification
+    type: engineering_practice
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Representative-scale verification
+    definition: Performance is verified against realistic data volumes and workload characteristics.
+    properties: {direct: [efficiency]}
+    relations:
+      - {type: rests_on, to: declared_performance_budgets}
+      - {type: addresses, to: unrepresentative_verification}
+      - {type: addresses, to: average_case_complacency}
+
+  - id: measure_before_optimizing
+    type: engineering_practice
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Measure before optimizing
+    definition: The bottleneck and a baseline are established before an optimization is introduced, and the improvement is measured after it.
+    properties: {direct: [efficiency], related: [maintainability]}
+    relations:
+      - {type: rests_on, to: resource_efficiency}
+      - {type: addresses, to: unmeasured_optimization}
+
+  - id: shared_computation
+    type: engineering_practice
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Shared computation
+    definition: >-
+      Equivalent computation is reused within an appropriate execution scope — once per request,
+      once per change of its sources — and a reused result is valid only while what it was built from
+      is unchanged.
+    properties: {direct: [efficiency], related: [integrity]}
+    relations:
+      - {type: rests_on, to: resource_efficiency}
+      - {type: addresses, to: redundant_work_by_composition}
+      - {type: addresses, to: indiscriminate_caching}
+
+  - id: complexity_assessment
+    type: engineering_practice
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Complexity assessment
+    definition: >-
+      Algorithmic growth is evaluated against expected and foreseeable input sizes before the code is
+      called done; where a lookup replaces a scan, a test shows both give the same answer.
+    properties: {direct: [efficiency]}
+    relations:
+      - {type: rests_on, to: computational_proportionality}
+      - {type: addresses, to: algorithmic_complexity_neglect}
+      - {type: addresses, to: repeated_scanning}
+      - {type: addresses, to: performance_blind_implementation}
+
+  - id: performance_regression_verification
+    type: engineering_practice
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Performance regression verification
+    definition: Performance is compared against established budgets following material changes.
+    properties: {direct: [efficiency]}
+    relations:
+      - {type: rests_on, to: declared_performance_budgets}
+      - {type: addresses, to: performance_blind_change_assessment}
+      - {type: addresses, to: performance_observability_omission}
+
+  # ── Anti-patterns: how engineers and coding agents introduce the failure modes ───────────────
+  - id: algorithmic_complexity_neglect
+    type: anti_pattern
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Algorithmic complexity neglect
+    definition: Algorithms are implemented without considering how their cost grows with input size.
+    relations: [{type: undermines, to: computational_proportionality}]
+
+  - id: repeated_scanning
+    type: anti_pattern
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Repeated scanning
+    definition: >-
+      Collections are traversed again and again — each item of one tested against every item of
+      another — where an indexed lookup would eliminate the unnecessary work.
+    relations: [{type: undermines, to: computational_proportionality}]
+
+  - id: redundant_work_by_composition
+    type: anti_pattern
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Redundant work by composition
+    definition: Independently implemented components repeat expensive operations when composed — each loading, parsing or computing for itself what one request already has.
+    relations: [{type: undermines, to: resource_efficiency}]
+
+  - id: unrepresentative_verification
+    type: anti_pattern
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Unrepresentative verification
+    definition: Testing exclusively against small or simplified fixtures that conceal operational problems.
+    relations: [{type: undermines, to: declared_performance_budgets}]
+
+  - id: performance_blind_implementation
+    type: anti_pattern
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Performance-blind implementation
+    definition: Functionality is introduced without assessing its impact on execution time and resource consumption.
+    relations: [{type: undermines, to: resource_efficiency}]
+
+  - id: performance_blind_change_assessment
+    type: anti_pattern
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Performance-blind change assessment
+    definition: A change is evaluated locally without examining its cumulative effect on the operations that depend on it.
+    relations: [{type: undermines, to: declared_performance_budgets}]
+
+  - id: unmeasured_optimization
+    type: anti_pattern
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Unmeasured optimization
+    definition: Optimizations are introduced without establishing the actual bottleneck or measuring the improvement.
+    relations: [{type: undermines, to: resource_efficiency}]
+
+  - id: indiscriminate_caching
+    type: anti_pattern
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Indiscriminate caching
+    definition: >-
+      Caches are added without establishing freshness, invalidation and consistency requirements, so
+      reused information can stop reflecting its source.
+    relations: [{type: undermines, to: cache_consistency}, {type: undermines, to: resource_efficiency}]
+
+  - id: unbounded_fan_out
+    type: anti_pattern
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Unbounded fan-out
+    definition: Requests are allowed to generate downstream operations without controlling their number.
+    relations: [{type: undermines, to: work_is_bounded}]
+
+  - id: average_case_complacency
+    type: anti_pattern
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Average-case complacency
+    definition: Average performance is relied on while slow requests and worst-case behaviour are overlooked.
+    relations: [{type: undermines, to: declared_performance_budgets}]
+
+  - id: resource_budget_omission
+    type: anti_pattern
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Resource budget omission
+    definition: Operations are designed without explicit limits on time, computation or consumption.
+    relations: [{type: undermines, to: work_is_bounded}]
+
+  - id: performance_observability_omission
+    type: anti_pattern
+    primary_domain: cross_domain
+    subject_scope: engineering
+    name: Performance observability omission
+    definition: Functionality ships without the measurements needed to detect performance degradation.
+    relations: [{type: undermines, to: declared_performance_budgets}]
+
+  # ── Failure modes: what goes wrong in the running system ──────────────────────────────────────
+  - id: computational_amplification
+    name: Computational amplification
+    definition: Computational work grows disproportionately with input size.
+    primary_domain: operations
+    failure_family: Disproportionate work
+    requires: []
+    properties: {direct: [efficiency]}
+
+  - id: redundant_computation
+    name: Redundant computation
+    definition: Equivalent computations are repeated without a corresponding change in input.
+    primary_domain: operations
+    failure_family: Disproportionate work
+    requires: []
+    properties: {direct: [efficiency]}
+
+  - id: redundant_data_loading
+    name: Redundant data loading
+    definition: Unchanged information is repeatedly retrieved, parsed or reconstructed.
+    primary_domain: operations
+    related_domains: [knowledge]
+    failure_family: Disproportionate work
+    requires: []
+    properties: {direct: [efficiency]}
+
+  - id: request_amplification
+    name: Request amplification
+    definition: A single request triggers a disproportionate number of downstream operations.
+    primary_domain: operations
+    failure_family: Disproportionate work
+    requires: []
+    properties: {direct: [efficiency], related: [reliability]}
+
+  - id: excessive_response_latency
+    name: Excessive response latency
+    definition: An operation exceeds its established response-time budget.
+    primary_domain: operations
+    failure_family: Latency and throughput
+    requires: []
+    properties: {direct: [efficiency, usability]}
+
+  - id: throughput_degradation
+    name: Throughput degradation
+    definition: The system fails to sustain its required processing rate under workload.
+    primary_domain: operations
+    failure_family: Latency and throughput
+    requires: []
+    properties: {direct: [efficiency], related: [reliability]}
+
+  - id: contention_induced_delay
+    name: Contention-induced delay
+    definition: Competition for shared resources causes unacceptable processing delays.
+    primary_domain: operations
+    failure_family: Latency and throughput
+    requires: []
+    properties: {direct: [efficiency]}
+
+  - id: load_induced_degradation
+    name: Load-induced degradation
+    definition: System behaviour deteriorates beyond acceptable limits as demand increases.
+    primary_domain: operations
+    failure_family: Latency and throughput
+    requires: []
+    properties: {direct: [efficiency], related: [reliability, resilience]}
+
+  - id: cascading_performance_degradation
+    name: Cascading performance degradation
+    definition: A slow component causes delays or resource pressure across the components that depend on it.
+    primary_domain: operations
+    failure_family: Latency and throughput
+    requires: []
+    properties: {direct: [efficiency], related: [resilience]}
+
+  - id: performance_regression
+    name: Performance regression
+    definition: A system change causes previously acceptable performance to deteriorate.
+    primary_domain: operations
+    failure_family: Latency and throughput
+    requires: []
+    properties: {direct: [efficiency]}
+
+  - id: resource_exhaustion
+    name: Resource exhaustion
+    definition: Processing consumes available memory, CPU, storage or other resources beyond sustainable limits.
+    primary_domain: operations
+    failure_family: Resource consumption
+    requires: []
+    properties: {direct: [efficiency], related: [reliability, resilience]}
+
+  - id: unbounded_resource_growth
+    name: Unbounded resource growth
+    definition: Resource consumption increases without an effective termination or reclamation mechanism.
+    primary_domain: operations
+    failure_family: Resource consumption
+    requires: []
+    properties: {direct: [efficiency], related: [reliability]}
+
+  - id: excessive_model_consumption
+    name: Excessive model consumption
+    definition: Model calls or token consumption exceed the resources reasonably required for a task.
+    primary_domain: operations
+    related_domains: [cognition]
+    failure_family: Resource consumption
+    requires: []
+    properties: {direct: [efficiency]}
+
+  - id: unbounded_execution
+    name: Unbounded execution
+    definition: An operation continues without effective time, iteration or resource limits.
+    primary_domain: operations
+    failure_family: Resource consumption
+    requires: []
+    properties: {direct: [efficiency], related: [reliability, controllability]}
+
+  - id: cache_coherence_failure
+    name: Cache coherence failure
+    definition: Reused information no longer reflects the authoritative source.
+    primary_domain: knowledge
+    related_domains: [operations]
+    failure_family: Stale reuse
+    requires: []
+    properties: {direct: [integrity], related: [efficiency]}

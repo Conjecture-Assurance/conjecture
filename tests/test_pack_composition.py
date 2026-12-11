@@ -42,7 +42,9 @@ def test_the_installed_conversational_pack_references_what_exists():
     pack = next(i for i in available_packs() if i["name"] == "conversational_stateful")
     from conjecture_behaviour_runner import registry
     foundation = {e["id"] for e in registry._entries(registry._read(registry.FOUNDATION_FILE)[0])}
-    assert pack["composition"]["includes"] and set(pack["composition"]["includes"]) <= foundation
+    library = set(registry.library_index())
+    assert pack["composition"]["includes"] and set(pack["composition"]["includes"]) <= foundation | library
+    assert foundation & set(pack["composition"]["includes"])   # it also points at foundation principles
     import yaml
     catalog = {c["id"] for c in yaml.safe_load((Path(registry.__file__).parent / "checks" / "catalog.yaml").read_text())["checks"]}
     assert pack["composition"]["checks"] and set(pack["composition"]["checks"]) <= catalog

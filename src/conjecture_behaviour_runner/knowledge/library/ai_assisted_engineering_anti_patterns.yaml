@@ -1,6 +1,5 @@
-# Conjecture assurance pack: anti-patterns of AI-assisted engineering. Opt in to adopt it in
-# conjecture.yaml (`packs: [ai_assisted_engineering]`), then leave out what does not apply
-# (`exclude: [{id, reason}]` on the pack entry).
+# Conjecture library shelf: anti-patterns of ai-assisted engineering. Definitions only; a pack points at them.
+# Moved from the ai_assisted_engineering pack (docs/adr/0002): the pack now lists these by id.
 #
 # These describe how the work of building a system goes wrong when people and AI agents build it
 # together: an agent's behaviour, a person's, or the way the two interact (locus). They are not
@@ -11,10 +10,9 @@
 #
 # Not here: symptom-driven engineering, which is the foundation anti-pattern symptom_patch.
 # Generalised from practice; names no system. Every entry is a draft until the library decides it.
-pack: ai_assisted_engineering
-title: AI-assisted engineering
-version: 1
-description: Anti-patterns of building a system with AI agents — in the agent's behaviour, the person's, or the way they work together. Adopted by choice, entry by entry.
+shelf: ai_assisted_engineering_anti_patterns
+title: Anti-patterns of AI-assisted engineering
+description: Anti-patterns of building a system with AI agents — in the agent's behaviour, the person's, or the way they work together.
 entries:
 
   # ── Agent behaviour ──────────────────────────────────────────────────────────────────────────

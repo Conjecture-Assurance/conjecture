@@ -283,7 +283,9 @@ def test_the_navigation_follows_the_assurance_cycle_and_every_view_keeps_a_place
     unplaced = page.evaluate("() => window.ASSURANCE_VIEWS.filter(v => !['mode', 'surface-map'].includes(v) && !asLocate(v))")
     assert not unplaced, unplaced
     page.evaluate("location.hash = '#/campaigns'")
-    page.wait_for_selector("[data-testid=section-campaign] [data-testid=campaign-picker]")
+    # The campaign cards are the selector: no dropdown on the Campaigns page.
+    page.wait_for_selector("[data-testid=campaign-new]")
+    assert page.locator("[data-testid=campaign-picker]").count() == 0
     page.evaluate("location.hash = '#/baseline'")
     page.wait_for_selector("[data-testid=baseline-state]")
     assert page.locator("[data-testid=section-campaign]").count() == 0, "no campaign picker outside Campaigns"
@@ -523,7 +525,10 @@ def test_a_selected_campaign_has_its_own_posture_with_executions_before_and_afte
     assert after[:7] in page.locator("[data-testid=campaign-posture-after]").inner_text()
     assert page.locator("[data-testid=cmp-code]").inner_text() == "a different commit"
     assert page.locator("[data-testid=campaign-posture-executions] tbody tr").count() == 2
-    assert page.locator("[data-testid=section-campaign] [data-testid=campaign-picker]").count() == 1
+    # A stage page names the campaign it shows (chosen on its card), with no dropdown.
+    page.wait_for_function("() => (document.querySelector('[data-testid=section-campaign-name]') || {}).textContent")
+    assert page.locator("[data-testid=section-campaign-name]").inner_text() not in ("", "none selected")
+    assert page.locator("[data-testid=campaign-picker]").count() == 0
     page.evaluate("location.hash = '#/campaigns'")
     page.locator("[data-testid=campaign-open-posture]").click()
     page.locator("#asCampaignPosture [data-testid=posture-lenses]").wait_for()
@@ -666,7 +671,7 @@ def test_library_filters_combine_and_unadopted_packs_are_a_source(console, page)
     assert rows.count() > 0 and all("Foundation" in t for t in rows.all_inner_texts())
     page.locator("[data-testid=lib-f-source]").select_option("installed")
     _settled(page)
-    assert "Source: Installed, not adopted" in page.locator("[data-testid=lib-active]").inner_text()
+    assert "Source: Packs, not adopted" in page.locator("[data-testid=lib-active]").inner_text()
     assert all("not adopted" in t for t in page.locator("[data-testid=lib-row]").all_inner_texts())
 
 
@@ -694,3 +699,24 @@ def test_an_entrys_relations_are_grouped_by_the_kind_of_relationship(console, pa
     assert "Parallel ownership flags" in page.locator("[data-relation-kind=reference]").inner_text()
     assert "continue_keeps_its_owner" in page.locator("[data-relation-kind=correspondence]").inner_text()
     assert not page.errors, page.errors
+
+
+def test_a_pack_is_adopted_and_dropped_from_the_packs_page(console, page):
+    """Adopt writes the pack into conjecture.yaml after the edit is checked; the page then shows it
+    adopted, and Stop adopting takes the same line back out; nothing the person wrote is touched."""
+    base, repo = console
+    pf = repo / "conjecture.yaml"
+    before = pf.read_text()
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/packs'")
+    btn = page.locator("[data-testid=pack-adopt-performance_engineering]")
+    btn.wait_for()
+    assert btn.inner_text() == "Adopt this pack"
+    btn.click()
+    page.wait_for_function("() => (document.querySelector('[data-testid=pack-adopt-performance_engineering]') || {}).innerText === 'Stop adopting'")
+    assert "  - name: performance_engineering\n" in pf.read_text()
+    page.locator("[data-testid=pack-adopt-performance_engineering]").click()
+    page.wait_for_function("() => (document.querySelector('[data-testid=pack-adopt-performance_engineering]') || {}).innerText === 'Adopt this pack'")
+    after = pf.read_text()
+    assert after.startswith(before) and "performance_engineering" not in after  # an empty packs: header may stay
+    assert not page.errors

@@ -245,7 +245,14 @@ entries:
       resources that apply to it (time, model and tool calls, tokens or cost, retries, concurrency,
       and the depth and breadth of delegation), and each stops with a stated reason when a limit is
       reached.
-    relations: [{type: rests_on, to: hybrid_architectural_integrity}]
+    # The guard links name the performance_engineering pack's failure modes this law's wording already
+    # covers; the law itself is unchanged. Proposed 2026-12-11 in
+    # docs/discussions/performance-doctrine-change-set-2026-12-11.md, for the maintainer's review.
+    relations:
+      - {type: rests_on, to: hybrid_architectural_integrity}
+      - {type: guards, to: unbounded_execution}
+      - {type: guards, to: request_amplification}
+      - {type: guards, to: excessive_model_consumption}
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
       primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: declared resource limits on execution"}

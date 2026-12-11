@@ -108,7 +108,7 @@ def test_the_catalog_ships_and_cites_only_real_risks_and_failure_modes() -> None
     risks = {r["id"] for r in load_risk_registry("agentic_ai")["risks"]}
     import yaml as _y
     from conjecture_behaviour_runner import registry as _r
-    pack = {e["id"] for e in _y.safe_load((Path(_r.__file__).parent / "packs" / "conversational_stateful" / "failure-modes.yaml").read_text())["entries"]}
+    pack = {e["id"] for e in _y.safe_load((Path(_r.__file__).parent / "knowledge" / "library" / "conversational_failure_modes.yaml").read_text())["entries"]}
     for c in cat.values():
         assert c["kind"] in ("test", "scan", "review") and c.get("verifies"), c["id"]
         assert set(c.get("contributes_to") or []) <= risks, c["id"]

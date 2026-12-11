@@ -342,7 +342,7 @@ def test_excluding_a_principle_leaves_the_laws_that_rest_on_it_unbroken(tmp_path
 """)
     assert not [x for x in p.problems if "hybrid_architectural_integrity" in x]
     law = next(k for k in p.knowledge if k["key"] == "work_is_bounded")
-    assert law["relations"] == [{"type": "rests_on", "to": "hybrid_architectural_integrity"}]
+    assert [r for r in law["relations"] if r["type"] == "rests_on"] == [{"type": "rests_on", "to": "hybrid_architectural_integrity"}]
 
 
 def test_attaching_to_an_excluded_foundation_entry_is_named(tmp_path):

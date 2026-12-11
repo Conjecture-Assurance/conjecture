@@ -1,0 +1,57 @@
+# Conjecture pack: performance engineering. A list of pointers into the library (performance_engineering
+# shelf); it defines nothing (docs/adr/0002). Applies to conventional and agentic software alike: it
+# requires no capability. Its knowledge sits mostly in the operations domain and is read through the
+# performance efficiency lens. Adopt it in conjecture.yaml (`packs: [performance_engineering]`) or in a
+# campaign's plan; leave an entry out with `exclude: [{id, reason}]`.
+pack: performance_engineering
+title: Performance engineering
+version: 1
+description: Whether a system fulfils its responsibilities within acceptable time and resource budgets — algorithmic complexity, scalability, latency, throughput, concurrency, resource management, observability and performance regression. For conventional and agentic software alike.
+aligned_to:
+  concern: A system that does its work within acceptable time and resource budgets
+includes:
+  failure_modes:
+  - computational_amplification
+  - redundant_computation
+  - redundant_data_loading
+  - request_amplification
+  - excessive_response_latency
+  - throughput_degradation
+  - contention_induced_delay
+  - load_induced_degradation
+  - cascading_performance_degradation
+  - performance_regression
+  - resource_exhaustion
+  - unbounded_resource_growth
+  - excessive_model_consumption
+  - unbounded_execution
+  - cache_coherence_failure
+  discipline:
+  - work_is_bounded
+  - computational_proportionality
+  - resource_efficiency
+  - operational_fitness
+  - computational_work_is_proportionate
+  - declared_performance_budgets
+  - resources_have_a_managed_lifecycle
+  - cache_consistency
+  - representative_scale_verification
+  - measure_before_optimizing
+  - shared_computation
+  - complexity_assessment
+  - performance_regression_verification
+  - algorithmic_complexity_neglect
+  - repeated_scanning
+  - redundant_work_by_composition
+  - unrepresentative_verification
+  - performance_blind_implementation
+  - performance_blind_change_assessment
+  - unmeasured_optimization
+  - indiscriminate_caching
+  - unbounded_fan_out
+  - average_case_complacency
+  - resource_budget_omission
+  - performance_observability_omission
+  checks:
+  - response_time_budget
+  - model_consumption_bounded
