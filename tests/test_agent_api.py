@@ -559,6 +559,18 @@ def test_the_campaign_skill_ships_with_a_known_stage():
     assert s and s["problems"] == [] and "list_campaigns" in s["body"] and "get_campaign" in s["body"]
 
 
+def test_the_campaign_skill_teaches_only_moves_that_exist():
+    # Every lifecycle move the skill names is a real operation or proposal kind, so it cannot teach one
+    # that was renamed or removed.
+    from conjecture_behaviour_runner import skills
+    body = skills.get_skill("conjecture-read-campaigns")["body"]
+    for op in ("propose", "withdraw_proposal"):
+        assert f"`{op}`" in body and op in agent_api.OPERATIONS
+    for kind in ("campaign", "campaign_retirement"):
+        assert f"`{kind}`" in body and kind in agent_api.PROPOSAL_KINDS
+    assert "supersedes" in body and "deleted" in body
+
+
 def test_an_agent_proposes_retiring_a_campaign_and_a_person_decides(tmp_path):
     # Retiring keeps the campaign's history; nothing is deleted, and an agent only proposes.
     from conjecture_behaviour_runner import apply, campaigns as cp

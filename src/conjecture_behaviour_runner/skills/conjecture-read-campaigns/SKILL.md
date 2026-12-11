@@ -1,9 +1,9 @@
 ---
 name: conjecture-read-campaigns
-description: Find which assurance campaigns govern a project and the work in front of you — what each covers, its plan and baseline state, its executions and the verification requests it has open — before starting a change, and say what the campaign asks of you. Use when asked which campaigns exist, whether a change is governed by one, what a campaign has established, or what evidence it is waiting for.
+description: Find which assurance campaigns govern a project and the work in front of you — what each covers, its plan and baseline state, its executions and the verification requests it has open — before starting a change, and say what the campaign asks of you; and propose a campaign's start, replacement or retirement when the record calls for it. Use when asked which campaigns exist, whether a change is governed by one, what a campaign has established, what evidence it is waiting for, or whether a campaign should be replaced or retired.
 metadata:
   stages: [evidence, recommend]
-  version: "1"
+  version: "2"
   draws_on: [governance, verification]
 ---
 
@@ -44,3 +44,24 @@ they ask instead of arriving beside it.
   record shows the person did it.
 - A campaign you think should exist is a proposal, filed with its rationale and evidence; returning
   evidence decides nothing about whether it is admissible.
+
+## Propose a change to a campaign's life
+
+A campaign begins, is replaced and ends by proposal; a person decides each one. Choose the one move
+that fits, and say in the rationale which record shows it is needed.
+
+| The record shows | Propose | Not |
+|---|---|---|
+| Work no campaign governs, and a person should govern it | `propose`, kind `campaign` | A campaign for a single check or a single fix |
+| Your waiting proposal is wrong or overtaken, and you have its replacement | `propose` the replacement with `supersedes: <id>`; the old one is marked superseded only when the new one is accepted | Withdrawing first and filing a second proposal beside it |
+| Your waiting proposal should not be decided at all | `withdraw_proposal` with the reason | Withdrawing a proposal you did not file |
+| A campaign governs nothing any more: its work shipped, was abandoned, or another campaign now covers it | `propose`, kind `campaign_retirement`, payload `{campaign, reason}` | Retiring a campaign because its latest execution failed |
+
+- Retiring keeps everything: the campaign is marked retired with who, when and why, and its plans,
+  executions and requests stay readable. Nothing about a campaign is ever deleted, so never ask for
+  that.
+- A proposal someone else filed is theirs. If it looks wrong, say so to the person; do not withdraw
+  or supersede it.
+- A stale proposal still waiting for a decision is reported, not cleaned up: name it and what replaced
+  it, and leave the rejection to a person.
+
