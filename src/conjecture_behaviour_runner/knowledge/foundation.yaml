@@ -532,6 +532,7 @@ entries:
       primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: duplicated control state"}
   - id: symptom_patch
     type: anti_pattern
+    subject_scope: engineering
     primary_domain: cross_domain
     requires: []
     name: Patching the symptom where it surfaced
@@ -542,8 +543,10 @@ entries:
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
       primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: how a fix is made, in any domain"}
+      subject_scope: {by: Conjecture maintainers, date: "2026-12-10", record: "how a fix is made and proved, not how the system behaves"}
   - id: unanchored_fix
     type: anti_pattern
+    subject_scope: engineering
     primary_domain: cross_domain
     requires: []
     name: A fix with no check that fails without it
@@ -554,6 +557,7 @@ entries:
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
       primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: how a fix is proved, in any domain"}
+      subject_scope: {by: Conjecture maintainers, date: "2026-12-10", record: "how a fix is made and proved, not how the system behaves"}
   - id: measurement_as_meaning
     type: anti_pattern
     primary_domain: cognition

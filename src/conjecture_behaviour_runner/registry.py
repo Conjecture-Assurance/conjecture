@@ -126,11 +126,14 @@ ENTRY_TYPES = ("failure_mode", "invariant", "law", "principle", "anti_pattern", 
 # reasons and exercises discretion and autonomy within granted authority to fulfil an assigned
 # responsibility. A failure that needs nothing beyond that baseline is foundational.
 SCOPES = ("foundational", "capability_specific", "architecture_specific", "implementation_specific")
-# What a principle governs (vocabulary: subject_scope): the construction and operation of the
-# system under assurance, or how assurance of it is conducted and established. A principle may
-# govern both. Not a knowledge scope, which says how far a definition travels.
-SUBJECT_SCOPES = ("system", "assurance")
-SUBJECT_SCOPED_TYPES = ("principle",)
+# What an entry governs (vocabulary: subject_scope): the construction and operation of the system
+# under assurance (system), how the work of building and changing it is conducted by people and
+# coding agents (engineering), or how assurance of it is conducted and established (assurance). An
+# entry may govern more than one. An anti-pattern of engineering with AI agents is engineering: it is
+# not a failure mode of the system being built. Not a knowledge scope, which says how far a
+# definition travels.
+SUBJECT_SCOPES = ("system", "engineering", "assurance")
+SUBJECT_SCOPED_TYPES = ("principle", "anti_pattern", "engineering_practice")
 # Whose behaviour an anti-pattern is (vocabulary: anti_pattern_locus): a person's, an agent's, or
 # neither alone but the way the two work together. Many AI-assisted engineering anti-patterns are the last.
 ANTI_PATTERN_LOCI = ("human", "agent", "human_agent_interaction")
@@ -562,7 +565,7 @@ def _locus(proj: Project, ref: str, key: str, raw: Any, etype: Any) -> Optional[
 
 
 def _subject_scope(proj: Project, ref: str, key: str, raw: Any, etype: Any) -> list[str]:
-    """What a principle governs: one value or a list of them, each from SUBJECT_SCOPES."""
+    """What an entry governs: one value or a list of them, each from SUBJECT_SCOPES."""
     if raw in (None, "", []):
         return []
     values = [raw] if isinstance(raw, str) else raw
@@ -570,7 +573,7 @@ def _subject_scope(proj: Project, ref: str, key: str, raw: Any, etype: Any) -> l
         proj.problems.append(f"{ref}: {key} subject_scope must be one of {', '.join(SUBJECT_SCOPES)} or a list of them")
         return []
     if etype not in SUBJECT_SCOPED_TYPES:
-        proj.problems.append(f"{ref}: {key} states a subject_scope, which only a principle carries")
+        proj.problems.append(f"{ref}: {key} states a subject_scope, which only a principle, an anti-pattern or an engineering practice carries")
         return []
     bad = [v for v in values if v not in SUBJECT_SCOPES]
     if bad:

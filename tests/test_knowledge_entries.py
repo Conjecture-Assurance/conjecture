@@ -258,18 +258,23 @@ def test_a_rule_carries_its_scope_and_properties(tmp_path):
     assert rule["placement"]["scope"]["status"] == "accepted" and rule["placement"]["properties"] == {"status": "draft"}
 
 
-def test_only_a_principle_states_what_it_governs(tmp_path):
+def test_a_principle_anti_pattern_or_practice_states_what_it_governs(tmp_path):
+    """Subject scope separates the system being built from the work of building it: an anti-pattern of
+    engineering with AI agents governs the engineering, and is never a failure mode of the system."""
     p = _load(tmp_path, """
   - {id: doctrine, type: principle, name: Doctrine, subject_scope: [system, assurance]}
   - {id: method, type: principle, name: Method, subject_scope: assurance}
   - {id: odd, type: principle, name: Odd, subject_scope: runtime}
   - {id: rule, type: law, name: Rule, subject_scope: system}
+  - {id: oscillation, type: anti_pattern, name: Corrective oscillation, subject_scope: engineering}
+  - {id: proof_path, type: engineering_practice, name: Proof on the path, subject_scope: engineering}
 """)
     entries = {m["key"]: m for m in p.knowledge}
     assert entries["doctrine"]["subject_scope"] == ["system", "assurance"]
     assert entries["method"]["subject_scope"] == ["assurance"]
-    assert any("odd subject_scope runtime is not one of system, assurance" in x for x in p.problems)
-    assert any("rule states a subject_scope, which only a principle carries" in x for x in p.problems)
+    assert entries["oscillation"]["subject_scope"] == ["engineering"] and entries["proof_path"]["subject_scope"] == ["engineering"]
+    assert any("odd subject_scope runtime is not one of system, engineering, assurance" in x for x in p.problems)
+    assert any("rule states a subject_scope, which only a principle, an anti-pattern or an engineering practice carries" in x for x in p.problems)
 
 
 def test_an_anti_pattern_relates_to_the_doctrine_it_works_against(tmp_path):

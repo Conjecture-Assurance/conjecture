@@ -632,11 +632,13 @@ How far a definition travels — foundational (any agentic system, measured agai
 
 ### subject scope · _built_
 
-What a principle governs — the construction and operation of the system under assurance (system), or how assurance of it is conducted and established (assurance). A principle may govern both. System is not runtime only; it covers architectural construction as well as behaviour.
+What a principle, anti-pattern or engineering practice governs — the construction and operation of the system under assurance (system), how the work of building and changing it is conducted by people and coding agents (engineering), or how assurance of it is conducted and established (assurance). An entry may govern more than one. System is not runtime only; it covers architectural construction as well as behaviour. Engineering is the work, not what it produces, so an anti-pattern of engineering with AI agents is never a failure mode of the system being built.
 
 - is about **principle**
+- is about **anti pattern**
+- is about **engineering practice**
 - _Not knowledge scope:_ Knowledge scope says how far a definition travels and which library holds it; subject scope says whether a principle governs the system or the assurance of it.
-- Values: `system`, `assurance`
+- Values: `system`, `engineering`, `assurance`
 
 ### foundation · _built_
 
