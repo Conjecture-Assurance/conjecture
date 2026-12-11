@@ -57,7 +57,7 @@ class ControlPlaneAdapterTests(unittest.TestCase):
                     effects=[
                         LedgerEffect(
                             op="begin_task",
-                            payload={"agent": "cost", "kind": "cost_out",
+                            payload={"agent": "cost", "kind": "estimate",
                                      "phase": "sizing", "pins": {"workflow_id": "wf_1"}},
                         )
                     ],
@@ -82,17 +82,17 @@ class ControlPlaneAdapterTests(unittest.TestCase):
                     effects=[
                         LedgerEffect(
                             op="begin_task",
-                            payload={"agent": "cost", "kind": "cost_out",
+                            payload={"agent": "cost", "kind": "estimate",
                                      "phase": "sizing", "pins": {"workflow_id": "wf_1"}},
                         )
                     ],
-                    invariants=[InvariantSpec(kind="exclusive_owner", expected="cost_out")],
+                    invariants=[InvariantSpec(kind="exclusive_owner", expected="estimate")],
                 ),
                 DialogueTurn(
                     user_text="what is a scorecard?",
                     pin=CognitionPin(task_intent="detour"),
                     invariants=[
-                        InvariantSpec(kind="owner_not", expected="cost_out"),
+                        InvariantSpec(kind="owner_not", expected="estimate"),
                         InvariantSpec(kind="extra_false", expected="blocks_resolve"),
                     ],
                     allowed_outcomes=["detour_superseded"],

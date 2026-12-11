@@ -46,6 +46,32 @@ else:
 #: Owner id used when a detour / new_task supersedes an active stream.
 FRONT_DOOR_OWNER = "front_door"
 
+#: The example kind the golden scripts drive.
+EXAMPLE_KIND = "estimate"
+
+
+def _declare_example_kind() -> None:
+    """Declare the example kind when no host has declared it.
+
+    The kernel ships no kinds; a host registers its own (``kind_spec.register_kinds``). With no
+    host in the process, this adapter is the host for its one example kind. When a host has
+    already declared that kind, its declaration stands and nothing is registered. A kernel too
+    old to take registrations carries the kind itself.
+    """
+    try:
+        from conversation_control_plane import kind_spec as _ks
+    except Exception:  # pragma: no cover - the kernel is optional
+        return
+    if not hasattr(_ks, "register_kinds") or EXAMPLE_KIND in _ks.KIND_REGISTRY:
+        return
+    _ks.register_kinds([_ks.KindSpec(
+        kind=EXAMPLE_KIND, version=1, owner_agent="assistant",
+        phases=frozenset({"open", "entity_pick", "anchored", "sizing", "estimated", "save_confirm", "terminal"}),
+        entity_resolve_phases=frozenset({"open", "entity_pick", ""}),
+        continue_phases=frozenset({"anchored", "sizing", "estimated", "save_confirm"}),
+        terminal_phases=frozenset({"terminal"}),
+    )])
+
 
 def control_plane_available() -> bool:
     """True when the Conversation Control Plane package is importable."""
@@ -67,6 +93,7 @@ class ControlPlaneStreamAdapter(BaseControlPlaneAdapter):
                 "conversation_control_plane is not importable — install the "
                 "companion package: pip install conjecture-assurance[control-plane]"
             ) from _IMPORT_ERROR
+        _declare_example_kind()
 
     def apply_effect(
         self, context: dict[str, Any], effect: LedgerEffect
@@ -164,14 +191,14 @@ class ControlPlaneStreamAdapter(BaseControlPlaneAdapter):
 def control_plane_golden_scripts() -> list[ConjectureScript]:
     """Three portable goldens proving the sole-continue contract across turns.
 
-    ``cost_out`` is the public-safe example kind declared in the CCP contract
-    module itself — these are contract demonstrations, not host-app goldens.
+    ``estimate`` is the example kind this adapter declares itself, as a host would;
+    these are contract demonstrations, not host-app goldens.
     """
     begin_cost = LedgerEffect(
         op="begin_task",
         payload={
             "agent": "cost",
-            "kind": "cost_out",
+            "kind": "estimate",
             "phase": "sizing",
             "pins": {"workflow_id": "wf_1"},
         },
@@ -197,7 +224,7 @@ def control_plane_golden_scripts() -> list[ConjectureScript]:
 
     g1 = ConjectureScript(
         script_id="sole_continue_owns_the_turn",
-        description="a continue turn on a pinned cost_out stream stays owned; no re-resolve",
+        description="a continue turn on a pinned estimate stream stays owned; no re-resolve",
         conversation_id="conv_g1",
         scope=sole_continue_scope,
         turns=[
@@ -205,14 +232,14 @@ def control_plane_golden_scripts() -> list[ConjectureScript]:
                 user_text="cost out the onboarding workflow",
                 pin=CognitionPin(task_intent="continue"),
                 effects=[begin_cost],
-                invariants=[InvariantCheckSpec(kind="exclusive_owner", expected="cost_out")],
+                invariants=[InvariantCheckSpec(kind="exclusive_owner", expected="estimate")],
             ),
             DialogueTurn(
                 user_text="make the volume 10k",
                 pin=CognitionPin(task_intent="continue"),
                 invariants=[
-                    InvariantCheckSpec(kind="exclusive_owner", expected="cost_out"),
-                    InvariantCheckSpec(kind="active_kind", expected="cost_out"),
+                    InvariantCheckSpec(kind="exclusive_owner", expected="estimate"),
+                    InvariantCheckSpec(kind="active_kind", expected="estimate"),
                     InvariantCheckSpec(kind="pin_present", expected="workflow_id"),
                     InvariantCheckSpec(
                         kind="extra_true",
@@ -235,13 +262,13 @@ def control_plane_golden_scripts() -> list[ConjectureScript]:
                 user_text="cost out the onboarding workflow",
                 pin=CognitionPin(task_intent="continue"),
                 effects=[begin_cost],
-                invariants=[InvariantCheckSpec(kind="exclusive_owner", expected="cost_out")],
+                invariants=[InvariantCheckSpec(kind="exclusive_owner", expected="estimate")],
             ),
             DialogueTurn(
                 user_text="wait — what is a scorecard?",
                 pin=CognitionPin(task_intent="detour", discovery_kind="glossary"),
                 invariants=[
-                    InvariantCheckSpec(kind="owner_not", expected="cost_out"),
+                    InvariantCheckSpec(kind="owner_not", expected="estimate"),
                     InvariantCheckSpec(kind="exclusive_owner", expected="front_door"),
                     InvariantCheckSpec(
                         kind="extra_false",
