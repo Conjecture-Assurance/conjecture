@@ -50,6 +50,10 @@ PROPOSAL_KINDS = {
                  "(payload: rule, relation specialises|equivalent_to|extends|conflicts_with, target; extent partial "
                  "optional), or that an obligation was assessed and no project rule corresponds (relation "
                  "no_counterpart, target, no rule). Needs a rationale; read the alignment operation first",
+    "classification": "How entries of one of the project's own files are organised: each entry's primary_domain "
+                      "(a domain, or cross_domain where it deliberately applies in every domain) and related_domains "
+                      "(payload: entries[] of {id, primary_domain, related_domains, reason}). Organising knowledge, "
+                      "not adopting it: file a project's classifications together in one change set",
     "campaign": "An assurance campaign to govern a change (payload: the definition — id, name, purpose, objectives[], "
                 "scope, knowledge, policy, verification, evidence_requirements[], acceptance). Applied, it is a draft: "
                 "a person still confirms its plan and executes it",
@@ -65,7 +69,7 @@ REVIEW_CLASS_BY_KIND = {
     "observation_gap": "baseline", "host": "baseline", "journey": "baseline",
     # A test binding is written where a guards link is (the registry or the constitution), so it is
     # knowledge; Baseline is what changes the declaration or the record of what the system is.
-    "failure_mode": "knowledge", "rule": "knowledge", "guards": "knowledge", "alignment": "knowledge", "verified_by": "knowledge", "skill": "knowledge",
+    "failure_mode": "knowledge", "rule": "knowledge", "guards": "knowledge", "alignment": "knowledge", "verified_by": "knowledge", "skill": "knowledge", "classification": "knowledge",
     "verdict": "assurance",
     "release_criteria": "governance", "campaign": "governance",
 }
@@ -296,6 +300,12 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
             problems.append("this repository has no project yet: a campaign governs a project")
         elif not problems and campaigns.load(proj.file, str(payload.get("id"))) is not None:
             problems.append(f"a campaign {payload.get('id')!r} exists already: change it in the console, or propose another id")
+        if problems:
+            return {"ok": False, "error": "; ".join(problems)}
+    if kind == "classification":
+        # Checked when filed: every entry is the project's own and in one file, and every domain is known.
+        from conjecture_behaviour_runner.apply import classification_target
+        _, problems = classification_target(_project(project), payload)
         if problems:
             return {"ok": False, "error": "; ".join(problems)}
     if kind == "alignment":

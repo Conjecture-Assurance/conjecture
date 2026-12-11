@@ -652,13 +652,16 @@ def _placement(proj: Project, ref: str, key: str, raw: Any, stated: dict[str, bo
     for f, d in raw.items():
         if f not in placeable:
             proj.problems.append(f"{ref}: {key} placement names {f!r}, which is not one of {', '.join(placeable)}")
-        elif not isinstance(d, dict) or not d.get("by") or not d.get("date"):
-            # ``date``, not ``on``: YAML reads a bare ``on`` key as the boolean true.
-            proj.problems.append(f"{ref}: {key} placement.{f} needs by and date: who decided it, and when")
+        elif not isinstance(d, dict) or not ((d.get("by") and d.get("date")) or re.fullmatch(r"prop_[A-Za-z0-9_]+", str(d.get("proposal") or ""))):
+            # ``date``, not ``on``: YAML reads a bare ``on`` key as the boolean true. Or the Review
+            # proposal that decided it, which keeps who decided and when in that one record.
+            proj.problems.append(f"{ref}: {key} placement.{f} needs by and date: who decided it, and when "
+                                 "(or proposal: the Review decision that did)")
         elif not stated.get(f):
             proj.problems.append(f"{ref}: {key} placement.{f} is accepted, but it states no {f}")
         else:
-            out[f] = {"status": "accepted", "by": str(d["by"]), "date": str(d["date"]),
+            out[f] = {"status": "accepted", "by": str(d.get("by") or ""), "date": str(d.get("date") or ""),
+                      **({"proposal": str(d["proposal"])} if d.get("proposal") else {}),
                       "record": str(d["record"]) if d.get("record") else None,
                       "condition": " ".join(str(d["condition"]).split()) if d.get("condition") else None}
     return out

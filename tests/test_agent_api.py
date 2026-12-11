@@ -473,3 +473,30 @@ def test_a_rule_link_shows_a_reference_to_a_pack_the_project_has_not_adopted(tmp
     rel = next(x for x in agent_api.op_list_proposals(project=p)["items"] if x["kind"] == "guards")["relation"]
     [a] = rel["subject"]["references"]
     assert (a["id"], a["reads_as"], a["held_by"], a["in_project"]) == ("free_text_sole_arbiter", "prohibits", "engineering_practices", False)
+
+
+def test_a_classification_organises_the_projects_own_entries_in_one_file(tmp_path):
+    """Placing entries in domains organises knowledge; it does not adopt any. One proposal classifies
+    the entries of one file, citing the Review decision in each placement, and a deliberately
+    cross-domain entry says so. An entry the project does not own, or a domain it does not know, is refused."""
+    from conjecture_behaviour_runner.apply import apply_proposal
+    from conjecture_behaviour_runner.registry import load_project
+    p = _governed_project(tmp_path)
+    (tmp_path / "rules.yaml").write_text("rules:\n  - id: keep_pins\n    principle: Pins survive.\n  - id: fix_at_cause\n    principle: Fix at the cause.\n")
+    (tmp_path / "conjecture.yaml").write_text(
+        "project: demo\nregistries: [reg.yaml]\ncategories:\n  domains:\n    - {key: operations, label: Operations}\n    - {key: governance, label: Governance}\n"
+        "engineering_context:\n  - {path: rules.yaml, kind: constitution}\n")
+    bad = agent_api.call("propose", {"kind": "classification", "project": p, "rationale": "r", "evidence": ["x"],
+                                     "payload": {"entries": [{"id": "keep_pins", "primary_domain": "weather", "reason": "x"},
+                                                             {"id": "pin_drop", "primary_domain": "operations", "reason": "x"}]}})
+    assert not bad["ok"] and "weather" in bad["error"] and "one file" in bad["error"]
+    pid = _accepted(p, "classification", {"entries": [
+        {"id": "keep_pins", "primary_domain": "operations", "related_domains": ["governance"], "reason": "state"},
+        {"id": "fix_at_cause", "primary_domain": "cross_domain", "reason": "how any fix is made"}]})
+    assert apply_proposal(pid, project=p)["ok"]
+    proj = load_project(tmp_path / "conjecture.yaml")
+    rules = {r["key"]: r for r in proj.rules}
+    assert not proj.problems, proj.problems
+    assert (rules["keep_pins"]["domain"], rules["keep_pins"]["related_domains"]) == ("operations", ["governance"])
+    assert rules["fix_at_cause"]["domain"] == "cross_domain"
+    assert rules["keep_pins"]["placement"]["primary_domain"]["proposal"] == pid

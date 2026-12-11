@@ -179,8 +179,83 @@ def _alignment_edit(proj, pl: dict[str, Any], pid: str) -> tuple[Optional[Path],
     return f, "\n".join(lines), None
 
 
+def classification_target(proj, pl: dict[str, Any]) -> tuple[Optional[Path], list[str]]:
+    """The one file a classification proposal changes, and why it cannot be filed. Its entries are the
+    project's own rules, or entries of one of its own registry files; each domain is one the project
+    knows, or cross_domain."""
+    from conjecture_behaviour_runner.registry import CROSS_DOMAIN
+    items = pl.get("entries") if isinstance(pl, dict) else None
+    if not isinstance(items, list) or not items:
+        return None, ["entries must list the entries classified: {id, primary_domain, related_domains, reason}"]
+    known = {c["key"] for c in proj.categories if c["kind"] == "domain"}
+    rules = {r["key"] for r in proj.rules}
+    local = {m["key"]: m for m in [*proj.modes, *proj.knowledge] if m.get("provenance") == "local"}
+    files, problems = set(), []
+    for e in items:
+        k = str((e or {}).get("id") or "")
+        if k in rules:
+            files.add(_constitution(proj))
+        elif k in local:
+            files.add(proj.root / local[k]["source"])
+        else:
+            problems.append(f"{k or '(no id)'} is not a rule or an entry of the project's own registries")
+        for d in [e.get("primary_domain"), *(e.get("related_domains") or [])]:
+            if d not in known and d != CROSS_DOMAIN:
+                problems.append(f"{k}: {d!r} is not one of the project's domains ({', '.join(sorted(known))}) or cross_domain")
+        if not str(e.get("reason") or "").strip():
+            problems.append(f"{k}: say why it belongs there (reason)")
+    if len(files) > 1:
+        problems.append("one classification proposal changes one file: file one per file, in one change set")
+    return (next(iter(files)) if len(files) == 1 else None), problems
+
+
+def _classification_edit(proj, pl: dict[str, Any], pid: str) -> tuple[Optional[Path], Optional[str], Optional[str]]:
+    """Each entry's primary domain and related domains, set in place, with a placement record that
+    cites the Review decision (proposal), as an accepted relation does."""
+    f, problems = classification_target(proj, pl)
+    if problems or f is None:
+        return f, None, "; ".join(problems) or "nothing to classify"
+    lines = f.read_text(encoding="utf-8").split("\n")
+    rules = {r["key"] for r in proj.rules}
+    for e in pl["entries"]:
+        k = str(e["id"])
+        it = _item(lines, k)
+        if it is None:
+            return f, None, f"cannot find {k!r} in {f.name}"
+        i, j, ind = it
+        names = ("domain",) if k in rules else ("primary_domain", "dimension", "domain")
+        def put(field_names, value, after):
+            for n in range(i + 1, j):
+                if any(lines[n].startswith(ind + fn + ":") for fn in field_names):
+                    lines[n] = f"{ind}{lines[n][len(ind):].split(':', 1)[0]}: {_yaml_scalar(value)}"
+                    return 0
+            lines.insert(after, f"{ind}{field_names[0]}: {_yaml_scalar(value)}")
+            return 1
+        j += put(names, e["primary_domain"], i + 1)
+        rel = [str(x) for x in e.get("related_domains") or []]
+        if rel:
+            j += put(("related_domains",), rel, i + 1)  # right after the id: never inside a nested block
+        rec = "{proposal: " + pid + "}"
+        decided = ["primary_domain"] + (["related_domains"] if rel else [])
+        pl_line = next((n for n in range(i + 1, j) if lines[n].startswith(ind + "placement:")), None)
+        if pl_line is None:
+            lines.insert(j, f"{ind}placement: {{" + ", ".join(f"{d}: {rec}" for d in decided) + "}")
+        elif lines[pl_line].rstrip().endswith("placement:"):
+            sub = ind + "  "
+            end = pl_line + 1
+            while end < j and lines[end].startswith(sub):
+                end += 1
+            keep = [ln for ln in lines[pl_line + 1:end] if not any(ln.startswith(sub + d + ":") for d in decided)]
+            lines[pl_line + 1:end] = keep + [f"{sub}{d}: {rec}" for d in decided]
+        else:
+            return f, None, f"{k}: its placement is written inline; classify it by hand"
+    return f, "\n".join(lines), None
+
+
 def _edit(proj, kind: str, pl: dict[str, Any], pid: str = "") -> tuple[Optional[Path], Optional[str], Optional[str]]:
     """(file, new_text, refusal)."""
+    if kind == "classification":
+        return _classification_edit(proj, pl, pid)
     if kind == "alignment":
         return _alignment_edit(proj, pl, pid)
     if kind == "project_file":

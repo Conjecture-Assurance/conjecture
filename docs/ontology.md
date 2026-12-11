@@ -1248,7 +1248,7 @@ A suggested change to the project's assurance knowledge, filed by an agent or a 
 - changes **failure mode**
 - changes **release criteria**
 - changes **skill**
-- Values: `project_file`, `failure_mode`, `rule`, `guards`, `verified_by`, `release_criteria`, `host`, `skill`, `observed_capability`, `observed_surface`, `observation_gap`, `journey`, `verdict`, `alignment`, `campaign`
+- Values: `project_file`, `failure_mode`, `rule`, `guards`, `verified_by`, `release_criteria`, `host`, `skill`, `observed_capability`, `observed_surface`, `observation_gap`, `journey`, `verdict`, `alignment`, `classification`, `campaign`
 
 ### skill · _built_
 

@@ -3423,6 +3423,7 @@ async function asLadder() {
 // What each kind of proposal is, why it is worth deciding, and what a person does with it: one entry
 // per kind, keyed by the kind, never read from a proposal's wording. The inbox heads each group with it.
 const AS_PROPOSAL_KIND_HELP = {
+  classification: ['Places entries of one of the project\u2019s files in domains: a primary domain, related domains, or cross-domain where it deliberately applies in every domain.', 'Organises knowledge: it adopts nothing and changes no obligation, check or risk.'],
   project_file: ['Replaces the project file (conjecture.yaml) with a revised version.', 'What the system declares (its checks, scope, packs, profile) is what every posture and campaign reads, so this changes what is measured.'],
   failure_mode: ['Adds a failure mode to the project\u2019s own registry.', 'A named way the system can fail becomes something checks can prove and the posture can count.'],
   rule: ['Adds a rule to the project\u2019s constitution: the structured record of the rules the project states in its own documents (agent instructions, specifications, standards), each citing the document and passage it comes from.', 'A rule the team already holds itself to becomes something checks can prove and the posture can count. Nothing is restated: the document stays where the rule is written.'],
@@ -3440,7 +3441,7 @@ const AS_PROPOSAL_KIND_HELP = {
   campaign: ['Creates an assurance campaign as a draft.', 'A campaign sets its own scope, checks and policy and compares its executions over time. Its plan is still confirmed by a person.'],
 };
 const AS_PROPOSAL_KIND = { observed_capability: 'Observed capability', observed_surface: 'Observed surface', observation_gap: 'Discovery gap', project_file: 'Project file', failure_mode: 'Failure mode', rule: 'Constitution rule',
-  guards: 'Link a rule to failure modes', verified_by: 'Verified by checks', host: 'Host bindings', verdict: 'Verdict', skill: 'Skill',
+  guards: 'Link a rule to failure modes', verified_by: 'Verified by checks', classification: 'Domain classification', host: 'Host bindings', verdict: 'Verdict', skill: 'Skill',
   release_criteria: 'Release criteria', campaign: 'Campaign', alignment: 'Foundation alignment' };
 const AS_PROPOSAL_STATE = { proposed: ['waiting', '#1d4ed8', '#eff6ff'], accepted: ['accepted', '#166534', '#f0fdf4'], applied: ['applied', '#166534', '#f0fdf4'], rejected: ['rejected', '#991b1b', '#fef2f2'], superseded: ['superseded', '#52525b', '#f4f4f5'], withdrawn: ['withdrawn', '#52525b', '#f4f4f5'] };
 // Knowledge that is still a draft is waiting on the maintainer too, so it is listed in the same review.
@@ -3481,7 +3482,7 @@ function asStepRef(reason) {
 // The same renderer serves a class where its decisions arise (baseline proposals in System & Baseline).
 const AS_REVIEW_CLASS = { baseline: 'Baseline', knowledge: 'Knowledge', assurance: 'Assurance', governance: 'Governance' };
 // The action a person takes on a proposal of each kind, named for what it does.
-const AS_PROPOSAL_ACT = { project_file: 'Accept baseline', failure_mode: 'Adopt failure mode', rule: 'Adopt rule', guards: 'Adopt guard links',
+const AS_PROPOSAL_ACT = { classification: 'Accept classification', project_file: 'Accept baseline', failure_mode: 'Adopt failure mode', rule: 'Adopt rule', guards: 'Adopt guard links',
   verified_by: 'Accept binding', campaign: 'Create campaign', release_criteria: 'Adopt release criteria', host: 'Accept host binding',
   skill: 'Adopt skill', verdict: 'Record verdict', journey: 'Accept journey', observed_capability: 'Confirm observation',
   observed_surface: 'Confirm observation', observation_gap: 'Confirm open question', alignment: 'Accept alignment' };
@@ -3524,6 +3525,7 @@ function asProposalTitle(p) {
     }
     case 'failure_mode': return pl.name || asHuman(pl.id);
     case 'rule': return pl.name || asHuman(pl.id);
+    case 'classification': return 'Classify ' + (pl.entries || []).length + ' ' + ((pl.entries || []).length === 1 ? 'entry' : 'entries') + ' by domain';
     case 'guards': return asHuman(pl.rule) + ' \u2014 guards against ' + ((pl.failure_modes || []).length === 1 ? 'a failure mode' : (pl.failure_modes || []).length + ' failure modes');
     case 'verified_by': return 'Verification for ' + asHuman(pl.target).toLowerCase();
     case 'campaign': return pl.name || asHuman(pl.id) || 'New campaign';
@@ -3707,6 +3709,12 @@ function asReviewProposal(p, compact) {
       : '<div class="muted" style="font-size:12px">No change to the declaration.</div>') + '</div>';
   } else if (p.relation) {
     h += asRelation(p.relation);
+  } else if (p.kind === 'classification' && (pl.entries || []).length) {
+    const dl = d => d === AS_CROSS_DOMAIN ? 'Cross-domain' : ((AS_DIMS[d] || {}).label || d);
+    h += sec('Classification') + '<table data-testid="proposal-classification" style="width:100%;font-size:12px;border-collapse:collapse">'
+      + pl.entries.map(e => '<tr style="border-top:1px solid #f4f4f5;vertical-align:top"><td style="padding:.25rem .4rem .25rem 0"><a href="#/mode/' + encodeURIComponent(e.id) + '">' + escapeHtml(asHuman(e.id)) + '</a></td>'
+        + '<td style="padding:.25rem .4rem;white-space:nowrap"><strong>' + escapeHtml(dl(e.primary_domain)) + '</strong>' + ((e.related_domains || []).length ? ' + ' + escapeHtml(e.related_domains.map(dl).join(', ')) : '') + '</td>'
+        + '<td class="muted" style="padding:.25rem 0">' + escapeHtml(e.reason || '') + '</td></tr>').join('') + '</table>';
   } else if (p.kind === 'guards' && (pl.failure_modes || []).length) {
     h += sec('Failure modes it is meant to prevent') + '<div style="font-size:13px">' + pl.failure_modes.map(m => '<a href="#/mode/' + encodeURIComponent(m) + '">' + escapeHtml(asHuman(m)) + '</a>').join(', ') + '</div>';
   } else if (p.kind === 'verified_by' && (pl.checks || []).length) {
