@@ -667,6 +667,25 @@ def save(where: Where, c: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "campaign": c}
 
 
+def retire(where: Where, cid: str, *, by: str, reason: str, proposal: str = "",
+           now: Optional[datetime] = None) -> dict[str, Any]:
+    """Retire a campaign: it stops governing anything and keeps its whole history. Its definition,
+    plan versions and executions are kept as they are; nothing is deleted. Retiring records who,
+    when and why. A retired campaign is not retired again."""
+    c = load(where, cid)
+    if c is None:
+        return {"ok": False, "error": f"no campaign {cid!r}"}
+    if c.get("status") == "retired":
+        return {"ok": False, "error": f"campaign {cid!r} is retired already"}
+    if not str(reason or "").strip():
+        return {"ok": False, "error": "say why the campaign is retired"}
+    c["retirement"] = {"from_status": c.get("status", "draft"), "at": _now(now).isoformat(),
+                       "by": str(by or "person"), "reason": str(reason).strip(),
+                       **({"proposal": proposal} if proposal else {})}
+    c["status"] = "retired"
+    return save(where, c)
+
+
 def create(where: Where, raw: dict[str, Any], *, now: Optional[datetime] = None,
            standing: Optional[dict[str, Any]] = None, standing_packs: Optional[list[str]] = None) -> dict[str, Any]:
     """A draft campaign. It starts from the standing posture's requirements: every applicable

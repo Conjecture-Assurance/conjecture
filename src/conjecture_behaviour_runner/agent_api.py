@@ -57,6 +57,9 @@ PROPOSAL_KINDS = {
     "campaign": "An assurance campaign to govern a change (payload: the definition — id, name, purpose, objectives[], "
                 "scope, knowledge, policy, verification, evidence_requirements[], acceptance). Applied, it is a draft: "
                 "a person still confirms its plan and executes it",
+    "campaign_retirement": "Retire a campaign that no longer governs anything (payload: campaign — its id; reason — "
+                           "why, in words). Applied, the campaign is marked retired and keeps its definition, plans "
+                           "and executions. Nothing is deleted; a campaign is never deleted",
 }
 
 
@@ -71,7 +74,7 @@ REVIEW_CLASS_BY_KIND = {
     # knowledge; Baseline is what changes the declaration or the record of what the system is.
     "failure_mode": "knowledge", "rule": "knowledge", "guards": "knowledge", "alignment": "knowledge", "verified_by": "knowledge", "skill": "knowledge", "classification": "knowledge",
     "verdict": "assurance",
-    "release_criteria": "governance", "campaign": "governance",
+    "release_criteria": "governance", "campaign": "governance", "campaign_retirement": "governance",
 }
 
 def _project(project: Optional[str] = None):
@@ -302,6 +305,23 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
             problems.append(f"a campaign {payload.get('id')!r} exists already: change it in the console, or propose another id")
         if problems:
             return {"ok": False, "error": "; ".join(problems)}
+    if kind == "campaign_retirement":
+        # Checked when filed: the campaign exists, is not retired already, and the reason is stated.
+        from conjecture_behaviour_runner import campaigns
+        proj = _project(project)
+        cid, why = str(payload.get("campaign") or ""), str(payload.get("reason") or "").strip()
+        problems = [] if cid else ["name the campaign to retire (campaign: its id)"]
+        if not why:
+            problems.append("say why it is retired (reason)")
+        if cid and proj.file is not None:
+            c = campaigns.load(proj.file, cid)
+            if c is None:
+                problems.append(f"no campaign {cid!r}")
+            elif c.get("status") == "retired":
+                problems.append(f"campaign {cid!r} is retired already")
+        if problems:
+            return {"ok": False, "error": "; ".join(problems)}
+        payload = {"campaign": cid, "reason": why}
     if kind == "classification":
         # Checked when filed: every entry is the project's own and in one file, and every domain is known.
         from conjecture_behaviour_runner.apply import classification_target

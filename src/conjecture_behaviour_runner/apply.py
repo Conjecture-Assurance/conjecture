@@ -399,6 +399,39 @@ def _apply_campaign(proj, d: Path, id: str, rec: dict[str, Any], *, dry_run: boo
             "next": "The campaign is a draft. A person confirms its plan in the console (Campaigns), then executes it."}
 
 
+def _apply_campaign_retirement(proj: Any, d: Any, id: str, rec: dict[str, Any], *, dry_run: bool,
+                               digest: str) -> dict[str, Any]:
+    """Retire the campaign the accepted proposal names. Its history is kept; nothing is deleted."""
+    import hashlib
+
+    from conjecture_behaviour_runner import campaigns, proposal_store
+    from conjecture_behaviour_runner.agent_api import _root
+    pl = rec.get("payload") or {}
+    if proj.file is None:
+        return {"ok": False, "error": "this repository has no project yet: a campaign governs a project"}
+    cid, why = str(pl.get("campaign") or ""), str(pl.get("reason") or "").strip()
+    c = campaigns.load(proj.file, cid)
+    problems = [f"no campaign {cid!r}"] if c is None else (
+        [f"campaign {cid!r} is retired already"] if c.get("status") == "retired" else [])
+    target = f"campaign {cid}"
+    diff = f"-status: {(c or {}).get('status', 'draft')}\n+status: retired\n+reason: {why}\n"
+    dg = hashlib.sha256((target + "\0" + diff).encode("utf-8")).hexdigest()
+    if dry_run:
+        return {"ok": True, "dry_run": True, "file": target, "diff": diff, "digest": dg,
+                "writable": not problems, **({"problems": problems} if problems else {})}
+    if problems:
+        return {"ok": False, "error": "; ".join(problems), "file": target}
+    if digest and digest != dg:
+        return {"ok": False, "error": "the proposal changed since the preview: preview again", "file": target}
+    r = campaigns.retire(proj.file, cid, by=rec.get("decided_by") or "person", reason=why, proposal=id)
+    if not r.get("ok"):
+        return {"ok": False, "error": r.get("error") or "the campaign was not retired", "file": target}
+    proposal_store.transition(_root(d), id, "applied", "applied", by=rec.get("decided_by") or "person",
+                              detail={"campaign": cid, "digest": dg}, expected_version=rec["version"])
+    return {"ok": True, "file": target, "diff": diff, "campaign": r["campaign"],
+            "next": "The campaign is retired. Its plans and executions are kept and still shown in the console."}
+
+
 def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = None,
                    digest: str = "") -> dict[str, Any]:
     """Apply an accepted proposal to the one file it changes. ``dry_run`` (also allowed while the
@@ -427,6 +460,8 @@ def apply_proposal(id: str, *, dry_run: bool = False, project: Optional[str] = N
     proj = load_project(Path(project) if project else None)
     if rec.get("kind") == "campaign":
         return _apply_campaign(proj, d, id, rec, dry_run=dry_run, digest=digest)
+    if rec.get("kind") == "campaign_retirement":
+        return _apply_campaign_retirement(proj, d, id, rec, dry_run=dry_run, digest=digest)
     before = set(proj.problems)
     f, new, why = _edit(proj, rec.get("kind"), rec.get("payload") or {}, id)
     if why or f is None or new is None:

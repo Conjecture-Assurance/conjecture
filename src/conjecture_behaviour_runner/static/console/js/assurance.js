@@ -3550,10 +3550,11 @@ const AS_PROPOSAL_KIND_HELP = {
   verdict: ['Adjudicates a finding, failure mode or rule.', 'Records whether a weakness is real, a false positive or mitigated, so the posture stops counting it as open.'],
   alignment: ['Says how one of the project\u2019s rules corresponds to an obligation of Conjecture\u2019s foundation that applies here: it specialises it, is equivalent to it, extends it or conflicts with it. Or that the obligation was assessed and no project rule addresses it, so it applies directly.', 'Accepted, the correspondence is recorded on the project\u2019s rule, citing this decision. It is not proof the obligation holds: campaigns and checks verify that.'],
   campaign: ['Creates an assurance campaign as a draft.', 'A campaign sets its own scope, checks and policy and compares its executions over time. Its plan is still confirmed by a person.'],
+  campaign_retirement: ['Retires a campaign that no longer governs anything.', 'The campaign is marked retired; its definition, plans and executions are kept. A campaign is never deleted.'],
 };
 const AS_PROPOSAL_KIND = { observed_capability: 'Observed capability', observed_surface: 'Observed surface', observation_gap: 'Discovery gap', project_file: 'Project file', failure_mode: 'Failure mode', rule: 'Constitution rule',
   guards: 'Link a rule to the failure modes it guards', verified_by: 'Verified by checks', classification: 'Domain classification', host: 'Host bindings', verdict: 'Verdict', skill: 'Skill',
-  release_criteria: 'Release criteria', campaign: 'Campaign', alignment: 'Foundation alignment' };
+  release_criteria: 'Release criteria', campaign: 'Campaign', campaign_retirement: 'Campaign retirement', alignment: 'Foundation alignment' };
 const AS_PROPOSAL_STATE = { proposed: ['waiting', '#1d4ed8', '#eff6ff'], accepted: ['accepted', '#166534', '#f0fdf4'], applied: ['applied', '#166534', '#f0fdf4'], rejected: ['rejected', '#991b1b', '#fef2f2'], superseded: ['superseded', '#52525b', '#f4f4f5'], withdrawn: ['withdrawn', '#52525b', '#f4f4f5'] };
 // Knowledge that is still a draft is waiting on the maintainer too, so it is listed in the same review.
 // A draft is accepted by recording its placement in the file named, then syncing; this page writes nothing.
@@ -3647,6 +3648,7 @@ function asProposalTitle(p) {
     case 'guards': return asHuman(pl.rule) + ' \u2014 guards against ' + ((pl.failure_modes || []).length === 1 ? 'a failure mode' : (pl.failure_modes || []).length + ' failure modes');
     case 'verified_by': return 'Verification for ' + asHuman(pl.target).toLowerCase();
     case 'campaign': return pl.name || asHuman(pl.id) || 'New campaign';
+    case 'campaign_retirement': return 'Retire ' + asHuman(pl.campaign).toLowerCase();
     // Two sides that often share a name: say whose each one is, or the title reads as a tautology.
     case 'alignment': return pl.relation === 'no_counterpart' ? 'Foundation ' + (pl.target_type || 'obligation') + ' \u201c' + asHuman(pl.target).toLowerCase() + '\u201d: no project rule'
       : 'Project rule \u201c' + asHuman(pl.rule).toLowerCase() + '\u201d ' + String(pl.relation || '').replace(/_/g, ' ') + (pl.extent === 'partial' ? ' in part' : '') + ' the foundation ' + (pl.target_type || 'obligation') + ' \u201c' + asHuman(pl.target).toLowerCase() + '\u201d';
@@ -3671,6 +3673,7 @@ function asProposalSub(p) {
   if (p.kind === 'guards') return p.relation ? asRelationshipScope(p.relation) : 'Rule and failure modes';
   if (p.kind === 'verified_by') return pl.target + ' \u00b7 ' + n((pl.checks || []).length, 'test', 'tests');
   if (p.kind === 'campaign') return 'New campaign';
+  if (p.kind === 'campaign_retirement') return 'Retire a campaign \u00b7 ' + String(pl.reason || '').slice(0, 80);
   if (p.kind === 'alignment') return 'Project rule ' + pl.rule + ' \u2192 foundation ' + (pl.target_type || 'obligation') + ' ' + pl.target;
   if (p.kind === 'rule') return (pl.principle ? String(pl.principle).slice(0, 80) : 'Constitution rule') + ((pl.from || []).length ? ' \u00b7 stated in ' + pl.from.join(', ') : '');
   return AS_PROPOSAL_KIND[p.kind] || p.kind;
@@ -3773,6 +3776,7 @@ function asProposalMeans(p) {
   if (p.kind === 'guards') return [['The rule is recorded as preventing ' + ((pl.failure_modes || []).length === 1 ? 'this failure mode' : 'these ' + (pl.failure_modes || []).length + ' failure modes') + ', in your constitution.', 'If the rule is later weakened or removed, these failure modes show as exposed.'], 'Accepting records intent, not effect: verification determines whether the rule actually prevents them.'];
   if (p.kind === 'release_criteria' || p.kind === 'host') return [['Recorded as your standard.', 'Copy it into the project file and commit it; until then it has no effect.'], ''];
   if (p.kind === 'campaign') return [['The campaign is created as a draft.'], 'Its plan is confirmed separately.'];
+  if (p.kind === 'campaign_retirement') return [['The campaign is marked retired and stops governing anything.', 'Its plans and executions are kept.'], 'Nothing is deleted.'];
   if (p.kind === 'verdict') return [['Recorded on the verdict ledger, which is append-only.'], 'A later verdict supersedes it.'];
   return [[(AS_PROPOSAL_KIND_HELP[p.kind] || ['', ''])[1]].filter(Boolean), ''];
 }

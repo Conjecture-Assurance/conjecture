@@ -557,3 +557,35 @@ def test_the_campaign_skill_ships_with_a_known_stage():
     from conjecture_behaviour_runner import skills
     s = skills.get_skill("conjecture-read-campaigns")
     assert s and s["problems"] == [] and "list_campaigns" in s["body"] and "get_campaign" in s["body"]
+
+
+def test_an_agent_proposes_retiring_a_campaign_and_a_person_decides(tmp_path):
+    # Retiring keeps the campaign's history; nothing is deleted, and an agent only proposes.
+    from conjecture_behaviour_runner import apply, campaigns as cp
+    p = _project(tmp_path)
+    assert cp.create(Path(p), {"name": "Release Assurance"})["ok"]
+    bad = agent_api.call("propose", {"kind": "campaign_retirement", "payload": {"campaign": "release_assurance"},
+                                     "project": p})
+    assert bad["ok"] is False and "reason" in bad["error"]
+    assert agent_api.call("propose", {"kind": "campaign_retirement", "payload": {"campaign": "nope", "reason": "x"},
+                                      "project": p})["ok"] is False
+    out = agent_api.call("propose", {"kind": "campaign_retirement", "project": p, "rationale": "replaced",
+                                     "payload": {"campaign": "release_assurance", "reason": "Replaced by Nightly"}})
+    assert out["ok"]
+    assert agent_api.REVIEW_CLASS_BY_KIND["campaign_retirement"] == agent_api.REVIEW_CLASS_BY_KIND["campaign"]
+    # Waiting for a decision, it is previewed but not applied.
+    assert apply.apply_proposal(out["id"], project=p)["ok"] is False
+    preview = apply.apply_proposal(out["id"], project=p, dry_run=True)
+    assert preview["ok"] and "+status: retired" in preview["diff"]
+    agent_api.decide_proposal(out["id"], "accepted", project=p)
+    done = apply.apply_proposal(out["id"], project=p, digest=preview["digest"])
+    assert done["ok"], done
+    c = cp.load(Path(p), "release_assurance")
+    assert c["status"] == "retired" and c["name"] == "Release Assurance"
+    assert c["retirement"]["reason"] == "Replaced by Nightly" and c["retirement"]["from_status"] == "draft"
+    assert c["retirement"]["proposal"] == out["id"]
+    # A retired campaign is listed still, and is not proposed for retirement again.
+    assert agent_api.call("get_campaign", {"id": "release_assurance", "project": p})["campaign"]["status"] == "retired"
+    again = agent_api.call("propose", {"kind": "campaign_retirement", "project": p,
+                                       "payload": {"campaign": "release_assurance", "reason": "again"}})
+    assert again["ok"] is False and "retired already" in again["error"]
