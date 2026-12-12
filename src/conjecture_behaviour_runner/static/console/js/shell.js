@@ -12,6 +12,21 @@
     document.getElementById('signedInAs').textContent = 'Signed in as ' + me.username;
     document.getElementById('signedIn').hidden = false;
     if (me.initial_password) document.getElementById('initialPassword').hidden = false;
+    window._asMe = me;
+    // A decision is the signed-in person's (the server records them, whatever is typed): every
+    // "Your name" field, on any screen rendered now or later, is filled with them and hidden.
+    const fill = function (root) {
+      const sel = 'input[placeholder="Your name"]';
+      const els = root.querySelectorAll ? Array.from(root.querySelectorAll(sel)) : [];
+      if (root.matches && root.matches(sel)) els.push(root);
+      els.forEach(function (el) {
+        if (el.dataset.me) return;
+        el.dataset.me = '1'; el.value = me.username; el.readOnly = true; el.style.display = 'none';
+      });
+    };
+    fill(document);
+    new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(fill); }); })
+      .observe(document.body, { childList: true, subtree: true });
   }).catch(function () {});
 })();
 // ── Redesign 11-12 (product design language) ──
@@ -51,4 +66,29 @@
     new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) apply(n.parentElement || n); })))
       .observe(document.body, { childList: true, subtree: true });
   });
+})();
+
+// What waits for the signed-in person, announced wherever they are: the count on Review in the
+// navigation (decisions in Review, and verification requests addressed to them).
+(function () {
+  function refresh() {
+    const btn = document.querySelector('button[data-view="proposals"][data-section="review"]');
+    if (!btn) return;
+    const q = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
+    fetch('/api/waiting' + q).then(function (r) { return r.ok ? r.json() : null; }).then(function (w) {
+      if (!w) return;
+      let b = btn.querySelector('.nav-badge');
+      const n = (w.review || {}).count || 0, mine = w.for_you || 0;
+      if (!n && !mine) { if (b) b.remove(); return; }
+      if (!b) { b = document.createElement('span'); b.className = 'nav-badge'; b.setAttribute('data-testid', 'nav-review-count'); btn.appendChild(b); }
+      b.textContent = String(n + ((w.requests || []).length || 0));
+      b.dataset.tooltip = n + ' decision' + (n === 1 ? '' : 's') + ' waiting in Review' + ((w.review || {}).yours ? ' (yours to make)' : '')
+        + ((w.requests || []).length ? '; ' + w.requests.length + ' verification request' + (w.requests.length === 1 ? '' : 's') + ' addressed to you' : '');
+    }).catch(function () {});
+  }
+  window.asRefreshWaiting = refresh;
+  window.addEventListener('hashchange', function () { setTimeout(refresh, 300); });
+  document.addEventListener('DOMContentLoaded', refresh);
+  setTimeout(refresh, 800);
+  setInterval(refresh, 60000);
 })();

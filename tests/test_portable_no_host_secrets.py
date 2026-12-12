@@ -13,7 +13,9 @@ import subprocess
 # The package names no adopter's secrets, not even as a list of strings to refuse: a deny-list of
 # real values publishes them. So the rules here are generic. An adopter that wants to check for its
 # own literals does that from its own repository.
-EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[a-z]{2,})")
+# Not straight after a backslash: in source, an escaped newline before a decorator ("\\n@router.get")
+# is not an address.
+EMAIL = re.compile(r"(?<!\\)[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[a-z]{2,})")
 ALLOWED_EMAIL_DOMAINS = {"example.com", "example.org", "example.net", "anthropic.com"}
 # The project's published contacts: one exact address, only in the files that publish it. A domain
 # is not allowed wholesale, so a person's own address at it is still caught.

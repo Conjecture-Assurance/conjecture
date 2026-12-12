@@ -157,7 +157,7 @@ def _module_of(ob: dict[str, Any]) -> str:
 
 def run_record_from_junit(src: Source, *, mode: str, ran_at: Optional[str] = None,
                           dirty: Optional[bool] = None) -> dict[str, Any]:
-    """A JUnit source as a run record that names every outcome, module by module, so each bound
+    """A JUnit source as a run record that names every outcome, module by module and case by case, so each bound
     test is judged on its own record and a pass is never inferred from a missing failure. ``mode``
     says what the run covered: ``full`` (the whole suite) or ``scoped``; the caller states it, since
     JUnit does not."""
@@ -175,6 +175,8 @@ def run_record_from_junit(src: Source, *, mode: str, ran_at: Optional[str] = Non
             "failed": sorted(m for m, c in mods.items() if c["failed"]),
             "errored": sorted(m for m, c in mods.items() if c["errors"]),
             "outcomes": mods,
+            # each case's own outcome, so a check bound to one case is judged on that case
+            "cases": {ob["id"]: ob["outcome"] for ob in src.observations if ob.get("id")},
             "passed": sorted(m for m, c in mods.items() if c["passed"] and not c["failed"] and not c["errors"]),
             "skipped": sorted(m for m, c in mods.items() if c["skipped"] and not c["passed"])}
 
@@ -229,6 +231,22 @@ def check_module(check: str) -> tuple[str, str]:
     return path[:-3].replace("/", ".").strip("."), node.replace("::", ".")
 
 
+def ids_bound(check: str, sorted_ids: list[str]) -> list[str]:
+    """The ids in ``sorted_ids`` (sorted) that ``check`` binds when an outcome is known by its id
+    alone: found by bisection on the module's dotted name, then judged by ``_binds`` itself."""
+    import bisect
+    mod, node = check_module(check)
+    if not mod:
+        return []
+    want = f"{mod}.{node}" if node else mod
+    i, out = bisect.bisect_left(sorted_ids, want), []
+    while i < len(sorted_ids) and sorted_ids[i].startswith(want):
+        if _binds(check, {"id": sorted_ids[i]}):
+            out.append(sorted_ids[i])
+        i += 1
+    return out
+
+
 def _binds(check: str, ob: dict[str, Any]) -> bool:
     """Exact binding, never by substring or suffix. A Python module binds its dotted id and anything
     under it (and is errored by an import failure of a package above it); any check binds a report's
@@ -237,8 +255,8 @@ def _binds(check: str, ob: dict[str, Any]) -> bool:
     oid, ofile = ob["id"], ob.get("file") or ""
     if mod:
         want = f"{mod}.{node}" if node else mod
-        if oid == want or oid.startswith(want + "."):
-            return True
+        if oid == want or oid.startswith(want + ".") or (node and oid.startswith(want + "[")):
+            return True  # a test function binds each of its parametrized cases
         if ob.get("import_failure") and want.startswith(oid + "."):
             return True  # the package above it did not import, so it never ran
     path = check_path(check).rstrip("/")

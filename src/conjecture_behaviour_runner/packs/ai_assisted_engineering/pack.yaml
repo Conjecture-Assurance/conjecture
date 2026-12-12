@@ -1,0 +1,30 @@
+# Conjecture pack: ai-assisted engineering. A list of pointers into the library (ai_assisted_engineering_anti_patterns shelf);
+# it defines nothing (docs/adr/0002). Adopt it in conjecture.yaml (`packs: [ai_assisted_engineering]`) or in a
+# campaign's plan; leave an entry out with `exclude: [{id, reason}]`.
+pack: ai_assisted_engineering
+title: AI-assisted engineering
+version: 2
+description: Anti-patterns of building a system with AI agents — in the agent's behaviour, the person's, or the way they work together. Adopted by choice, entry by entry.
+aligned_to:
+  concern: Building a system with AI coding agents without the work going wrong
+includes:
+  discipline:
+  - recency_obedience
+  - exception_accretion
+  - diagnostic_mode_collapse
+  - premature_closure
+  - verification_theater
+  - context_blind_diagnosis
+  - local_correctness_global_incoherence
+  - brute_force_convergence
+  - epistemic_deference
+  - velocity_illusion
+  - review_fatigue
+  - corrective_oscillation
+  - design_by_accumulation
+  - instruction_inflation
+  - mutual_reinforcement
+  - supervision_inversion
+  - delegation_without_continuity
+  - negotiated_correctness
+  - governance_recursion

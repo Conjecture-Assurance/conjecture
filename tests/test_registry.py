@@ -119,7 +119,36 @@ entries:
     assert p.problems == []
     assert hollow["name"] == "Hollow open" and hollow["provenance"] == "pack:convo"
     assert hollow["verified_by"] == ["tests/test_panels.py"]
-    assert hollow["attached"] == [{"source": "mine.yaml", "verified_by": ["tests/test_panels.py"]}]
+    assert [{k: v for k, v in a.items() if k != "digest"} for a in hollow["attached"]] == [
+        {"source": "mine.yaml", "verified_by": ["tests/test_panels.py"]}]
+    assert len(hollow["attached"][0]["digest"]) == 16  # the attaching source, as it was read
+
+
+def test_a_declared_registry_attaches_checks_to_another_registrys_entry_and_keeps_its_provenance(tmp_path):
+    """A second declared source — one a host generates from its own declarations, say — attaches
+    the checks that prove an entry another local registry defines. It may not redefine or override
+    it; the first definition stands. Within one file an id is still defined once."""
+    _w(tmp_path / "mine.yaml", "entries: [{id: wrong_leaf, failure_mode: Wrong leaf}]")
+    _w(tmp_path / "derived.yaml", """
+entries:
+  - {id: wrong_leaf, verified_by: ["tests/test_multi.py::test_holds[a]"]}
+  - {id: wrong_leaf, verified_by: ["tests/test_multi.py::test_holds[b]"]}
+""")
+    _w(tmp_path / "rival.yaml", """
+entries:
+  - {id: wrong_leaf, failure_mode: Another wrong leaf}
+  - {id: wrong_leaf, verified_by: [tests/x.py], overrides: {id: wrong_leaf, reason: r}}
+""")
+    _w(tmp_path / "conjecture.yaml", "system: s\nregistries: [mine.yaml, derived.yaml, rival.yaml]\n")
+    p = load_project(tmp_path / "conjecture.yaml")
+    leaf = {m["key"]: m for m in p.modes}["wrong_leaf"]
+    assert leaf["name"] == "Wrong leaf" and leaf["source"] == "mine.yaml"
+    assert leaf["verified_by"] == ["tests/test_multi.py::test_holds[a]", "tests/test_multi.py::test_holds[b]"]
+    assert [a["source"] for a in leaf["attached"]] == ["derived.yaml", "derived.yaml"]
+    assert all(len(a["digest"]) == 16 for a in leaf["attached"])
+    assert any("rival.yaml: wrong_leaf reuses mine.yaml's id with its own definition" in x for x in p.problems)
+    assert any("rival.yaml: wrong_leaf overrides mine.yaml's definition" in x for x in p.problems)
+    assert len(p.problems) == 2
 
 
 def test_an_exclusion_leaves_a_pack_entry_out_with_its_reason(tmp_path):
@@ -259,3 +288,62 @@ engineering_context:
     assert by == {"a": ["AGENTS.md"], "b": ["NOTES.md"], "c": []}
     assert [x for x in p.problems if "codified from" in x] == [
         "rules.yaml: b is codified from NOTES.md, which engineering_context does not declare"]
+
+
+def test_a_project_entry_references_an_installed_pack_without_adopting_it(tmp_path):
+    """Referencing and adoption are the same for every kind of knowledge: a failure mode may
+    specialise, and an entry may relate to, an entry of an installed pack the project has not
+    adopted. The reference names the pack that holds it; an id no installed pack holds is still refused."""
+    _w(tmp_path / "mine.yaml", """
+entries:
+  - {id: our_menu, failure_mode: Our prose menu, specialises: wrong_delivery_leaf}
+  - {id: orphan, failure_mode: Orphan, specialises: no_such_mode}
+  - id: laundry_is_banned
+    type: law
+    name: Laundry is banned
+    definition: No phrase lists as the arbiter of meaning.
+    relations: [{type: specialises, to: one_decider_per_decision}]
+  - id: our_regex
+    type: anti_pattern
+    name: Our regex
+    definition: A regex decides meaning.
+    relations: [{type: undermines, to: semantic_responsibility}]
+""")
+    _w(tmp_path / "conjecture.yaml", "project: demo\nregistries: [mine.yaml]\n")
+    p = load_project(tmp_path / "conjecture.yaml")
+    modes = {m["key"]: m for m in p.modes}
+    assert modes["our_menu"]["specialises_held_by"] == "conversational_stateful"
+    assert not any("our_menu" in x for x in p.problems)
+    assert any("orphan specialises 'no_such_mode'" in x for x in p.problems)
+
+
+def test_cross_domain_is_a_stated_classification_and_no_domain_is_unclassified(tmp_path):
+    """Cross-domain applicability is stated, never inferred from a missing domain: cross_domain is a
+    classification, not a fifth domain, and the foundation leaves nothing unclassified."""
+    _w(tmp_path / "mine.yaml", """
+entries:
+  - {id: everywhere, type: law, name: Everywhere, definition: Applies in every domain., primary_domain: cross_domain}
+  - {id: two, failure_mode: Two, primary_domain: cognition, related_domains: [governance]}
+""")
+    _w(tmp_path / "conjecture.yaml", "project: demo\nregistries: [mine.yaml]\n")
+    p = load_project(tmp_path / "conjecture.yaml")
+    assert not p.problems
+    assert "cross_domain" not in {c["key"] for c in p.categories if c["kind"] == "domain"}
+    k = {e["key"]: e for e in [*p.modes, *p.knowledge]}
+    assert k["everywhere"]["domain"] == "cross_domain" and k["two"]["related_domains"] == ["governance"]
+    assert [e["key"] for e in p.knowledge if e.get("provenance") == "foundation" and not e.get("domain")] == []
+
+
+def test_installed_packs_the_project_has_not_adopted_can_be_browsed(tmp_path, monkeypatch):
+    """A person can discover and reference a pack's knowledge without adopting it: the registry lists
+    the entries of every installed pack the project has not adopted, marked so, and leaves out the
+    packs it adopted (their entries are the project's knowledge)."""
+    from conjecture_behaviour_runner.registry_api import registry
+    monkeypatch.delenv("CONJECTURE_DATABASE_URL", raising=False)
+    _w(tmp_path / "conjecture.yaml", "project: demo\npacks: [engineering_practices]\n")
+    d = registry(str(tmp_path / "conjecture.yaml"))
+    inst = d["installed_knowledge"]
+    packs = {m["provenance"] for m in inst}
+    assert "pack:ai_assisted_engineering" in packs and "pack:engineering_practices" not in packs
+    assert all(m["adopted"] is False for m in inst)
+    assert any(m["key"] == "recency_obedience" and m["definition"] for m in inst)

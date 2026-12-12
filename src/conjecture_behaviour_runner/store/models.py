@@ -229,6 +229,40 @@ class GovernanceDecision(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     record: Mapped[dict] = mapped_column(JSONType)
 
+class DiscoveryRun(Base):
+    """One run of Conjecture's own discovery agent (discovery_agent.py): its mode, the code-sharing
+    policy in force, its limits and usage, why it stopped and the ids of what it filed."""
+    __tablename__ = "discovery_runs"
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    run_id: Mapped[str] = mapped_column(String(40), unique=True)
+    status: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    record: Mapped[dict] = mapped_column(JSONType)
+
+
+class AlignmentAssessment(Base):
+    """One consolidated alignment assessment of a project (alignment.py): each applicable obligation's
+    outcome with its grounds, who observed it, and the change set holding what needs judgment."""
+    __tablename__ = "alignment_assessments"
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    record: Mapped[dict] = mapped_column(JSONType)
+
+
+class DiscoveryPolicy(Base):
+    """A project's code-sharing policy for agent-assisted discovery: permitted directories,
+    exclusions, whether excerpts may leave the machine, the authorised provider and model, who
+    authorised it, and whether it was revoked. One per project; the record keeps its history."""
+    __tablename__ = "discovery_policies"
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), unique=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    record: Mapped[dict] = mapped_column(JSONType)
+
+
 class TestRun(Base):
     """A test run a project handed the console, read from its JUnit (kept in the artifact store)."""
     __tablename__ = "test_runs"
@@ -266,6 +300,9 @@ class ConsoleUser(Base):
     password_hash: Mapped[str] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     password_changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # What this person may decide (console_auth.ROLES). Sign-in says who they are; a role says which
+    # decisions are theirs.
+    roles: Mapped[list] = mapped_column(JSONType, default=list)
 
 
 class ConsoleSession(Base):

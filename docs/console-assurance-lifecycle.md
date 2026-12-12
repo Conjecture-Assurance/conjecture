@@ -1,6 +1,6 @@
 # Console redesign: the assurance life cycle
 
-**Status: specification, agreed with Walid 12-09. Nothing built.** We launch when it is done.
+**Status: specification, agreed 2026-12-09. Nothing built.** We launch when it is done.
 
 The console is organised around the concepts of Conjecture's ontology: ten sections, 53 tab pills,
 67 views and 19 more pages opened from inside them. That is logical for the architecture and hard
@@ -33,7 +33,7 @@ ASSURANCE
   Review
 
 REFERENCE
-  Knowledge Library
+  Body of Knowledge (Library · Framework · Method)
 
 Settings
 Help
@@ -79,7 +79,14 @@ unaccepted changes are not counted. With no baseline, or one accepted from uncom
 posture is of the current declaration and is labelled provisional. The baseline's configuration
 revision (what must be assured) and the target software revision (what is being assured) are named
 apart. Module: `evaluation.py`; API: `GET /api/posture/standing`. The Posture page shows the
-standing posture and is never filtered by a campaign.
+standing posture and is never filtered by a campaign. A selected campaign's posture is the same page,
+Campaigns → Assess → Posture, and exists only once an execution of its plan is recorded (before
+that the workspace and the page say there is none yet, and Evidence readiness says what an execution
+would count): every card of Posture, lens by lens, counting only what the campaign's plan
+includes and the checks it uses, under its policy (`GET /api/assessment?campaign=<id>`,
+`campaigns.campaign_posture_assessment`; which checks a campaign uses has one owner,
+`campaigns.uses_check`). The campaign's card replaces the standing card, with the standing posture
+beside it, and its executions follow, each compared with the one before and naming its commit.
 
 ## 4. Identities that stay separate
 
@@ -123,7 +130,9 @@ make a new baseline version.
 
 ## 5. A campaign is a workspace with six stages
 
-Header: campaign name · plan state · `Plan v3 · Baseline v7 · Execution #24`.
+Header: campaign name · plan state · `Plan v3 · Baseline v7 · Execution #24`. The workspace's stage
+pipeline is the only navigation between stages: the stages are not repeated as a row of tabs, and
+each stage's pages lead back to the workspace.
 
 | Stage | The person's objective | What belongs here |
 |-------|------------------------|-------------------|
@@ -131,7 +140,7 @@ Header: campaign name · plan state · `Plan v3 · Baseline v7 · Execution #24`
 | **Plan** | Decide what must be established | targets, knowledge selected and excluded with reasons, applicability, risk-informed checks, acceptance rule; confirm |
 | **Evidence** | Obtain what is needed | import existing results · request verification · run available mechanisms |
 | **Execute** | Evaluate the evidence | execute against the confirmed plan and the bound baseline; execution history |
-| **Assess** | Understand the results | findings, investigations, verdicts, coverage, evidence quality, drift since the last execution |
+| **Assess** | Understand the results | the campaign's posture (after an execution), findings, investigations, verdicts, coverage, evidence quality, drift since the last execution |
 | **Decide** | Determine what to do | remediate, waive, escalate, re-run, record the release decision |
 
 Remediation and re-execution are a loop, not stages: a re-run returns to Evidence, and to Baseline
@@ -242,10 +251,10 @@ System & Baseline, a finding from its campaign.
 
 | Class | Records |
 |-------|---------|
-| Baseline | proposals of kind `project_file`, `observed_capability`, `observed_surface`, `observation_gap`, `verified_by`, `host`, `journey` |
-| Knowledge | proposals of kind `failure_mode`, `rule`, `guards`, `skill` |
+| Baseline | proposals of kind `project_file`, `observed_capability`, `observed_surface`, `observation_gap`, `host`, `journey` |
+| Knowledge | proposals of kind `failure_mode`, `rule`, `guards`, `verified_by`, `skill` |
 | Assurance | proposals of kind `verdict`; verdict events; evidence exceptions; remediation |
-| Governance | waivers; release decisions; `release_criteria` proposals; risk acceptances recorded from outside |
+| Governance | waivers; release decisions; `release_criteria` and `campaign` proposals; risk acceptances recorded from outside |
 
 ## 10. System & Baseline: one workspace
 
@@ -253,23 +262,30 @@ System profile · Capabilities & surfaces · Engineering context · Adopted know
 regime (existing tests, their mappings, mechanisms, programs, test assets, journeys) · Baseline
 changes (Review, baseline class) · Project file (`conjecture.yaml`, its schema, its history).
 
-The project file is the authoritative declaration of the system, not a setting. The verification
+The project file is the authoritative declaration of the system, not a setting. Accepting and applying a revised project file is accepting it as the next baseline version: one decision, recorded as accepted by the person who accepted the proposal. If the project still has a problem the file did not introduce, the file is written and the reason it is not yet the baseline is shown; a hand edit is still accepted from Campaigns. The verification
 regime is part of understanding the system. Mechanisms and test assets are project resources;
 campaigns reference them and never own copies.
 
-## 11. Knowledge Library
+## 11. Body of Knowledge
 
-One searchable library in five categories, with filters by domain, capability, system type,
-knowledge type and relationship, and every entry linking to its neighbours (a failure mode to its
-laws, risks, controls and checks):
+Three destinations: **Library** (what we know), **Framework** (how we understand it) and
+**Method** (how we apply it). The words that organise Conjecture are kept apart from the words of
+its ontology: "Knowledge" is everything the Library holds, so the knowledge *domain* is shown as
+**Grounding** (its identifier stays `knowledge`; its entries were reviewed on 2026-12-10 and all
+concern source authority, context and hydration, reference resolution or memory); "Model" is not
+used for the framework, because a model is also an AI model inside the system assured.
 
-| Category | Contents |
-|----------|----------|
-| Model | ontology, domains, layers, relationships |
-| Engineering doctrine | principles, laws, invariants, constraints |
-| Risk knowledge | risks, failure modes, families, anti-patterns |
-| Verification knowledge | controls, mitigations, verification requirements, check definitions |
+| Destination | Contents |
+|-------------|----------|
+| Library | one search over every entry; the four assurance domains (Cognition, Grounding, Operations, Governance) as the primary way in; doctrine, risks and verification as a collection filter behind Filters (kept in the address, `#/library?c=risks`, so a collection's own pages link back to it), not as a row of pills over the domains |
+| Framework | ontology, assurance domains, system archetypes, capabilities, knowledge layers, relationships and readiness |
 | Method | method, techniques, packs, programs |
+
+In the Library, knowledge type, system archetype, needed capability, relationship and source are
+filters disclosed on request. An archetype or a capability decides relevance, not organisation, so
+neither is a navigation element; each has a Framework page that opens the Library filtered.
+Relationships show on a row once a relationship filter asks for them. An entry with no primary
+domain applies in all four, and a domain lens says how many it leaves out.
 
 ## 12. What is preserved, and what may change
 
@@ -294,7 +310,13 @@ comparing executions names drift. Added:
    that no longer exists is a campaign problem shown beside the campaign.
 2. **A confirmed plan records the baseline version it was confirmed against.** When the baseline
    changes in a way that touches what the campaign uses, the plan reads "confirmed against an earlier
-   baseline" and needs confirming again; an unrelated change does not.
+   baseline" and needs confirming again; an unrelated change does not. What a plan uses is what it
+   computes from: the profile's access, capabilities and boundaries; the adopted knowledge and
+   policy; each binding document's content (a YAML document parsed, any other with whitespace
+   normalised); and each check the plan uses, named or all, within the lenses its scope keeps. The
+   profile's prose, a document's layout and a check outside the campaign's lenses are not, so
+   changing them leaves the plan confirmed. A confirmation records the scheme its dependencies were
+   recorded under and is compared under that scheme.
 3. **Comparison separates "baseline changed" (baseline version) from "code changed" (commit).**
 
 ## 14. Build order
@@ -308,7 +330,7 @@ comparing executions names drift. Added:
    digests only; context documents' digests are kept beside each version for context drift. Rule 1 is `reference_problems`; rule 2 records, on each confirmed plan
    version, the digests of what the plan uses (every campaign: capabilities, surfaces, adopted
    knowledge, assessment; plus each check it names, or all checks), and a confirmation is
-   re-asked only when one of those moved (a binding document counts for every campaign); rule 3 is
+   re-asked only when one of those moved (a binding document counts for every campaign; from scheme 3, so does the content of each declared registry and constitution, `knowledge:<path>`, so a source that changes what it declares reaches the plans that adopt it, and its layout does not); rule 3 is
    `compare`'s `baseline_changed`, `code_changed`, `knowledge_changed` and `context_drift`. API: `GET /api/campaigns/baseline`, `POST /api/campaigns/baseline/accept`.
 2. The verification request record and the correlation of returned evidence (§7). **Built.**
    `verification_requests.py` (table `verification_requests`, migration c0012). A request needs
@@ -345,7 +367,7 @@ comparing executions names drift. Added:
    Execution #) and the next action, and decides nothing itself.
 5. Navigation and the campaign workspace (§2, §5), with every route resolving (§12). **Built.**
    The sidebar follows the cycle: Posture; Assurance (System & Baseline, Campaigns, Review);
-   Reference (Knowledge Library); Settings and Help. `AS_SECTIONS` places every existing view as
+   Reference (Body of Knowledge); Settings and Help. `AS_SECTIONS` places every existing view as
    §15 lists, and one view may sit in several sections (release readiness in Posture and in a
    campaign's Decide stage); a view keeps the section it was opened from when that section holds
    it. The campaign picker left the sidebar: it sits in the section bar of Posture and Campaigns,
@@ -363,7 +385,7 @@ comparing executions names drift. Added:
    render where a decision arises: System & Baseline › Baseline lists the baseline-class proposals
    under the baseline, decided in place. The rest of §10 is the navigation of step 5. A project
    file history beyond the accepted baseline versions is not built.
-7. Knowledge Library (§11). **Built.** The five categories are the library's tabs (step 5). The
+7. Body of Knowledge (§11). **Built; reorganised 2026-12-10 into Library, Framework and Method.** The five categories are the library's tabs (step 5). The
    Explorer filters by category through a closed table on knowledge type: Engineering doctrine,
    Risk knowledge and Verification knowledge hold entries, while Model and Method are pages it
    links to. It also filters by the capability an entry needs (`requires`, `requires_any`), by
@@ -406,24 +428,24 @@ so no page is missing. One open question is marked.
 | System Under Assurance › Engineering context | `constitution-remediation` | Remediation protocol | System & Baseline › Engineering context |
 | System Under Assurance › Engineering context | `constitution-verification` | Verification | System & Baseline › Engineering context |
 | System Under Assurance › Engineering context | `constitution-history` | Version history | System & Baseline › Engineering context |
-| Knowledge › Ontology | `vocabulary` | Ontology | Knowledge Library › Model |
-| Knowledge › Layers | `knowledge-layers` | Knowledge layers | Knowledge Library › Model |
-| Knowledge › Relationships & readiness | `knowledge-readiness` | Relationships and readiness | Knowledge Library › Model |
-| Knowledge › Knowledge explorer | `library` | Knowledge explorer | Knowledge Library (search, the library's home) |
-| Knowledge › Principles, laws, invariants & constraints | `bok-laws` | Principles, laws, invariants and constraints | Knowledge Library › Engineering doctrine |
-| Knowledge › Risks & failure modes | `risks` | Risks | Knowledge Library › Risk knowledge |
-| Knowledge › Risks & failure modes | `families` | Families | Knowledge Library › Risk knowledge |
-| Knowledge › Risks & failure modes | `failure-modes` | Failure modes | Knowledge Library › Risk knowledge |
-| Knowledge › Risks & failure modes | `modes-by-type` | By system type | Knowledge Library › Risk knowledge |
-| Knowledge › Risks & failure modes | `laws` | Failure mode table | Knowledge Library › Risk knowledge |
-| Knowledge › Risks & failure modes | `programs` | By program | Knowledge Library › Risk knowledge |
-| Knowledge › Anti-patterns | `anti-patterns` | Construction anti-patterns | Knowledge Library › Risk knowledge |
-| Knowledge › Controls & mitigations | `controls` | Controls | Knowledge Library › Verification knowledge |
-| Knowledge › Controls & mitigations | `mitigations` | Checks per failure mode | Knowledge Library › Verification knowledge |
-| Knowledge › Verification & checks | `verification` | Verification and checks | Knowledge Library › Verification knowledge |
-| Knowledge › Method & techniques | `method` | Method | Knowledge Library › Method |
-| Knowledge › Method & techniques | `techniques` | Techniques | Knowledge Library › Method |
-| Knowledge › Packs | `packs` | Assurance packs | Knowledge Library › Method |
+| Knowledge › Ontology | `vocabulary` | Ontology | Body of Knowledge › Framework |
+| Knowledge › Layers | `knowledge-layers` | Knowledge layers | Body of Knowledge › Framework |
+| Knowledge › Relationships & readiness | `knowledge-readiness` | Relationships and readiness | Body of Knowledge › Framework |
+| Knowledge › Knowledge explorer | `library` | Knowledge explorer | Body of Knowledge › Library (search, its home) |
+| Knowledge › Principles, laws, invariants & constraints | `bok-laws` | Principles, laws, invariants and constraints | Body of Knowledge › Library › Doctrine |
+| Knowledge › Risks & failure modes | `risks` | Risks | Body of Knowledge › Library › Risks |
+| Knowledge › Risks & failure modes | `families` | Families | Body of Knowledge › Library › Risks |
+| Knowledge › Risks & failure modes | `failure-modes` | Failure modes | Body of Knowledge › Library › Risks |
+| Knowledge › Risks & failure modes | `modes-by-type` | By system type | Body of Knowledge › Library › Risks |
+| Knowledge › Risks & failure modes | `laws` | Failure mode table | Body of Knowledge › Library › Risks |
+| Knowledge › Risks & failure modes | `programs` | By program | Body of Knowledge › Library › Risks |
+| Knowledge › Anti-patterns | `anti-patterns` | Construction anti-patterns | Body of Knowledge › Library › Risks |
+| Knowledge › Controls & mitigations | `controls` | Controls | Body of Knowledge › Library › Verification |
+| Knowledge › Controls & mitigations | `mitigations` | Checks per failure mode | Body of Knowledge › Library › Verification |
+| Knowledge › Verification & checks | `verification` | Verification and checks | Body of Knowledge › Library › Verification |
+| Knowledge › Method & techniques | `method` | Method | Body of Knowledge › Method |
+| Knowledge › Method & techniques | `techniques` | Techniques | Body of Knowledge › Method |
+| Knowledge › Packs | `packs` | Assurance packs | Body of Knowledge › Method |
 | Assurance Plan › Overview | `plan` | Assurance plan | Campaign › Plan |
 | Assurance Plan › Campaigns | `campaigns` | Campaigns | Campaigns (list); each opens its workspace |
 | Assurance Plan › Knowledge selection | `adopted-knowledge` | Adopted knowledge | System & Baseline › Adopted knowledge; Campaign › Plan shows its exclusions |

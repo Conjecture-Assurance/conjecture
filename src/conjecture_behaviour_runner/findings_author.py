@@ -119,20 +119,11 @@ def findings_enabled() -> bool:
 
 
 def _findings_llm_configured() -> bool:
-    base = (
-        (os.environ.get("CONJECTURE_FINDINGS_LLM_BASE_URL") or "").strip()
-        or (os.environ.get("CONJECTURE_INVENT_LLM_BASE_URL") or "").strip()
-    )
-    model = (
-        (os.environ.get("CONJECTURE_FINDINGS_LLM_MODEL") or "").strip()
-        or (os.environ.get("CONJECTURE_INVENT_LLM_MODEL") or "").strip()
-    )
-    key = (
-        (os.environ.get("CONJECTURE_FINDINGS_LLM_API_KEY") or "").strip()
-        or (os.environ.get("CONJECTURE_INVENT_LLM_API_KEY") or "").strip()
-        or (os.environ.get("OPENAI_API_KEY") or "").strip()
-    )
-    return bool(base and model and key)
+    """Whether the findings author has a model: the console's setting, its own variables, then the
+    scenario inventor's, then the installation-wide ones (``model_endpoints.resolve``)."""
+    from conjecture_behaviour_runner.model_endpoints import resolve
+
+    return bool(resolve("findings")["configured"])
 
 
 def _load_prompt_template() -> str:
@@ -438,48 +429,10 @@ def validate_findings_payload(
 
 
 def _env_llm_complete(prompt: str) -> str:
-    """OpenAI-compatible chat completion using findings or invent env."""
-    from conjecture_behaviour_runner.candidate_author.invent_config import (
-        InventConfig,
-        env_llm_complete,
-        load_invent_config,
-    )
+    """One completion through the findings author's model (``model_endpoints``)."""
+    from conjecture_behaviour_runner.model_endpoints import complete
 
-    inv = load_invent_config()
-    base = (
-        (os.environ.get("CONJECTURE_FINDINGS_LLM_BASE_URL") or "").strip()
-        or (inv.llm_base_url or "")
-        or ""
-    )
-    model = (
-        (os.environ.get("CONJECTURE_FINDINGS_LLM_MODEL") or "").strip()
-        or (inv.llm_model or "")
-        or ""
-    )
-    key = (
-        (os.environ.get("CONJECTURE_FINDINGS_LLM_API_KEY") or "").strip()
-        or (inv.llm_api_key or "")
-        or (os.environ.get("OPENAI_API_KEY") or "").strip()
-        or ""
-    )
-    try:
-        timeout = float(
-            os.environ.get("CONJECTURE_FINDINGS_LLM_TIMEOUT_S")
-            or inv.llm_timeout_s
-            or 60
-        )
-    except (TypeError, ValueError):
-        timeout = 60.0
-    cfg = InventConfig(
-        max_proposals=inv.max_proposals,
-        max_scenarios=inv.max_scenarios,
-        prompt_path=inv.prompt_path,
-        llm_base_url=base.rstrip("/") if base else None,
-        llm_model=model or None,
-        llm_api_key=key or None,
-        llm_timeout_s=timeout,
-    )
-    return env_llm_complete(prompt, cfg=cfg)
+    return complete("findings", prompt)
 
 
 def author_findings(

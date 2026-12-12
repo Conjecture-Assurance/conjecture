@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import threading
 from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
@@ -60,6 +61,33 @@ def upgrade(url: Optional[str] = None, revision: str = "head") -> None:
 
 
 _ready: set[str] = set()
+# One migration per database per process: a fresh installation's first page sends several reads at
+# once, and each thread running the migration itself made all but one fail on tables that already
+# existed ("The console did not answer this read").
+_ready_lock = threading.Lock()
+
+
+@contextmanager
+def _migration_lock(url: str) -> Iterator[None]:
+    """Across processes: two consoles (or a console and the CLI) opening one new SQLite file migrate it
+    one after the other, holding a lock file beside it. A server database migrates under its own
+    transaction, and the in-process lock covers the threads of one process."""
+    path = url.split("sqlite:///", 1)[1] if url.startswith("sqlite:///") else ""
+    if not path or path == ":memory:":
+        yield
+        return
+    try:
+        import fcntl
+    except ImportError:  # not on POSIX: the in-process lock still holds
+        yield
+        return
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    with open(path + ".migrate.lock", "w") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
 
 
 @contextmanager
@@ -69,7 +97,9 @@ def operational(url: Optional[str] = None) -> Iterator["object"]:
     from sqlalchemy.orm import Session
     url = url or _installation_url()
     if url not in _ready:
-        upgrade(url)
-        _ready.add(url)
+        with _ready_lock, _migration_lock(url):
+            if url not in _ready:
+                upgrade(url)
+                _ready.add(url)
     with Session(_engine(url)) as s:
         yield s

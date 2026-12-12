@@ -272,11 +272,25 @@ concepts:
     status: built
     where: registry.py
     symbol: _load_rules
-    also_called: [rule, constitution rule, engineering rule]
-    definition: Foundational engineering doctrine that guides construction, operation or assurance. A project's constitution holds its principles with an id, a version, a section, an enforcement level and the checks that enforce them.
+    definition: Foundational engineering doctrine that guides construction, operation or assurance. A project's constitution may state principles among its rules; a rule in its principle section is one.
     relations: [{type: part_of, to: constitution}, {type: classified_by, to: enforcement_level}, {type: classified_by, to: subject_scope}, {type: classified_by, to: knowledge_scope}, {type: classified_by, to: ownership_level}, {type: adopts, to: principle}, {type: addresses, to: risk}, {type: guards, to: failure_mode}, {type: verified_by, to: check}]
     boundaries:
       - {term: boundary, says: "A boundary is the system's own design line; a principle is the engineering rule the team holds itself to, which may state a boundary."}
+  - key: constitution_rule
+    band: knowledge
+    status: built
+    where: registry.py
+    symbol: _load_rules
+    also_called: [rule, constitution rule, engineering rule]
+    definition: >-
+      One statement of a project's constitution, with an id, a version, a section, an enforcement level
+      and the checks that enforce it. Its section says what kind of doctrine it states — a principle, a
+      law, an invariant, a constraint, or a remediation, verification, practice or governance rule — so a
+      constitution rule is not by itself a principle.
+    domain: rule_section
+    relations: [{type: part_of, to: constitution}, {type: classified_by, to: enforcement_level}, {type: guards, to: failure_mode}, {type: verified_by, to: check}, {type: adopts, to: principle}]
+    boundaries:
+      - {term: principle, says: "A principle is one kind of doctrine; a constitution rule is the project's statement of some doctrine, and its section says which kind."}
   - key: constitution
     band: knowledge
     status: declared
@@ -369,7 +383,7 @@ concepts:
     status: built
     where: static/console/js/assurance.js
     symbol: program-antipattern
-    definition: A construction practice that works against sound engineering — authorisation enforced only by a prompt, a phrase list deciding what a person meant. It undermines principles, may violate laws, threatens invariants and predisposes a system to failure modes; none of these follows every time it occurs.
+    definition: A recurring undesirable way of building or working — authorisation enforced only by a prompt, a phrase list deciding what a person meant, a fix declared done because a person deferred to a fluent account. Its locus is a person's behaviour, an agent's, or the interaction between them (anti_pattern_locus); many anti-patterns of AI-assisted engineering are the last. It undermines principles, may violate laws, threatens invariants and predisposes a system to failure modes; none of these follows every time it occurs.
     relations: [{type: undermines, to: principle}, {type: undermines, to: law}, {type: undermines, to: invariant}, {type: makes_likely, to: failure_mode}]
     boundaries:
       - {term: failure_mode, says: "An anti-pattern is how something is built; a failure mode is how the system fails. An anti-pattern is related to the doctrine it works against directly, and is never given an invented failure mode to connect it."}
@@ -548,8 +562,8 @@ concepts:
     where: registry.py
     symbol: SUBJECT_SCOPES
     domain: subject_scope
-    definition: What a principle governs — the construction and operation of the system under assurance (system), or how assurance of it is conducted and established (assurance). A principle may govern both. System is not runtime only; it covers architectural construction as well as behaviour.
-    relations: [{type: about, to: principle}]
+    definition: What a principle, anti-pattern or engineering practice governs — the construction and operation of the system under assurance (system), how the work of building and changing it is conducted by people and coding agents (engineering), or how assurance of it is conducted and established (assurance). An entry may govern more than one. System is not runtime only; it covers architectural construction as well as behaviour. Engineering is the work, not what it produces, so an anti-pattern of engineering with AI agents is never a failure mode of the system being built.
+    relations: [{type: about, to: principle}, {type: about, to: anti_pattern}, {type: about, to: engineering_practice}]
     boundaries:
       - {term: knowledge_scope, says: "Knowledge scope says how far a definition travels and which library holds it; subject scope says whether a principle governs the system or the assurance of it."}
   - key: foundation
@@ -575,6 +589,13 @@ concepts:
     relations: [{type: about, to: failure_mode}]
     boundaries:
       - {term: ownership_level, says: "The owner is an identity; the ownership level is public, organization or system."}
+  - key: alignment
+    band: knowledge
+    status: built
+    where: alignment.py
+    symbol: summary
+    definition: "How a project's own knowledge corresponds to the foundation knowledge that applies to it, in both directions. For each obligation (a principle, law, invariant or contextual constraint) an outcome: aligned, partially aligned, conflicting, not addressed (no relevant project rule; it applies directly), not applicable (computed from applicability), undetermined (not enough information) or not yet assessed; and what the outcome rests on: accepted in the constitution, a grounded observation of an assessment, waiting in review, or a draft. And which project rules correspond to nothing in the foundation (the project's own doctrine, as legitimate as any). It is an application of claims and reconciliation, not a workflow of its own: an assessment's correspondences are claims, and only conflicts and judgment calls become proposals, grouped in one change set. The foundation is reference knowledge, not a constitution every project must restate. Alignment is not compliance; assurance verifies the obligations."
+    relations: [{type: reads, to: applicability}, {type: about, to: constitution}, {type: about, to: law}]
   - key: applicability
     band: knowledge
     status: built
@@ -621,7 +642,7 @@ concepts:
     band: verification
     status: declared
     where: "conjecture.yaml: checks"
-    definition: A check a project declares for a lens — security, safety or reliability — as exactly one of a test, a scan by a named tool, or a person's review, naming the risks it bears on. Its state (passing, failing, not run, awaiting review) is read only from what is on record; a lens's measure is the declared checks that pass.
+    definition: A check a project declares for a lens — security, safety, reliability or performance efficiency — as exactly one of a test, a scan by a named tool, or a person's review, naming the risks it bears on. Its state (passing, failing, not run, awaiting review) is read only from what is on record; a lens's measure is the declared checks that pass.
     relations: [{type: is_a, to: check}, {type: addresses, to: risk}]
     boundaries:
       - {term: check, says: "A check is any unit a verification requirement names; a declared check is one a project states for a lens, so the lens has a measure."}
@@ -1008,6 +1029,17 @@ concepts:
       - {term: gate_decision, says: "A gate decision judges the evidence for one gate; readiness also weighs what remains unproven behind it."}
 
   # ── operating Conjecture ───────────────────────────────────────────────────────────────
+  - key: claim
+    band: knowledge
+    status: built
+    where: claims.py
+    symbol: reconcile
+    definition: Something an observer says about the engineering system, typed over this ontology — a subject, a relation and an object (this test verifies that failure mode), or an entry and its content — with its provenance — the source it rests on, whether code extracted it from a declared source or an agent asserted it, and who. Reconciled against established knowledge, it is established, corroborated, proposed, conflicting or unresolved.
+    relations: [{type: about, to: system}, {type: rests_on, to: provenance}]
+    boundaries:
+      - {term: evidence, says: "A claim says what is so; evidence is what a run or scan observed. An established claim that a test verifies a failure mode counts only when evidence shows the test passing."}
+      - {term: proposal, says: "A proposal is how a claim a person still has to decide is kept; a claim that restates or agrees with established knowledge never becomes one."}
+      - {term: verdict, says: "A verdict is a decision with authority; it is recorded, never reconciled."}
   - key: proposal
     band: operation
     status: built
@@ -1044,7 +1076,7 @@ concepts:
     where: static/console/js/assurance.js
     symbol: asLensRows
     also_called: [lens, analytical starting point]
-    definition: An engineering discipline's question about the system — functional (how could intended functionality fail?), architectural, security, safety, reliability — each discovering in its own way; risk allocation works downstream of them, setting priority, depth and the burden of evidence. Posture is drawn by lens, and a lens with no data says it is not assessed.
+    definition: An engineering discipline's question about the system — functional (how could intended functionality fail?), architectural, security, safety, reliability, performance efficiency (does it fulfil its responsibilities within acceptable time and resource budgets?) — each discovering in its own way; risk allocation works downstream of them, setting priority, depth and the burden of evidence. Posture is drawn by lens, and a lens with no data says it is not assessed.
     boundary: An assurance direction names the entry type an effort starts from; a lens names the discipline asking. Two lenses can share a direction — functional and reliability both start from failure modes and ask different questions.
     relations: [{type: uses, to: assurance_direction}]
     boundaries:
@@ -1287,6 +1319,9 @@ relation_types:
   prevents: {says: "prevents", inverse: "is prevented by", definition: "Stops the target from occurring."}
   detects: {says: "detects", inverse: "is detected by", definition: "Reveals that the target is occurring or has occurred."}
   specialises: {says: "specialises", inverse: "is specialised by", definition: "Is one architecture's or one system's narrower form of the target, which is the more general definition; both stay valid and separately identified, and provenance is kept. It may change type: a public law specialised as one system's invariant."}
+  equivalent_to: {says: "is equivalent to", inverse: "is equivalent to", definition: "Expresses substantially the same requirement as the target, in the project's own words. Both stay separately identified."}
+  extends: {says: "extends", inverse: "is extended by", definition: "Holds the target's requirement and adds requirements of its own beyond it."}
+  conflicts_with: {says: "conflicts with", inverse: "is in conflict with", definition: "Contradicts the target: the two cannot both be held. A person decides which yields, or whether one does not apply here."}
   adopts: {says: "adopts", inverse: "is adopted by", definition: "Takes the target, a library entry, into a project's own doctrine. A library entry never adopts a project's rule."}
 
 # The assurance argument — the chain Conjecture exists to keep connected: why a check is necessary,
@@ -1301,6 +1336,22 @@ argument:
   - {concept: evidence, asks: "What was observed, and at which commit?"}
   - {concept: gate, asks: "Does the evidence meet the release criteria?"}
   - {concept: gate_decision, asks: "Met, not met, insufficient, or undecidable?"}
+
+# Around the argument: what each kind of doctrine contributes to it, and the question that tells it
+# from its neighbours. Two cuts decide most cases. Is it about the SYSTEM (how it must behave or what
+# goes wrong in it) or about the ENGINEERING WORK (how people and agents build and fix it)? Is it stated
+# as what to hold to, or as what goes wrong? A remediation rule and an anti-pattern are often one idea
+# from both sides ("seal the class" and "symptom patch"): the rule addresses the anti-pattern.
+doctrine:
+  - {concept: principle, about: either, says: "Why it matters", asks: "Which engineering value is at stake? Too general to be breached directly: a law states it precisely."}
+  - {concept: law, about: system, says: "What must hold", asks: "Which requirement, precise enough that a breach can be recognised? It guards the failure modes that breach it."}
+  - {concept: invariant, about: system, says: "What must always be true of state", asks: "Which condition holds at every moment, not only after an act?"}
+  - {concept: failure_mode, about: system, says: "What goes wrong in the running system", asks: "How does the system fail — the breach of a law, observed in behaviour?"}
+  - {concept: anti_pattern, about: engineering work, says: "How the work goes wrong", asks: "Which recurring way of building or fixing undermines a principle or a law, and so introduces failure modes, without being one?"}
+  - {concept: engineering_practice, about: engineering work, says: "How the work is done well", asks: "Which way of working addresses an anti-pattern before a failure exists?"}
+  - {concept: architectural_pattern, about: system, says: "How the system is shaped to hold", asks: "Which structure makes a law hold by construction?"}
+  - {concept: mitigation, about: system, says: "What prevents or detects a failure", asks: "Which control stops a failure mode, or catches it when it happens?"}
+  - {concept: constitution_rule, about: either, says: "Where a project states its own doctrine", asks: "Which section? A principle, law, invariant or constraint says what to hold to; a remediation rule says how a found failure is fixed (diagnose, seal the class); a verification rule says how a fix is proved; a practice rule says how the work is done."}
 
 # The typed relationships between kinds of knowledge entry: which relation may join which types.
 # Each row uses a relation type above; reads_as is how the relation reads between those two types.
@@ -1327,12 +1378,23 @@ knowledge_relations:
   - {from: [failure_mode], type: classified_by, to: [failure_family], reads_as: belongs to, via: failure_family}
   - {from: [contextual_constraint, law, invariant], type: specialises, to: [law, invariant], reads_as: specialises, via: specialises}
   - {from: [verification_requirement], type: verified_by, to: [check], reads_as: is evaluated by, via: verified_by}
+  # A project's failure mode and constitution rule are verified by checks (a mode's verified_by, a rule's
+  # enforced_by), and a rule guards the failure modes its breach would be. Claims about them use these rows.
+  # A negative verification scenario (the counterexample that must NOT be graded a failure) is verified
+  # the same way: by the checks that run it.
+  - {from: [failure_mode, constitution, negative_verification_scenario], type: verified_by, to: [check], reads_as: is verified by, via: verified_by}
+  - {from: [constitution], type: guards, to: [failure_mode], reads_as: guards against, via: guards}
   - {from: [verification_requirement], type: has, to: [assurance_property], reads_as: establishes, via: properties}
   - {from: [pack], type: names, to: [knowledge_entry], reads_as: includes, via: includes}
   - {from: [skill], type: serves, to: [method_stage], reads_as: supports, via: stage}
   # A project's constitution rule and library knowledge (from: constitution names a rule in it). A semantic
   # mapping only: it adopts nothing, decides no applicability and claims no conformance. Drafts until accepted.
   - {from: [constitution], type: specialises, to: [principle, law, invariant, contextual_constraint], reads_as: specialises}
+  # Alignment (alignment.py): how a project rule corresponds to a foundation or pack obligation. Each is
+  # proposed with a rationale and decided in Review; none adopts, decides applicability or claims compliance.
+  - {from: [constitution], type: equivalent_to, to: [principle, law, invariant, contextual_constraint], reads_as: is equivalent to}
+  - {from: [constitution], type: extends, to: [principle, law, invariant, contextual_constraint], reads_as: extends}
+  - {from: [constitution], type: conflicts_with, to: [principle, law, invariant, contextual_constraint], reads_as: conflicts with}
   - {from: [constitution], type: rests_on, to: [principle, law, invariant], reads_as: operationalizes}
   - {from: [constitution], type: addresses, to: [anti_pattern, failure_mode], reads_as: prohibits}
   - {from: [constitution], type: adopts, to: [principle, law, invariant, engineering_practice, architectural_pattern], reads_as: adopts}
@@ -1352,16 +1414,19 @@ domains:
   rule_section: {source: "registry.SECTIONS", values: [principle, constraint, remediation, verification, practice, governance]}
   ladder_rung: {source: "coverage.RUNGS", values: [named, governed, verified, evidenced]}
   method_stage: {source: "skills.stages()", values: [frame, baseline, diagnose, seal, evidence, adjudicate, recommend]}
-  proposal_kind: {source: "agent_api.PROPOSAL_KINDS", values: [project_file, failure_mode, rule, guards, verified_by, release_criteria, host, skill, observed_capability, observed_surface, observation_gap, journey, verdict]}
+  proposal_kind: {source: "agent_api.PROPOSAL_KINDS", values: [project_file, failure_mode, rule, guards, verified_by, release_criteria, host, skill, observed_capability, observed_surface, observation_gap, journey, verdict, alignment, classification, campaign, campaign_retirement]}
   observation_state: {source: "discovery.OBSERVATION_STATES", values: [present, absent, uncertain]}
   reconciliation_state: {source: "discovery.RECONCILIATION_STATES", values: [agrees, discrepancy, undeclared, unobserved]}
+  claim_disposition: {source: "claims.DISPOSITIONS", values: [established, corroborated, proposed, conflicting, unresolved]}
+  claim_method: {source: "claims.METHODS", values: [extracted, asserted]}
   observer: {source: "discovery.OBSERVERS", values: [project_agent, conjecture_agent, person]}
   access: {source: "registry.ACCESS", values: [white_box, grey_box, black_box]}
   evidence_environment: {source: "modes.EVIDENCE_ENVIRONMENTS", values: [stub, pinned_cognition, live_cognition, operational]}
   entry_type: {source: "registry.ENTRY_TYPES", values: [failure_mode, invariant, law, principle, anti_pattern, control, threat, vulnerability, exploit, hazard, accepted_behaviour, negative_verification_scenario, verification_requirement, contextual_constraint, mitigation, architectural_pattern, engineering_practice]}
   assurance_property: {source: "registry.PROPERTIES", values: [safety, security, reliability, integrity, controllability, resilience, observability, efficiency, maintainability, usability]}
   property_strength: {source: "registry.PROPERTY_STRENGTHS", values: [direct, related, conditional]}
-  subject_scope: {source: "registry.SUBJECT_SCOPES", values: [system, assurance]}
+  subject_scope: {source: "registry.SUBJECT_SCOPES", values: [system, engineering, assurance]}
+  anti_pattern_locus: {source: "registry.ANTI_PATTERN_LOCI", values: [human, agent, human_agent_interaction]}
   knowledge_scope: {source: "registry.SCOPES", values: [foundational, capability_specific, architecture_specific, implementation_specific]}
   placement: {source: "registry.PLACEMENTS", values: [draft, accepted]}
   family_status: {source: "registry.FAMILY_STATUSES", values: [proposed, established]}

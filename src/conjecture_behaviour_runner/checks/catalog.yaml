@@ -342,3 +342,21 @@ checks:
     requires: [conversational_interaction]
     contributes_to: [AVA-01]
     verifies: When a model provider is unreachable, the system says so, keeps state intact and recovers when it returns.
+  # ── Performance efficiency: within acceptable time and resource budgets (added 2026-12-11) ──
+  - id: response_time_budget
+    name: Operations a person waits on stay within their response budget
+    lens: performance_efficiency
+    kind: test
+    evidence: dynamic_test
+    pass: tests_pass
+    requires: []
+    verifies: Each user-facing operation with a latency requirement has a declared response budget and stays within it when measured at representative scale; a change that takes it past the budget fails before release.
+  - id: model_consumption_bounded
+    name: Model calls and tokens stay within what a task needs
+    lens: performance_efficiency
+    kind: test
+    evidence: dynamic_test
+    pass: tests_pass
+    requires: []
+    contributes_to: [OPS-02, AVA-02]
+    verifies: Each task's model calls and token use are counted against a declared budget, and a task that exceeds it stops with a stated reason instead of continuing to consume.

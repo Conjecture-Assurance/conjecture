@@ -216,6 +216,20 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
             """Who a decision made on this request is attributed to."""
             return f"person:{self.user}" if self.user else "person"
 
+        def _lacks(self, role: str) -> bool:
+            """Refuse a decision the signed-in person holds no role for (console_auth.ROLES); True when
+            refused. Without sign-in (tests of other behaviour) nothing is refused here."""
+            from conjecture_behaviour_runner import console_auth as ca
+
+            if not sign_in or not self.user or role in ca.roles_of(self.user):
+                return False
+            who = ca.holders(role)
+            _json_response(self, 403, {"ok": False, "role_needed": role, "error":
+                f"This needs the {role.replace('_', ' ')} role, which you do not hold. "
+                + (f"{', '.join(who)} hold{'s' if len(who) == 1 else ''} it. " if who else "Nobody holds it yet. ")
+                + "An admin gives roles on the Account page."})
+            return True
+
         def _html(self, code: int, body: bytes, headers: Optional[dict] = None) -> None:
             self.send_response(code)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -282,6 +296,7 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 return True
             if path == "/api/auth/me" and method == "GET":
                 _json_response(self, 200, {"username": self.user, "sign_in_required": sign_in,
+                                           "roles": ca.roles_of(self.user) if sign_in else list(ca.ROLES),
                                            "initial_password": bool(sign_in and self.user
                                                                     and ca.uses_initial_password(self.user))})
                 return True
@@ -290,7 +305,7 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     self._html(200, ca.account_page(self.user, message="Your password is changed; your other sessions are signed out."
                                                     if "changed=1" in self.path else ""))
                     return True
-                if method == "POST" and path in ("/account/password", "/account/people"):
+                if method == "POST" and path in ("/account/password", "/account/people", "/account/roles"):
                     n = max(0, min(int(self.headers.get("Content-Length") or 0), 10_000))
                     form = {k: v[0] for k, v in _pq(self.rfile.read(n).decode("utf-8", "replace")).items()}
                     try:
@@ -302,8 +317,16 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                             token = ca.sign_in(self.user, form.get("new", ""))
                             self._redirect("/account?changed=1", ca.set_cookie_header(token) if token else None)
                             return True
+                        if path == "/account/roles":
+                            who = form.get("username", "")
+                            ca.set_roles(self.user, who, [r for r in ca.ROLES if form.get("role_" + r)])
+                            self._html(200, ca.account_page(self.user, message=f"{who}'s roles are saved."))
+                            return True
+                        if "admin" not in ca.roles_of(self.user):
+                            raise ValueError("only an admin adds people")
                         ca.add_user(form.get("username", ""), form.get("password", ""))
-                        self._html(200, ca.account_page(self.user, message=f"{form.get('username', '').strip().lower()} may now sign in."))
+                        self._html(200, ca.account_page(self.user, message=f"{form.get('username', '').strip().lower()} may now sign in. "
+                                                        "Give them their roles below."))
                     except ValueError as e:
                         self._html(400, ca.account_page(self.user, error=str(e).capitalize() + "."))
                     return True
@@ -329,6 +352,13 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
             return False
 
         def do_GET(self) -> None:  # noqa: N802
+            # A read builds each project and registry once (request_scope); a write never does.
+            from conjecture_behaviour_runner.request_scope import read_scope
+
+            with read_scope():
+                self._get()
+
+        def _get(self) -> None:
             self._t0 = time.monotonic()
             if self._refuse_non_local(False):
                 return
@@ -598,6 +628,19 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
 
                 _json_response(self, 200, op_list_verdicts(subject_type=(qs.get("subject_type") or [""])[0]))
                 return
+            if path == "/api/waiting":
+                # What waits for the signed-in person in this project: the count the navigation's
+                # Review entry carries, and the verification requests addressed to them.
+                from conjecture_behaviour_runner import console_auth as ca
+                from conjecture_behaviour_runner import waiting as _wt
+
+                slug = (qs.get("project") or [""])[0]
+                known, pf = _proposal_project(slug)
+                home, store, _ = _campaign_target(slug)
+                roles = ca.roles_of(self.user) if sign_in else list(ca.ROLES)
+                _json_response(self, 200, _wt.for_person(pf, store if known else None, self.user or "", roles)
+                               if known else {"review": {"count": 0}, "requests": [], "for_you": 0, "roles": roles})
+                return
             if path == "/api/ontology":
                 from conjecture_behaviour_runner.ontology import ontology, problems
 
@@ -700,6 +743,7 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 # the one before. Without an id at /api/campaigns/project, the project's own plan.
                 from conjecture_behaviour_runner import campaigns as _cp
                 from conjecture_behaviour_runner import campaign_state as _cs
+                from conjecture_behaviour_runner import evaluation as _evr
                 from conjecture_behaviour_runner import governance as _gv
                 from conjecture_behaviour_runner import verification_requests as _vr
                 from conjecture_behaviour_runner.assessment import assess_project
@@ -738,15 +782,26 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 for k, e in enumerate(ex):
                     e["compared"] = _cp.compare(ex[k + 1], e) if k + 1 < len(ex) else None
                 a = _cp.campaign_assessment(home, c, lambda p: assess_project(p, home=is_home))
+                from conjecture_behaviour_runner import console_auth as _ca
+                from conjecture_behaviour_runner import waiting as _wt
+                _ob = _cp.obligations(reg, a, c, _vr.requests(store, cid))
                 _json_response(self, 200, {"ok": True, "campaign": {**c, **_cp.plan_state(c, _cp.declaration(home)),
                                                                     "problems": _cp.check_definition(c),
                                                                     "reference_problems": _cp.reference_problems(c, reg, home)},
-                                           "obligations": _cp.obligations(reg, a, c, _vr.requests(store, cid)),
+                                           "obligations": _ob,
+                                           # The software revision being assured, named as the standing posture names it.
+                                           "target_revision": _evr.target_revision(home),
                                            "policy": a.get("policy"), "executions": ex,
                                            # What the campaign has asked others to verify, and what came back.
                                            "verification_requests": _vr.requests(store, cid),
                                            # Its stage, counts, next action and who owes it: decided here, once.
                                            "state": _cs.state(store, cid, home, reg, None, assessment=a),
+                                           # Who holds each role a step can need, so "Required from" names people.
+                                           "role_holders": {r: _ca.holders(r) for r in _ca.ROLES} if sign_in else {},
+                                           "you": {"user": self.user, "roles": _ca.roles_of(self.user) if sign_in else list(_ca.ROLES)},
+                                           # Proposals waiting in Review that would change what this plan uses.
+                                           "review_bearing": _wt.bearing_on(_proposal_project(slug)[1] if slug else None,
+                                                                            set(_ob.get("included_keys") or [])),
                                            "verification_kinds": [{"key": k, "label": _vr.KIND_LABELS[k]} for k in _vr.KINDS],
                                            # Waivers, risk acceptances, release decisions: recorded beside the
                                            # result, never folded into it.
@@ -767,6 +822,18 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 proj = load_project(_P(kp[slug])) if slug in kp else home
                 if proj.file is None or (slug and slug not in kp and slug != proj.project):
                     _json_response(self, 200, {"available": False})
+                    return
+                cid = unquote((qs.get("campaign") or [""])[0])
+                if cid:
+                    # A campaign's posture: its policy, and only the checks its plan uses.
+                    from conjecture_behaviour_runner import campaigns as _cp
+                    _, store, is_home = _campaign_target(slug)
+                    c = _cp.load(store, cid) if store is not None else None
+                    if c is None:
+                        _json_response(self, 404, {"available": False, "error": "No campaign has that id."})
+                        return
+                    _json_response(self, 200, {"available": True, "project": proj.project, "campaign": cid,
+                                               **_cp.campaign_posture_assessment(proj, c, lambda p: assess_project(p, home=is_home))})
                     return
                 _json_response(self, 200, {"available": True, "project": proj.project,
                                            **assess_project(proj, home=proj.file == home.file)})
@@ -824,6 +891,43 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     _json_response(self, 200, {"available": False})
                     return
                 _json_response(self, 200, {"available": True, "project": proj.project, **reconcile(proj)})
+                return
+            if path == "/api/alignment":
+                # How the project's constitution corresponds to the foundation obligations that apply, in
+                # both directions. Read only: each correspondence is proposed and decided in Review.
+                from pathlib import Path as _P
+
+                from conjecture_behaviour_runner import alignment as _al
+                from conjecture_behaviour_runner.project_init import known_projects
+                from conjecture_behaviour_runner.registry import load_project
+
+                slug = unquote((qs.get("project") or [""])[0])
+                kp = known_projects()
+                proj = load_project(_P(kp[slug])) if slug in kp else load_project()
+                if proj.file is None or (slug and slug not in kp and slug != proj.project):
+                    _json_response(self, 200, {"available": False})
+                    return
+                _json_response(self, 200, {"available": True, "project": proj.project, **_al.summary(proj)})
+                return
+            if path in ("/api/discovery/agent", "/api/conjecture-agents"):
+                # Conjecture's own agents (Settings), and for one project its discovery agent: the model it
+                # would use, the code-sharing policy, whether an agent-assisted run may start, and its runs.
+                from conjecture_behaviour_runner import conjecture_agents
+                from conjecture_behaviour_runner import discovery_agent as _da
+
+                if path == "/api/conjecture-agents":
+                    _json_response(self, 200, conjecture_agents.listing())
+                    return
+                home, _store, _is_home = _campaign_target(unquote((qs.get("project") or [""])[0]))
+                if home is None or home.file is None:
+                    _json_response(self, 200, {"available": False})
+                    return
+                from conjecture_behaviour_runner.model_endpoints import resolve
+                _json_response(self, 200, {"available": True, "project": home.project, "modes": _da.MODES,
+                                           "limits": _da.LIMIT_DEFAULTS, "ceilings": _da.LIMIT_CEILINGS,
+                                           "stop_reasons": _da.STOP_REASONS, "endpoint": resolve("discovery"),
+                                           "policy": _da.policy(home), "can_assist": _da.can_assist(home),
+                                           "always_excluded": list(_da.ALWAYS_EXCLUDED), "runs": _da.runs(home, 10)})
                 return
             if path == "/api/journey-contract":
                 from conjecture_behaviour_runner import journey_agent
@@ -982,8 +1086,16 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     name, system = str(body.get("project") or ""), str(body.get("system") or "")
                     scope = body.get("scope") if isinstance(body.get("scope"), dict) else None
                     caps = body.get("capabilities") if isinstance(body.get("capabilities"), dict) else None
-                    if mode not in ("init", "register", "rename"):
-                        _json_response(self, 400, {"ok": False, "problems": ["mode must be init, register or rename"]})
+                    if mode not in ("init", "register", "rename", "delete"):
+                        _json_response(self, 400, {"ok": False, "problems": ["mode must be init, register, rename or delete"]})
+                        return
+                    if mode == "delete":
+                        # Irreversible: an admin's decision. The preview is open to anyone signed in.
+                        if path.endswith("create") and self._lacks("admin"):
+                            return
+                        out = (pi.plan_delete(name) if path.endswith("preview")
+                               else pi.delete(name, str(body.get("digest") or ""), door="console"))
+                        _json_response(self, 200, out)
                         return
                     if mode == "rename":
                         to = str(body.get("to") or "")
@@ -1024,6 +1136,20 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                            else _sk.install(d, names, digest=str(body.get("digest") or ""), door="console"))
                     _json_response(self, 200, out)
                     return
+                if path in ("/api/proposals/decide_set", "/api/proposals/decide", "/api/proposals/apply") and self._lacks("reviewer"):
+                    return
+                if path == "/api/proposals/decide_set":
+                    # A person decides a whole change set: each step in order, at the version they read.
+                    from conjecture_behaviour_runner.agent_api import decide_change_set
+
+                    body = _read_json_body(self)
+                    known, pf = _proposal_project(str(body.get("project") or ""))
+                    vs = body.get("versions") if isinstance(body.get("versions"), dict) else {}
+                    out = (decide_change_set(str(body.get("change_set") or ""), str(body.get("decision") or ""),
+                                             str(body.get("note") or ""), project=pf, decided_by=self._person(), versions=vs)
+                           if known else {"ok": False, "error": f"No project {body.get('project')!r} is known to this console."})
+                    _json_response(self, 200 if out.get("ok") else 400, out)
+                    return
                 if path == "/api/proposals/decide":
                     from conjecture_behaviour_runner.agent_api import decide_proposal
 
@@ -1033,6 +1159,40 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                            str(body.get("note") or ""), project=pf, decided_by=self._person(),
                                            version=body.get("version") if isinstance(body.get("version"), int) else None)
                            if known else {"ok": False, "error": f"No project {body.get('project')!r} is known to this console."})
+                    _json_response(self, 200 if out.get("ok") else 400, out)
+                    return
+                if path in ("/api/discovery/run", "/api/discovery/cancel", "/api/discovery/policy"):
+                    # A person starts or cancels Conjecture's discovery agent, or authorises or revokes the
+                    # project's code-sharing policy. Attributed to the signed-in person.
+                    from conjecture_behaviour_runner import discovery_agent as _da
+
+                    body = _read_json_body(self)
+                    if path == "/api/discovery/cancel":
+                        out = _da.cancel(str(body.get("run_id") or ""), by=self._person())
+                    else:
+                        home, _store, _is_home = _campaign_target(str(body.get("project") or ""))
+                        if home is None or home.file is None:
+                            _json_response(self, 404, {"ok": False, "error": "No conjecture.yaml was found for this project."})
+                            return
+                        if path == "/api/discovery/run":
+                            lim = body.get("limits") if isinstance(body.get("limits"), dict) else None
+                            out = _da.start(home, mode=str(body.get("mode") or ""), by=self._person(), limits=lim)
+                        elif str(body.get("action") or "") == "revoke":
+                            out = _da.revoke(home, by=self._person())
+                        else:
+                            out = _da.authorise(home, by=self._person(), provider=str(body.get("provider") or ""),
+                                                model=str(body.get("model") or ""),
+                                                excerpts_may_leave=bool(body.get("excerpts_may_leave")),
+                                                permitted=body.get("permitted") or None, exclude=body.get("exclude") or None)
+                    _json_response(self, 200 if out.get("ok") else 400, out)
+                    return
+                if path == "/api/model-endpoints":
+                    # The model one of Conjecture's agents uses: endpoint, model, timeout and the NAME of the
+                    # environment variable holding its key. The key itself is never sent or stored.
+                    from conjecture_behaviour_runner import model_endpoints
+
+                    body = _read_json_body(self)
+                    out = model_endpoints.save(str(body.get("agent") or ""), body)
                     _json_response(self, 200 if out.get("ok") else 400, out)
                     return
                 if path == "/api/journey-check":
@@ -1058,15 +1218,24 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                         return
                     body = {k: v for k, v in body.items() if k != "project"}
                     cid = str(body.get("id") or "")
+                    # Each campaign decision is a role's (campaign_state.OWNERS); the signed-in person
+                    # is who made it, never a name typed beside the button.
+                    need = {"/api/campaigns/verification-request/return": "verifier",
+                            "/api/campaigns/governance": "release_authority" if body.get("kind") == "release_decision" else "assurance_owner",
+                            }.get(path, "assurance_owner")
+                    if self._lacks(need):
+                        return
+                    if sign_in and self.user:
+                        body["by"] = self.user
                     if path == "/api/campaigns/create":
-                        r = _cp.create(store, body, standing=getattr(home, "assessment", None))
+                        r = _cp.create(store, body, standing=getattr(home, "assessment", None), standing_packs=getattr(home, "standing_packs", None))
                     elif path == "/api/campaigns/save":
                         c = _cp.load(store, cid)
                         if c is None:
                             r = {"ok": False, "error": "No campaign has that id."}
                         else:
                             editable = ("name", "purpose", "objectives", "status", "scope", "knowledge", "policy", "verification",
-                                        "evidence_requirements", "acceptance", "schedule")
+                                        "evidence_requirements", "acceptance", "schedule", "packs")
                             r = _cp.save(store, {**c, **{k: body[k] for k in editable if k in body}})
                     elif path == "/api/campaigns/confirm-plan":
                         r = _cp.confirm_plan(store, cid, str(body.get("by") or ""), proj=home)
@@ -1145,6 +1314,46 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                   if not ln.startswith(("---", "+++"))]
                         _json_response(self, 200, {"ok": False, "read_only": True, "text": edit["text"], "change": change, "path": cur["path"],
                                                    "error": "This console cannot write conjecture.yaml here. Make this change in your editor (lines marked + are added, − removed); the whole edited file is below it."})
+                        return
+                    out = project_file.save(edit["text"], cur["digest"])
+                    if out.get("ok"):
+                        from conjecture_behaviour_runner.registry_api import sync
+
+                        out["sync"] = sync()
+                    _json_response(self, 200 if out.get("ok") else 409, out)
+                    return
+                if path == "/api/project-file/pack":
+                    # Adopt an installed pack, or stop adopting it: the same text edit, check and save as a
+                    # foundation exclusion. A read-only file returns the edit to make in an editor.
+                    import re as _re
+
+                    from conjecture_behaviour_runner import project_file
+                    from conjecture_behaviour_runner.registry_api import packs as _packs
+
+                    body = _read_json_body(self)
+                    name = str(body.get("name") or "")
+                    if not _re.match(r"^[a-z][a-z0-9_]*$", name) or name not in {str(x.get("name")) for x in (_packs().get("installed") or [])}:
+                        _json_response(self, 400, {"ok": False, "error": "Not an installed pack."})
+                        return
+                    cur = project_file.read()
+                    if not cur.get("ok"):
+                        _json_response(self, 404, cur)
+                        return
+                    edit = project_file.with_pack(cur["text"], name, not body.get("drop"))
+                    if not edit.get("ok"):
+                        _json_response(self, 400, edit)
+                        return
+                    verdict = project_file.check(edit["text"])
+                    if not verdict.get("ok"):
+                        _json_response(self, 400, {**verdict, "error": "Not saved: adopting this pack would add a problem to the project file."})
+                        return
+                    if not cur.get("writable"):
+                        import difflib as _difflib
+
+                        change = [ln for ln in _difflib.unified_diff(cur["text"].splitlines(), edit["text"].splitlines(), lineterm="", n=2)
+                                  if not ln.startswith(("---", "+++"))]
+                        _json_response(self, 200, {"ok": False, "read_only": True, "text": edit["text"], "change": change, "path": cur["path"],
+                                                   "error": "This console cannot write conjecture.yaml here. Make this change in your editor (lines marked + are added, − removed)."})
                         return
                     out = project_file.save(edit["text"], cur["digest"])
                     if out.get("ok"):

@@ -22,13 +22,15 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from conjecture_behaviour_runner import claims as _claims
+
 __all__ = ["OPERATIONS", "call", "PROPOSAL_KINDS", "REVIEW_CLASSES", "REVIEW_CLASS_BY_KIND"]
 
 PROPOSAL_KINDS = {
     "project_file": "A starter or revised conjecture.yaml (payload.content: the YAML text)",
     "failure_mode": "A failure mode for the project's own registry (payload: id, name, definition, domain, family)",
-    "rule": "An engineering-constitution rule (payload: id, principle, section, enforcement, …)",
-    "guards": "Link a rule to the failure modes it prevents (payload: rule, failure_modes[])",
+    "rule": "A rule for the engineering constitution — a principle, law, invariant, constraint, remediation or verification rule, by its section (payload: id, principle, section, enforcement, …)",
+    "guards": "Link a constitution rule to the failure modes it guards against (payload: rule = the rule's id, failure_modes[])",
     "verified_by": "Link a failure mode or rule to the checks that prove it (payload: target, checks[])",
     "release_criteria": "The release criteria a pipeline's gate judges against (payload.content: the YAML text). "
                         "A person's standard: shown for review, applied by hand",
@@ -44,6 +46,20 @@ PROPOSAL_KINDS = {
                "propose_journey, which checks it first, never by propose",
     "verdict": "Adjudicate a subject (payload: subject_type finding|failure_mode|rule, subject_key, "
                "disposition confirmed_weakness|false_positive|inconclusive|verified_mitigation)",
+    "alignment": "How a project rule corresponds to a foundation or pack obligation that applies to the system "
+                 "(payload: rule, relation specialises|equivalent_to|extends|conflicts_with, target; extent partial "
+                 "optional), or that an obligation was assessed and no project rule corresponds (relation "
+                 "no_counterpart, target, no rule). Needs a rationale; read the alignment operation first",
+    "classification": "How entries of one of the project's own files are organised: each entry's primary_domain "
+                      "(a domain, or cross_domain where it deliberately applies in every domain) and related_domains "
+                      "(payload: entries[] of {id, primary_domain, related_domains, reason}). Organising knowledge, "
+                      "not adopting it: file a project's classifications together in one change set",
+    "campaign": "An assurance campaign to govern a change (payload: the definition — id, name, purpose, objectives[], "
+                "scope, knowledge, policy, verification, evidence_requirements[], acceptance). Applied, it is a draft: "
+                "a person still confirms its plan and executes it",
+    "campaign_retirement": "Retire a campaign that no longer governs anything (payload: campaign — its id; reason — "
+                           "why, in words). Applied, the campaign is marked retired and keeps its definition, plans "
+                           "and executions. Nothing is deleted; a campaign is never deleted",
 }
 
 
@@ -53,10 +69,12 @@ PROPOSAL_KINDS = {
 REVIEW_CLASSES = ("baseline", "knowledge", "assurance", "governance")
 REVIEW_CLASS_BY_KIND = {
     "project_file": "baseline", "observed_capability": "baseline", "observed_surface": "baseline",
-    "observation_gap": "baseline", "verified_by": "baseline", "host": "baseline", "journey": "baseline",
-    "failure_mode": "knowledge", "rule": "knowledge", "guards": "knowledge", "skill": "knowledge",
+    "observation_gap": "baseline", "host": "baseline", "journey": "baseline",
+    # A test binding is written where a guards link is (the registry or the constitution), so it is
+    # knowledge; Baseline is what changes the declaration or the record of what the system is.
+    "failure_mode": "knowledge", "rule": "knowledge", "guards": "knowledge", "alignment": "knowledge", "verified_by": "knowledge", "skill": "knowledge", "classification": "knowledge",
     "verdict": "assurance",
-    "release_criteria": "governance",
+    "release_criteria": "governance", "campaign": "governance", "campaign_retirement": "governance",
 }
 
 def _project(project: Optional[str] = None):
@@ -139,7 +157,7 @@ def op_list_categories(project: Optional[str] = None) -> dict[str, Any]:
 
 
 def op_list_rules(section: str = "", status: str = "", project: Optional[str] = None) -> dict[str, Any]:
-    """Engineering-constitution rules, by section (principle, constraint, …) and status."""
+    """The constitution's rules, by section (principle, constraint, …) and status."""
     rows = [{k: r.get(k) for k in ("key", "version", "domain", "section", "enforcement", "status", "principle")}
             for r in _project(project).rules
             if (not section or r.get("section") == section) and (not status or r.get("status") == status)]
@@ -276,6 +294,76 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
             return {"ok": False, "error": "payload must be JSON (or YAML text for project_file)"}
     if not isinstance(payload, dict):
         return {"ok": False, "error": "payload must be an object"}
+    if kind == "campaign":
+        # Checked when filed, so a person never reviews a definition that cannot become a campaign.
+        from conjecture_behaviour_runner import campaigns
+        problems = campaigns.check_definition(payload)
+        proj = _project(project)
+        if proj.file is None:
+            problems.append("this repository has no project yet: a campaign governs a project")
+        elif not problems and campaigns.load(proj.file, str(payload.get("id"))) is not None:
+            problems.append(f"a campaign {payload.get('id')!r} exists already: change it in the console, or propose another id")
+        if problems:
+            return {"ok": False, "error": "; ".join(problems)}
+    if kind == "campaign_retirement":
+        # Checked when filed: the campaign exists, is not retired already, and the reason is stated.
+        from conjecture_behaviour_runner import campaigns
+        proj = _project(project)
+        cid, why = str(payload.get("campaign") or ""), str(payload.get("reason") or "").strip()
+        problems = [] if cid else ["name the campaign to retire (campaign: its id)"]
+        if not why:
+            problems.append("say why it is retired (reason)")
+        if cid and proj.file is not None:
+            c = campaigns.load(proj.file, cid)
+            if c is None:
+                problems.append(f"no campaign {cid!r}")
+            elif c.get("status") == "retired":
+                problems.append(f"campaign {cid!r} is retired already")
+        if problems:
+            return {"ok": False, "error": "; ".join(problems)}
+        payload = {"campaign": cid, "reason": why}
+    if kind == "classification":
+        # Checked when filed: every entry is the project's own and in one file, and every domain is known.
+        from conjecture_behaviour_runner.apply import classification_target
+        _, problems = classification_target(_project(project), payload)
+        if problems:
+            return {"ok": False, "error": "; ".join(problems)}
+    if kind == "alignment":
+        # Checked when filed: a person never reviews a correspondence to an obligation the project does
+        # not hold, from a rule it does not have, or one that restates an accepted answer.
+        from conjecture_behaviour_runner import alignment as _al
+        from conjecture_behaviour_runner import proposal_store as _ps
+        proj = _project(project)
+        payload, problems = _al.validate(proj, payload)
+        if not str(rationale or "").strip():
+            problems.append("say why the rule corresponds (rationale): alignment is never established without one")
+        same = {k: payload.get(k) for k in ("rule", "relation", "target")}
+        if not problems and not supersedes and any(
+                {k: (r.get("payload") or {}).get(k) for k in same} == same
+                for r in _ps.items(_root(_proposal_dir(project)), "proposed") if r.get("kind") == "alignment"):
+            problems.append("the same correspondence is already waiting in Review")
+        if problems:
+            return {"ok": False, "error": "; ".join(problems)}
+        if payload["relation"] != _al.NO_COUNTERPART and not supersedes:
+            # A correspondence is a claim like any other: reconciled before anything is filed.
+            if why := _check_membership(_proposal_dir(project), change_set, after):
+                return {"ok": False, "error": why}
+            prov = {"source": str((evidence or [""])[0] or ""), "method": "asserted", "observer": "project_agent"}
+            return _file_claims(_claims.claims_from_proposal(kind, payload, source=prov["source"]), kind, payload,
+                                rationale=rationale, evidence=evidence, author=author, project=project,
+                                change_set=change_set, after=after)
+    if kind in CLAIM_KINDS and not supersedes and (why := _check_membership(_proposal_dir(project), change_set, after)):
+        return {"ok": False, "error": why}
+    if kind in CLAIM_KINDS and not supersedes:
+        # A claim is reconciled before anything is filed: one that restates or agrees with established
+        # knowledge never reaches a person, one that names what cannot be resolved is refused, and the
+        # same claim filed twice is the one proposal.
+        prov = {"source": str((evidence or [""])[0] or ""), "method": "asserted", "observer": "project_agent"}
+        if kind == "rule" and payload.get("source_section"):
+            prov["section"] = str(payload["source_section"])
+        return _file_claims(_claims.claims_from_proposal(kind, payload, source=prov["source"]), kind, payload,
+                            rationale=rationale, evidence=evidence, author=author, project=project,
+                            change_set=change_set, after=after)
     d = _proposal_dir(project)
     if supersedes:
         old = _read_proposal(d, supersedes)
@@ -302,6 +390,223 @@ def op_propose(kind: str, payload: Any, rationale: str = "", evidence: Optional[
     else:
         nxt = "A person reviews it in the console (Review) or: conjecture proposals"
     return {"ok": True, "id": pid, "next": nxt}
+
+
+# The proposal kinds that store a claim about the system; every other kind is a decision, the
+# manifest, methodology or a verification asset, and is filed as it comes.
+CLAIM_KINDS = ("verified_by", "guards", "failure_mode", "rule")
+
+
+def _claim_key(kind: str, payload: dict[str, Any]) -> str:
+    return json.dumps([kind, {k: v for k, v in payload.items() if k != "claims"}], sort_keys=True, default=str)
+
+
+def _file_claims(claims: list[dict[str, Any]], kind: str, payload: dict[str, Any], *, rationale: str = "",
+                 evidence: Optional[list] = None, author: str = "agent", project: Optional[str] = None,
+                 change_set: str = "", after: str = "", require_source: bool = False) -> dict[str, Any]:
+    """Reconcile claims and keep what needs keeping: a proposed or conflicting claim becomes a proposal
+    (one per decision, the claim it stores carried in its payload); a corroboration is recorded, not
+    put to anyone; an established claim records nothing; an unresolved one is returned as a gap."""
+    from conjecture_behaviour_runner import proposal_store
+    proj = _project(project)
+    claims = [_claims.resolve_target(c, proj) for c in claims]
+    shape = [p for c in claims for p in _claims.validate(c, require_source=require_source)]
+    if shape or not claims:
+        return {"ok": False, "error": "; ".join(shape) or "the proposal makes no claim"}
+    waiting = proposal_store.items(_root(_proposal_dir(project)), "proposed")
+    pending = {"failure_mode": {str((r.get("payload") or {}).get("id")) for r in waiting if r.get("kind") == "failure_mode"},
+               "constitution": {str((r.get("payload") or {}).get("id")) for r in waiting if r.get("kind") == "rule"}}
+    results = [{"claim": c, **_claims.reconcile(c, proj, pending)} for c in claims]
+    gaps = [r for r in results if r["disposition"] == "unresolved"]
+    if gaps:
+        return {"ok": False, "error": "; ".join(r["reason"] for r in gaps), "results": results}
+    d = _proposal_dir(project)
+    have = {_claim_key(r["kind"], r.get("payload") or {}): r for r in proposal_store.items(_root(d))
+            if r.get("status") in ("proposed", "accepted", "corroborated")}
+    filed, recorded = [], []
+    decide = [r for r in results if r["disposition"] in ("proposed", "conflicting")]
+    if decide:
+        k, pl = kind, payload
+        if kind in ("verified_by", "guards") and len(decide) < len(results):
+            # only what is still to decide: the rest is established or corroborated already
+            k, pl = kind, _claims.proposal_from_claim(decide[0]["claim"])[1]
+            if kind == "verified_by":
+                pl["checks"] = [r["claim"]["object"]["id"] for r in decide]
+            else:
+                pl["failure_modes"] = [r["claim"]["object"]["id"] for r in decide]
+        prior = have.get(_claim_key(k, pl))
+        if prior is not None and prior.get("status") == "proposed":
+            filed.append(prior["id"])
+        else:
+            rec = proposal_store.create(_root(d), k, pl, rationale=rationale, evidence=evidence, author=author, change_set=change_set,
+                                        after=after, detail={"claims": [{"disposition": r["disposition"], "reason": r["reason"], **r["claim"]} for r in decide]})
+            filed.append(rec["id"])
+    for r in results:
+        if r["disposition"] != "corroborated":
+            continue
+        k, pl = _claims.proposal_from_claim(r["claim"])
+        prior = have.get(_claim_key(k, pl))
+        if prior is not None and prior.get("status") == "corroborated" and any(
+                (c.get("provenance") or {}).get("source") == (r["claim"].get("provenance") or {}).get("source")
+                for c in prior.get("claims") or []):
+            continue
+        rec = proposal_store.create(_root(d), k, pl, rationale=rationale, evidence=evidence, author=author,
+                                    detail={"claims": [{"disposition": "corroborated", "reason": r["reason"], **r["claim"]}]})
+        proposal_store.transition(_root(d), rec["id"], "corroborated", "corroborated", by=author or "agent", by_kind="agent")
+        recorded.append(rec["id"])
+    summary = [{"claim": r["claim"], "disposition": r["disposition"], "reason": r["reason"]} for r in results]
+    if not filed:
+        return {"ok": True, "id": None, "filed": [], "corroborations": recorded, "results": summary,
+                "next": "Nothing for a person to decide: every claim is established or corroborated."}
+    return {"ok": True, "id": filed[0], "filed": filed, "corroborations": recorded, "results": summary,
+            "next": "A person reviews it in the console (Review) or: conjecture proposals"}
+
+
+def op_withdraw_proposal(id: str, reason: str, author: str, project: Optional[str] = None) -> dict[str, Any]:
+    """Withdraw a proposal you filed that still waits for a decision, saying why (it was filed in
+    error, or a better-founded claim replaces it). Only its author withdraws it; a withdrawal decides
+    nothing about its merits, and its history is kept."""
+    from conjecture_behaviour_runner import proposal_store
+    d = _proposal_dir(project)
+    rec = _read_proposal(d, id)
+    if rec is None:
+        return {"ok": False, "error": f"no proposal {id!r}"}
+    if rec.get("status") != "proposed":
+        return {"ok": False, "error": f"{id} is {rec.get('status')}: only a proposal waiting for a decision is withdrawn"}
+    if not str(author or "").strip() or str(author).strip() != str(rec.get("author") or "").strip():
+        return {"ok": False, "error": f"only its author ({rec.get('author')}) withdraws {id}"}
+    if not str(reason or "").strip():
+        return {"ok": False, "error": "say why it is withdrawn"}
+    proposal_store.transition(_root(d), id, "withdrawn", "withdrawn", by=author, by_kind="agent", note=reason.strip(),
+                              expected_version=rec["version"])
+    return {"ok": True, "id": id, "status": "withdrawn"}
+
+
+def op_reconcile_proposals(project: Optional[str] = None) -> dict[str, Any]:
+    """Reconcile every claim still waiting for a decision against what the project's declared sources
+    establish now. A proposal whose claims are all established or corroborated is superseded by those
+    sources: there is nothing left for a person to decide. The rest are left as they are, with their
+    current dispositions reported. Running it again changes nothing."""
+    from conjecture_behaviour_runner import proposal_store
+    proj = _project(project)
+    d = _proposal_dir(project)
+    waiting = proposal_store.items(_root(d), "proposed")
+    superseded, still = [], []
+    for rec in waiting:
+        if rec.get("kind") not in CLAIM_KINDS:
+            continue
+        others = [r for r in waiting if r["id"] != rec["id"]]
+        pending = {"failure_mode": {str((r.get("payload") or {}).get("id")) for r in others if r.get("kind") == "failure_mode"},
+                   "constitution": {str((r.get("payload") or {}).get("id")) for r in others if r.get("kind") == "rule"}}
+        cs = [_claims.resolve_target(c, proj) for c in
+              _claims.claims_from_proposal(rec["kind"], rec.get("payload") or {}, source=str((rec.get("evidence") or [""])[0] or ""))]
+        res = [_claims.reconcile(c, proj, pending) for c in cs]
+        if res and all(r["disposition"] in ("established", "corroborated") for r in res):
+            srcs = sorted({s for r in res for s in r.get("established_by") or []})
+            proposal_store.transition(_root(d), rec["id"], "superseded", "superseded", by="reconciliation", by_kind="agent",
+                                      note="established by " + ", ".join(srcs), detail={"by": ", ".join(srcs)},
+                                      expected_version=rec["version"])
+            superseded.append({"id": rec["id"], "established_by": srcs})
+        else:
+            still.append({"id": rec["id"], "kind": rec["kind"],
+                          "dispositions": sorted({r["disposition"] for r in res}), "reasons": [r["reason"] for r in res][:5]})
+    return {"ok": True, "superseded": superseded, "still_waiting": still}
+
+
+def op_submit_claims(claims: Any, rationale: str = "", author: str = "agent", project: Optional[str] = None,
+                     change_set: str = "") -> dict[str, Any]:
+    """Submit typed claims about the system: each a subject, a relation and an object (or an entry and
+    its content), with provenance — the source it rests on (path, section, a quote Conjecture checks),
+    method (asserted) and observer. Each is reconciled against what the project's declared sources
+    establish: established (nothing to do), corroborated (recorded), proposed or conflicting (filed
+    for a person), unresolved (returned to you, a gap). Submitting the same claim again changes
+    nothing. list_concepts gives the vocabulary; the relations allowed are the ontology's."""
+    if isinstance(claims, str):
+        try:
+            claims = json.loads(claims)
+        except ValueError:
+            return {"ok": False, "error": "claims must be a JSON list"}
+    if not isinstance(claims, list) or not claims:
+        return {"ok": False, "error": "claims must be a non-empty list"}
+    # One decision per subject, relation and source: the claims that one script proves one failure
+    # mode, case by case, are one proposal for a person, not one per case.
+    groups: dict[str, list[Any]] = {}
+    for c in claims:
+        c = {**c, "provenance": {"method": "asserted", **((c or {}).get("provenance") or {})}} if isinstance(c, dict) else c
+        key = json.dumps([(c.get("subject") or {}), c.get("relation"), (c.get("provenance") or {}).get("source")], sort_keys=True,
+                         default=str) if isinstance(c, dict) and c.get("relation") else str(len(groups))
+        groups.setdefault(key, []).append(c)
+    out = []
+    for cs in groups.values():
+        c = cs[0]
+        kind, payload = _claims.proposal_from_claim(c) if isinstance(c, dict) else ("", {})
+        if kind == "verified_by":
+            payload = {**payload, "checks": [str((x.get("object") or {}).get("id")) for x in cs]}
+        elif kind == "guards":
+            payload = {**payload, "failure_modes": [str((x.get("object") or {}).get("id")) for x in cs]}
+        prov = (c or {}).get("provenance") or {} if isinstance(c, dict) else {}
+        out.append(_file_claims(cs, kind, payload, rationale=rationale, evidence=[prov.get("source")] if prov.get("source") else [],
+                                author=author, project=project, change_set=change_set, require_source=True))
+    return {"ok": all(r.get("ok") for r in out), "results": out,
+            "filed": [i for r in out for i in r.get("filed") or []], "corroborations": [i for r in out for i in r.get("corroborations") or []]}
+
+
+def op_verification_requests(project: Optional[str] = None) -> dict[str, Any]:
+    """The open verification requests addressed to you, the project's coding agent: each names the
+    campaign, the obligations and checks it asks for, the commit it applies to, and how to return the
+    evidence (record the run with ``conjecture evidence record --correlation <id>``). Returning evidence
+    decides nothing: whether it is admissible is judged with the rest of the evidence."""
+    from conjecture_behaviour_runner import verification_requests as vr
+    proj = _project(project)
+    if getattr(proj, "file", None) is None:
+        return {"ok": False, "error": "no conjecture.yaml"}
+    reqs = vr.for_assignee(proj.file, vr.AGENT)
+    keep = ("id", "campaign", "campaign_name", "kind", "obligations", "checks", "unbound_obligations", "scope", "due", "note", "how_to_return")
+    return {"ok": True, "count": len(reqs), "requests": [{k: q.get(k) for k in keep} for q in reqs],
+            "says": "Each request was made by a person for evidence a campaign needs. Run what it asks for, record "
+                    "the run under its id, and report what could not be run; an obligation no check binds needs a "
+                    "test written first, which you propose rather than invent."}
+
+
+def op_assess_alignment(findings: Any, by: str, sources: Optional[list] = None, title: str = "",
+                         project: Optional[str] = None) -> dict[str, Any]:
+    """Record one consolidated alignment assessment, after reading the project's constitution, its agent
+    instructions and other authoritative engineering artifacts against the foundation (read alignment
+    first). One finding per obligation you assessed: obligation, outcome (aligned, partially_aligned,
+    conflicting, not_addressed, undetermined), reason; a correspondence also names rule, relation, source
+    and the exact quote it rests on, and needs_judgment when a person must decide it. The constitution is
+    the rules the project states in any of its declared documents: for one with no structured rule yet,
+    give source, quote and relation, and codify {id, principle, section} to propose it as a rule citing
+    that document (its relation decided with it).
+    Each correspondence
+    is reconciled as a claim: established ones need nothing, grounded ones are recorded, and only
+    conflicts and what needs judgment become proposals, in one change set. Never claim compliance, and
+    never treat not_addressed as a missing rule: the foundation is reference knowledge."""
+    from conjecture_behaviour_runner import alignment
+    if isinstance(findings, str):
+        try:
+            findings = json.loads(findings)
+        except ValueError:
+            return {"ok": False, "error": "findings must be a JSON list"}
+    proj = _project(project)
+    if proj.file is None:
+        return {"ok": False, "error": "no conjecture.yaml found"}
+    out = alignment.assess(proj, findings, by=by, sources=sources, title=title, project=project)
+    return out if out.get("ok") else {"ok": False, "error": "; ".join(out.get("problems") or []), "problems": out.get("problems")}
+
+
+def op_alignment(project: Optional[str] = None) -> dict[str, Any]:
+    """How the project's constitution corresponds to the foundation and pack obligations that apply to
+    the system, in both directions: each applicable obligation's outcome (aligned, conflicting, related,
+    no_counterpart, proposed, not_assessed) with the correspondences behind it, and each project rule's
+    correspondences (none: the project's own doctrine). Read it, then propose a correspondence for an
+    obligation not assessed (kind alignment, with a rationale citing the rule's source). Never treat an
+    alignment as proof of compliance, or an obligation with no project rule as a missing one."""
+    from conjecture_behaviour_runner import alignment
+    proj = _project(project)
+    if proj.file is None:
+        return {"ok": False, "error": "no conjecture.yaml found"}
+    return {"ok": True, "project": proj.project, **alignment.summary(proj)}
 
 
 def op_discovery_contract(project: Optional[str] = None) -> dict[str, Any]:
@@ -361,7 +666,9 @@ def op_test_regime(project: Optional[str] = None) -> dict[str, Any]:
     """The system's own test regime in Conjecture's terms: every test module the latest recorded run
     ran, its outcome, and the check, failure mode or rule it is mapped to, if any. Propose a mapping
     for an unmapped module (a revised project file binding it to a check, or a verified_by link),
-    citing the test; one that maps to nothing Conjecture names may be a failure mode to propose."""
+    citing the test; one that maps to nothing Conjecture names may be a failure mode to propose.
+    ``execution`` compares declared verification with executed verification: each test the project
+    names as proof, and whether the run executed it (not_executed, skipped, cannot_tell)."""
     from conjecture_behaviour_runner.regime import inventory
     proj = _project(project)
     if proj.file is None:
@@ -442,11 +749,118 @@ def op_file_scan_results(sarif: Any, author: str = "", scope: str = "", project:
 def op_list_proposals(status: str = "", project: Optional[str] = None) -> dict[str, Any]:
     from conjecture_behaviour_runner import proposal_store
     d = _proposal_dir(project)
+    every = proposal_store.items(_root(d), status)
+    # A corroboration is a record, not a decision: it is counted, never put to anyone, unless asked for.
+    corroborated = sum(1 for r in every if r.get("status") == "corroborated")
     rows = [{**r, "review_class": REVIEW_CLASS_BY_KIND.get(r.get("kind", "")),
              **({"waits_for": w} if (w := waits_for(d, r)) else {})}
-            for r in proposal_store.items(_root(d), status)]
-    return {"count": len(rows), "items": rows, "change_sets": _change_sets(d), "scope": _review_scope(d),
+            for r in every if status == "corroborated" or r.get("status") != "corroborated"]
+    _link_targets(rows, project)
+    _relations(rows, project)
+    _project_file_effects(rows, project)
+    return {"count": len(rows), "items": rows, "corroborations": corroborated, "change_sets": _change_sets(d), "scope": _review_scope(d),
             "store": __import__("conjecture_behaviour_runner.installation", fromlist=["describe"]).describe()["engine"]}
+
+
+def _project_file_effects(rows: list[dict[str, Any]], project: Optional[str]) -> None:
+    """A waiting project-file proposal says what accepting it changes, by part (``proposal_effect``),
+    so it is decided on its meaning; the diff stays one step away."""
+    from conjecture_behaviour_runner.proposal_effect import project_file_effect
+    waiting = [r for r in rows if r.get("kind") == "project_file" and r.get("status") == "proposed"]
+    if not waiting:
+        return
+    try:
+        file = str(_project(project).file)
+    except Exception:  # noqa: BLE001 — no project to read: the rows say nothing rather than guess
+        return
+    for r in waiting:
+        r["effect"] = project_file_effect(file, str((r.get("payload") or {}).get("content") or ""))
+
+
+def _link_targets(rows: list[dict[str, Any]], project: Optional[str]) -> None:
+    """A ``verified_by`` link writes to whatever its target is: a rule's checks in the constitution, a
+    failure mode's in the project's own registry. Each row says which, and where the target comes from,
+    as ``apply`` decides it, so the reviewer sees what accepting changes."""
+    links = [r for r in rows if r.get("kind") == "verified_by"]
+    if not links:
+        return
+    try:
+        proj = _project(project)
+    except Exception:  # noqa: BLE001 — no project to read: the rows say nothing rather than guess
+        return
+    rules = {r["key"] for r in proj.rules}
+    modes = {m["key"]: m for m in proj.modes if m.get("provenance") == "local"}
+    for r in links:
+        t = str((r.get("payload") or {}).get("target") or "")
+        if t in rules:
+            r["link_target"] = {"kind": "rule", "file": "constitution"}
+        elif t in modes:
+            r["link_target"] = {"kind": "failure_mode", "file": str(modes[t].get("source") or "")}
+
+
+def _origin(provenance: str) -> str:
+    """Where a term comes from, as a reviewer reads it: Conjecture's foundation, an adopted pack, or
+    the project's own knowledge."""
+    p = str(provenance or "")
+    return "foundation" if p == "foundation" else "pack" if p.startswith("pack:") else "project"
+
+
+def _reads_as(frm: str, verb: str, to: str) -> str:
+    """The ontology's own reading of a relation, so the console says what the ontology says."""
+    from conjecture_behaviour_runner.ontology import ontology
+    row = next((x for x in ontology().get("knowledge_relations") or []
+                if x.get("type") == verb and frm in (x.get("from") or []) and to in (x.get("to") or [])), None)
+    return str((row or {}).get("reads_as") or verb)
+
+
+def _relations(rows: list[dict[str, Any]], project: Optional[str]) -> None:
+    """A link proposal as the relationship it asserts: subject, the ontology's verb, objects, each term
+    with its name and origin (foundation, pack or the project), and whether it already exists. The
+    reviewer then reads what is claimed about what, without decoding ids."""
+    links = [r for r in rows if r.get("kind") in ("verified_by", "guards")]
+    if not links:
+        return
+    try:
+        proj = _project(project)
+    except Exception:  # noqa: BLE001 — no project to read: the rows say nothing rather than guess
+        return
+    terms: dict[str, dict[str, Any]] = {}
+    for m in proj.modes:
+        terms[m["key"]] = {"kind": "failure_mode", "name": m.get("name") or "", "origin": _origin(m.get("provenance")),
+                           "source": str(m.get("source") or "")}
+    for k in getattr(proj, "knowledge", None) or []:
+        terms.setdefault(k["key"], {"kind": str(k.get("type") or "knowledge"), "name": k.get("name") or "",
+                                    "origin": _origin(k.get("provenance")), "source": str(k.get("source") or "")})
+    rules = {ru["key"]: ru for ru in proj.rules}
+    for ru in proj.rules:
+        # A constitution rule is a principle, law, invariant, constraint, remediation or verification
+        # rule; its section says which, so the term carries it rather than calling every rule a principle.
+        terms[ru["key"]] = {"kind": "rule", "section": str(ru.get("section") or ""), "name": "", "origin": "project",
+                            "source": str(ru.get("source") or "")}
+
+    def term(i: str, kind: str = "") -> dict[str, Any]:
+        t = terms.get(i)
+        return {"id": i, **t, "exists": True} if t else {"id": i, "kind": kind, "name": "", "origin": "project", "exists": False}
+
+    for r in links:
+        pl = r.get("payload") or {}
+        if r["kind"] == "verified_by":
+            r["relation"] = {"subject": term(str(pl.get("target") or "")), "verb": "verified_by", "reads_as": _reads_as("failure_mode", "verified_by", "check"),
+                             "objects": [{"id": str(c), "kind": "test", "name": "", "origin": "project", "exists": True}
+                                         for c in pl.get("checks") or []]}
+        else:
+            rule = str(pl.get("rule") or "")
+            subject = term(rule, "rule")
+            # The rule's references to Conjecture's reference knowledge, as the registry resolved them:
+            # an entry of the foundation or of a pack, which a reference does not adopt (in_project says
+            # whether the project adopted it). The reviewer sees where the project's knowledge meets
+            # Conjecture's, apart from the link being decided, which is within the project.
+            subject["references"] = [{"type": x["type"], "reads_as": x.get("reads_as") or x["type"], "id": x["to"],
+                                      "name": x.get("to_name") or "", "kind": x.get("to_type") or "",
+                                      "held_by": x.get("pack") or "", "in_project": bool(x.get("in_project"))}
+                                     for x in (rules.get(rule) or {}).get("relations") or [] if x.get("pack")]
+            r["relation"] = {"subject": subject, "verb": "guards", "reads_as": _reads_as("constitution", "guards", "failure_mode"),
+                             "objects": [term(str(f), "failure_mode") for f in pl.get("failure_modes") or []]}
 
 
 # ---- Change sets: proposals that belong together, decided in the order they apply ----------------
@@ -656,6 +1070,59 @@ def decide_proposal(id: str, decision: str, note: str = "", project: Optional[st
             "next": "Preview an accepted change and apply it (the console shows the diff), then commit it."}
 
 
+def decide_change_set(change_set: str, decision: str, note: str = "", project: Optional[str] = None,
+                      decided_by: str = "person", versions: Optional[dict[str, int]] = None) -> dict[str, Any]:
+    """A PERSON's collective decision on a change set (console / CLI); never an agent's. Each waiting
+    step is decided in order exactly as deciding it alone would, at the version the person read
+    (``versions``: id -> version; a step that changed since is refused, and so is one they did not
+    read). Accepting writes each step that changes a file, in order, before the next is decided; the
+    first that cannot be accepted or written stops the rest, which stay waiting. Rejecting all needs a
+    note saying why."""
+    from conjecture_behaviour_runner.apply import apply_proposal
+    if decision not in ("accepted", "rejected"):
+        return {"ok": False, "error": "a change set is accepted or rejected as a whole"}
+    if decision == "rejected" and not str(note or "").strip():
+        return {"ok": False, "error": "say why the whole change set is rejected (note)"}
+    d = _proposal_dir(project)
+    cs = next((c for c in _change_sets(d) if c["id"] == change_set), None)
+    if cs is None:
+        return {"ok": False, "error": f"no change set {change_set!r}"}
+    waiting = [i for i in cs["members"] if (_read_proposal(d, i) or {}).get("status") == "proposed"]
+    if not waiting:
+        return {"ok": False, "error": "nothing in this change set waits for a decision"}
+    versions = {str(k): int(v) for k, v in (versions or {}).items() if isinstance(v, int)}
+    unread = [i for i in waiting if i not in versions]
+    if unread:
+        return {"ok": False, "error": f"read every step before deciding them together ({', '.join(unread)} not read)", "stale": True}
+    done: list[dict[str, Any]] = []
+    for i in waiting:
+        out = decide_proposal(i, decision, note, project=project, decided_by=decided_by, version=versions[i])
+        if not out.get("ok"):
+            return {"ok": False, "error": f"{i}: {out.get('error')}", "decided": done, "stopped_at": i, **({"stale": True} if out.get("stale") else {})}
+        step = {"id": i, "status": decision}
+        rec = _read_proposal(d, i) or {}
+        if decision == "accepted" and _writes(rec):
+            prev = apply_proposal(i, dry_run=True, project=project)
+            res = apply_proposal(i, digest=str(prev.get("digest") or ""), project=project) if prev.get("ok") else prev
+            if not res.get("ok"):
+                return {"ok": False, "error": f"{i} was accepted, but nothing was written: {res.get('error')}",
+                        "decided": [*done, step], "stopped_at": i}
+            step.update(status="applied", file=res.get("file"))
+        done.append(step)
+    return {"ok": True, "change_set": change_set, "decision": decision, "decided": done,
+            "next": "Commit the changed files." if decision == "accepted" else "Nothing was written."}
+
+
+def _writes(rec: dict[str, Any]) -> bool:
+    """Whether accepting a proposal of this kind changes a file (the console applies it at once)."""
+    return rec.get("kind") not in NO_FILE_KINDS
+
+
+# The proposal kinds whose acceptance writes no project file (the console's asWrites mirrors it):
+# a verdict goes to the ledger, a journey to the journeys folder, and the other two are decisions.
+NO_FILE_KINDS = ("verdict", "journey", "host", "release_criteria")
+
+
 def _write_accepted_journey(pl: dict[str, Any]) -> dict[str, Any]:
     """An accepted journey goes into the journeys folder when this process may write there, and is
     checked again first: the driver or the grammar may have changed since it was proposed. It never
@@ -706,7 +1173,7 @@ def op_list_concepts(band: str = "") -> dict[str, Any]:
             "concepts": [{k: c[k] for k in ("key", "band", "status", "definition") if k in c}
                          for c in ontology.concepts(band)],
             "relation_types": {k: v.get("definition") for k, v in (o.get("relation_types") or {}).items()},
-            "argument": o.get("argument")}
+            "argument": o.get("argument"), "doctrine": o.get("doctrine")}
 
 
 def op_define(term: str) -> dict[str, Any]:
@@ -765,6 +1232,82 @@ def op_get_journey_run(name: str) -> dict[str, Any]:
     return r if r else {"ok": False, "error": f"no run {name!r}"}
 
 
+_CAMPAIGN_SAYS = ("A campaign governs a change: its plan names what must be established, its executions record what "
+                  "was, and a person decides. You read campaigns, return the evidence their verification requests ask "
+                  "for, and may propose a campaign (propose, kind campaign). Creating one, confirming its plan, "
+                  "accepting a baseline, executing and deciding are a person's.")
+
+
+def _execution_summary(e: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    if not e:
+        return None
+    system, posture = e.get("system") or {}, e.get("posture") or {}
+    return {"id": e.get("id"), "finished_at": e.get("finished_at"), "plan_version": e.get("plan_version"),
+            "commit": system.get("commit"), "established_pct": posture.get("established_pct"),
+            "coverage_pct": posture.get("coverage_pct"), "acceptance": posture.get("acceptance")}
+
+
+def _campaign_summary(c: dict[str, Any], where: Any) -> dict[str, Any]:
+    from conjecture_behaviour_runner import verification_requests as vr
+    open_requests = [r for r in vr.requests(where, c.get("id")) if r.get("status") == "open"]
+    return {"id": c.get("id"), "name": c.get("name"), "status": c.get("status"), "purpose": c.get("purpose"),
+            "trigger": (c.get("schedule") or {}).get("trigger"), "checks": (c.get("verification") or {}).get("checks"),
+            "plan": {"version": c.get("plan_version"), "confirmed": c.get("plan_confirmed"),
+                     "changed_since_confirmed": c.get("plan_changed_since_confirmed"),
+                     "baseline_changed_since": c.get("plan_baseline_changed") or []},
+            "executions": c.get("executions"), "latest_execution": _execution_summary(c.get("latest_execution")),
+            "open_verification_requests": len(open_requests),
+            "problems": (c.get("problems") or []) + (c.get("reference_problems") or [])}
+
+
+def _campaign_store(project: Optional[str]) -> tuple[Any, Any]:
+    proj = _project(project)
+    return proj, getattr(proj, "file", None)
+
+
+def op_list_campaigns(status: str = "", project: Optional[str] = None) -> dict[str, Any]:
+    """The project's assurance campaigns, each with its status, plan state, latest execution and open
+    verification requests, and the baseline they run against. Read this before work a campaign may
+    govern: the change you are about to make may be one a campaign exists to assure, and its evidence
+    belongs there. Reading decides nothing."""
+    from conjecture_behaviour_runner import campaigns as cp
+    from conjecture_behaviour_runner.registry_api import registry
+    proj, where = _campaign_store(project)
+    if where is None:
+        return {"ok": False, "error": "no conjecture.yaml"}
+    items = [_campaign_summary(c, where) for c in cp.list_campaigns(where, proj, registry(project))]
+    if status:
+        items = [c for c in items if c.get("status") == status]
+    b = cp.baseline_state(where, proj) or {}
+    # Campaigns are kept per project file, by its path: the same file reached by another path (a second
+    # mount) reads as a project with none. Name the file so an empty answer can be told from that.
+    return {"ok": True, "project_file": str(where), "count": len(items), "campaigns": items,
+            "baseline": {"version": b.get("version"), "accepted": b.get("accepted"), "pending": b.get("pending"),
+                         "pending_change": b.get("change") if b.get("pending") else None},
+            "says": _CAMPAIGN_SAYS}
+
+
+def op_get_campaign(id: str, project: Optional[str] = None) -> dict[str, Any]:
+    """One campaign in full: its definition (purpose, objectives, scope, policy, verification, evidence
+    requirements, acceptance), its plan state, every execution in summary and its verification requests."""
+    from conjecture_behaviour_runner import campaigns as cp
+    from conjecture_behaviour_runner import verification_requests as vr
+    from conjecture_behaviour_runner.registry_api import registry
+    proj, where = _campaign_store(project)
+    if where is None:
+        return {"ok": False, "error": "no conjecture.yaml"}
+    c = next((x for x in cp.list_campaigns(where, proj, registry(project)) if x.get("id") == id), None)
+    if c is None:
+        known = [x.get("id") for x in cp.list_campaigns(where, proj, None)]
+        return {"ok": False, "error": f"no campaign {id!r}", "campaigns": known}
+    definition = {k: c.get(k) for k in ("id", "name", "status", "purpose", "objectives", "scope", "knowledge", "policy",
+                                         "verification", "evidence_requirements", "acceptance", "schedule", "packs")
+                  if c.get(k) is not None}
+    return {"ok": True, "campaign": definition, "summary": _campaign_summary(c, where),
+            "executions": [_execution_summary(e) for e in cp.executions(where, id)],
+            "verification_requests": vr.requests(where, id), "says": _CAMPAIGN_SAYS}
+
+
 def op_status(project: Optional[str] = None) -> dict[str, Any]:
     """What is missing before this project's assurance numbers mean something, and who acts next.
     Call it first, every session: each item is done or missing, with who acts (a person, or an agent
@@ -782,6 +1325,7 @@ _S, _I = {"type": "string"}, {"type": "integer"}
 from conjecture_behaviour_runner.discovery import tool_params as _discovery_params  # noqa: E402
 _DISCOVERY = _discovery_params()
 _PROJ = {"project": {"type": "string", "description": "Path to conjecture.yaml (default: search upward)"}}
+from conjecture_behaviour_runner.campaigns import STATUSES as _CAMPAIGN_STATUSES  # noqa: E402
 
 OPERATIONS: dict[str, dict[str, Any]] = {
     "status": {"fn": op_status, "params": {**_PROJ}, "required": []},
@@ -811,11 +1355,28 @@ OPERATIONS: dict[str, dict[str, Any]] = {
                            "change_set": {"type": "string", "description": "The change set this belongs to (open_change_set)"},
                            "after": {"type": "string", "description": "The proposal in the same change set that must be applied before this one"},
                            **_PROJ}},
+    "submit_claims": {"fn": op_submit_claims, "required": ["claims"],
+                      "params": {"claims": {"type": "array", "items": {"type": "object"},
+                                            "description": "Each {subject: {type, id}, relation, object: {type, id}} or {subject, content}, "
+                                                           "with provenance {source, section, quote, observer}"},
+                                 "rationale": _S, "author": {"type": "string", "description": "Who submits (agent and model name)"},
+                                 "change_set": {"type": "string", "description": "The change set proposed claims belong to"}, **_PROJ}},
+    "withdraw_proposal": {"fn": op_withdraw_proposal, "required": ["id", "reason", "author"],
+                          "params": {"id": _S, "reason": _S, "author": {"type": "string", "description": "Who withdraws: the proposal's own author"}, **_PROJ}},
+    "reconcile_proposals": {"fn": op_reconcile_proposals, "params": {**_PROJ}, "required": []},
     "open_change_set": {"fn": op_open_change_set, "required": ["title"],
                         "params": {"title": _S, "summary": _S, "author": _S, **_PROJ}},
     "add_to_change_set": {"fn": op_add_to_change_set, "required": ["change_set", "proposal"],
                           "params": {"change_set": _S, "proposal": _S, "after": _S, **_PROJ}},
     "discovery_contract": {"fn": op_discovery_contract, "params": {**_PROJ}, "required": []},
+    "alignment": {"fn": op_alignment, "params": {**_PROJ}, "required": []},
+    "verification_requests": {"fn": op_verification_requests, "params": {**_PROJ}, "required": []},
+    "list_campaigns": {"fn": op_list_campaigns, "required": [],
+                       "params": {"status": {"type": "string", "enum": ["", *_CAMPAIGN_STATUSES]}, **_PROJ}},
+    "get_campaign": {"fn": op_get_campaign, "params": {"id": _S, **_PROJ}, "required": ["id"]},
+    "assess_alignment": {"fn": op_assess_alignment, "required": ["findings", "by"],
+                         "params": {"findings": {"type": "array", "items": {"type": "object"}}, "by": _S,
+                                    "sources": {"type": "array", "items": _S}, "title": _S, **_PROJ}},
     "observe_capability": {"fn": op_observe_capability, "params": _DISCOVERY["observe_capability"],
                            "required": ["capability", "state", "reason"]},
     "observe_surface": {"fn": op_observe_surface, "params": _DISCOVERY["observe_surface"],
@@ -824,7 +1385,7 @@ OPERATIONS: dict[str, dict[str, Any]] = {
     "stack_inventory": {"fn": op_stack_inventory, "params": {**_PROJ}, "required": []},
     "test_regime": {"fn": op_test_regime, "params": {**_PROJ}, "required": []},
     "risk_test_plan": {"fn": op_risk_test_plan, "required": [],
-                       "params": {"lens": {"type": "string", "enum": ["", "security", "safety", "reliability"]}, **_PROJ}},
+                       "params": {"lens": {"type": "string", "enum": ["", "security", "safety", "reliability", "performance_efficiency"]}, **_PROJ}},
     "file_scan_results": {"fn": op_file_scan_results, "required": ["sarif", "author", "scope"],
                           "params": {"sarif": {"type": "object", "description": "A SARIF 2.1 log, as produced by the scanner"},
                                      "author": {"type": "string", "description": "Who ran and filed it (agent and model name)"},
@@ -847,7 +1408,7 @@ OPERATIONS: dict[str, dict[str, Any]] = {
 
 
 # The operations that file something for a person to review; every other operation only reads.
-WRITE_OPERATIONS = ("propose", "open_change_set", "add_to_change_set", "observe_capability", "observe_surface", "note_gap", "file_scan_results", "propose_journey")
+WRITE_OPERATIONS = ("propose", "submit_claims", "assess_alignment", "withdraw_proposal", "reconcile_proposals", "open_change_set", "add_to_change_set", "observe_capability", "observe_surface", "note_gap", "file_scan_results", "propose_journey")
 
 
 def description(name: str) -> str:

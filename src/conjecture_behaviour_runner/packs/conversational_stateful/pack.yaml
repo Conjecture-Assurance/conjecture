@@ -1,0 +1,100 @@
+# Conjecture pack: conversational and stateful agentic systems. A list of pointers into the library
+# (conversational_failure_modes shelf and the foundation); it defines nothing. Generated with the
+# shelf; do not edit here. Adopt it in conjecture.yaml (`packs: [conversational_stateful]`) or in a
+# campaign's plan, for a system with conversational interaction and persistent task state.
+pack: conversational_stateful
+title: Conversational and stateful agentic systems
+version: 2
+description: Conversational authority, continuity, memory, delivery, semantic control and structural integrity.
+aligned_to:
+  profile: conversational_stateful
+requires:
+- conversational_interaction
+- persistent_task_state
+context: conversational_stateful
+includes:
+  failure_modes:
+  - act_reinterpreted
+  - owner_steal
+  - soft_discovery_package_fallthrough
+  - pin_drop
+  - illegal_restart
+  - hollow_open
+  - hollow_advance
+  - continues_act_not_delivered
+  - success_payload_rewrite
+  - packaging_steal
+  - lost_activity_recall
+  - wrong_delivery_leaf
+  - hollow_delivery_sibling
+  - draft_improve_to_ir
+  - finite_token_dual_gate
+  - named_item_misresolve
+  - soft_name_misresolve
+  - ambient_pin_hijack
+  - domain_pick_misbound
+  - sticky_specialist_concept_freestyle
+  - fall_through_fabrication
+  - cold_start_collapse
+  - compound_act_loss
+  - false_save_claim
+  - soft_existence_claim
+  - free_text_prearm_regex_undercapture
+  - utterance_to_slot_leakage
+  - id_slot_thin_verify
+  - pack_structure_spine_hollow
+  - structure_complete_without_save
+  - pack_chip_hollow_unclear
+  - pack_chip_token_cleanse_damage
+  - sparse_how_to_loop
+  - passive_non_advance
+  - recap_instead_of_act
+  - connection_loss_hollow_resume_loop
+  - finite_chip_rerun
+  - armed_gate_free_text_question
+  - facilitation_lost_nudge_intervene
+  - finite_ir_chip_exclusive
+  - commit_staffing_continue_wrong_leaf
+  - free_text_status_host_steal
+  - staffed_free_text_advance
+  - open_leaf_unarmed_return
+  - continuum_invite_unarmed_affirm
+  - sor_seed_clobber
+  - view_under_hydration
+  - act_without_view
+  - resume_without_rehydrate
+  - catalog_role_task_param_edit_refused_wrong_leaf
+  - catalog_role_named_detail_hang_or_steal
+  - catalog_add_task_unsealed
+  - cognition_override
+  discipline:
+  - cognitive_responsibility
+  - progressive_authority_hardening
+  - separation_of_grounding
+  - state_over_narrative_verification
+  - intentional_glossary
+  - pack_hop_if_ladder_sprawl
+  checks:
+  - one_owner_per_turn
+  - task_continuity_after_detours
+  - deferred_work_keeps_its_task
+  - executed_result_reported_faithfully
+  - identifiers_verified
+  - turn_time_bounded
+  - model_hops_bounded
+skills:
+- conjecture-check-before-change
+categories:
+  domains:
+  - key: cognition
+    label: Cognition
+    description: How the system reasons, and how a model's proposal hardens into an authoritative act
+  - key: knowledge
+    label: Knowledge
+    description: 'Grounding, memory, hydration: what the system holds as true'
+  - key: operations
+    label: Operations
+    description: Execution, continuity, delivery, side effects
+  - key: governance
+    label: Governance
+    description: Who has the authority to act, and within which boundaries

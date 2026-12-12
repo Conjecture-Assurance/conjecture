@@ -46,6 +46,21 @@ OBSERVERS: dict[str, str] = {
     "person": "a person, recorded by name",
 }
 OBSERVATION_KINDS = ("observed_capability", "observed_surface", "observation_gap")
+# Who is independent of the project. Independence is provenance, never a weight: an independent
+# observation is not presumed more correct than the host's (docs/discovery-agent.md §7).
+INDEPENDENT_OBSERVERS = ("conjecture_agent", "person")
+# The standing of one claim about the system, from who has examined it and whether they agree.
+STANDINGS: dict[str, str] = {
+    "self_reported": "the host describes its own system: the declaration, or its own agent's observation",
+    "independently_observed": "an independent party (Conjecture's discovery agent, or a named person) examined it",
+    "corroborated": "an independent observation agrees with another observer's",
+    "disputed": "accepted observations disagree; a person decides between them",
+    # Not computed yet: the policy's independent_evidence is stated and shown, but an evidence record
+    # does not say who produced it, so no evidence can be judged independent. Never from observations.
+    "independently_verified": "evidence from a check run by a party independent of the project established it "
+                              "(not computed yet: evidence does not record who produced it)",
+    "unexamined": "neither declared nor observed",
+}
 GAP_SUBJECTS = ("capability", "surface")
 
 
@@ -259,6 +274,32 @@ def _latest_capabilities(records: list[dict[str, Any]]) -> dict[str, dict[str, A
     return latest
 
 
+def _observer(r: dict[str, Any]) -> tuple[str, str]:
+    ob = (r.get("payload") or {}).get("observed_by") or {}
+    return (ob.get("kind") or "project_agent", ob.get("name") or "")
+
+
+def standing(declared: Any, records: list[dict[str, Any]]) -> str:
+    """One capability's standing from its accepted observations (the latest of each observer) and
+    its declaration. Corroboration is agreement, not verification: two observers reading the same
+    document can agree on it without establishing that the system complies."""
+    latest: dict[tuple[str, str], dict[str, Any]] = {}
+    for r in records:
+        k = _observer(r)
+        if k not in latest or str(r.get("decided_at") or "") >= str(latest[k].get("decided_at") or ""):
+            latest[k] = r
+    settled = {k: (r.get("payload") or {}).get("state") for k, r in latest.items()}
+    settled = {k: v for k, v in settled.items() if v in ("present", "absent")}
+    if len(set(settled.values())) > 1:
+        return "disputed"
+    indep = [k for k in latest if k[0] in INDEPENDENT_OBSERVERS]
+    if any(k in settled and any(o != k and settled.get(o) == settled[k] for o in settled) for k in indep):
+        return "corroborated"
+    if indep:
+        return "independently_observed"
+    return "self_reported" if latest or declared in (True, False) else "unexamined"
+
+
 def _state(declared: Any, observed: Optional[str]) -> str:
     if observed not in ("present", "absent"):
         return "unobserved"
@@ -323,10 +364,16 @@ def reconcile(proj) -> dict[str, Any]:
     latest = _latest_capabilities(records)
     caps = proj.profile.get("capabilities") or {}
     rows = []
+    by_cap: dict[str, list[dict[str, Any]]] = {}
+    for r in records:
+        if r.get("kind") == "observed_capability" and r.get("status") == "accepted":
+            by_cap.setdefault((r.get("payload") or {}).get("capability"), []).append(r)
     for k, v in _capabilities().items():
         r = latest.get(k)
         obs = (r or {}).get("payload") or {}
         rows.append({"capability": k, "label": v.get("label"), "declared": caps.get(k),
+                     "standing": standing(caps.get(k), by_cap.get(k) or []),
+                     "observers": sorted({_observer(x)[0] for x in by_cap.get(k) or []}),
                      "observed": obs.get("state"), "state": _state(caps.get(k), obs.get("state")),
                      "at_surface": obs.get("at_surface"), "evidence": obs.get("evidence") or [],
                      "observed_by": obs.get("observed_by"), "proposal": (r or {}).get("id")})
@@ -347,4 +394,4 @@ def reconcile(proj) -> dict[str, Any]:
             "pending": sum(1 for x in records if x.get("status") == "proposed"),
             "accepted": sum(1 for x in records if x.get("status") == "accepted"),
             "observers": observers, "independent": "conjecture_agent" in observers,
-            "states": RECONCILIATION_STATES, "observer_kinds": OBSERVERS}
+            "states": RECONCILIATION_STATES, "observer_kinds": OBSERVERS, "standings": STANDINGS}
