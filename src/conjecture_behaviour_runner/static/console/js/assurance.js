@@ -4480,9 +4480,17 @@ async function asProjects() {
     + rnBtn(k, 'Preview', false, false) + ' ' + rnBtn(k, 'Authorize rename', true, !(rn.plan && rn.plan.ok))
     + (rn.plan ? '<div data-testid="pj-rename-preview" style="font-size:12px;margin-top:.35rem">' + ((rn.plan.problems || []).length ? '<strong>Cannot rename yet</strong><ul style="margin:.2rem 0">' + rn.plan.problems.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>' : 'Authorizing changes:<ul style="margin:.2rem 0">' + (rn.plan.changes || []).map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>') + '</div>' : '')
     + (rn.result ? '<div data-testid="pj-rename-result" style="font-size:12px;margin-top:.35rem;padding:.4rem .6rem;border-radius:.5rem;background:#f4f4f5">' + (rn.result.ok ? 'Renamed <strong>' + escapeHtml(rn.result.was) + '</strong> to <strong>' + escapeHtml(rn.result.project) + '</strong>. ' + escapeHtml(rn.result.note || '') : 'Nothing was changed. ' + escapeHtml((rn.result.problems || []).join(' '))) + '</div>' : '') + '</td></tr>';
-  const row = (k, f, own) => '<tr style="border-top:1px solid #f4f4f5"><td><strong>' + escapeHtml(k) + '</strong>' + (own ? ' <span class="muted">the console\'s own project</span>' : '') + '</td><td class="mono muted">' + escapeHtml(f || '') + '</td><td style="text-align:right"><button type="button" data-testid="pj-rename-open-' + escapeHtml(k) + '" onclick="window._asRn=' + (rn.project === k ? '{}' : '{project:' + escapeHtml(JSON.stringify(k)) + '}') + ';asProjects()" style="font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.15rem .6rem;cursor:pointer">Rename</button></td></tr>' + rnForm(k);
+  const dl = window._asDel || {};
+  const dlForm = k => dl.project !== k ? '' : '<tr><td colspan="3" data-testid="pj-delete-form" style="padding:.4rem 0 .6rem .6rem;font-size:12px">'
+    + (dl.plan ? '' : 'Deleting removes the project from this console and everything recorded for it. It cannot be undone. ')
+    + '<button type="button" data-testid="pj-delete-preview" onclick="asDeleteSend(false)" style="font-size:12px;padding:.2rem .7rem;border-radius:999px;border:1px solid #e4e4e7;background:#fff;color:#202124;cursor:pointer">Preview</button> '
+    + '<button type="button" data-testid="pj-delete-authorize" onclick="asDeleteSend(true)"' + (dl.plan && dl.plan.ok ? '' : ' disabled') + ' style="font-size:12px;padding:.2rem .7rem;border-radius:999px;border:1px solid #202124;background:' + (dl.plan && dl.plan.ok ? '#202124;color:#fff;cursor:pointer' : '#f4f4f5;color:#a1a1aa;cursor:default') + '">Delete permanently</button>'
+    + (dl.plan ? '<div data-testid="pj-delete-preview-list" style="margin-top:.35rem">' + ((dl.plan.problems || []).length ? '<strong>Cannot delete</strong><ul style="margin:.2rem 0">' + dl.plan.problems.map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>' : 'Deleting removes:<ul style="margin:.2rem 0">' + (dl.plan.changes || []).map(x => '<li>' + escapeHtml(x) + '</li>').join('') + '</ul>') + '</div>' : '')
+    + (dl.result && !dl.result.ok ? '<div data-testid="pj-delete-result" style="margin-top:.35rem;padding:.4rem .6rem;border-radius:.5rem;background:#f4f4f5">Nothing was deleted. ' + escapeHtml(dl.result.error || (dl.result.problems || []).join(' ')) + '</div>' : '') + '</td></tr>';
+  const dlDone = dl.result && dl.result.ok ? '<div data-testid="pj-delete-result" style="font-size:12px;margin-top:.4rem;padding:.4rem .6rem;border-radius:.5rem;background:#f4f4f5">Deleted <strong>' + escapeHtml(dl.result.project) + '</strong>. ' + escapeHtml(dl.result.note || '') + '</div>' : '';
+  const row = (k, f, own) => '<tr style="border-top:1px solid #f4f4f5"><td><strong>' + escapeHtml(k) + '</strong>' + (own ? ' <span class="muted">the console\'s own project</span>' : '') + '</td><td class="mono muted">' + escapeHtml(f || '') + '</td><td style="text-align:right"><button type="button" data-testid="pj-rename-open-' + escapeHtml(k) + '" onclick="window._asRn=' + (rn.project === k ? '{}' : '{project:' + escapeHtml(JSON.stringify(k)) + '}') + ';asProjects()" style="font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.15rem .6rem;cursor:pointer">Rename</button>' + (own ? '' : ' <button type="button" data-testid="pj-delete-open-' + escapeHtml(k) + '" onclick="window._asDel=' + (dl.project === k ? '{}' : '{project:' + escapeHtml(JSON.stringify(k)) + '}') + ';asProjects()" style="font-size:12px;border:1px solid #e4e4e7;background:#fff;color:#202124;border-radius:999px;padding:.15rem .6rem;cursor:pointer">Delete</button>') + '</td></tr>' + rnForm(k) + dlForm(k);
   const rows = (reg && reg.home && !(info.known || {})[reg.home] ? [[reg.home, '', true]] : []).concat(known.map(([k, f]) => [k, f, false]));
-  h += '<div class="card" data-testid="projects-known"><strong>Projects</strong> <span class="muted" style="font-size:12px">this console knows; a name is changed in its conjecture.yaml, here and in the database together</span>'
+  h += '<div class="card" data-testid="projects-known"><strong>Projects</strong> <span class="muted" style="font-size:12px">this console knows; a name is changed in its conjecture.yaml, here and in the database together; a delete removes what this console recorded and leaves the repository alone</span>' + dlDone
     + (rows.length ? '<table style="width:100%;font-size:12px;margin-top:.4rem">' + rows.map(r => row(r[0], r[1], r[2])).join('') + '</table>' : '<p class="muted" style="font-size:12px;margin:.3rem 0 0">None yet.</p>') + '</div>';
   box.innerHTML = h;
   const discard = () => { asProjectsRead(); if (window._asPj.plan || window._asPj.result) { window._asPj.plan = null; window._asPj.result = null; asProjects(); } };
@@ -4502,6 +4510,14 @@ window.asRenameSend = async function (authorize) {
   if (authorize) { rn.result = out; if (out.ok) { rn.plan = null; if (window._asProject === out.was) window._asProject = out.project; _asReg = null; asProjectPicker(); } }
   else { rn.plan = out; rn.result = null; }
   window._asRn = rn; asProjects();
+};
+window.asDeleteSend = async function (authorize) {
+  const dl = window._asDel || {};
+  const body = { mode: 'delete', project: dl.project, digest: authorize && dl.plan ? dl.plan.digest : '' };
+  const out = await fetch('/api/projects/' + (authorize ? 'create' : 'preview'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json()).catch(e => ({ ok: false, problems: [String(e)] }));
+  if (authorize) { dl.result = out; if (out.ok) { dl.plan = null; dl.project = null; if (window._asProject === out.project) window._asProject = null; _asReg = null; asProjectPicker(); } }
+  else { dl.plan = out; dl.result = null; }
+  window._asDel = dl; asProjects();
 };
 window.asProjectsSend = async function (authorize) {
   asProjectsRead();

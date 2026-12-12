@@ -188,3 +188,18 @@ def test_a_person_decides_only_what_their_roles_cover(console):
     assert st == 400 and b"only admin" in body
     _, _, body = _req(console, "GET", "/api/auth/me", headers={"Cookie": ana})
     assert json.loads(body)["roles"] == ["reviewer"]
+
+
+def test_only_an_admin_deletes_a_project(console):
+    """A delete is irreversible, so it is an admin's decision; anyone signed in may preview one."""
+    import json
+    _, h, _ = _sign_in(console)
+    _form(console, "/account/people", _cookie(h), username="ana", password="ana-password")
+    _, h, _ = _sign_in(console, "ana", "ana-password")
+    ana = {"Cookie": _cookie(h), "Content-Type": "application/json"}
+    st, _, body = _req(console, "POST", "/api/projects/preview", json.dumps({"mode": "delete", "project": "nope"}), ana)
+    assert st == 200 and json.loads(body)["ok"] is False
+    st, _, body = _req(console, "POST", "/api/projects/create",
+                       json.dumps({"mode": "delete", "project": "nope", "digest": "x"}), ana)
+    out = json.loads(body)
+    assert st == 403 and out["role_needed"] == "admin"

@@ -282,6 +282,9 @@ conjecture registry init --dir REPO [--include PATH] [--surface NAME] [--capabil
                              # never overwrites, never commits. The console's Settings → Projects calls the same service
 conjecture registry register --dir REPO   # an existing conjecture.yaml: validated and made known; nothing written into the repo
 conjecture registry rename NAME --to NEW  # its conjecture.yaml, the known projects and the database row, together
+conjecture registry delete NAME           # the project and everything this installation recorded for it (campaigns,
+                                          # proposals, runs, decisions); previewed first, irreversible, an admin's in the
+                                          # console; its repository and conjecture.yaml are not touched
 conjecture registry check    # validates every file the project names; exits 1 on a problem
 CONJECTURE_UI_HOST=127.0.0.1 conjecture ui --port 8765
 ```

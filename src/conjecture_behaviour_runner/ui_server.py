@@ -1086,8 +1086,16 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     name, system = str(body.get("project") or ""), str(body.get("system") or "")
                     scope = body.get("scope") if isinstance(body.get("scope"), dict) else None
                     caps = body.get("capabilities") if isinstance(body.get("capabilities"), dict) else None
-                    if mode not in ("init", "register", "rename"):
-                        _json_response(self, 400, {"ok": False, "problems": ["mode must be init, register or rename"]})
+                    if mode not in ("init", "register", "rename", "delete"):
+                        _json_response(self, 400, {"ok": False, "problems": ["mode must be init, register, rename or delete"]})
+                        return
+                    if mode == "delete":
+                        # Irreversible: an admin's decision. The preview is open to anyone signed in.
+                        if path.endswith("create") and self._lacks("admin"):
+                            return
+                        out = (pi.plan_delete(name) if path.endswith("preview")
+                               else pi.delete(name, str(body.get("digest") or ""), door="console"))
+                        _json_response(self, 200, out)
                         return
                     if mode == "rename":
                         to = str(body.get("to") or "")
