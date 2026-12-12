@@ -505,7 +505,13 @@ def test_a_selected_campaign_has_its_own_posture_with_executions_before_and_afte
     assert page.locator("#asSectionBar [data-testid^=section-tab-]").count() == 0
     page.evaluate("location.hash = '#/campaign-posture'")
     page.locator("#asCampaignPosture [data-testid=campaign-posture-gated]").wait_for()
-    assert "Campaign workspace · Assess" in page.locator("[data-testid=section-under]").inner_text()
+    # A stage page keeps the campaign's strip at the top, the stage being viewed outlined.
+    page.locator("[data-testid=section-campaign-strip] [data-testid=campaign-stage-assess][data-selected]").wait_for()
+    assert page.locator("[data-testid=section-campaign-strip] [data-selected]").count() == 1
+    assert page.locator("[data-testid=section-campaign-strip] [data-testid=campaign-posture-tile]").count() == 0
+    page.evaluate("location.hash = '#/plan'")
+    page.locator("[data-testid=section-campaign-strip] [data-testid=campaign-stage-plan][data-selected]").wait_for()
+    assert "None yet" in page.locator("[data-testid=section-campaign-strip] [data-testid=campaign-posture-tile]").inner_text()
     assert page.evaluate(post, ["/api/campaigns/execute", {"id": cid}])["ok"]
     (repo / "CHANGE.md").write_text("the change\n")
     subprocess.run([*git, "add", "-A"], check=True)
@@ -530,6 +536,10 @@ def test_a_selected_campaign_has_its_own_posture_with_executions_before_and_afte
     assert page.locator("[data-testid=section-campaign-name]").inner_text() not in ("", "none selected")
     assert page.locator("[data-testid=campaign-picker]").count() == 0
     page.evaluate("location.hash = '#/campaigns'")
+    # The workspace shows the posture as a tile that opens it: the latest execution's bars.
+    tile = page.locator("#view-campaigns [data-testid=campaign-posture-tile]")
+    page.wait_for_function("() => /established/.test((document.querySelector('#view-campaigns [data-testid=campaign-posture-tile]') || {}).textContent || '')", timeout=8000)
+    assert "established" in tile.inner_text() and "coverage" in tile.inner_text()
     page.locator("[data-testid=campaign-open-posture]").click()
     page.locator("#asCampaignPosture [data-testid=posture-lenses]").wait_for()
     page.evaluate("location.hash = '#/campaign-posture'")
