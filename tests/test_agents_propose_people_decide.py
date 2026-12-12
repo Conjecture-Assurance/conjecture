@@ -15,7 +15,7 @@ def _repo(tmp_path):
 
 
 def _propose(p, author):
-    return agent_api.call("propose", {"kind": "guards", "payload": {"rule": "r1", "failure_modes": ["x"]},
+    return agent_api.call("propose", {"kind": "release_criteria", "payload": {"content": "gate: one\n"},
                                       "rationale": "why", "evidence": ["conjecture.yaml"], "author": author,
                                       "project": p})["id"]
 

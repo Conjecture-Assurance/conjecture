@@ -510,3 +510,104 @@ def rename(project: str, to: str, digest: str, *, door: str) -> dict[str, Any]:
     _audit("project_rename", {"project": plan["project"], "to": plan["to"], "file": str(f), "digest": digest}, True, started, door)
     return {"ok": True, "project": plan["to"], "was": plan["project"], "file": str(f), "database_row": renamed_row,
             "note": "conjecture.yaml changed: review it and commit it yourself."}
+
+
+def _project_rows(s, project_id: int) -> dict[str, int]:
+    """How many rows each table holds for the project: everything a delete removes with it."""
+    from sqlalchemy import func, select
+
+    out: dict[str, int] = {}
+    for table, where in _owned(project_id):
+        n = s.scalar(select(func.count()).select_from(table).where(where)) or 0
+        if n:
+            out[table.name] = int(n)
+    return out
+
+
+def _owned(project_id: int) -> list[tuple[Any, Any]]:
+    """Each table holding rows of the project, with the condition that selects them, children first:
+    a table with a ``project_id``, and a table that hangs from one by a cascading foreign key
+    (``proposal_events`` from ``proposals``)."""
+    from sqlalchemy import select
+
+    from .store.models import Base
+    out: list[tuple[Any, Any]] = []
+    for table in reversed(Base.metadata.sorted_tables):
+        if "project_id" in table.c:
+            out.append((table, table.c.project_id == project_id))
+            continue
+        for col in table.c:
+            for fk in col.foreign_keys:
+                parent = fk.column.table
+                if fk.ondelete == "CASCADE" and "project_id" in parent.c:
+                    out.append((table, col.in_(select(fk.column).where(parent.c.project_id == project_id))))
+    return out
+
+
+def plan_delete(project: str) -> dict[str, Any]:
+    """What deleting a project would remove, and the digest that authorizes it. Removes nothing.
+
+    A delete removes the project's database row and every row that hangs from it (campaigns,
+    proposals, runs, verdicts, decisions, ...), and forgets the project in this console. Its
+    conjecture.yaml and the rest of its repository are Git's and are left as they are; registering
+    that file again brings the project back, empty."""
+    from sqlalchemy import select
+
+    from .store.db import operational
+    from .store.models import Project as Row
+    project = (project or "").strip()
+    problems: list[str] = []
+    home = load_project()
+    if home.file is not None and home.project == project:
+        problems.append(f"{project!r} is the console's own project and cannot be deleted here")
+    with operational() as s:
+        row = s.scalar(select(Row).where(Row.slug == project))
+        if row is None:
+            return {"ok": False, "project": project, "problems": [f"{project!r} is not a project in this console's database"]}
+        rows = _project_rows(s, row.id)
+        file = row.project_file
+    digest = hashlib.sha256(json.dumps({"delete": project, "rows": rows}, sort_keys=True).encode()).hexdigest()
+    changes = [f"database: the project {project!r} and its rows" + (": " + ", ".join(f"{n} {t}" for t, n in sorted(rows.items())) if rows else " (it holds none)"),
+               f"known projects: {project} is forgotten"]
+    if file:
+        changes.append(f"kept: {file} (the repository's file is not touched)")
+    return {"ok": not problems, "project": project, "file": file, "rows": rows, "problems": problems,
+            "digest": digest, "changes": changes}
+
+
+def _forget_in_known_file(project: str) -> None:
+    """Drop ``project`` from the pre-database project list, so a restart does not import it again."""
+    from .ledger import _dir
+    f = _dir() / KNOWN_PROJECTS
+    try:
+        known = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else None
+    except (OSError, ValueError):
+        return
+    if isinstance(known, dict) and project in known:
+        del known[project]
+        f.write_text(json.dumps(known, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def delete(project: str, digest: str, *, door: str) -> dict[str, Any]:
+    """Delete a project and everything recorded for it: only with the preview's digest. Irreversible."""
+    from sqlalchemy import delete as sql_delete
+    from sqlalchemy import select
+
+    from .store.db import operational
+    from .store.models import Project as Row
+    started = time.monotonic()
+    plan = plan_delete(project)
+    if not plan["ok"] or not digest or digest != plan["digest"]:
+        out = plan if not plan["ok"] else {**plan, "ok": False, "problems": ["the project changed since the preview, or none was authorized: preview again"]}
+        _audit("project_delete", {"project": project, "refused": out["problems"]}, False, started, door)
+        return out
+    _ensure_known_imported()
+    with operational() as s, s.begin():
+        row_id = s.scalar(select(Row.id).where(Row.slug == plan["project"]))
+        for table, where in _owned(row_id):  # explicit, so a database without ON DELETE CASCADE removes them too
+            s.execute(sql_delete(table).where(where))
+        s.execute(sql_delete(Row).where(Row.id == row_id))
+    _forget_in_known_file(plan["project"])
+    _audit("project_delete", {"project": plan["project"], "rows": plan["rows"], "digest": digest}, True, started, door)
+    return {"ok": True, "project": plan["project"], "rows": plan["rows"], "file": plan["file"],
+            "note": "Deleted. Its conjecture.yaml, if any, is still in its repository: remove it there if the project is gone for good."}

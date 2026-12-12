@@ -114,4 +114,4 @@ def test_a_part_of_the_engineering_context_with_no_document_is_named(tmp_path, m
     it = _items(status(str(root / "conjecture.yaml")))["context"]
     assert it["state"] == "missing" and it["actor"] == "person" and it["route"] == "engineering-context"
     assert "Engineering governance" in it["detail"] and "Remediation discipline" in it["detail"]
-    assert "Agent instructions" not in it["detail"] and "No constitution rule yet." in it["detail"]
+    assert "Agent instructions" not in it["detail"] and "No rule in the constitution yet." in it["detail"]

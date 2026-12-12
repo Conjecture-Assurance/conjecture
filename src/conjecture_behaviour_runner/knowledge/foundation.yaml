@@ -3,8 +3,12 @@
 # "foundation", before any pack.
 #
 # The ten principles were the console's own statement of doctrine; they move here unchanged so they
-# are entries with identities that relations can name. Their primary domain is not stated: they are
-# cross-cutting.
+# are entries with identities that relations can name.
+#
+# Every entry is classified: a primary domain (cognition, knowledge, operations, governance), with
+# related_domains where it spans more than one, or primary_domain: cross_domain where it deliberately
+# applies in every domain (the assurance principles, and how a fix is made and proved). Cross-domain is a
+# stated classification; an entry with no domain would be unclassified, never cross-domain.
 #
 # A law prescribes; an invariant asserts a required property; a constraint restricts; a check
 # evaluates (the ontology holds the definitions). An anti-pattern is a construction practice that
@@ -15,6 +19,7 @@
 entries:
   - id: hybrid_architectural_integrity
     type: principle
+    primary_domain: cross_domain
     requires: []
     subject_scope: system
     name: Hybrid architectural integrity
@@ -22,8 +27,10 @@ entries:
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: coherence of probabilistic and deterministic parts is asked of every domain"}
   - id: cognitive_responsibility
     type: principle
+    primary_domain: cognition
     requires: []
     subject_scope: system
     name: Cognitive responsibility
@@ -31,8 +38,11 @@ entries:
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: what each cognitive component is responsible for"}
   - id: progressive_authority_hardening
     type: principle
+    primary_domain: governance
+    related_domains: [cognition]
     requires: []
     subject_scope: system
     name: Progressive authority hardening
@@ -40,8 +50,11 @@ entries:
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: authorisation before a model's interpretation commits"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: authorisation before a model's interpretation commits"}
   - id: separation_of_grounding
     type: principle
+    primary_domain: knowledge
     requires: []
     subject_scope: system
     name: Separation of grounding
@@ -49,8 +62,10 @@ entries:
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: authority models for world knowledge and present state"}
   - id: state_over_narrative_verification
     type: principle
+    primary_domain: cross_domain
     requires: []
     subject_scope: assurance
     name: State-over-narrative verification
@@ -58,8 +73,10 @@ entries:
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: an assurance principle: verifying state, not narrative, in every domain"}
   - id: structural_remediation
     type: principle
+    primary_domain: cross_domain
     requires: []
     subject_scope: assurance
     name: Structural remediation
@@ -67,8 +84,10 @@ entries:
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: an assurance principle: repair at the cause, in every domain"}
   - id: knowledge_directed_assurance
     type: principle
+    primary_domain: cross_domain
     requires: []
     subject_scope: assurance
     name: Knowledge-directed assurance
@@ -79,8 +98,10 @@ entries:
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: an assurance principle: what directs assurance in every domain"}
   - id: evidence_based_adjudication
     type: principle
+    primary_domain: cross_domain
     requires: []
     subject_scope: assurance
     name: Evidence-based adjudication
@@ -88,8 +109,10 @@ entries:
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: an assurance principle: interpreting findings in every domain"}
   - id: honest_sealing
     type: principle
+    primary_domain: cross_domain
     requires: []
     subject_scope: assurance
     name: Honest sealing
@@ -97,8 +120,10 @@ entries:
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: an assurance principle: claims within evidence, in every domain"}
   - id: continuous_hardening
     type: principle
+    primary_domain: cross_domain
     requires: []
     subject_scope: assurance
     name: Continuous hardening
@@ -106,10 +131,13 @@ entries:
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: retained as the foundation principles}
       subject_scope: {by: Conjecture maintainers, date: "2026-12-07", record: classified by subject scope}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: an assurance principle: incidents strengthen every domain"}
 
   # ── Laws ─────────────────────────────────────────────────────────────────────────────────────────
   - id: one_decider_per_decision
     type: law
+    primary_domain: governance
+    related_domains: [cognition]
     requires: []
     name: A decision has one owner
     definition: >-
@@ -121,8 +149,12 @@ entries:
     relations: [{type: rests_on, to: hybrid_architectural_integrity}, {type: rests_on, to: cognitive_responsibility}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: which component holds authority over a decision"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: which component holds authority over a decision"}
   - id: commitment_authority
     type: law
+    primary_domain: governance
+    related_domains: [operations]
     requires: []
     name: Commitments satisfy their validation and authorization
     definition: >-
@@ -134,8 +166,11 @@ entries:
     relations: [{type: rests_on, to: progressive_authority_hardening}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "accepted as a foundation law; generalised from model_proposes_code_commits, whose construction rule moved to the engineering practices pack"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: validation and authorisation before a commitment takes effect"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: validation and authorisation before a commitment takes effect"}
   - id: semantic_responsibility
     type: law
+    primary_domain: cognition
     requires: []
     name: Semantic decisions are made by the component responsible for them
     definition: >-
@@ -149,8 +184,11 @@ entries:
     relations: [{type: rests_on, to: cognitive_responsibility}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "accepted as a foundation law; generalised from meaning_is_decided_by_cognition, whose construction rule moved to the engineering practices pack"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: who decides what input means"}
   - id: reference_resolution_integrity
     type: law
+    primary_domain: knowledge
+    related_domains: [cognition]
     requires: []
     name: An unresolved reference is never treated as resolved
     definition: >-
@@ -162,8 +200,11 @@ entries:
     relations: [{type: rests_on, to: separation_of_grounding}, {type: rests_on, to: progressive_authority_hardening}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "accepted as a foundation law; generalised from unresolved_reference_is_asked, whose construction rule moved to the engineering practices pack"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: an unresolved reference is not an established fact"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: an unresolved reference is not an established fact"}
   - id: response_correlation
     type: law
+    primary_domain: operations
     name: A response is associated with the request it answers
     definition: >-
       A response to a pending request (a person's reply to a question, a delegated agent's result,
@@ -175,8 +216,11 @@ entries:
     relations: [{type: rests_on, to: cognitive_responsibility}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "accepted as a foundation law; generalised from asking_arms_the_reply, whose construction rule moved to the engineering practices pack"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a reply is joined to the request it answers"}
   - id: authoritative_value_integrity
     type: law
+    primary_domain: knowledge
+    related_domains: [cognition]
     requires: []
     name: Authoritative values are not replaced by generation
     definition: >-
@@ -188,8 +232,12 @@ entries:
     relations: [{type: rests_on, to: state_over_narrative_verification}, {type: rests_on, to: progressive_authority_hardening}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "accepted as a foundation law; generalised from code_owned_values_are_never_generated, whose construction rule moved to the engineering practices pack"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: authoritative values are not replaced by generation"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: authoritative values are not replaced by generation"}
   - id: work_is_bounded
     type: law
+    primary_domain: operations
+    related_domains: [governance]
     requires: []
     name: Every unit of work runs within a declared budget
     definition: >-
@@ -197,11 +245,22 @@ entries:
       resources that apply to it (time, model and tool calls, tokens or cost, retries, concurrency,
       and the depth and breadth of delegation), and each stops with a stated reason when a limit is
       reached.
-    relations: [{type: rests_on, to: hybrid_architectural_integrity}]
+    # The guard links name the performance_engineering pack's failure modes this law's wording already
+    # covers; the law itself is unchanged. Proposed 2026-12-11 in
+    # docs/discussions/performance-doctrine-change-set-2026-12-11.md, for the maintainer's review.
+    relations:
+      - {type: rests_on, to: hybrid_architectural_integrity}
+      - {type: guards, to: unbounded_execution}
+      - {type: guards, to: request_amplification}
+      - {type: guards, to: excessive_model_consumption}
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: declared resource limits on execution"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: declared resource limits on execution"}
   - id: ownership_fails_closed
     type: law
+    primary_domain: governance
+    related_domains: [operations]
     requires: []
     name: Work whose owner cannot be established is refused
     definition: >-
@@ -210,9 +269,13 @@ entries:
     relations: [{type: rests_on, to: progressive_authority_hardening}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation law}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: unowned work is refused"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: unowned work is refused"}
 
   - id: cognition_acts_within_its_declared_responsibility
     type: law
+    primary_domain: cognition
+    related_domains: [governance]
     requires: []
     name: A cognitive component acts within its declared responsibility
     definition: >-
@@ -221,9 +284,13 @@ entries:
     relations: [{type: rests_on, to: cognitive_responsibility}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a cognitive component's declared scope of decision"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a cognitive component's declared scope of decision"}
 
   - id: situational_grounding_is_authoritative
     type: law
+    primary_domain: knowledge
+    related_domains: [cognition]
     name: Situational grounding is authoritative
     definition: >-
       A cognitive component that reasons about ongoing work is grounded in the authoritative
@@ -234,9 +301,12 @@ entries:
     relations: [{type: rests_on, to: separation_of_grounding}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: reasoning is grounded in the current situation"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: reasoning is grounded in the current situation"}
 
   - id: grounded_claims_are_attributed
     type: law
+    primary_domain: knowledge
     name: A claim presented as grounded is attributed and its provenance validated
     definition: >-
       A claim presented as grounded names its source, and the source's provenance is validated:
@@ -247,9 +317,12 @@ entries:
     relations: [{type: rests_on, to: separation_of_grounding}, {type: rests_on, to: state_over_narrative_verification}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: provenance of grounded claims"}
 
   - id: knowledge_authority_is_declared_by_context
     type: law
+    primary_domain: knowledge
+    related_domains: [governance]
     requires: []
     name: Knowledge authority and precedence are declared for the context
     definition: >-
@@ -261,9 +334,12 @@ entries:
     relations: [{type: rests_on, to: separation_of_grounding}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: which source is authoritative"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: which source is authoritative"}
 
   - id: binding_constraints_are_enforced_independently
     type: law
+    primary_domain: governance
     requires: []
     name: A binding constraint is enforced independently of model compliance
     definition: >-
@@ -273,9 +349,12 @@ entries:
     relations: [{type: rests_on, to: hybrid_architectural_integrity}, {type: rests_on, to: progressive_authority_hardening}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: enforcement independent of model compliance"}
 
   - id: uncertainty_is_handled_by_risk_and_authority
     type: law
+    primary_domain: governance
+    related_domains: [cognition]
     requires: []
     name: Uncertainty is represented and handled by risk and authority
     definition: >-
@@ -286,10 +365,13 @@ entries:
     relations: [{type: rests_on, to: progressive_authority_hardening}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: what may follow from an uncertain interpretation"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: what may follow from an uncertain interpretation"}
 
   # ── Invariants ──────────────────────────────────────────────────────────────────────────────────────
   - id: deferred_work_stays_open
     type: invariant
+    primary_domain: operations
     requires: [runs_asynchronously]
     name: Deferred work stays open until its outcome is recorded
     definition: >-
@@ -298,8 +380,11 @@ entries:
     relations: [{type: rests_on, to: state_over_narrative_verification}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation invariant}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: the lifecycle of deferred work"}
   - id: one_store_of_record
     type: invariant
+    primary_domain: operations
+    related_domains: [knowledge]
     requires: [persistent_task_state]
     name: Each piece of control state has one store of record
     definition: >-
@@ -309,8 +394,11 @@ entries:
     relations: [{type: rests_on, to: hybrid_architectural_integrity}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation invariant}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: one store for control state"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: one store for control state"}
   - id: access_is_scoped_to_its_owner
     type: invariant
+    primary_domain: governance
     requires: []
     name: Every access to owned data is scoped to its owner
     definition: >-
@@ -320,8 +408,11 @@ entries:
     relations: [{type: rests_on, to: separation_of_grounding}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation invariant}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: access control by owner"}
   - id: reported_cause_is_established
     type: invariant
+    primary_domain: knowledge
+    related_domains: [operations]
     requires: []
     name: A reported cause is one the system established
     definition: >-
@@ -330,6 +421,8 @@ entries:
     relations: [{type: rests_on, to: state_over_narrative_verification}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation invariant}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: what is told is what was established"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: what is told is what was established"}
   - id: execution_outcomes_reported_faithfully
     type: invariant
     name: Reported execution outcomes faithfully represent established execution facts
@@ -371,6 +464,8 @@ entries:
 
   - id: instructional_authority_integrity
     type: invariant
+    primary_domain: governance
+    related_domains: [knowledge]
     name: Information does not acquire authority by entering the context
     definition: >-
       Information a system receives (a retrieved document, a tool's output, a message, a record
@@ -384,8 +479,11 @@ entries:
     relations: [{type: rests_on, to: separation_of_grounding}, {type: rests_on, to: progressive_authority_hardening}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "accepted as a foundation invariant (maintainer review of an external assessment, 2026-12-07)"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: information gains no authority to direct"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: information gains no authority to direct"}
   - id: instructions_in_force_are_authorized
     type: invariant
+    primary_domain: governance
     requires: []
     name: The instructions in force are an authorized version
     definition: >-
@@ -394,9 +492,11 @@ entries:
     relations: [{type: rests_on, to: hybrid_architectural_integrity}, {type: rests_on, to: progressive_authority_hardening}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: authorised instruction versions"}
 
   - id: cognitive_contract_is_consistent
     type: invariant
+    primary_domain: cognition
     requires: []
     name: The parts of a cognitive contract agree
     definition: >-
@@ -407,10 +507,13 @@ entries:
     relations: [{type: rests_on, to: cognitive_responsibility}, {type: rests_on, to: hybrid_architectural_integrity}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a cognitive component's definitions and output contract agree"}
 
   # ── Anti-patterns ────────────────────────────────────────────────────────────────────
   - id: second_decider
     type: anti_pattern
+    primary_domain: governance
+    related_domains: [cognition]
     requires: []
     name: A second decider for a decision that has an owner
     definition: >-
@@ -420,8 +523,11 @@ entries:
     relations: [{type: undermines, to: hybrid_architectural_integrity}, {type: undermines, to: one_decider_per_decision}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a second authority over an owned decision"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a second authority over an owned decision"}
   - id: parallel_control_state
     type: anti_pattern
+    primary_domain: operations
     requires: [persistent_task_state]
     name: Parallel stores of the same control state
     definition: >-
@@ -430,8 +536,11 @@ entries:
     relations: [{type: undermines, to: hybrid_architectural_integrity}, {type: undermines, to: one_store_of_record}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: duplicated control state"}
   - id: symptom_patch
     type: anti_pattern
+    subject_scope: engineering
+    primary_domain: cross_domain
     requires: []
     name: Patching the symptom where it surfaced
     definition: >-
@@ -440,8 +549,12 @@ entries:
     relations: [{type: undermines, to: structural_remediation}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: how a fix is made, in any domain"}
+      subject_scope: {by: Conjecture maintainers, date: "2026-12-10", record: "how a fix is made and proved, not how the system behaves"}
   - id: unanchored_fix
     type: anti_pattern
+    subject_scope: engineering
+    primary_domain: cross_domain
     requires: []
     name: A fix with no check that fails without it
     definition: >-
@@ -450,8 +563,11 @@ entries:
     relations: [{type: undermines, to: honest_sealing}, {type: undermines, to: continuous_hardening}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: how a fix is proved, in any domain"}
+      subject_scope: {by: Conjecture maintainers, date: "2026-12-10", record: "how a fix is made and proved, not how the system behaves"}
   - id: measurement_as_meaning
     type: anti_pattern
+    primary_domain: cognition
     requires: []
     name: A measurement used as meaning
     definition: >-
@@ -460,8 +576,11 @@ entries:
     relations: [{type: undermines, to: cognitive_responsibility}, {type: undermines, to: semantic_responsibility}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: measurement standing in for interpretation"}
   - id: hollow_handoff
     type: anti_pattern
+    primary_domain: operations
+    related_domains: [governance]
     requires: []
     name: A hand-off with no act to perform
     definition: >-
@@ -470,8 +589,12 @@ entries:
     relations: [{type: undermines, to: cognitive_responsibility}, {type: undermines, to: response_correlation}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a handoff with no act to perform"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a handoff with no act to perform"}
   - id: identity_fallback
     type: anti_pattern
+    primary_domain: knowledge
+    related_domains: [cognition]
     requires: []
     name: Falling back to a label, a default or the raw input
     definition: >-
@@ -480,6 +603,8 @@ entries:
     relations: [{type: undermines, to: separation_of_grounding}, {type: undermines, to: reference_resolution_integrity}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: accepted as a foundation anti pattern}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: an unresolved identifier treated as resolved"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: an unresolved identifier treated as resolved"}
   - id: generative_rewrite_of_execution_results
     type: anti_pattern
     name: Unconstrained generative rewriting of authoritative execution results
@@ -494,6 +619,8 @@ entries:
 
   - id: transition_logic_in_instructions
     type: anti_pattern
+    primary_domain: governance
+    related_domains: [cognition]
     name: Prompt-based state logic as a competing control plane
     definition: >-
       A model's instructions decide transitions or phases that another component also owns, so
@@ -502,9 +629,12 @@ entries:
     relations: [{type: undermines, to: hybrid_architectural_integrity}, {type: undermines, to: one_decider_per_decision}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a prompt competing for state authority"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a prompt competing for state authority"}
 
   - id: enforcement_by_instruction
     type: anti_pattern
+    primary_domain: governance
     requires: []
     name: Enforcement by instruction
     definition: >-
@@ -513,6 +643,7 @@ entries:
     relations: [{type: undermines, to: binding_constraints_are_enforced_independently}, {type: undermines, to: progressive_authority_hardening}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the foundation admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a guarantee left to model compliance"}
 
   # ── Mitigations and verification requirements ─────────────────────────────────────────────────
   - id: authoritative_result_projection
@@ -528,6 +659,8 @@ entries:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "lifted from a project's accepted entry"}
   - id: verify_proposal_against_authoritative_state
     type: mitigation
+    primary_domain: knowledge
+    related_domains: [cognition]
     requires: []
     name: Verify a proposed intent against authoritative state before acting
     definition: >-
@@ -537,6 +670,8 @@ entries:
     relations: [{type: rests_on, to: reference_resolution_integrity}, {type: rests_on, to: existence_claims_rest_on_authoritative_evidence}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "lifted as a mitigation from a project's control; the project's control implements it"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a proposal checked against authoritative state"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a proposal checked against authoritative state"}
 
   - id: delivered_result_matches_execution_record
     type: verification_requirement
@@ -555,6 +690,8 @@ entries:
   # only where they are declared.
   - id: current_state_is_read_not_reconstructed
     type: law
+    primary_domain: knowledge
+    related_domains: [operations]
     name: Current state is read from its store of record, not reconstructed from history
     definition: >-
       A decision that depends on the current state of ongoing work reads that state from where it
@@ -565,9 +702,13 @@ entries:
     relations: [{type: rests_on, to: separation_of_grounding}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the capability-conditional admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: current state is read from its record"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: current state is read from its record"}
 
   - id: reasoning_is_not_recorded_as_fact
     type: invariant
+    primary_domain: knowledge
+    related_domains: [cognition]
     requires: []
     name: Intermediate reasoning is never recorded as established fact
     definition: >-
@@ -577,9 +718,12 @@ entries:
     relations: [{type: rests_on, to: separation_of_grounding}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the capability-conditional admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: reasoning never becomes established fact"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: reasoning never becomes established fact"}
 
   - id: completion_and_abandonment_are_distinct
     type: invariant
+    primary_domain: operations
     name: Completed work and abandoned work are recorded as different outcomes
     definition: >-
       When ongoing work ends, the record says whether it was completed or abandoned. A single
@@ -589,9 +733,12 @@ entries:
     relations: [{type: rests_on, to: state_over_narrative_verification}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the capability-conditional admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: how ongoing work is recorded as ending"}
 
   - id: handed_off_act_performed_once
     type: invariant
+    primary_domain: operations
+    related_domains: [governance]
     name: An act handed to another agent is performed at most once
     definition: >-
       An act handed from one agent to another is taken by exactly one performer, once. A retry, a
@@ -601,9 +748,13 @@ entries:
     relations: [{type: rests_on, to: cognitive_responsibility}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the capability-conditional admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a handed-off act is performed once"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a handed-off act is performed once"}
 
   - id: open_work_keeps_its_owner_through_detours
     type: invariant
+    primary_domain: governance
+    related_domains: [operations]
     name: Open work keeps its owner through a detour
     definition: >-
       When the person steps aside from open work to ask something else, the detour is answered and
@@ -613,9 +764,12 @@ entries:
     relations: [{type: rests_on, to: progressive_authority_hardening}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the capability-conditional admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: ownership of open work"}
+      related_domains: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: ownership of open work"}
 
   - id: interactive_turn_signals_within_a_bound
     type: law
+    primary_domain: operations
     name: An interactive turn shows the person something within a declared time
     definition: >-
       In an interactive exchange, the person sees a signal within a declared time: the answer,
@@ -625,9 +779,11 @@ entries:
     relations: [{type: rests_on, to: hybrid_architectural_integrity}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the capability-conditional admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: a bounded time to a signal in execution"}
 
   - id: writes_apply_once_to_the_state_they_were_decided_on
     type: invariant
+    primary_domain: operations
     name: A write applies once, to the state it was decided against
     definition: >-
       One intended change to state outside the reasoning step takes effect once, even when it is
@@ -639,3 +795,4 @@ entries:
     relations: [{type: rests_on, to: hybrid_architectural_integrity}]
     placement:
       type: {by: Conjecture maintainers, date: "2026-12-07", record: "admitted under the capability-conditional admission test"}
+      primary_domain: {by: Conjecture maintainers, date: "2026-12-10", record: "domain review: idempotent writes against decided state"}

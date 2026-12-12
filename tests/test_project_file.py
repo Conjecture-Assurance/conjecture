@@ -82,6 +82,29 @@ def test_an_exclusion_of_an_unknown_id_is_refused_by_the_check(proj):
     assert project_file.check(r["text"])["ok"] is False  # ...and the check refuses what it would add
 
 
+def test_adopting_a_pack_adds_one_line_and_stopping_takes_it_back(proj):
+    text = BASE + "# the person's comment\npacks:\n  - name: engineering_practices\nregistries: []\n"
+    r = project_file.with_pack(text, "performance_engineering", True)
+    assert r["ok"] and r["text"] == text.replace("practices\n", "practices\n  - name: performance_engineering\n")
+    assert project_file.check(r["text"])["ok"]
+    from conjecture_behaviour_runner.registry import load_project
+    assert "performance_engineering" in [p.get("name") for p in load_project(text=r["text"]).packs]
+    back = project_file.with_pack(r["text"], "performance_engineering", False)
+    assert back["ok"] and back["text"] == text
+    assert "already adopted" in project_file.with_pack(r["text"], "performance_engineering", True)["error"]
+
+
+def test_a_pack_is_adopted_into_a_file_with_no_packs_list(proj):
+    r = project_file.with_pack(BASE, "performance_engineering", True)
+    assert r["ok"] and r["text"].startswith(BASE) and r["text"].endswith("packs:\n  - name: performance_engineering\n")
+
+
+def test_a_pack_carrying_its_own_exclusions_is_not_dropped_here(proj):
+    text = BASE + "packs:\n  - name: engineering_practices\n    exclude:\n      - {id: x, reason: r}\n"
+    assert "reasons are not lost" in project_file.with_pack(text, "engineering_practices", False)["error"]
+    assert "does not edit" in project_file.with_pack(BASE + "packs: []\n", "performance_engineering", True)["error"]
+
+
 def test_a_save_keeps_the_version_it_replaces_and_can_be_undone(proj):
     good = BASE + "host:\n  email: tester@example.com\n"
     r = project_file.save(good, project_file.read()["digest"])

@@ -108,7 +108,7 @@ def test_the_catalog_ships_and_cites_only_real_risks_and_failure_modes() -> None
     risks = {r["id"] for r in load_risk_registry("agentic_ai")["risks"]}
     import yaml as _y
     from conjecture_behaviour_runner import registry as _r
-    pack = {e["id"] for e in _y.safe_load((Path(_r.__file__).parent / "packs" / "conversational_stateful" / "failure-modes.yaml").read_text())["entries"]}
+    pack = {e["id"] for e in _y.safe_load((Path(_r.__file__).parent / "knowledge" / "library" / "conversational_failure_modes.yaml").read_text())["entries"]}
     for c in cat.values():
         assert c["kind"] in ("test", "scan", "review") and c.get("verifies"), c["id"]
         assert set(c.get("contributes_to") or []) <= risks, c["id"]
@@ -211,8 +211,60 @@ def test_a_run_that_records_every_outcome_is_judged_test_by_test() -> None:
     # absent from a run that records everything: it did not run, which is not a pass
     absent = check_status(test, run({"suite.test_other": {"passed": 9}}), [], [], now, accept_inferred=True)
     assert absent["state"] == "insufficient" and "did not run" in absent["basis"]
+    # each shortfall names its cause from a closed set, so readers group and explain by it, not by wording
+    from conjecture_behaviour_runner.assessment import EVIDENCE_CAUSES
+    assert (skipped["cause"], absent["cause"]) == ("skipped", "not_in_run")
+    case = {**test, "test": ["tests/test_tenant.py::test_a"]}
+    assert check_status(case, run({"suite.test_tenant": {"passed": 1}}), [], [], now)["cause"] == "no_case_results"
+    assert check_status(test, run({}) | {"outcomes": None}, ["tests/test_other.py"], [], now)["cause"] == "inferred"
+    assert {"skipped", "not_in_run", "no_case_results", "inferred"} <= set(EVIDENCE_CAUSES)
     # a name that only contains the bound test's name is not the bound test
     assert check_status(test, run({"suite.test_tenant_extra": {"passed": 2}}), [], [], now)["state"] == "insufficient"
     # recorded outcomes are still judged for age
     old = {**run({"suite.test_tenant": {"passed": 4}}), "ran_at": "2025-11-01T00:00:00Z"}
     assert check_status(test, old, [], [], now)["state"] == "stale"
+
+
+def test_a_check_bound_to_one_case_is_judged_on_that_case() -> None:
+    """A selector naming a case (or a parametrized function) is judged on the case's own record.
+    The module's totals say nothing about one case: another case failing in the same module does not
+    fail it, and a module that passed does not pass it when the run kept no case outcomes."""
+    now = 1_765_000_000.0
+    mod = "suite.test_multi"
+    sel = "suite/test_multi.py::test_holds[wrong_leaf_a]"
+    test = {"kind": "test", "test": [sel], "scan": "", "max_age_days": 7}
+
+    def run(cases=None, outcomes=None):
+        r = {"file": "r.json", "ran_at": "2025-12-05T00:00:00Z", "commit": "abc", "mode": "full", "complete": True,
+             "outcomes": outcomes or {mod: {"passed": 1, "failed": 1}}}
+        return {**r, "cases": cases} if cases is not None else r
+
+    cases = {f"{mod}.test_holds[wrong_leaf_a]": "passed", f"{mod}.test_holds[owner_steal_b]": "failed"}
+    assert check_status(test, run(cases), [f"{mod}.test_holds[owner_steal_b]"], [], now)["state"] == "passing"
+    other = {**test, "test": ["suite/test_multi.py::test_holds[owner_steal_b]"]}
+    assert check_status(other, run(cases), [], [], now)["state"] == "failing"
+    # module totals only: a pass is not inferred for one case, a reported failure still counts
+    no_cases = check_status(test, run(), [], [], now)
+    assert no_cases["state"] == "insufficient" and "by module, not by case" in no_cases["basis"]
+    assert check_status(other, run(), [f"{mod}.test_holds[owner_steal_b]"], [], now)["state"] == "failing"
+    # a case the run does not hold did not run; a skipped case is not passed
+    assert check_status(test, run({f"{mod}.test_holds[x]": "passed"}), [], [], now)["state"] == "insufficient"
+    assert check_status(test, run({f"{mod}.test_holds[wrong_leaf_a]": "skipped"}), [], [], now)["state"] == "insufficient"
+    # a function selector binds each of its parametrized cases
+    fn = {**test, "test": ["suite/test_multi.py::test_holds"]}
+    assert check_status(fn, run(cases), [], [], now)["state"] == "failing"
+    # mixed: a module selector and a case selector, the worse of the two stands
+    mixed = {**test, "test": ["suite/test_tenant.py", sel]}
+    assert check_status(mixed, run(cases, {mod: {"passed": 1}, "suite.test_tenant": {"passed": 2}}), [], [], now)["state"] == "passing"
+    assert check_status(mixed, run({}, {mod: {"passed": 1}, "suite.test_tenant": {"passed": 2}}), [], [], now)["state"] == "insufficient"
+
+
+def test_a_junit_run_record_keeps_each_cases_outcome() -> None:
+    from conjecture_behaviour_runner.evidence import Source, run_record_from_junit
+    src = Source(path="j.xml", format="junit", commit="abc", commit_label="", produced_at=None, complete=True,
+                 observations=[{"id": "suite.test_multi.test_holds[a]", "classname": "suite.test_multi", "outcome": "passed"},
+                               {"id": "suite.test_multi.test_holds[b]", "classname": "suite.test_multi", "outcome": "failed"}],
+                 negative_only=False, full=True, attributable=True, sha256="0")
+    rec = run_record_from_junit(src, mode="full")
+    assert rec["cases"] == {"suite.test_multi.test_holds[a]": "passed", "suite.test_multi.test_holds[b]": "failed"}
+    assert rec["outcomes"]["suite.test_multi"] == {"passed": 1, "failed": 1, "errors": 0, "skipped": 0}

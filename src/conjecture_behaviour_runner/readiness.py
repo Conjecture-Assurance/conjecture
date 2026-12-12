@@ -113,11 +113,11 @@ def status(project: Optional[str] = None, campaigns_store: Any = None) -> dict[s
     items.append(_item("context", "Engineering context declared", not empty and rules > 0, "person",
                        (f"No document for: {', '.join(p.get('label') or p['key'] for p in empty)}. " if empty else
                         "Every part has a document. ")
-                       + (f"{rules} constitution rules." if rules else "No constitution rule yet."),
+                       + (f"{rules} rules in the constitution." if rules else "No rule in the constitution yet."),
                        ("Write down the missing parts, or declare the documents that already hold them under "
-                        "engineering_context in the project file; then an agent proposes constitution rules from them, "
+                        "engineering_context in the project file; then an agent proposes rules from them, "
                         "each with the checks that enforce it." if empty else
-                        "An agent reads the documents and proposes constitution rules, each with the checks that enforce it."),
+                        "An agent reads the documents and proposes rules, each with the checks that enforce it."),
                        "conjecture-engineering-context", "Engineering context"))
 
     plan = op_risk_test_plan(project=str(proj.file))

@@ -37,3 +37,30 @@ def test_without_a_run_or_every_outcome_it_says_why():
     assert inventory(_proj(), home=False, run={})["available"] is False
     d = inventory(_proj(), home=False, run={"file": "x", "failed": []})
     assert d["available"] is False and "every outcome" in d["reason"]
+
+
+def test_declared_verification_is_compared_with_what_the_run_executed():
+    """Each declared test reference, exactly as the assessment binds it: a module by its dotted name,
+    a case by its own outcome. What the record cannot answer is cannot_tell, never executed."""
+    from conjecture_behaviour_runner.regime import execution
+    proj = _proj(knowledge=[{"key": "ok_detour", "type": "negative_verification_scenario",
+                             "verified_by": ["tests/test_multi.py::test_holds[b]"]}],
+                 modes=[{"key": "stale_write", "verified_by": ["tests/test_store.py", "tests/test_multi.py::test_holds[a]"]}])
+    ex = execution(proj, RUN)
+    by = {r["ref"]: r for r in ex["refs"]}
+    assert by["tests/test_grants.py"]["state"] == "executed"
+    assert by["tests/test_gone.py::case"]["state"] == "cannot_tell"  # a case, and the run keeps no cases
+    assert by["tests/test_multi.py::test_holds[a]"]["state"] == "cannot_tell"
+    assert by["tests/test_multi.py::test_holds[b]"]["declared_by"] == [{"kind": "knowledge", "id": "ok_detour"}]
+    with_cases = {**RUN, "outcomes": {**RUN["outcomes"], "tests.test_multi": {"passed": 1}},
+                  "cases": {"tests.test_multi.test_holds[a]": "passed", "tests.test_gone.other": "passed"}}
+    by = {r["ref"]: r for r in execution(proj, with_cases)["refs"]}
+    assert by["tests/test_multi.py::test_holds[a]"]["state"] == "executed"
+    assert by["tests/test_multi.py::test_holds[b]"]["state"] == "not_executed"
+    assert by["tests/test_gone.py::case"]["state"] == "not_executed"
+    skipped = execution(_proj(checks=[{"id": "c", "kind": "test", "test": ["tests/test_ui_copy.py"]}], modes=[], rules=[]), RUN)
+    assert skipped["skipped"] == 1 and skipped["executed"] == 0
+    # a module the run never collected is a declared test that was not executed
+    absent = execution(_proj(checks=[{"id": "c", "kind": "test", "test": ["tests/test_pytest_only.py"]}], modes=[], rules=[]), RUN)
+    assert absent["not_executed"] == 1 and absent["not_executed_refs"][0]["basis"] == "not in the run"
+    assert execution(_proj(), {"file": "x", "failed": []})["cannot_tell"] == execution(_proj(), {"file": "x"})["declared"]

@@ -3,7 +3,8 @@ from pathlib import Path
 
 import yaml
 
-from conjecture_behaviour_runner.registry import (FOUNDATION_FILE, applicability, load_project, retired_ids)
+from conjecture_behaviour_runner.registry import (FOUNDATION_FILE, applicability, library_index, load_project,
+                                                  retired_ids)
 
 PACKS = Path(FOUNDATION_FILE).parent.parent / "packs"
 
@@ -19,6 +20,8 @@ def test_every_retired_id_is_gone_and_points_at_what_replaced_it():
         doc = yaml.safe_load(f.read_text(encoding="utf-8"))
         if isinstance(doc, dict) and isinstance(doc.get("entries"), list):
             packs.update({e.get("id"): e for e in doc["entries"] if isinstance(e, dict)})
+    # The library's shelves hold what packs point at (docs/adr/0002).
+    packs.update({k: v["entry"] for k, v in library_index().items()})
     gone = retired_ids()
     assert len(gone) >= 5
     for old, r in gone.items():

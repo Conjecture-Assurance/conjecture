@@ -12,6 +12,13 @@ asking for a look without blocking), or ``upcoming``. The next action names who 
                       reviews findings and decides
     verifier          returns the evidence a verification request asked for (its assignee, when named)
     release_authority records the release decision (Conjecture records it; it does not own release)
+    reviewer          decides the proposals in Review that would change what an unconfirmed plan uses
+
+An unconfirmed plan names the step that has to come first. Proposals in Review that would change what
+it uses are decided first (accepting one changes the declaration); then a changed declaration is
+accepted as a new baseline version; then the plan is confirmed. Naming "Confirm the plan" while either
+is open would send a person to a step that cannot be taken yet: confirm_plan refuses a plan whose
+baseline has moved.
 
 Governance decisions (waivers, risk acceptances, release decisions; governance.py) never change the
 counts. They are read for one thing: whether the organisation has responded. Assess is answered when
@@ -28,14 +35,14 @@ from . import governance as gv
 from . import verification_requests as vr
 
 STAGES = ("baseline", "plan", "evidence", "execute", "assess", "decide")
-# What each stage rests on (Walid, 2026-12-09): a plan is confirmed against an accepted baseline;
+# What each stage rests on (agreed 2026-12-09): a plan is confirmed against an accepted baseline;
 # evidence is gathered and an execution recorded against a confirmed plan; assessment reads a current
 # execution; a decision is taken on an assessment. A stage whose prerequisite is not satisfied never
 # reads as done: it is blocked, naming what it waits for. Records are untouched; only the reading is.
 PREREQUISITE = {"plan": "baseline", "evidence": "plan", "execute": "plan", "assess": "execute", "decide": "assess"}
 STAGE_LABELS = {"baseline": "Baseline", "plan": "Plan", "evidence": "Evidence", "execute": "Execute",
                 "assess": "Assess", "decide": "Decide"}
-OWNERS = ("assurance_owner", "verifier", "release_authority")
+OWNERS = ("assurance_owner", "verifier", "release_authority", "reviewer")
 
 
 def _next(action: str, owner: str, why: str, *, assignee: Optional[str] = None, ref: Optional[str] = None) -> dict[str, Any]:
@@ -89,9 +96,12 @@ def _execution_current(latest: Optional[dict[str, Any]], st: dict[str, Any], ob:
 
 
 def state(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: Any, *,
-          assessment: Optional[dict[str, Any]] = None) -> Optional[dict[str, Any]]:
+          assessment: Optional[dict[str, Any]] = None,
+          review_bearing: Optional[list[dict[str, Any]]] = None) -> Optional[dict[str, Any]]:
     """The campaign's stage, its counts, the next action and who owes it. None for no such campaign.
-    ``assessment``: the campaign's assessment when the caller has it already, so it is not run twice."""
+    ``assessment``: the campaign's assessment when the caller has it already, so it is not run twice.
+    ``review_bearing``: the proposals waiting in Review that would change what this plan uses
+    (``waiting.bearing_on``); while the plan is unconfirmed, deciding them is the next action."""
     c = cp.load(where, cid)
     if c is None:
         return None
@@ -134,6 +144,15 @@ def state(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: 
     elif not st["plan_confirmed"]:
         moved = st.get("plan_baseline_changed") or []
         summary["plan"] = f"v{st['plan_version']} not confirmed"
+        n_rev = len(review_bearing or [])
+        if n_rev:
+            at("plan", _next(f"Decide the {n_rev} proposal{'s' if n_rev > 1 else ''} in Review", "reviewer",
+                             f"{'They' if n_rev > 1 else 'It'} would change what this plan uses. Decide "
+                             f"{'them' if n_rev > 1 else 'it'} first; then accept the baseline change and confirm the plan."))
+        elif bs.get("pending") and bs.get("version") is not None:
+            at("baseline", _next("Accept the baseline change", "assurance_owner",
+                                 f"The declaration changed since Baseline v{bs['version']}. A plan is confirmed against an "
+                                 "accepted baseline: accept the change as a new baseline version, or revert it, then confirm the plan."))
         at("plan", _next("Confirm the plan again" if moved else "Confirm the plan", "assurance_owner",
                          f"What it uses changed since it was confirmed: {', '.join(moved)}." if moved
                          else "An execution always names a plan a person confirmed."))

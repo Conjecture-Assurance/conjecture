@@ -88,10 +88,12 @@ from __future__ import annotations
 import copy
 import hashlib
 import os
+import pickle
 import re
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Hashable, Optional
 
 __all__ = ["Project", "load_project", "find_project_file", "locate_project_file", "project_file_in", "project_root",
            "available_packs", "PROJECT_FILE", "PROJECT_DIR", "PROJECT_FILE_KEYS"]
@@ -105,12 +107,12 @@ _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 _KNOWN_KEYS = {"id", "failure_mode", "name", "law", "definition", "dimension", "domain",
                "failure_family", "context", "verified_by", "requires", "requires_any", "specialises", "overrides",
                "type", "primary_domain", "related_domains", "scope", "placement", "relations", "properties",
-               "subject_scope", "supersedes"}
+               "subject_scope", "supersedes", "locus"}
 # The fields that state what an entry IS. An entry that reuses a pack's id with any of them is
 # a competing definition unless it declares the override; with none, it attaches requirements.
 DEFINITION_KEYS = ("failure_mode", "name", "law", "definition", "dimension", "domain",
                    "failure_family", "context", "requires", "requires_any", "type", "primary_domain",
-                   "related_domains", "scope", "placement", "relations", "properties", "subject_scope")
+                   "related_domains", "scope", "placement", "relations", "properties", "subject_scope", "locus")
 # The kinds of knowledge entry a registry holds. Each is a concept of the vocabulary. A failure mode
 # is one kind among them, not the parent of the others.
 # A verification requirement states what must be established, never how (that is a procedure). A
@@ -126,11 +128,17 @@ ENTRY_TYPES = ("failure_mode", "invariant", "law", "principle", "anti_pattern", 
 # reasons and exercises discretion and autonomy within granted authority to fulfil an assigned
 # responsibility. A failure that needs nothing beyond that baseline is foundational.
 SCOPES = ("foundational", "capability_specific", "architecture_specific", "implementation_specific")
-# What a principle governs (vocabulary: subject_scope): the construction and operation of the
-# system under assurance, or how assurance of it is conducted and established. A principle may
-# govern both. Not a knowledge scope, which says how far a definition travels.
-SUBJECT_SCOPES = ("system", "assurance")
-SUBJECT_SCOPED_TYPES = ("principle",)
+# What an entry governs (vocabulary: subject_scope): the construction and operation of the system
+# under assurance (system), how the work of building and changing it is conducted by people and
+# coding agents (engineering), or how assurance of it is conducted and established (assurance). An
+# entry may govern more than one. An anti-pattern of engineering with AI agents is engineering: it is
+# not a failure mode of the system being built. Not a knowledge scope, which says how far a
+# definition travels.
+SUBJECT_SCOPES = ("system", "engineering", "assurance")
+SUBJECT_SCOPED_TYPES = ("principle", "anti_pattern", "engineering_practice")
+# Whose behaviour an anti-pattern is (vocabulary: anti_pattern_locus): a person's, an agent's, or
+# neither alone but the way the two work together. Many AI-assisted engineering anti-patterns are the last.
+ANTI_PATTERN_LOCI = ("human", "agent", "human_agent_interaction")
 # The qualities at stake (vocabulary: assurance_property). An entry bears on each at a strength.
 PROPERTIES = ("safety", "security", "reliability", "integrity", "controllability", "resilience",
               "observability", "efficiency", "maintainability", "usability")
@@ -265,6 +273,11 @@ class Project:
     # the stack inventory: a CycloneDX file and the paths a scan leaves out (stack.py)
     stack: dict[str, Any] = field(default_factory=dict)
     pack_categories: list[tuple[str, Any]] = field(default_factory=list)
+    # The packs adopted, each with what it points at and what it is aligned to (nested packs included).
+    packs: list[dict[str, Any]] = field(default_factory=list)
+    # The packs conjecture.yaml names itself: what the system is held to continuously, and where a new
+    # campaign's packs start.
+    standing_packs: list[str] = field(default_factory=list)
     # The project's assurance programs: how it systematically assures one concern each. Declared in
     # conjecture.yaml (inline, or {path: file}); none declared means the Programs view says so.
     programs: list[dict[str, Any]] = field(default_factory=list)
@@ -275,6 +288,8 @@ class Project:
     exclusions: list[dict[str, Any]] = field(default_factory=list)
     # Knowledge entries that are not failure modes (invariants, anti-patterns, accepted behaviour, ...).
     knowledge: list[dict[str, Any]] = field(default_factory=list)
+    # Obligations assessed and found to have no project rule (the constitution's alignment list)
+    alignment_findings: list[dict[str, Any]] = field(default_factory=list)
     context_parts: list[dict[str, Any]] = field(default_factory=lambda: [dict(p) for p in DEFAULT_CONTEXT_PARTS])
     problems: list[str] = field(default_factory=list)
     # Not a problem with the files: the operational database could not be read while loading.
@@ -351,35 +366,50 @@ def find_project_file(start: Optional[Path] = None) -> Optional[Path]:
 
 
 from .yaml_io import safe_load as _fast_yaml  # noqa: E402
+from .request_scope import in_read, recording, stat_signature  # noqa: E402
+from .request_scope import seen as _probe  # noqa: E402
 
-_READ_CACHE: dict[str, Any] = {}
+_READ_CACHE: dict[tuple, tuple[bytes, str]] = {}
 
 
 def _read(path: Path) -> tuple[Any, str]:
-    """A source file, parsed. Parsed once per content (keyed by its hash: a timestamp can repeat
-    within one tick), with the C loader when PyYAML has one; the console reads the same files on
-    every request."""
-    raw = path.read_bytes()
-    digest = hashlib.sha256(raw).hexdigest()
-    if digest not in _READ_CACHE:
+    """A source file, parsed. Parsed once per change of the file (its timestamp in nanoseconds, its
+    size and its inode change time, so a rewrite within one tick still differs), with the C loader
+    when PyYAML has one; the console reads the same files on every request. Each caller gets its own
+    copy, unpickled, which is several times cheaper than copying the parsed tree."""
+    st = path.stat()
+    key = (str(path), st.st_mtime_ns, st.st_ctime_ns, st.st_size)
+    _probe(path, key[1:])
+    hit = _READ_CACHE.get(key)
+    if hit is None:
+        raw = path.read_bytes()
+        y = _yaml()
+        doc = y.load(raw.decode("utf-8"), Loader=getattr(y, "CSafeLoader", y.SafeLoader))
         if len(_READ_CACHE) > 512:
             _READ_CACHE.clear()
-        y = _yaml()
-        _READ_CACHE[digest] = y.load(raw.decode("utf-8"), Loader=getattr(y, "CSafeLoader", y.SafeLoader))
-    return copy.deepcopy(_READ_CACHE[digest]), digest[:16]
+        hit = _READ_CACHE[key] = (pickle.dumps(doc, protocol=pickle.HIGHEST_PROTOCOL), hashlib.sha256(raw).hexdigest()[:16])
+    return pickle.loads(hit[0]), hit[1]
+
+
+PACK_FILES = ("pack.yaml", "failure-modes.yaml", "knowledge.yaml")
 
 
 def _pack_path(ref: str, root: Path) -> Optional[Path]:
     p = (root / ref)
+    _probe(p)
+    for name in PACK_FILES:
+        _probe(p / name)
     if p.is_file():
         return p
-    # A pack's entries are in failure-modes.yaml, or knowledge.yaml for a pack with no failure modes.
-    for name in ("failure-modes.yaml", "knowledge.yaml"):
+    # A pack is pack.yaml (pointers into the library). A pack in the first format ships its own
+    # definitions in failure-modes.yaml, or knowledge.yaml when it has no failure modes.
+    for name in PACK_FILES:
         if p.is_dir() and (p / name).is_file():
             return p / name
     packs = os.getenv("CONJECTURE_PACKS_DIR")
     for base in ([Path(packs).expanduser()] if packs else []) + [Path(__file__).parent / "packs"]:
-        for cand in (base / ref / "failure-modes.yaml", base / ref / "knowledge.yaml", base / f"{ref}.yaml"):
+        for cand in (*(base / ref / n for n in PACK_FILES), base / f"{ref}.yaml"):
+            _probe(cand)
             if cand.is_file():
                 return cand
     return None
@@ -393,7 +423,10 @@ def _entries(doc: Any) -> list[Any]:
     return []
 
 
-def _load_modes(proj: Project, path: Path, provenance: str, kind: str, ref: str) -> None:
+def _load_modes(proj: Project, path: Path, provenance: str, kind: str, ref: str,
+                only: Optional[set[str]] = None) -> None:
+    """Load a file's entries under one provenance. ``only`` loads just the named ids: a pack that
+    points at library entries brings in those, never the whole shelf they sit on."""
     try:
         doc, digest = _read(path)
     except (OSError, ValueError) as e:
@@ -402,7 +435,7 @@ def _load_modes(proj: Project, path: Path, provenance: str, kind: str, ref: str)
     entries = _entries(doc)
     if isinstance(doc, dict) and isinstance(doc.get("categories"), dict) and provenance != "local":
         proj.pack_categories.append((provenance, doc["categories"]))
-    if not entries:
+    if not entries and only is None:
         proj.problems.append(f"{ref}: no entries")
     loaded = 0
     seen = {m["key"]: i for i, m in enumerate(proj.modes)}
@@ -411,6 +444,8 @@ def _load_modes(proj: Project, path: Path, provenance: str, kind: str, ref: str)
             proj.problems.append(f"{ref}: entry {i} is not a mapping")
             continue
         key, name = str(e.get("id") or ""), e.get("failure_mode") or e.get("name")
+        if only is not None and key not in only:
+            continue
         if not _ID.match(key):
             proj.problems.append(f"{ref}: entry {i} has no valid id (lower_snake_case)")
             continue
@@ -418,8 +453,10 @@ def _load_modes(proj: Project, path: Path, provenance: str, kind: str, ref: str)
         # (a test file, an eval, a scenario). A registry's own `regressions:` list is read as the same.
         checks = [str(c) for c in (e.get("verified_by") or e.get("regressions") or []) if c]
         prior = proj.modes[seen[key]] if key in seen else None
-        if prior is not None and prior["provenance"] != provenance and kind == "registry":
-            loaded += _relate_to_pack(proj, ref, key, e, prior, checks)
+        # A declared registry may attach checks and relations to an entry another source defines —
+        # a pack's, or another local registry's. Within one file an id is defined once.
+        if prior is not None and kind == "registry" and (prior["provenance"] != provenance or prior["source"] != ref):
+            loaded += _relate_to_pack(proj, ref, key, e, prior, checks, digest)
             continue
         if prior is not None:
             proj.problems.append(f"{ref}: {key} is defined twice" if prior["provenance"] == provenance else
@@ -444,13 +481,146 @@ def _load_modes(proj: Project, path: Path, provenance: str, kind: str, ref: str)
     proj.sources.append({"kind": kind, "ref": ref, "digest": digest, "entries": loaded})
 
 
-def pack_composition(doc: Any) -> dict[str, list[str]]:
-    """What a pack references beyond the entries it defines: canonical entries by id (``includes``),
-    catalog checks and skills. A reference never copies; the entry keeps its one identity."""
+# The library: every definition outside the foundation, once, on shelves. A pack points into it; it
+# never holds a definition of its own (docs/adr/0002). CONJECTURE_LIBRARY_DIR adds shelves of an
+# organisation's own beside Conjecture's.
+LIBRARY_DIR = Path(__file__).parent / "knowledge" / "library"
+# What a pack points at: other packs, risks of a risk registry, failure modes, the discipline that
+# prevents them (laws, invariants, patterns, practices, anti-patterns), and the checks that prove them.
+POINTER_KINDS = ("packs", "risks", "failure_modes", "discipline", "checks")
+# What a pack is aligned to: one concern, a kind of system, or a kind of release.
+PACK_ALIGNMENTS = ("concern", "profile", "release")
+
+
+def _library_dirs() -> list[Path]:
+    env = os.getenv("CONJECTURE_LIBRARY_DIR")
+    return ([Path(env).expanduser()] if env else []) + [LIBRARY_DIR]
+
+
+def library_shelves() -> list[dict[str, Any]]:
+    """Each shelf of the library: its name, title, file and entries."""
+    out, seen = [], set()
+    for base in _library_dirs():
+        _probe(base)
+        for f in sorted(base.glob("*.yaml")) if base.is_dir() else []:
+            try:
+                doc, digest = _read(f)
+            except (OSError, ValueError):
+                continue
+            name = str((doc or {}).get("shelf") or f.stem) if isinstance(doc, dict) else f.stem
+            if name in seen:
+                continue
+            seen.add(name)
+            out.append({"name": name, "title": (doc or {}).get("title") if isinstance(doc, dict) else None,
+                        "path": f, "digest": digest, "entries": [e for e in _entries(doc) if isinstance(e, dict) and e.get("id")]})
+    return out
+
+
+def library_index() -> dict[str, dict[str, Any]]:
+    """Every library definition outside the foundation, by id: the shelf and file that hold it."""
+    from .request_scope import once
+    return once("library_index", _library_index)
+
+
+def _library_index() -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for sh in library_shelves():
+        for e in sh["entries"]:
+            out.setdefault(str(e["id"]), {"shelf": sh["name"], "path": sh["path"], "entry": e})
+    return out
+
+
+def _ids(v: Any) -> list[str]:
+    return [str(x.get("id") if isinstance(x, dict) else x) for x in (v or []) if x] if isinstance(v, list) else []
+
+
+def pack_pointers(doc: Any) -> dict[str, list[str]]:
+    """What a pack points at, by kind. ``includes`` is a mapping of POINTER_KINDS; a plain list (the
+    first format) names entries. Checks may also be listed beside ``includes``."""
     doc = doc if isinstance(doc, dict) else {}
-    def ids(key: str) -> list[str]:
-        return [str(x.get("id") if isinstance(x, dict) else x) for x in doc.get(key) or [] if x]
-    return {"includes": ids("includes"), "checks": ids("checks"), "skills": ids("skills")}
+    inc = doc.get("includes")
+    out = {k: [] for k in POINTER_KINDS}
+    if isinstance(inc, dict):
+        for k in POINTER_KINDS:
+            out[k] = _ids(inc.get(k))
+    else:
+        out["discipline"] = _ids(inc)
+    out["checks"] += [c for c in _ids(doc.get("checks")) if c not in out["checks"]]
+    return out
+
+
+def pack_composition(doc: Any) -> dict[str, list[str]]:
+    """What a pack references: library or foundation entries by id (``includes``), risks, packs,
+    catalog checks and skills. A reference never copies; the entry keeps its one identity."""
+    ptr = pack_pointers(doc)
+    return {"includes": ptr["failure_modes"] + ptr["discipline"], "risks": ptr["risks"], "packs": ptr["packs"],
+            "checks": ptr["checks"], "skills": _ids((doc if isinstance(doc, dict) else {}).get("skills"))}
+
+
+def _defines(doc: Any) -> bool:
+    """A pack in the first format ships its own definitions; it is read as its own shelf."""
+    return bool(_entries(doc))
+
+
+def _risk_ids() -> Optional[set[str]]:
+    """The id of every risk in every installed risk registry; None when none can be read."""
+    from .request_scope import once
+    return once("risk_ids", _read_risk_ids)
+
+
+def _read_risk_ids() -> Optional[set[str]]:
+    try:
+        from .assessment import installed_risk_registries, load_risk_registry
+        return {str(r.get("id")) for reg in installed_risk_registries()
+                for r in (load_risk_registry(reg["name"]).get("risks") or []) if isinstance(r, dict)}
+    except Exception:  # noqa: BLE001 -- an unreadable registry is reported where it is adopted, not here
+        return None
+
+
+def _catalog_check_ids() -> Optional[set[str]]:
+    try:
+        from .assessment import load_check_catalog
+        return set(load_check_catalog()["checks"])
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _adopt_pack(proj: Project, ref: str, provenance: str, path: Path, composed: list[tuple[str, str, Path]],
+                lib: Optional[dict[str, dict[str, Any]]] = None, chain: tuple[str, ...] = ()) -> None:
+    """Bring one pack's entries into the project: the library entries it points at (each loaded once,
+    whichever pack names it first), then the packs it points at, each a membership of its own."""
+    if provenance in chain:
+        proj.problems.append(f"pack {ref}: points at itself through {' -> '.join(c[5:] for c in chain)}")
+        return
+    if any(c[1] == provenance for c in composed):
+        return
+    try:
+        doc, digest = _read(path)
+    except (OSError, ValueError) as e:
+        proj.problems.append(f"pack {ref}: cannot read ({e.__class__.__name__})")
+        return
+    composed.append((ref, provenance, path))
+    if _defines(doc):
+        _load_modes(proj, path, provenance, "pack", ref)
+    else:
+        if isinstance(doc, dict) and isinstance(doc.get("categories"), dict):
+            proj.pack_categories.append((provenance, doc["categories"]))
+        lib = library_index() if lib is None else lib
+        ptr = pack_pointers(doc)
+        have = {m["key"] for m in proj.modes}
+        shelves: dict[Path, set[str]] = {}
+        for key in ptr["failure_modes"] + ptr["discipline"]:
+            if key not in have and key in lib:
+                shelves.setdefault(lib[key]["path"], set()).add(key)
+        for f, keys in shelves.items():
+            _load_modes(proj, f, provenance, "pack", f"{ref} ({lib[next(iter(keys))]['shelf']} shelf)", only=keys)
+        proj.sources.append({"kind": "pack", "ref": ref, "digest": digest, "entries": 0})
+        for sub in ptr["packs"]:
+            p = _pack_path(sub, proj.root)
+            if p is None:
+                proj.problems.append(f"pack {ref}: points at pack {sub!r}, which is not installed")
+                continue
+            _adopt_pack(proj, sub, f"pack:{sub}", p, composed, lib, chain + (provenance,))
 
 
 def _compose_packs(proj: Project, composed: list[tuple[str, str, Path]]) -> None:
@@ -461,20 +631,48 @@ def _compose_packs(proj: Project, composed: list[tuple[str, str, Path]]) -> None
     entries = {m["key"]: m for m in proj.modes}
     for m in proj.modes:
         m["packs"] = [m["provenance"]] if m["provenance"].startswith("pack:") else []
+    children: dict[str, list[str]] = {}
+    risks, checks = _risk_ids(), _catalog_check_ids()
     for ref, provenance, path in composed:
         try:
             doc, _ = _read(path)
         except (OSError, ValueError):
             continue
-        for key in pack_composition(doc)["includes"]:
+        ptr = pack_pointers(doc)
+        children[provenance] = [f"pack:{x}" for x in ptr["packs"]]
+        for key in ptr["failure_modes"] + ptr["discipline"]:
             m = entries.get(key)
             if m is None:
-                proj.problems.append(f"pack {ref}: includes {key!r}, which no loaded source defines")
-            elif provenance not in m["packs"]:
+                if not any(x["key"] == key for x in proj.exclusions):
+                    proj.problems.append(f"pack {ref}: includes {key!r}, which no loaded source defines")
+                continue
+            if provenance not in m["packs"]:
                 m["packs"].append(provenance)
+            if key in ptr["failure_modes"] and m["type"] != "failure_mode":
+                proj.problems.append(f"pack {ref}: lists {key} as a failure mode; it is a {m['type'].replace('_', ' ')}")
+            if key in ptr["discipline"] and m["type"] == "failure_mode" and isinstance(doc.get("includes"), dict):
+                proj.problems.append(f"pack {ref}: lists the failure mode {key} as discipline; list it under failure_modes")
+        for r in ptr["risks"]:
+            if risks is not None and r not in risks:
+                proj.problems.append(f"pack {ref}: points at risk {r!r}, which no installed risk registry has")
+        for c in ptr["checks"]:
+            if checks is not None and c not in checks:
+                proj.problems.append(f"pack {ref}: points at check {c!r}, which the check catalog does not have")
+        proj.packs.append({"provenance": provenance, "name": provenance[5:], "ref": ref,
+                           "aligned_to": doc.get("aligned_to") if isinstance(doc, dict) else None,
+                           "requires": _ids((doc or {}).get("requires")), "pointers": ptr,
+                           "version": (doc or {}).get("version"), "defines": _defines(doc)})
+    # Adopting a pack adopts the packs it points at: their entries are the outer pack's too.
+    def under(p: str, seen: tuple[str, ...] = ()) -> set[str]:
+        return {p} | {x for c in children.get(p, []) if c not in seen for x in under(c, seen + (p,))}
+    for outer in children:
+        inner = under(outer) - {outer}
+        for m in proj.modes:
+            if inner & set(m["packs"]) and outer not in m["packs"]:
+                m["packs"].append(outer)
 
 
-def _exclude(proj: Project, ref: str, provenance: str, items: list[Any]) -> None:
+def _exclude(proj: Project, ref: str, provenance: str, items: list[Any], also: Optional[list[str]] = None) -> None:
     """Leave some of a pack's or the foundation's entries out of the project, each with its reason.
     An excluded entry is not adopted, so nothing assures it; it is listed, never shown as *not
     applicable*."""
@@ -482,7 +680,7 @@ def _exclude(proj: Project, ref: str, provenance: str, items: list[Any]) -> None
     for x in items:
         x = x if isinstance(x, dict) else {"id": str(x)}
         key, reason = str(x.get("id") or ""), " ".join(str(x.get("reason") or "").split())
-        hit = next((m for m in proj.modes if m["key"] == key and m["provenance"] == provenance), None)
+        hit = next((m for m in proj.modes if m["key"] == key and m["provenance"] in ({provenance} | set(also or []))), None)
         if hit is None:
             proj.problems.append(f"{where}: exclude names {key!r}, which it does not define" + _retired_note(key))
         elif not reason:
@@ -536,12 +734,26 @@ def _mode(proj: Project, ref: str, key: str, e: dict[str, Any], provenance: str,
     mode["scope"], mode["scope_basis"] = _scope(proj, ref, key, e.get("scope"), mode["requires"] + mode["requires_any"],
                                                 stated="requires" in e and isinstance(e.get("requires") or [], list))
     mode["subject_scope"] = _subject_scope(proj, ref, key, e.get("subject_scope"), mode.get("type"))
+    mode["locus"] = _locus(proj, ref, key, e.get("locus"), mode.get("type"))
     mode["placement"] = _placement(proj, ref, key, e.get("placement"), _stated(e, mode))
     return mode
 
 
+def _locus(proj: Project, ref: str, key: str, raw: Any, etype: Any) -> Optional[str]:
+    """Whose behaviour an anti-pattern is: one of ANTI_PATTERN_LOCI. Only an anti-pattern carries it."""
+    if raw in (None, ""):
+        return None
+    if etype != "anti_pattern":
+        proj.problems.append(f"{ref}: {key} states a locus, which only an anti-pattern carries")
+        return None
+    if raw not in ANTI_PATTERN_LOCI:
+        proj.problems.append(f"{ref}: {key} locus {raw!r} is not one of {', '.join(ANTI_PATTERN_LOCI)}")
+        return None
+    return str(raw)
+
+
 def _subject_scope(proj: Project, ref: str, key: str, raw: Any, etype: Any) -> list[str]:
-    """What a principle governs: one value or a list of them, each from SUBJECT_SCOPES."""
+    """What an entry governs: one value or a list of them, each from SUBJECT_SCOPES."""
     if raw in (None, "", []):
         return []
     values = [raw] if isinstance(raw, str) else raw
@@ -549,7 +761,7 @@ def _subject_scope(proj: Project, ref: str, key: str, raw: Any, etype: Any) -> l
         proj.problems.append(f"{ref}: {key} subject_scope must be one of {', '.join(SUBJECT_SCOPES)} or a list of them")
         return []
     if etype not in SUBJECT_SCOPED_TYPES:
-        proj.problems.append(f"{ref}: {key} states a subject_scope, which only a principle carries")
+        proj.problems.append(f"{ref}: {key} states a subject_scope, which only a principle, an anti-pattern or an engineering practice carries")
         return []
     bad = [v for v in values if v not in SUBJECT_SCOPES]
     if bad:
@@ -628,13 +840,16 @@ def _placement(proj: Project, ref: str, key: str, raw: Any, stated: dict[str, bo
     for f, d in raw.items():
         if f not in placeable:
             proj.problems.append(f"{ref}: {key} placement names {f!r}, which is not one of {', '.join(placeable)}")
-        elif not isinstance(d, dict) or not d.get("by") or not d.get("date"):
-            # ``date``, not ``on``: YAML reads a bare ``on`` key as the boolean true.
-            proj.problems.append(f"{ref}: {key} placement.{f} needs by and date: who decided it, and when")
+        elif not isinstance(d, dict) or not ((d.get("by") and d.get("date")) or re.fullmatch(r"prop_[A-Za-z0-9_]+", str(d.get("proposal") or ""))):
+            # ``date``, not ``on``: YAML reads a bare ``on`` key as the boolean true. Or the Review
+            # proposal that decided it, which keeps who decided and when in that one record.
+            proj.problems.append(f"{ref}: {key} placement.{f} needs by and date: who decided it, and when "
+                                 "(or proposal: the Review decision that did)")
         elif not stated.get(f):
             proj.problems.append(f"{ref}: {key} placement.{f} is accepted, but it states no {f}")
         else:
-            out[f] = {"status": "accepted", "by": str(d["by"]), "date": str(d["date"]),
+            out[f] = {"status": "accepted", "by": str(d.get("by") or ""), "date": str(d.get("date") or ""),
+                      **({"proposal": str(d["proposal"])} if d.get("proposal") else {}),
                       "record": str(d["record"]) if d.get("record") else None,
                       "condition": " ".join(str(d["condition"]).split()) if d.get("condition") else None}
     return out
@@ -662,11 +877,18 @@ def _relations(proj: Project, ref: str, key: str, raw: Any) -> list[dict[str, st
     return out
 
 
-def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior: dict[str, Any], checks: list[str]) -> int:
-    """A local entry that names an adopted pack's id. It overrides the definition (declared, with a
-    reason) or attaches requirements: checks and relations, no other definition fields. Anything
-    else is refused and the pack's definition stands. Returns 1 when the entry was taken."""
-    over, pack = e.get("overrides"), prior["provenance"]
+def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior: dict[str, Any], checks: list[str],
+                    digest: Optional[str] = None) -> int:
+    """A local entry that names an id another source defines. Over a pack's entry it overrides the
+    definition (declared, with a reason); over any entry it attaches requirements: checks and
+    relations, no other definition fields. Anything else is refused and the first definition stands.
+    An attachment records where it came from — the source and its digest — so the link keeps its
+    provenance. Returns 1 when the entry was taken."""
+    over, pack = e.get("overrides"), (prior["provenance"] if prior["provenance"] != "local" else prior["source"])
+    if over and prior["provenance"] == "local":
+        proj.problems.append(f"{ref}: {key} overrides {pack}'s definition; an override replaces a pack's entry, "
+                             f"so change {pack} instead")
+        return 0
     if over:
         if _override_id(over) != key:
             proj.problems.append(f"{ref}: {key} overrides {_override_id(over)!r}; an override keeps the pack's id")
@@ -688,7 +910,8 @@ def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior:
     links = _relations(proj, ref, key, e.get("relations"))
     prior["verified_by"] = prior["verified_by"] + [c for c in checks if c not in prior["verified_by"]]
     prior["relations"] = prior["relations"] + [r for r in links if r not in prior["relations"]]
-    prior["attached"].append({"source": ref, "verified_by": checks, **({"relations": links} if links else {})})
+    prior["attached"].append({"source": ref, "verified_by": checks, **({"digest": digest} if digest else {}),
+                              **({"relations": links} if links else {})})
     return 1
 
 
@@ -696,11 +919,11 @@ def _relate_to_pack(proj: Project, ref: str, key: str, e: dict[str, Any], prior:
 ENTRY_FIELDS = ("key", "type", "name", "definition", "domain", "related_domains", "family", "context", "provenance",
                 "overrides", "override_reason", "specialises", "attached", "source", "verified_by", "requires", "requires_any",
                 "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs",
-                "subject_scope", "supersedes", "rules")
+                "subject_scope", "supersedes", "rules", "locus")
 # Fields kept on the entry beyond its own columns, in the store's metadata.
 ENTRY_META_FIELDS = ("related_domains", "override_reason", "specialises", "attached", "verified_by", "requires", "requires_any",
                      "scope", "scope_basis", "properties", "placement", "relations", "related_from", "packs",
-                     "subject_scope", "supersedes", "rules")
+                     "subject_scope", "supersedes", "rules", "locus")
 CATEGORY_FIELDS = ("kind", "key", "label", "parent", "provenance", "description")
 # A family's own knowledge, kept on its category (empty for a domain).
 FAMILY_FIELDS = ("declared", "definition", "status", "scope", "properties", "placement", "includes", "excludes",
@@ -777,7 +1000,8 @@ def _categories(proj: Project, declared: Any) -> None:
                                      **({"declared": True, **_family(proj, c, key)} if kind == "family" else {})}
     for m in [*proj.modes, *proj.knowledge]:  # undeclared values become categories, labelled as written
         for d in [m["domain"], *m["related_domains"]]:
-            if d and ("domain", d) not in cats:
+            # cross_domain is a classification (deliberately applies in every domain), not a domain
+            if d and d != CROSS_DOMAIN and ("domain", d) not in cats:
                 cats[("domain", d)] = {"kind": "domain", "key": d, "label": d.title(),
                                        "parent": None, "description": None, "provenance": "derived"}
         if m["family"]:
@@ -814,10 +1038,19 @@ def _resolve_relations(proj: Project) -> None:
     # A relation to an entry the project excluded has no target here; that is the exclusion's
     # consequence, stated with its reason, not a broken relation.
     excluded = {x["key"] for x in proj.exclusions}
+    installed = _installed_entries()
     for m in entries.values():
         out = [*m["relations"], *([{"type": "specialises", "to": m["specialises"]}] if m.get("specialises") else [])]
         for r in m["relations"]:
             if r["to"] in excluded:
+                continue
+            if r["to"] not in entries and r["to"] not in families and r["to"] in installed:
+                # an entry of an installed pack the project has not adopted: a reference, not adoption
+                to_type = installed[r["to"]]["type"]
+                r["held_by"] = installed[r["to"]]["pack"]
+                if allowed and not any(m["type"] in row["from"] and r["type"] == row["type"] and to_type in row["to"] for row in allowed):
+                    proj.problems.append(f"{m['source']}: {m['key']} {r['type']} {r['to']}: the ontology allows no "
+                                         f"{r['type']} relation from a {m['type']} to a {to_type}")
                 continue
             if r["to"] not in entries and r["to"] not in families:
                 proj.problems.append(f"{m['source']}: {m['key']} relation {r['type']} names {r['to']!r}, which is not an entry or a family here" + _retired_note(r["to"]))
@@ -848,6 +1081,7 @@ def _scope_path(ref: Any, root: Path, where: str, problems: list[str]) -> Option
     except ValueError:
         problems.append(f"{where} {ref}: outside the repository")
         return None
+    _probe(target)
     if not target.exists():
         problems.append(f"{where} {ref}: not found in the repository")
     return ref.rstrip("/") or "."
@@ -1216,7 +1450,78 @@ def _formations(proj: Project, items: Any) -> list[dict[str, Any]]:
     return out
 
 
+def project_location(path: Optional[Path] = None) -> Path:
+    """The folder a project's records are kept against: its root, or the working folder when there
+    is no project file. The same answer as ``load_project(path).root``, without reading anything."""
+    f, _ = (Path(path), None) if path else locate_project_file()
+    return project_root(f) if f is not None else Path.cwd()
+
+
 def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Project:
+    """Read ``conjecture.yaml`` and every source it names, once per console read
+    (``request_scope``); an edit being checked (``text``) is always read afresh."""
+    if text is not None:
+        return _load_project(path, text)
+    from .request_scope import once
+    # Keyed by the file itself, so "the home project" and the same file named by its path are one.
+    f = Path(path) if path else locate_project_file()[0]
+    key = ("load_project", str(f.resolve()) if f is not None else None, None if f is not None else os.getcwd())
+    return once(key, lambda: _kept_or_built(key, path) if f is not None and in_read() else _load_project(path))
+
+
+# ── a built project, kept across console reads while nothing it was built from has changed ───────
+# A page asks for several things at once, and each request built the project for itself. A build is
+# now kept with what it was built from: every file it read or looked for, as it was then (``seen``);
+# Conjecture's own knowledge, packs and risks; the CONJECTURE_* settings; and the proposals and
+# decisions on record. A read uses the kept build only when all of them are as they were, so an edit,
+# a new file, a removed one or a decision is always seen. Only reads use it: a write path builds afresh.
+_KEPT: dict[Hashable, tuple[tuple, bytes]] = {}
+_KEY_LOCKS: dict[Hashable, threading.Lock] = {}
+_LOCKS_LOCK = threading.Lock()
+_PACKAGE_DATA = ("knowledge", "packs", "risks", "checks")
+
+
+def _package_state() -> tuple:
+    dirs = [Path(__file__).parent / d for d in _PACKAGE_DATA]
+    for var in ("CONJECTURE_PACKS_DIR", "CONJECTURE_LIBRARY_DIR", "CONJECTURE_RISKS_DIR"):
+        if os.getenv(var):
+            dirs.append(Path(os.environ[var]).expanduser())
+    out = []
+    for d in dirs:
+        for top, _, files in os.walk(d):
+            out.append((top, stat_signature(top)))
+            out.extend((os.path.join(top, n), stat_signature(os.path.join(top, n))) for n in sorted(files))
+    return tuple(out)
+
+
+def _settings() -> tuple:
+    return tuple(sorted((k, v) for k, v in os.environ.items() if k.startswith("CONJECTURE_")))
+
+
+def _kept_or_built(key: Hashable, path: Optional[Path]) -> Project:
+    from .proposal_store import change_marker
+    with _LOCKS_LOCK:
+        lock = _KEY_LOCKS.setdefault(key, threading.Lock())
+    with lock:  # a request that arrives during a build waits for it instead of building again
+        try:
+            marker = change_marker()
+        except Exception:  # noqa: BLE001 -- the store cannot be read: build, keep nothing
+            return _load_project(path)
+        settings, package = _settings(), _package_state()
+        kept = _KEPT.get(key)
+        if kept is not None:
+            was_settings, was_package, was_marker, probes = kept[0]
+            if (was_settings == settings and was_marker == marker and was_package == package
+                    and all(stat_signature(p) == sig for p, sig in probes)):
+                return pickle.loads(kept[1])
+        with recording() as probes:
+            proj = _load_project(path)
+        if not proj.store_problem:
+            _KEPT[key] = ((settings, package, marker, tuple(probes.items())), pickle.dumps(proj, protocol=pickle.HIGHEST_PROTOCOL))
+        return proj
+
+
+def _load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Project:
     """Read ``conjecture.yaml`` and every source it names. Never raises on bad content: each
     problem is listed in ``Project.problems`` so ``registry check`` can show all of them.
 
@@ -1302,6 +1607,7 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
                                  "and packages: manifests or cdxgen")
         else:
             proj.stack = {"path": str(st["path"]), "exclude": [str(e) for e in exclude], "packages": packages}
+            _probe(proj.root / proj.stack["path"])
             if not (proj.root / proj.stack["path"]).is_file():
                 proj.problems.append(f"stack {proj.stack['path']}: file not found (conjecture stack scan --write writes it)")
     # A surface's stack names components of the declared inventory: a package, an image, a cloud
@@ -1336,6 +1642,7 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
     else:
         _exclude(proj, "foundation", "foundation", found.get("exclude") or [])
     composed: list[tuple[str, str, Path]] = []
+    lib = library_index() if cfg.get("packs") else {}
     for item in cfg.get("packs") or []:
         ref = str(item.get("path") or item.get("name") or "") if isinstance(item, dict) else str(item)
         p = _pack_path(ref, root)
@@ -1343,19 +1650,27 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
             proj.problems.append(f"pack {ref}: not found (a path, or a name under CONJECTURE_PACKS_DIR)")
             continue
         provenance = f"pack:{Path(ref).stem if '/' in ref else ref}"
-        _load_modes(proj, p, provenance, "pack", ref)
-        composed.append((ref, provenance, p))
-        _exclude(proj, ref, provenance, (item.get("exclude") if isinstance(item, dict) else None) or [])
+        before = len(composed)
+        proj.standing_packs.append(provenance[5:])
+        _adopt_pack(proj, ref, provenance, p, composed, lib)
+        _exclude(proj, ref, provenance, (item.get("exclude") if isinstance(item, dict) else None) or [],
+                 also=[c[1] for c in composed[before:]])
     for r in cfg.get("registries") or []:
         ref = r.get("path") if isinstance(r, dict) else str(r)
         p = root / ref
+        _probe(p)
         if not p.is_file():
             proj.problems.append(f"registry {ref}: file not found")
             continue
         _load_modes(proj, p, "local", "registry", ref)
     keys = {m["key"] for m in proj.modes}
+    installed = _installed_entries()
     for m in proj.modes:
-        if m.get("specialises") and m["specialises"] not in keys:
+        # A specialisation may name an entry of any installed pack: referencing it does not adopt the
+        # pack, the same as a rule's relation (_resolve_rule_relations).
+        if m.get("specialises") and m["specialises"] not in keys and m["specialises"] in installed:
+            m["specialises_held_by"] = installed[m["specialises"]]["pack"]
+        elif m.get("specialises") and m["specialises"] not in keys:
             proj.problems.append(f"{m['source']}: {m['key']} specialises {m['specialises']!r}, which is not an entry here" + _retired_note(m["specialises"]))
         elif m.get("specialises") == m["key"]:
             proj.problems.append(f"{m['source']}: {m['key']} specialises itself; a specialisation takes its own id")
@@ -1383,6 +1698,7 @@ def load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pro
         if c.get("authority") is not None and c.get("authority") not in CONTEXT_AUTHORITY:
             proj.problems.append(f"engineering_context {ref}: authority is binding or context")
         p = root / ref
+        _probe(p)
         entry = {"kind": kind, "ref": ref, "exists": p.is_file(), "status": "documented", "authority": context_authority(c)}
         if p.is_file():
             raw = p.read_bytes()
@@ -1440,6 +1756,7 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
         proj.problems.append(f"{ref}: cannot read ({e.__class__.__name__})")
         return 0
     rules = (doc or {}).get("rules") if isinstance(doc, dict) else doc
+    _load_alignment_findings(proj, ref, (doc or {}).get("alignment") if isinstance(doc, dict) else None)
     n = 0
     for i, r in enumerate(rules or []):
         if not isinstance(r, dict) or not _ID.match(str(r.get("id") or "")) or not r.get("principle"):
@@ -1505,6 +1822,24 @@ def _load_rules(proj: Project, path: Path, ref: str) -> int:
 
 
 RULE_RELATION_STATUS = ("draft", "accepted")
+ALIGNMENT_FINDINGS = ("no_counterpart",)
+
+
+def _load_alignment_findings(proj: Project, ref: str, raw: Any) -> None:
+    """The constitution's ``alignment`` list: obligations assessed and found to have no project rule
+    (they apply directly). Each is written by the Review decision that accepted it (proposal)."""
+    if raw is None:
+        return
+    if not isinstance(raw, list):
+        proj.problems.append(f"{ref}: alignment is a list")
+        return
+    for i, x in enumerate(raw):
+        to, finding, prop = (str(x.get(k) or "") for k in ("to", "finding", "proposal")) if isinstance(x, dict) else ("", "", "")
+        if not to or finding not in ALIGNMENT_FINDINGS or not re.fullmatch(r"prop_[A-Za-z0-9_]+", prop):
+            proj.problems.append(f"{ref}: alignment {i} needs to (an entry id), finding ({', '.join(ALIGNMENT_FINDINGS)}) "
+                                 "and the Review proposal that accepted it (proposal)")
+            continue
+        proj.alignment_findings.append({"to": to, "finding": finding, "proposal": prop, "source": ref})
 
 
 def _rule_relations(proj: Project, ref: str, key: str, raw: Any) -> list[dict[str, Any]]:
@@ -1519,16 +1854,82 @@ def _rule_relations(proj: Project, ref: str, key: str, raw: Any) -> list[dict[st
         if status not in RULE_RELATION_STATUS:
             proj.problems.append(f"{ref}: {key} relation {r['type']} {r['to']}: status {status!r} is not one of {', '.join(RULE_RELATION_STATUS)}")
             continue
-        if status == "accepted" and not (src.get("by") and src.get("date")):
-            proj.problems.append(f"{ref}: {key} relation {r['type']} {r['to']}: an accepted relation names who accepted it and when (by, date)")
+        # Accepted by a person: named here (by, date), or by the Review decision that wrote it (proposal),
+        # which keeps who decided and when in the one record of that decision.
+        prop = str(src.get("proposal") or "")
+        if status == "accepted" and not ((src.get("by") and src.get("date")) or re.fullmatch(r"prop_[A-Za-z0-9_]+", prop)):
+            proj.problems.append(f"{ref}: {key} relation {r['type']} {r['to']}: an accepted relation names who accepted it and when "
+                                 "(by, date), or the Review proposal that accepted it (proposal)")
             continue
         extent = src.get("extent")
         if extent not in (None, "partial"):
             proj.problems.append(f"{ref}: {key} relation {r['type']} {r['to']}: extent {extent!r} is not partial")
             continue
-        out.append({**r, "status": status, **({"by": str(src["by"]), "date": str(src["date"])} if status == "accepted" else {}),
+        out.append({**r, "status": status, **({"by": str(src["by"]), "date": str(src["date"])} if status == "accepted" and src.get("by") else {}),
+                    **({"proposal": prop} if prop else {}),
                     **({"extent": "partial"} if extent else {})})
     return out
+
+
+def _installed_entries() -> dict[str, dict[str, Any]]:
+    """Every entry of every installed pack, by id, with the pack that holds it: what a project may
+    reference without adopting."""
+    out: dict[str, dict[str, Any]] = {}
+    for p in available_packs():
+        for e in p["entries"]:
+            out.setdefault(e["id"], {**e, "pack": p["name"]})
+    return out
+
+
+def installed_unadopted_entries(adopted: set[str], root: Optional[Path] = None,
+                                excluded: Optional[dict[str, str]] = None) -> list[dict[str, Any]]:
+    """The entries of every installed pack the project has not adopted, read the way an adopted pack is
+    read, each marked adopted: false. A person can browse and reference them; adopting a pack is what
+    makes its entries part of what the project holds itself to. ``excluded`` maps the entries the project
+    excluded from a pack it adopts to its reason: they are part of the knowledge base too, so they come
+    back marked excluded, with the reason, rather than vanishing from every view."""
+    out: list[dict[str, Any]] = []
+    excluded = excluded or {}
+    for pk in available_packs():
+        on = pk["name"] in adopted
+        if on and not excluded:
+            continue
+        path = _pack_path(pk["name"], root or Path.cwd())
+        if path is None:
+            continue
+        tmp = Project(root=root or Path.cwd(), file=None, project="", system="")
+        _adopt_pack(tmp, pk["name"], f"pack:{pk['name']}", path, [])
+        for m in tmp.modes:
+            if m["provenance"] == "foundation":
+                continue
+            if not on:
+                out.append({**entry_row(m), "adopted": False})
+            elif m["key"] in excluded:
+                out.append({**entry_row(m), "adopted": True, "excluded": True, "exclusion_reason": excluded[m["key"]]})
+    return out
+
+
+def pack_entries(names: list[str], root: Optional[Path] = None) -> dict[str, Any]:
+    """What a set of packs points at, resolved through the library as adopting them would: each entry
+    (foundation ones included) with the packs that bring it, nested packs counted for the outer one,
+    and the risks and checks they name. Used for a campaign's packs, adopted by the project or not."""
+    tmp = Project(root=root or Path.cwd(), file=None, project="", system="")
+    _load_modes(tmp, FOUNDATION_FILE, "foundation", "foundation", "conjecture:knowledge/foundation.yaml")
+    composed: list[tuple[str, str, Path]] = []
+    lib = library_index()
+    missing = []
+    for n in names:
+        p = _pack_path(str(n), tmp.root)
+        if p is None:
+            missing.append(str(n))
+            continue
+        _adopt_pack(tmp, str(n), f"pack:{n}", p, composed, lib)
+    _compose_packs(tmp, composed)
+    risks = sorted({r for pk in tmp.packs for r in pk["pointers"]["risks"]})
+    checks = sorted({c for pk in tmp.packs for c in pk["pointers"]["checks"]})
+    return {"entries": [entry_row(m) for m in tmp.modes if m.get("packs")], "risks": risks, "checks": checks,
+            "packs": [{k: pk[k] for k in ("name", "aligned_to", "requires", "version")} for pk in tmp.packs],
+            "missing": missing, "problems": tmp.problems}
 
 
 def _resolve_rule_relations(proj: Project) -> None:
@@ -1589,8 +1990,10 @@ def available_packs() -> list[dict[str, Any]]:
     packs_env = os.getenv("CONJECTURE_PACKS_DIR")
     bases = ([Path(packs_env).expanduser()] if packs_env else []) + [Path(__file__).parent / "packs"]
     out, seen = [], set()
+    lib: Optional[dict[str, dict[str, Any]]] = None
     for base in bases:
-        found = sorted([*base.glob("*/failure-modes.yaml"), *base.glob("*/knowledge.yaml")]) if base.is_dir() else []
+        _probe(base)
+        found = sorted({f.parent.name: f for pat in reversed(PACK_FILES) for f in (base.glob(f"*/{pat}") if base.is_dir() else [])}.values())
         for f in found:
             name = f.parent.name
             if name in seen:
@@ -1601,6 +2004,10 @@ def available_packs() -> list[dict[str, Any]]:
             except (OSError, ValueError):
                 continue
             doc = doc if isinstance(doc, dict) else {}
+            # What the pack brings: its own entries (first format), or the library entries it points at.
+            pointed = _pointed_entries(doc, lib if lib is not None else (lib := library_index()))
+            if pointed is not None:
+                doc = {**doc, "entries": pointed}
             defined: dict[str, int] = {}
             for e in _entries(doc):
                 if isinstance(e, dict):
@@ -1619,7 +2026,24 @@ def available_packs() -> list[dict[str, Any]]:
                                      "requires": [str(x) for x in e.get("requires") or []],
                                      "requires_any": [str(x) for x in e.get("requires_any") or []]}
                                     for e in _entries(doc) if isinstance(e, dict)],
+                        "aligned_to": doc.get("aligned_to"), "requires": _ids(doc.get("requires")),
+                        "pointers": pack_pointers(doc) if pointed is not None else None,
                         "installed_with": "conjecture" if base == bases[-1] else "CONJECTURE_PACKS_DIR"})
+    return out
+
+
+def _pointed_entries(doc: dict[str, Any], lib: dict[str, dict[str, Any]]) -> Optional[list[dict[str, Any]]]:
+    """The library entries a pointer pack names (foundation ones included), in its order; None for a
+    pack in the first format, which defines its own."""
+    if _defines(doc):
+        return None
+    found = {e["id"]: e for e in _entries(_read(FOUNDATION_FILE)[0])}
+    ptr = pack_pointers(doc)
+    out = []
+    for key in ptr["failure_modes"] + ptr["discipline"]:
+        e = (lib.get(key) or {}).get("entry") or found.get(key)
+        if e is not None:
+            out.append(e)
     return out
 
 
@@ -1642,6 +2066,9 @@ def taxonomy() -> dict[str, Any]:
 
 # The four architectural domains a capability belongs to.
 CAPABILITY_DOMAINS = ("cognition", "knowledge", "operations", "governance")
+# An entry's primary_domain may instead say it deliberately applies in every domain. That is a stated
+# classification, recorded like any placement; an entry with no domain is unclassified, never cross-domain.
+CROSS_DOMAIN = "cross_domain"
 
 
 def system_archetypes() -> list[str]:

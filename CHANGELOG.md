@@ -48,6 +48,10 @@ binds checks to evidence, and runs assurance campaigns whose results a person de
 
 ### Storage and deployment
 
+- A project can be deleted (Settings → Projects → Delete, or `conjecture registry delete NAME`):
+  its database row and everything recorded for it (campaigns, proposals and their history, runs,
+  decisions) go, after a preview that counts them and with the preview's digest. In the console it
+  needs the admin role. The project's repository and its `conjecture.yaml` are left alone.
 - Proposals, verdicts, campaigns, recorded test runs and the project list live in the installation's
   database (SQLite by default, PostgreSQL optional), with export, import and migration of a project's
   history.

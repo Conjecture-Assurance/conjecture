@@ -119,3 +119,29 @@ def test_a_stage_never_reads_done_ahead_of_what_it_rests_on(tmp_path):
     cp.execute(f, "release", proj, REG, _assess, now=T0)
     by = {s["key"]: s for s in _st(f, proj)["stages"]}
     assert by["plan"]["status"] == "done" and by["execute"]["status"] == "done" and "waits_for" not in by["assess"]
+
+
+def test_an_unconfirmed_plan_names_the_step_that_comes_first(tmp_path):
+    """Proposals that would change the plan, then a changed baseline, then the plan itself: the next
+    action is never "Confirm the plan" while confirm_plan would refuse it."""
+    STATES.update(ck_a="passing", ck_b="not_run")
+    f = tmp_path / "conjecture.yaml"
+    f.write_text("project: demo\nchecks: [{id: ck_a, test: t_a.py}, {id: ck_b, test: t_b.py}]\n")
+    proj = SimpleNamespace(root=tmp_path, file=f, problems=[], categories=[], assessment={},
+                           checks=[{"id": "ck_a"}, {"id": "ck_b"}])
+    cp.create(f, {"name": "Release"}, now=T0)
+    cp.accept_baseline(f, proj, "A. Owner", now=T0)
+    f.write_text(f.read_text() + "agents: []\n")  # the declaration moves past Baseline v1
+    bearing = [{"id": "p1", "kind": "guards"}, {"id": "p2", "kind": "verified_by"}]
+    s = cs.state(f, "release", proj, REG, _assess, review_bearing=bearing)
+    assert s["next"]["action"] == "Decide the 2 proposals in Review" and s["next"]["owner"] == "reviewer"
+    assert s["stage"] == "plan"
+    # Decided: the changed declaration is accepted next, and the plan waits for it.
+    s = _st(f, proj)
+    assert s["next"]["action"] == "Accept the baseline change" and s["next"]["owner"] == "assurance_owner"
+    assert "Baseline v1" in s["next"]["why"] and s["stage"] == "baseline"
+    assert {x["key"]: x for x in s["stages"]}["plan"]["waits_for"] == "baseline"
+    assert not cp.confirm_plan(f, "release", "A. Maintainer", proj=proj, now=T0)["ok"]
+    cp.accept_baseline(f, proj, "A. Owner", now=T0)
+    s = _st(f, proj)
+    assert s["next"]["action"] == "Confirm the plan" and s["identities"]["baseline_version"] == 2

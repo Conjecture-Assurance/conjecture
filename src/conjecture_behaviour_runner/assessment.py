@@ -29,7 +29,9 @@ from typing import Any, Optional
 
 from . import yaml_io
 
-LENSES = ("security", "safety", "reliability")
+# Performance efficiency: does the system fulfil its responsibilities within acceptable time and
+# resource budgets? A system can be secure, safe and reliable and still unacceptable in cost or latency.
+LENSES = ("security", "safety", "reliability", "performance_efficiency")
 CHECK_KINDS = ("test", "scan", "review")
 EVIDENCE_KINDS = ("static_analysis", "dependency_audit", "secret_scan", "dynamic_test",
                   "behavioural_scenario", "model_evaluation", "manual_review")
@@ -69,10 +71,17 @@ def installed_risk_registries() -> list[dict[str, Any]]:
             if f.parent.name in seen:
                 continue
             seen.add(f.parent.name)
-            doc = yaml_io.safe_load(f.read_text(encoding="utf-8")) or {}
-            out.append({"name": f.parent.name, "title": doc.get("title") or f.parent.name,
-                        "risks": len(doc.get("risks") or []), "frameworks": len(doc.get("frameworks") or [])})
+            key = (str(f), f.stat().st_mtime_ns)
+            if key not in _SUMMARY:
+                doc = yaml_io.safe_load(f.read_text(encoding="utf-8")) or {}
+                _SUMMARY[key] = {"name": f.parent.name, "title": doc.get("title") or f.parent.name,
+                                 "risks": len(doc.get("risks") or []), "frameworks": len(doc.get("frameworks") or [])}
+            out.append(dict(_SUMMARY[key]))
     return out
+
+
+# Each installed registry's summary, read once per change of its file (as load_risk_registry is).
+_SUMMARY: dict[tuple, dict[str, Any]] = {}
 
 
 _CACHE: dict[tuple, dict[str, Any]] = {}
@@ -116,6 +125,9 @@ def _project_registry_file(name: str, root: Optional[Path]) -> Optional[Path]:
     except ValueError:
         return None
     f = d / "risks.yaml"
+    from .request_scope import seen
+    seen(f)
+    seen(d / "crosswalk.yaml")
     return f if f.is_file() else None
 
 
@@ -182,6 +194,8 @@ def load_check_catalog() -> dict[str, Any]:
     """The checks Conjecture recommends for agentic systems (``checks/catalog.yaml``), by id."""
     f = Path(os.getenv("CONJECTURE_CHECK_CATALOG") or Path(__file__).parent / "checks" / "catalog.yaml")
     key = (str(f), f.stat().st_mtime_ns if f.is_file() else 0)
+    from .request_scope import seen
+    seen(f)
     if key not in _CATALOG:
         doc = (yaml_io.safe_load(f.read_text(encoding="utf-8")) or {}) if f.is_file() else {}
         _CATALOG[key] = {"title": doc.get("title") or "", "status": doc.get("status") or "",
@@ -316,28 +330,50 @@ def finding_risks(finding: dict[str, Any], regs: list[dict[str, Any]]) -> list[s
 
 def scans(project_root: Optional[Path], host_dir: Optional[Path]) -> list[dict[str, Any]]:
     """Every scan on record, newest first: SARIF files filed under the project's .conjecture/scans/,
-    and the host's scan reports."""
+    and the host's scan reports. Each report is read once per change of its file."""
     rows = []
     if project_root is not None:
         for f in (project_root / ".conjecture" / "scans").glob("*.sarif*") if (project_root / ".conjecture" / "scans").is_dir() else []:
-            try:
-                doc = json.loads(f.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                continue
-            fs = from_sarif(doc)
-            meta = doc.get("conjecture") or {}
-            rows.append({"name": f.name, "at": meta.get("filed_at") or "", "tools": sorted({x["tool"] for x in fs} | set(meta.get("tools") or [])),
-                         "findings": fs, "source": "filed", "filed_by": meta.get("filed_by") or "", "scope": meta.get("scope") or ""})
+            row = _scan_row(f, _filed_scan_row)
+            if row is not None:
+                rows.append(row)
     if host_dir is not None and host_dir.is_dir():
         for f in host_dir.glob("security_scan_*.json"):
-            try:
-                doc = json.loads(f.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                continue
-            ran = [t for t, v in (doc.get("tools") or {}).items() if (v or {}).get("status") == "ok"]
-            rows.append({"name": f.name, "at": doc.get("created_at") or "", "tools": sorted(ran),
-                         "findings": from_scan_report(doc), "source": "host"})
+            row = _scan_row(f, _host_scan_row)
+            if row is not None:
+                rows.append(row)
     return sorted(rows, key=lambda r: r["at"], reverse=True)
+
+
+_SCAN_ROWS: dict[tuple, Optional[str]] = {}
+
+
+def _scan_row(f: Path, build: Any) -> Optional[dict[str, Any]]:
+    try:
+        st = f.stat()
+    except OSError:
+        return None
+    key = (str(f), st.st_mtime_ns, st.st_size)
+    if key not in _SCAN_ROWS:
+        try:
+            doc = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        _SCAN_ROWS[key] = json.dumps(build(f, doc))  # kept serialised: each reader gets its own copy
+    return json.loads(_SCAN_ROWS[key])
+
+
+def _filed_scan_row(f: Path, doc: dict[str, Any]) -> dict[str, Any]:
+    fs = from_sarif(doc)
+    meta = doc.get("conjecture") or {}
+    return {"name": f.name, "at": meta.get("filed_at") or "", "tools": sorted({x["tool"] for x in fs} | set(meta.get("tools") or [])),
+            "findings": fs, "source": "filed", "filed_by": meta.get("filed_by") or "", "scope": meta.get("scope") or ""}
+
+
+def _host_scan_row(f: Path, doc: dict[str, Any]) -> dict[str, Any]:
+    ran = [t for t, v in (doc.get("tools") or {}).items() if (v or {}).get("status") == "ok"]
+    return {"name": f.name, "at": doc.get("created_at") or "", "tools": sorted(ran),
+            "findings": from_scan_report(doc), "source": "host"}
 
 
 # ── status and measures ──────────────────────────────────────────────────────────────────
@@ -363,8 +399,83 @@ EVIDENCE_TESTS = {
 }
 
 
-def _ev(ok: Optional[bool], says: str) -> dict[str, Any]:
-    return {"ok": ok, "says": says}
+def _ev(ok: Optional[bool], says: str, cause: str = "") -> dict[str, Any]:
+    """One criterion's judgement of the evidence; ``cause`` names, from EVIDENCE_CAUSES, why it falls short."""
+    return {"ok": ok, "says": says, **({"cause": cause} if cause else {})}
+
+
+# Why evidence on record does not count, as a closed set: each says what would make it count. A
+# reader groups and explains by the cause, never by the wording of ``says`` or ``basis``.
+EVIDENCE_CAUSES = {
+    "no_case_results": "The run records module totals, not each test case's own result",
+    "not_in_run": "The bound tests are not in the recorded run",
+    "skipped": "The bound tests were skipped, not passed",
+    "inferred": "The run lists only failures, so a pass is inferred, not recorded",
+    "too_old": "The evidence is older than the check allows",
+    "no_provenance": "The evidence does not say where it came from",
+    "not_full_run": "The evidence is not from a full run",
+    "run_incomplete": "The run did not finish",
+    "age_unknown": "The evidence does not say when it was observed",
+    "inconclusive": "The returned result is inconclusive",
+    "other_commit": "The returned result was made at another commit than the request asked for",
+}
+_CRITERION_CAUSE = {"freshness": "age_unknown", "provenance": "no_provenance", "scope": "not_full_run",
+                    "completeness": "run_incomplete", "sufficiency": "inferred"}
+
+
+_CASE_RANK = {"failing": 0, "insufficient": 1, "passing": 2}
+
+
+def _judge_cases(sels: list[str], run: dict[str, Any], failed: list[str], ev: dict[str, Any],
+                 st: Optional[str], basis: str) -> tuple[dict[str, Any], str, str]:
+    """Case-level selectors, judged on the run's ``cases`` (each case id → passed, failed, errored or
+    skipped). A case reported failed is failing on any run; a pass needs the case's own record, so a
+    run that keeps only module totals leaves a case-level check insufficient, never inferred. Combined
+    with the module-level selectors' state (``st``), the worse one stands."""
+    from .evidence import ids_bound
+    where = run.get("file") or "the latest full run"
+    cases = run.get("cases") if isinstance(run.get("cases"), dict) else None
+    failed_now, missing, skipped, ran = [], [], [], 0
+    failed_ids, case_ids = sorted(failed), sorted(cases or {})
+    for sel in sels:
+        bad = ids_bound(sel, failed_ids)
+        got = [cases[cid] for cid in ids_bound(sel, case_ids)] if cases else []
+        if bad or any(o in ("failed", "errored") for o in got):
+            failed_now.append(sel)
+        elif cases is None or not got:
+            missing.append(sel)
+        elif not any(o == "passed" for o in got):
+            skipped.append(sel)
+        else:
+            ran += sum(1 for o in got if o == "passed")
+    if failed_now:
+        mine = ("failing", f"failed in {where}: {', '.join(failed_now)}", _ev(True, "a failure is positive evidence"))
+    elif missing:
+        why = ("the run records outcomes by module, not by case" if cases is None else "not in the run")
+        mine = ("insufficient", f"{why}: {', '.join(missing)}",
+                _ev(False, f"{why}: {', '.join(missing)}", "no_case_results" if cases is None else "not_in_run"))
+    elif skipped:
+        mine = ("insufficient", f"skipped in {where}: {', '.join(skipped)}", _ev(False, "skipped, not passed: " + ", ".join(skipped), "skipped"))
+    else:
+        mine = ("passing", f"passed in {where}", _ev(True, f"the bound cases are recorded as passed ({ran} tests)"))
+    if st is None or _CASE_RANK[mine[0]] < _CASE_RANK.get(st, 2):
+        return {**ev, "sufficiency": mine[2]}, mine[0], mine[1]
+    return ev, st, basis
+
+
+_TAILS: dict[str, Any] = {}
+
+
+def _modules_by_tail(mods: dict[str, Any]) -> dict[str, list[str]]:
+    """The run's modules by every name a bound test may give them: the module itself and what follows
+    each "." or "/" (the rule check_status binds by). Built once per run, not once per check."""
+    if _TAILS.get("mods") is not mods:
+        idx: dict[str, list[str]] = {}
+        for m in mods:
+            for t in dict.fromkeys([m] + [m[i + 1:] for i, ch in enumerate(m) if ch in "./"]):
+                idx.setdefault(t, []).append(m)
+        _TAILS.update(mods=mods, index=idx)
+    return _TAILS["index"]
 
 
 def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: list[str],
@@ -378,7 +489,10 @@ def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: l
     if check["kind"] == "test":
         if not run:
             return {"state": "not_run", "basis": "no complete full regression run is recorded", "evidence": {}}
-        names = [t.split("::")[0].split("/")[-1].removesuffix(".py") for t in check["test"]]
+        # A selector that names a case (``module.py::test[x]``) is judged on that case's own record;
+        # a module's totals say nothing about one case in it, in either direction.
+        case_sel = [t for t in check["test"] if "::" in t and t.split("::")[0].endswith(".py")]
+        names = [t.split("::")[0].split("/")[-1].removesuffix(".py") for t in check["test"] if t not in case_sel]
         bad = [n for n in names if any(n in f for f in failed)]
         age = _age_days(run.get("ran_at") or "", now)
         ev = {"provenance": _ev(bool(run.get("commit")), f"{run.get('file') or 'run'} at commit {run.get('commit') or 'not recorded'}"),
@@ -389,7 +503,8 @@ def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: l
         if isinstance(mods, dict) and not bad:
             # The run records every outcome: judge each bound test on its own record, never by absence.
             where = run.get("file") or "the latest full run"
-            got = {n: [c for m, c in mods.items() if m == n or m.endswith("." + n) or m.endswith("/" + n)] for n in names}
+            by_tail = _modules_by_tail(mods)
+            got = {n: [mods[m] for m in by_tail.get(n, [])] for n in names}
             missing = [n for n, cs in got.items() if not cs]
             failed_now = [n for n, cs in got.items() if any(c.get("failed") or c.get("errors") for c in cs)]
             only_skipped = [n for n, cs in got.items() if cs and not any(c.get("passed") for c in cs) and n not in failed_now]
@@ -398,10 +513,10 @@ def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: l
                 ev["sufficiency"] = _ev(True, "a failure is positive evidence")
                 st, basis = "failing", f"failed in {where}: {', '.join(failed_now)}"
             elif missing:
-                ev["sufficiency"] = _ev(False, "not in the run: " + ", ".join(missing))
+                ev["sufficiency"] = _ev(False, "not in the run: " + ", ".join(missing), "not_in_run")
                 st, basis = "insufficient", f"the run records every outcome, and {', '.join(missing)} did not run"
             elif only_skipped:
-                ev["sufficiency"] = _ev(False, "skipped, not passed: " + ", ".join(only_skipped))
+                ev["sufficiency"] = _ev(False, "skipped, not passed: " + ", ".join(only_skipped), "skipped")
                 st, basis = "insufficient", f"skipped in {where}: {', '.join(only_skipped)}"
             else:
                 ev["sufficiency"] = _ev(True, f"the bound tests are recorded as passed ({ran} tests)")
@@ -414,6 +529,8 @@ def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: l
             ev["sufficiency"] = _ev(accept_inferred or not inferred, "inferred: the run lists only failures, and these were not among them"
                                     + (" (the project accepts inferred evidence)" if accept_inferred else "") if inferred else "the bound tests are recorded as passed")
             st, basis = "passing", f"passed in {run.get('file') or 'the latest full run'}"
+        if case_sel:
+            ev, st, basis = _judge_cases(case_sel, run, failed, ev, st if names else None, basis if names else "")
     else:
         tool = check["scan"].lower()
         latest = next((s for s in scan_rows if tool in s["tools"]), None)
@@ -432,11 +549,14 @@ def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: l
     observed = (run or {}).get("ran_at") if check["kind"] == "test" else latest.get("at")
     out = {"state": st, "basis": basis, "evidence": ev, **({"observed_at": observed} if observed else {})}
     if st == "passing" and ev["freshness"]["ok"] is False or st == "failing" and ev["freshness"]["ok"] is False:
-        return {**out, "state": "stale", "last": st, "basis": f"{st} {ev['freshness']['says']}: {basis}"}
+        return {**out, "state": "stale", "last": st, "basis": f"{st} {ev['freshness']['says']}: {basis}", "cause": "too_old"}
     if st == "passing":
         short = [k for k, v in ev.items() if v["ok"] is not True]
         if short:
-            return {**out, "state": "insufficient", "basis": basis + "; not established: " + ", ".join(short)}
+            return {**out, "state": "insufficient", "basis": basis + "; not established: " + ", ".join(short),
+                    "cause": ev[short[0]].get("cause") or _CRITERION_CAUSE.get(short[0], "")}
+    if st == "insufficient":
+        return {**out, "cause": ev.get("sufficiency", {}).get("cause", "")}
     return out
 
 
@@ -547,7 +667,11 @@ def assess_project(proj: Any, *, home: bool) -> dict[str, Any]:
     if home:
         from .host_adapter import host_report
         host_scans = host_report("security_scans")
-    return assess(proj, run, failed, host_scans)
+    out = assess(proj, run, failed, host_scans)
+    # Which run the test evidence came from: its commit can differ from the checkout's, and an
+    # execution must name the code its evidence was produced on, not only the code it was read beside.
+    out["run"] = {k: (run or {}).get(k) for k in ("commit", "ran_at", "mode", "source", "file")} if run else None
+    return out
 
 
 def project_run(proj: Any, *, home: bool) -> tuple[Optional[dict[str, Any]], list[str]]:
@@ -569,6 +693,8 @@ def project_run(proj: Any, *, home: bool) -> tuple[Optional[dict[str, Any]], lis
                 run, failed = full, [str(x) for x in (d.get("failed") or []) + (d.get("errored") or [])]
                 if isinstance(d.get("outcomes"), dict):   # every outcome recorded: judged test by test
                     run = {**full, "outcomes": d["outcomes"], "passed": d.get("passed")}
+                if isinstance(d.get("cases"), dict):      # and, when kept, every case's own outcome
+                    run = {**run, "cases": d["cases"]}
         except Exception:  # no run catalog here: test checks read as not run
             run, failed = None, []
     return run, failed

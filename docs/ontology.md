@@ -17,6 +17,22 @@ Conjecture keeps this chain connected — why a check is necessary, which risk i
 7. **gate** — Does the evidence meet the release criteria?
 8. **gate decision** — Met, not met, insufficient, or undecidable?
 
+### Around the argument: the kinds of doctrine
+
+Two cuts decide most cases: is it about the system or about the engineering work, and is it stated as what to hold to or as what goes wrong?
+
+| Kind | About | Contributes | Tells it apart |
+|------|-------|-------------|----------------|
+| **principle** | either | Why it matters | Which engineering value is at stake? Too general to be breached directly: a law states it precisely. |
+| **law** | system | What must hold | Which requirement, precise enough that a breach can be recognised? It guards the failure modes that breach it. |
+| **invariant** | system | What must always be true of state | Which condition holds at every moment, not only after an act? |
+| **failure mode** | system | What goes wrong in the running system | How does the system fail — the breach of a law, observed in behaviour? |
+| **anti pattern** | engineering work | How the work goes wrong | Which recurring way of building or fixing undermines a principle or a law, and so introduces failure modes, without being one? |
+| **engineering practice** | engineering work | How the work is done well | Which way of working addresses an anti-pattern before a failure exists? |
+| **architectural pattern** | system | How the system is shaped to hold | Which structure makes a law hold by construction? |
+| **mitigation** | system | What prevents or detects a failure | Which control stops a failure mode, or catches it when it happens? |
+| **constitution rule** | either | Where a project states its own doctrine | Which section? A principle, law, invariant or constraint says what to hold to; a remediation rule says how a found failure is fixed (diagnose, seal the class); a verification rule says how a fix is proved; a practice rule says how the work is done. |
+
 ## The system under assurance
 
 ### system · _declared_
@@ -349,9 +365,7 @@ A recurring way of constructing an agentic system — a turn-ownership ledger, a
 
 ### principle · _built_
 
-Foundational engineering doctrine that guides construction, operation or assurance. A project's constitution holds its principles with an id, a version, a section, an enforcement level and the checks that enforce them.
-
-Also called: rule, constitution rule, engineering rule.
+Foundational engineering doctrine that guides construction, operation or assurance. A project's constitution may state principles among its rules; a rule in its principle section is one.
 
 - is part of **constitution**
 - is classified by **enforcement level**
@@ -363,6 +377,20 @@ Also called: rule, constitution rule, engineering rule.
 - guards against **failure mode**
 - is verified by **check**
 - _Not boundary:_ A boundary is the system's own design line; a principle is the engineering rule the team holds itself to, which may state a boundary.
+
+### constitution rule · _built_
+
+One statement of a project's constitution, with an id, a version, a section, an enforcement level and the checks that enforce it. Its section says what kind of doctrine it states — a principle, a law, an invariant, a constraint, or a remediation, verification, practice or governance rule — so a constitution rule is not by itself a principle.
+
+Also called: rule, constitution rule, engineering rule.
+
+- is part of **constitution**
+- is classified by **enforcement level**
+- guards against **failure mode**
+- is verified by **check**
+- adopts **principle**
+- _Not principle:_ A principle is one kind of doctrine; a constitution rule is the project's statement of some doctrine, and its section says which kind.
+- Values: `principle`, `constraint`, `remediation`, `verification`, `practice`, `governance`
 
 ### constitution · _declared_
 
@@ -437,7 +465,7 @@ What is assured — a concern of the architecture (memory and context, interacti
 
 ### anti pattern · _built_
 
-A construction practice that works against sound engineering — authorisation enforced only by a prompt, a phrase list deciding what a person meant. It undermines principles, may violate laws, threatens invariants and predisposes a system to failure modes; none of these follows every time it occurs.
+A recurring undesirable way of building or working — authorisation enforced only by a prompt, a phrase list deciding what a person meant, a fix declared done because a person deferred to a fluent account. Its locus is a person's behaviour, an agent's, or the interaction between them (anti_pattern_locus); many anti-patterns of AI-assisted engineering are the last. It undermines principles, may violate laws, threatens invariants and predisposes a system to failure modes; none of these follows every time it occurs.
 
 - undermines **principle**
 - undermines **law**
@@ -640,11 +668,13 @@ How far a definition travels — foundational (any agentic system, measured agai
 
 ### subject scope · _built_
 
-What a principle governs — the construction and operation of the system under assurance (system), or how assurance of it is conducted and established (assurance). A principle may govern both. System is not runtime only; it covers architectural construction as well as behaviour.
+What a principle, anti-pattern or engineering practice governs — the construction and operation of the system under assurance (system), how the work of building and changing it is conducted by people and coding agents (engineering), or how assurance of it is conducted and established (assurance). An entry may govern more than one. System is not runtime only; it covers architectural construction as well as behaviour. Engineering is the work, not what it produces, so an anti-pattern of engineering with AI agents is never a failure mode of the system being built.
 
 - is about **principle**
+- is about **anti pattern**
+- is about **engineering practice**
 - _Not knowledge scope:_ Knowledge scope says how far a definition travels and which library holds it; subject scope says whether a principle governs the system or the assurance of it.
-- Values: `system`, `assurance`
+- Values: `system`, `engineering`, `assurance`
 
 ### foundation · _built_
 
@@ -666,6 +696,14 @@ The identity of the entity responsible for a definition, where one applies — a
 
 - is about **failure mode**
 - _Not ownership level:_ The owner is an identity; the ownership level is public, organization or system.
+
+### alignment · _built_
+
+How a project's own knowledge corresponds to the foundation knowledge that applies to it, in both directions. For each obligation (a principle, law, invariant or contextual constraint) an outcome: aligned, partially aligned, conflicting, not addressed (no relevant project rule; it applies directly), not applicable (computed from applicability), undetermined (not enough information) or not yet assessed; and what the outcome rests on: accepted in the constitution, a grounded observation of an assessment, waiting in review, or a draft. And which project rules correspond to nothing in the foundation (the project's own doctrine, as legitimate as any). It is an application of claims and reconciliation, not a workflow of its own: an assessment's correspondences are claims, and only conflicts and judgment calls become proposals, grouped in one change set. The foundation is reference knowledge, not a constitution every project must restate. Alignment is not compliance; assurance verifies the obligations.
+
+- reads **applicability**
+- is about **constitution**
+- is about **law**
 
 ### applicability · _built_
 
@@ -690,6 +728,16 @@ Where a definition was first derived — the architecture, and inside a project 
 An external body of knowledge brought in as a versioned source — its identifiers, provenance, applicability mappings and licence — mapped onto entries, never adopted as a competing classification. Its version and terms of use are read from the source itself before anything is brought in.
 
 - has **provenance**
+
+### claim · _built_
+
+Something an observer says about the engineering system, typed over this ontology — a subject, a relation and an object (this test verifies that failure mode), or an entry and its content — with its provenance — the source it rests on, whether code extracted it from a declared source or an agent asserted it, and who. Reconciled against established knowledge, it is established, corroborated, proposed, conflicting or unresolved.
+
+- is about **system**
+- rests on **provenance**
+- _Not evidence:_ A claim says what is so; evidence is what a run or scan observed. An established claim that a test verifies a failure mode counts only when evidence shows the test passing.
+- _Not proposal:_ A proposal is how a claim a person still has to decide is kept; a claim that restates or agrees with established knowledge never becomes one.
+- _Not verdict:_ A verdict is a decision with authority; it is recorded, never reconciled.
 
 ### knowledge entry · _built_
 
@@ -819,7 +867,7 @@ A mechanism for evaluating a verification requirement against the system or its 
 
 ### declared check · _declared_
 
-A check a project declares for a lens — security, safety or reliability — as exactly one of a test, a scan by a named tool, or a person's review, naming the risks it bears on. Its state (passing, failing, not run, awaiting review) is read only from what is on record; a lens's measure is the declared checks that pass.
+A check a project declares for a lens — security, safety, reliability or performance efficiency — as exactly one of a test, a scan by a named tool, or a person's review, naming the risks it bears on. Its state (passing, failing, not run, awaiting review) is read only from what is on record; a lens's measure is the declared checks that pass.
 
 - is a kind of **check**
 - addresses **risk**
@@ -1236,7 +1284,7 @@ A suggested change to the project's assurance knowledge, filed by an agent or a 
 - changes **failure mode**
 - changes **release criteria**
 - changes **skill**
-- Values: `project_file`, `failure_mode`, `rule`, `guards`, `verified_by`, `release_criteria`, `host`, `skill`, `observed_capability`, `observed_surface`, `observation_gap`, `journey`, `verdict`
+- Values: `project_file`, `failure_mode`, `rule`, `guards`, `verified_by`, `release_criteria`, `host`, `skill`, `observed_capability`, `observed_surface`, `observation_gap`, `journey`, `verdict`, `alignment`, `classification`, `campaign`, `campaign_retirement`
 
 ### skill · _built_
 
@@ -1266,7 +1314,7 @@ Also called: assurance approach.
 
 ### discovery lens · _built_
 
-An engineering discipline's question about the system — functional (how could intended functionality fail?), architectural, security, safety, reliability — each discovering in its own way; risk allocation works downstream of them, setting priority, depth and the burden of evidence. Posture is drawn by lens, and a lens with no data says it is not assessed.
+An engineering discipline's question about the system — functional (how could intended functionality fail?), architectural, security, safety, reliability, performance efficiency (does it fulfil its responsibilities within acceptable time and resource budgets?) — each discovering in its own way; risk allocation works downstream of them, setting priority, depth and the burden of evidence. Posture is drawn by lens, and a lens with no data says it is not assessed.
 
 Also called: lens, analytical starting point.
 
@@ -1316,6 +1364,9 @@ The way a request reached Conjecture — the command line, the MCP server, the c
 - **prevents** (`prevents`) — Stops the target from occurring.
 - **detects** (`detects`) — Reveals that the target is occurring or has occurred.
 - **specialises** (`specialises`) — Is one architecture's or one system's narrower form of the target, which is the more general definition; both stay valid and separately identified, and provenance is kept. It may change type: a public law specialised as one system's invariant.
+- **is equivalent to** (`equivalent_to`) — Expresses substantially the same requirement as the target, in the project's own words. Both stay separately identified.
+- **extends** (`extends`) — Holds the target's requirement and adds requirements of its own beyond it.
+- **conflicts with** (`conflicts_with`) — Contradicts the target: the two cannot both be held. A person decides which yields, or whether one does not apply here.
 - **adopts** (`adopts`) — Takes the target, a library entry, into a project's own doctrine. A library entry never adopts a project's rule.
 
 ## Relationships between kinds of knowledge
@@ -1344,10 +1395,15 @@ Which relation may join which kinds of entry. A relation an entry declares must 
 | failure mode | belongs to | failure family | `classified_by` | `failure_family` |
 | contextual constraint, law, invariant | specialises | law, invariant | `specialises` | `specialises` |
 | verification requirement | is evaluated by | check | `verified_by` | `verified_by` |
+| failure mode, constitution, negative verification scenario | is verified by | check | `verified_by` | `verified_by` |
+| constitution | guards against | failure mode | `guards` | `guards` |
 | verification requirement | establishes | assurance property | `has` | `properties` |
 | pack | includes | knowledge entry | `names` | `includes` |
 | skill | supports | method stage | `serves` | `stage` |
 | constitution | specialises | principle, law, invariant, contextual constraint | `specialises` | relations |
+| constitution | is equivalent to | principle, law, invariant, contextual constraint | `equivalent_to` | relations |
+| constitution | extends | principle, law, invariant, contextual constraint | `extends` | relations |
+| constitution | conflicts with | principle, law, invariant, contextual constraint | `conflicts_with` | relations |
 | constitution | operationalizes | principle, law, invariant | `rests_on` | relations |
 | constitution | prohibits | anti pattern, failure mode | `addresses` | relations |
 | constitution | adopts | principle, law, invariant, engineering practice, architectural pattern | `adopts` | relations |

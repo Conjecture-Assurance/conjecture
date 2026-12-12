@@ -28,6 +28,14 @@ def _with_applicability(d: dict[str, Any]) -> dict[str, Any]:
             if surfaces:
                 m["surface_applicability"] = {sf["name"]: surface_applicability(m.get("requires") or [], sf, d.get("profile"), m.get("requires_any"))["applicability_state"]
                                               for sf in surfaces}
+        # Installed packs the project has not adopted: browsable and referenceable, not adopted.
+        from .registry import installed_unadopted_entries
+        adopted = {str(m.get("provenance") or "")[5:] for m in (d.get("failure_modes") or []) + (d.get("knowledge") or [])
+                   if str(m.get("provenance") or "").startswith("pack:")}
+        excluded = {str(x.get("key")): str(x.get("reason") or "") for x in d.get("exclusions") or [] if x.get("key")}
+        d["installed_knowledge"] = installed_unadopted_entries(adopted, excluded=excluded)
+        for m in d["installed_knowledge"]:
+            m.update(applicability(m.get("requires") or [], d.get("profile"), m.get("requires_any")))
         d["taxonomy"] = taxonomy()
     return d
 
@@ -73,6 +81,12 @@ def _registry(project: Optional[str] = None) -> dict[str, Any]:
             d.setdefault("programs", own_p.programs if own_p else [])
             d.setdefault("formations", own_p.formations if own_p else [])
             d.setdefault("risk_registries", own_p.risk_registries if own_p else [])
+        # The packs adopted, as pointers, and which the project file names itself (docs/adr/0002).
+        if "packs" not in d:
+            f = Path(known[d["project"]]) if d.get("project") in known else (home.file if home.project == d.get("project") else None)
+            own_p = load_project(Path(f)) if f is not None and Path(f).is_file() else None
+            d["packs"] = own_p.packs if own_p else []
+            d["standing_packs"] = own_p.standing_packs if own_p else []
     return d
 
 
@@ -128,7 +142,7 @@ def _from_files(path=None) -> dict[str, Any]:
             "repository": _repository_name(p.root), "context_parts": p.context_parts,
             "failure_modes": [entry_row(m) for m in p.modes],
             "knowledge": [entry_row(m) for m in p.knowledge],
-            "exclusions": p.exclusions,
+            "exclusions": p.exclusions, "packs": p.packs, "standing_packs": p.standing_packs,
             "categories": [category_row(c) for c in p.categories],
             "constitution": [{k: v for k, v in r.items()} for r in p.rules],
             "sources": [{**x, "present": True} for x in p.sources]
@@ -159,7 +173,8 @@ def packs() -> dict[str, Any]:
     if f is not None:
         try:
             cfg = yaml_io.safe_load(f.read_text(encoding="utf-8")) or {}
-            adopted = [str(x.get("path") if isinstance(x, dict) else x) for x in cfg.get("packs") or []]
+            # Read a pack entry as the loader does (registry.py, the packs list): path or name.
+            adopted = [str(x.get("path") or x.get("name") or "") if isinstance(x, dict) else str(x) for x in cfg.get("packs") or []]
         except Exception:  # noqa: BLE001 -- the registry page reports a broken project file
             adopted = []
     return {"installed": available_packs(), "adopted": adopted}

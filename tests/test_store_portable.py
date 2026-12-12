@@ -27,10 +27,10 @@ def _history(tmp_path, monkeypatch):
     p = str(repo / "conjecture.yaml")
     s = agent_api.call("open_change_set", {"title": "Two rules", "project": p})
     sid = s.get("id") or s.get("change_set", {}).get("id")
-    first = agent_api.call("propose", {"kind": "guards", "payload": {"rule": "r1", "failure_modes": ["x"]},
+    first = agent_api.call("propose", {"kind": "release_criteria", "payload": {"content": "gate: one\n"},
                                        "rationale": "one", "evidence": ["conjecture.yaml"], "project": p,
                                        "change_set": sid})["id"]
-    second = agent_api.call("propose", {"kind": "guards", "payload": {"rule": "r2", "failure_modes": ["x"]},
+    second = agent_api.call("propose", {"kind": "release_criteria", "payload": {"content": "gate: two\n"},
                                         "rationale": "two", "evidence": ["conjecture.yaml"], "project": p,
                                         "change_set": sid, "after": first})["id"]
     agent_api.decide_proposal(first, "accepted", note="fine", project=p, decided_by="person:ana")

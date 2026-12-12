@@ -7,7 +7,8 @@ authoring behavioural checks with its runner.
 platform for AI agents and agentic systems. It establishes justified confidence in their
 architecture, behaviour and operation across Cognition, Knowledge, Operations and Governance, by
 keeping one argument connected: principle → risk → failure mode → verification requirement → check →
-evidence → release gate → gate decision. Agents propose; a person decides.
+evidence → release gate → gate decision. Agents propose; decisions follow the governance in force,
+which in this repository, and in Conjecture's records today, means a person decides.
 
 | Where meaning lives | |
 |---|---|
@@ -69,6 +70,15 @@ around it: say so, and propose changing the law if it is wrong.
   the function you changed did.
 - A fix lands with a test that calls the code and fails without the fix. Pinning your own source
   text is not such a test.
+
+**Cost at real size.** Matching one collection against another (modules against declared tests,
+cases against selectors, ids against links) builds an index on one side and looks up from the
+other; a nested scan is allowed only when both sides are provably small, and the code says why.
+A console read builds each project once (`request_scope`), and an unchanged file is parsed once per
+change of its stat. Before calling a console or API path done, time it against a real project, not
+only a fixture: on 2026-12-11 one page compared 3,177 modules with 234 tests pair by pair (1.5
+million comparisons) and re-loaded the project 17 times. Replacing a scan with a lookup comes with a
+test that both give the same answer (`tests/test_console_read_cost.py`).
 
 **What you may change.**
 - Change code, tests and documentation in this repository, one concept per change, with a commit

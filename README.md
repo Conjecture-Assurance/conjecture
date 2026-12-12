@@ -82,8 +82,9 @@ From knowledge to assurance, in five steps:
   the same as being established.
 - **Governed adjudication and release gates:** findings adjudicated under the project's governance,
   and a CI gate that answers met, not met, insufficient evidence or undecidable.
-- **Agent and developer interfaces:** CLI and MCP operations. Agents propose, people decide, and
-  nothing is applied without that decision.
+- **Agent and developer interfaces:** CLI and MCP operations. Agents propose; decisions are taken
+  under the organisation's governance, and nothing is applied without one. Today Conjecture reserves
+  every decision on its own records for a signed-in person.
 
 **How it differs from neighbouring tools**
 
@@ -153,7 +154,7 @@ runnable battery and the known gaps: [docs/MATURITY.md](docs/MATURITY.md).
 | Verdicts: a person's adjudications, append-only | built |
 | Agent doors: one operation catalog over a JSON CLI and an MCP server | built |
 | Proposals, and applying an accepted proposal as a reviewable diff | built |
-| The assurance method (7 stages) and its skills | built; 3 of 7 stages have a skill so far |
+| The assurance method (7 stages) and its skills | built; 5 of 7 stages have a skill so far (diagnose and adjudicate have none) |
 | Release gates for CI/CD (JUnit and run-record evidence) | built (first slice) |
 | Behavioural verification: multi-turn scripts, invariant checks, pinned cognition | built |
 | Content evaluation: retrieve · select · answer | built |
@@ -162,6 +163,7 @@ runnable battery and the known gaps: [docs/MATURITY.md](docs/MATURITY.md).
 | The scenario language (described paths compiled into scripts) and candidate discovery | experimental |
 | Baseline versions, assurance campaigns (plan, evidence, execute, assess, decide) and the standing posture | built |
 | A risk registry (146 risks, 31 frameworks); waivers, risk acceptances and release decisions | built |
+| A decision-authority policy: who may take each class of decision (a person, a named role, or an agent under a named supervision mode), set by the organisation; until then every decision on Conjecture's records is a signed-in person's | proposed |
 | SARIF and eval-result evidence · evidence stamped with its environment (the environments are named; stamping is not built) | proposed |
 | Release readiness (gate decision plus residual risk) on one page | proposed |
 | Packs for the other five system types | proposed |
@@ -205,10 +207,13 @@ whether that evidence is enough.
   Evidence from   pytest · Playwright · eval frameworks · MLflow · security scanners · CI/CD
 ```
 
-Its operating rule applies to coding agents as much as to people: **an agent chooses the means, a
-person sets the standard, and code gives the verdict.** Release criteria, risks, waivers and verdicts
-belong to people. Agents read, and they propose. A person decides what is accepted. The gate's
-decision is deterministic code and never a model's opinion.
+Its operating rule applies to coding agents as much as to people: **an agent chooses the means,
+the organisation's governance sets the standard, and code gives the verdict.** How the
+organisation's agents work, as coders and in execution, and under which supervision, is the
+organisation's governance: the project declares it (its engineering context, constitution, agents
+and formations) and Conjecture assures it against evidence. Release criteria, risks, waivers and
+verdicts are decided under that governance; agents read, and they propose. The gate's decision is
+deterministic code and never a model's opinion.
 
 ---
 
@@ -277,6 +282,9 @@ conjecture registry init --dir REPO [--include PATH] [--surface NAME] [--capabil
                              # never overwrites, never commits. The console's Settings → Projects calls the same service
 conjecture registry register --dir REPO   # an existing conjecture.yaml: validated and made known; nothing written into the repo
 conjecture registry rename NAME --to NEW  # its conjecture.yaml, the known projects and the database row, together
+conjecture registry delete NAME           # the project and everything this installation recorded for it (campaigns,
+                                          # proposals, runs, decisions); previewed first, irreversible, an admin's in the
+                                          # console; its repository and conjecture.yaml are not touched
 conjecture registry check    # validates every file the project names; exits 1 on a problem
 CONJECTURE_UI_HOST=127.0.0.1 conjecture ui --port 8765
 ```
@@ -669,12 +677,15 @@ conjecture agent                             # the same operations as a JSON CLI
 conjecture agent define --term ratchet
 ```
 
-There are 36 operations (`conjecture agent` lists them). Most read: the project and `status`,
+There are 44 operations (`conjecture agent` lists them). Most read: the project and `status`,
 `survey`, failure modes, rules, packs, risk registries, the ontology (`define`), the method and its
-skills, the stack inventory, journeys, `test_regime` (the system's own tests and what each is
-mapped to), `risk_test_plan`, coverage and verdicts. Eight write, and
-none of them decides anything: `propose`, `propose_journey`, `open_change_set` and
-`add_to_change_set` file proposals; `observe_capability`, `observe_surface` and `note_gap` file
+skills, the stack inventory, journeys, campaigns (`list_campaigns`, `get_campaign`: status, plan, baseline, executions and open verification requests), `test_regime` (the system's own tests and what each is
+mapped to), `risk_test_plan`, coverage, verdicts and `alignment` (how the project's rules
+correspond to the foundation obligations that apply, in both directions). 12 write, and
+none of them decides anything: `propose`, `propose_journey`, `submit_claims`, `open_change_set` and
+`add_to_change_set` file proposals; `assess_alignment` records one consolidated alignment assessment
+and files only its conflicts and judgment calls, as one change set; `withdraw_proposal` takes back an agent's own waiting proposal and
+`reconcile_proposals` marks superseded the ones the project's sources already establish; `observe_capability`, `observe_surface` and `note_gap` file
 discovery observations, which are proposals too; `file_scan_results` keeps a scan log under
 `.conjecture/scans/`. Proposals are kept in the installation's database (proposals written as files
 under `.conjecture/proposals/` before it are imported on first use). None of them records a verdict
@@ -830,7 +841,20 @@ installation creates `admin` / `admin`, and the console says so until it is chan
 (beside Sign out) changes your password and adds another person; `conjecture user password <name>`
 does both from a terminal. A decision made in the console is recorded as made by whoever signed in.
 
-**Agents propose; people decide.** The agent doors (`conjecture agent`, MCP) have no operation that
+**Roles.** Sign-in says who someone is; a role says which decisions are theirs: **reviewer**
+(decides proposals in Review), **assurance owner** (accepts the baseline, confirms plans, executes,
+asks for verification, records waivers), **verifier** (returns requested evidence), **release
+authority** (records release decisions) and **admin** (adds people, gives roles). An admin gives
+roles on the Account page; the first user holds them all, and a decision a person holds no role for
+is refused with who does. A campaign's next step names the people who hold its role.
+
+**What waits for you.** The Review entry in the navigation carries the count of decisions waiting
+and of verification requests addressed to you, wherever you are. A campaign names only the waiting
+proposals that would change what its plan uses. A verification request goes to whoever does the
+work: the project's coding agent (which lists its open requests with the `verification_requests`
+operation and records the run under the request's id) or a named person.
+
+**Agents propose; today a person decides.** The agent doors (`conjecture agent`, MCP) have no operation that
 accepts, rejects or applies, and what an agent files is recorded as an agent's whatever name it
 gives: it cannot file as a person or as Conjecture's own discovery agent. A decision is made by a
 signed-in person in the console, or from the CLI with `--as <name>` and that person's console

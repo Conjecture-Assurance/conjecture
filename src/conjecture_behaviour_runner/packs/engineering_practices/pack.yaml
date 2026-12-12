@@ -1,0 +1,71 @@
+# Conjecture pack: engineering practices and architectural patterns. A list of pointers into the library (engineering_patterns_and_practices shelf);
+# it defines nothing (docs/adr/0002). Adopt it in conjecture.yaml (`packs: [engineering_practices]`) or in a
+# campaign's plan; leave an entry out with `exclude: [{id, reason}]`.
+pack: engineering_practices
+title: Engineering practices and architectural patterns
+version: 2
+description: How multi-turn agentic systems are built, changed and proved — patterns, practices, mitigations and the anti-patterns they replace. Adopted by choice, entry by entry.
+aligned_to:
+  concern: How multi-turn agentic systems are built, changed and proved
+includes:
+  discipline:
+  - hydrated_call_brief
+  - deterministic_commit_of_model_proposals
+  - candidate_transition_state_machine
+  - bounded_classifier_call
+  - semantic_compiler
+  - staged_extraction
+  - adjudication_before_repair
+  - thin_control_state
+  - projection_with_journal
+  - claimed_turn_loop
+  - take_once_handoff
+  - declared_stickiness_grade
+  - armed_next_step
+  - typed_affordances_for_finite_acts
+  - primary_act_with_delivery_companions
+  - deterministic_condensation
+  - one_contract_per_model_call
+  - risk_tiered_authority
+  - human_edits_take_the_validated_path
+  - only_declared_owners_take_the_turn
+  - control_plane_over_execution_leaves
+  - memory_by_kind
+  - contract_first_setup
+  - validator_driven_elicitation
+  - source_signals_override_structural_guesses
+  - declared_meanings_per_step
+  - paused_work_has_a_lifetime
+  - first_signal_budget
+  - turn_and_churn_caps
+  - repair_contraction_test
+  - binding_request_when_underdetermined
+  - proof_carrying_shortcut
+  - staged_validation_after_model_output
+  - trust_labelled_input
+  - versioned_writes_and_idempotency_keys
+  - proof_on_the_users_path
+  - remeasure_before_acting
+  - change_every_gate_of_a_rule
+  - stop_after_the_third_attempt
+  - every_failure_becomes_a_fixture
+  - declared_run_budget
+  - say_which_kind_of_check
+  - before_and_after_on_one_input
+  - prompt_is_a_specification
+  - verify_the_served_prompt
+  - prove_in_the_deployment_unit
+  - one_owner_per_extracted_fact
+  - concurrent_agents_ship_the_ratchet
+  - record_each_model_call
+  - trace_every_pipeline_attempt
+  - register_in_every_owning_table
+  - free_text_sole_arbiter
+  - cold_model_call
+  - history_as_current_state
+  - model_as_runtime
+  - code_reinterprets_language
+  - unconstrained_fallthrough
+  - prose_option_menu
+  - ownerless_composite_reply
+  - proof_off_the_users_path

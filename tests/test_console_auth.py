@@ -139,7 +139,8 @@ def test_the_initial_password_is_flagged_until_it_is_changed(console):
     new = _cookie(h)
     assert _req(console, "GET", "/api/auth/me", headers={"Cookie": old})[0] == 401, "the old session ended"
     _, _, body = _req(console, "GET", "/api/auth/me", headers={"Cookie": new})
-    assert json.loads(body) == {"username": "admin", "sign_in_required": True, "initial_password": False}
+    assert json.loads(body) == {"username": "admin", "sign_in_required": True, "initial_password": False,
+                                "roles": list(ca.ROLES)}
     assert _sign_in(console, "admin", "admin")[0] == 401
 
 
@@ -160,3 +161,45 @@ def test_the_account_page_needs_a_session(console):
     st, _, _ = _req(console, "POST", "/account/people", urllib.parse.urlencode({"username": "x", "password": "12345678"}),
                     {"Content-Type": "application/x-www-form-urlencoded"})
     assert st in (303, 401) and ca.users() == ["admin"]
+
+
+def test_a_person_decides_only_what_their_roles_cover(console):
+    """Sign-in says who someone is; a role says which decisions are theirs. A person without the
+    reviewer role is refused in Review and told who holds it; the last admin cannot give the role up."""
+    import json
+    _, h, _ = _sign_in(console)
+    admin = _cookie(h)
+    _form(console, "/account/people", admin, username="ana", password="ana-password")
+    assert ca.roles_of("ana") == [] and ca.roles_of("admin") == list(ca.ROLES)
+    _, h, _ = _sign_in(console, "ana", "ana-password")
+    ana = _cookie(h)
+    st, _, body = _req(console, "POST", "/api/proposals/decide", json.dumps({"id": "prop_x", "decision": "accepted"}),
+                       {"Cookie": ana, "Content-Type": "application/json"})
+    out = json.loads(body)
+    assert st == 403 and out["role_needed"] == "reviewer" and "admin holds it" in out["error"]
+    st, _, body = _form(console, "/account/roles", ana, username="ana", role_reviewer="on")
+    assert st == 400 and b"Only an admin gives roles" in body
+    st, _, _ = _form(console, "/account/roles", admin, username="ana", role_reviewer="on")
+    assert st == 200 and ca.roles_of("ana") == ["reviewer"]
+    st, _, body = _req(console, "POST", "/api/proposals/decide", json.dumps({"id": "prop_x", "decision": "accepted"}),
+                       {"Cookie": ana, "Content-Type": "application/json"})
+    assert st != 403, body
+    st, _, body = _form(console, "/account/roles", admin, username="admin", role_reviewer="on")
+    assert st == 400 and b"only admin" in body
+    _, _, body = _req(console, "GET", "/api/auth/me", headers={"Cookie": ana})
+    assert json.loads(body)["roles"] == ["reviewer"]
+
+
+def test_only_an_admin_deletes_a_project(console):
+    """A delete is irreversible, so it is an admin's decision; anyone signed in may preview one."""
+    import json
+    _, h, _ = _sign_in(console)
+    _form(console, "/account/people", _cookie(h), username="ana", password="ana-password")
+    _, h, _ = _sign_in(console, "ana", "ana-password")
+    ana = {"Cookie": _cookie(h), "Content-Type": "application/json"}
+    st, _, body = _req(console, "POST", "/api/projects/preview", json.dumps({"mode": "delete", "project": "nope"}), ana)
+    assert st == 200 and json.loads(body)["ok"] is False
+    st, _, body = _req(console, "POST", "/api/projects/create",
+                       json.dumps({"mode": "delete", "project": "nope", "digest": "x"}), ana)
+    out = json.loads(body)
+    assert st == 403 and out["role_needed"] == "admin"

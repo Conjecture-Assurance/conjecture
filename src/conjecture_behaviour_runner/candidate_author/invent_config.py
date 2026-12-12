@@ -82,40 +82,27 @@ class InventConfig:
 
 
 def load_invent_config() -> InventConfig:
-    """Load invent config from environment (safe defaults).
+    """The scenario inventor's configuration.
 
-    Key resolution: ``CONJECTURE_INVENT_LLM_API_KEY`` → ``OPENAI_API_KEY``.
-    When a key is present but base/model are unset, default to OpenAI public
-    chat-completions (``https://api.openai.com/v1`` + ``gpt-4o``) so a
-    single ``OPENAI_API_KEY`` is enough for local invent. Override base/model
-    explicitly for Azure, proxies, reasoning models (``o3-mini``), or host
-    endpoints. Prefer stronger invent models; mini is fine for smoke only.
+    Its model comes from the one resolver every Conjecture agent uses
+    (``model_endpoints.resolve("invent")``): the console's setting (Settings → Conjecture agents),
+    then ``CONJECTURE_INVENT_LLM_*``, then ``CONJECTURE_LLM_*`` and ``OPENAI_*``. A key alone still
+    defaults to the public OpenAI endpoint and ``gpt-4o``. The key is read from the environment at
+    the moment of the call and never stored. How many scenarios it proposes and the prompt file are
+    run limits, read from ``CONJECTURE_INVENT_MAX_*`` and ``CONJECTURE_INVENT_PROMPT_PATH``.
     """
-    key = (os.environ.get("CONJECTURE_INVENT_LLM_API_KEY") or "").strip()
-    if not key:
-        key = (os.environ.get("OPENAI_API_KEY") or "").strip() or None
-    base = (os.environ.get("CONJECTURE_INVENT_LLM_BASE_URL") or "").strip() or None
-    model = (os.environ.get("CONJECTURE_INVENT_LLM_MODEL") or "").strip() or None
+    from ..model_endpoints import _env as _ep_env, resolve
+
+    e = resolve("invent")
     prompt = (os.environ.get("CONJECTURE_INVENT_PROMPT_PATH") or "").strip() or None
-    # DX: key alone → OpenAI defaults (portable; no product service keys).
-    if key and not base:
-        base = (
-            (os.environ.get("OPENAI_BASE_URL") or "").strip()
-            or "https://api.openai.com/v1"
-        )
-    if key and not model:
-        model = (
-            (os.environ.get("OPENAI_MODEL") or "").strip()
-            or "gpt-4o"
-        )
     return InventConfig(
         max_proposals=_env_int("CONJECTURE_INVENT_MAX_PROPOSALS", 4),
         max_scenarios=_env_int("CONJECTURE_INVENT_MAX_SCENARIOS", 4),
         prompt_path=prompt,
-        llm_base_url=base.rstrip("/") if base else None,
-        llm_model=model,
-        llm_api_key=key,
-        llm_timeout_s=_env_float("CONJECTURE_INVENT_LLM_TIMEOUT_S", 120.0),
+        llm_base_url=e["base_url"],
+        llm_model=e["model"],
+        llm_api_key=(_ep_env(e["api_key_env"]) if e["api_key_env"] else "") or None,
+        llm_timeout_s=e["timeout_s"],
     )
 
 
@@ -197,9 +184,8 @@ def env_llm_complete(
     cfg = config or load_invent_config()
     if not cfg.llm_configured:
         raise RuntimeError(
-            "Invent LLM not configured. Set CONJECTURE_INVENT_LLM_BASE_URL, "
-            "CONJECTURE_INVENT_LLM_MODEL, and CONJECTURE_INVENT_LLM_API_KEY "
-            "(or OPENAI_API_KEY).",
+            "No model is configured for the scenario inventor. Set it under Settings → "
+            "Conjecture agents, or set CONJECTURE_INVENT_LLM_API_KEY (or OPENAI_API_KEY).",
         )
     url = f"{cfg.llm_base_url}/chat/completions"
     sys_content = system_prompt or (
