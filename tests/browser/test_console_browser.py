@@ -570,10 +570,17 @@ def test_confirming_on_the_plan_page_redraws_it_with_the_next_step_and_unfinishe
     assert "declaration alone" in page.locator("[data-testid=campaign-setup-unfinished]").inner_text()
     # Who confirms is the signed-in person; the name box is filled from the session, not typed.
     page.locator("[data-testid=plan-confirm]").click()
-    page.locator("[data-testid=plan-next]").wait_for()
-    assert page.locator("[data-testid=plan-confirm]").count() == 0
-    assert "Next:" in page.locator("[data-testid=plan-next]").inner_text()
     page.locator("[data-testid=section-campaign-strip] [data-testid=campaign-stage-plan][data-status=done]").wait_for()
+    assert page.locator("[data-testid=plan-confirm]").count() == 0
+    # A finished stage leads on: the strip names the next action and links to where it is taken,
+    # and the page it leads to says the same, so no stage leaves the person without a way on.
+    nxt = page.locator("[data-testid=section-campaign-strip] [data-testid=campaign-strip-next]")
+    nxt.wait_for()
+    assert "Next:" in nxt.inner_text()
+    page.locator("[data-testid=campaign-strip-next-go]").click()
+    page.wait_for_function("!location.hash.startsWith('#/plan')")
+    page.locator("[data-testid=section-campaign-strip] [data-testid=campaign-strip-next]").wait_for()
+    assert "This stage:" in page.locator("[data-testid=campaign-strip-next]").inner_text()
     assert not page.errors
 
 
