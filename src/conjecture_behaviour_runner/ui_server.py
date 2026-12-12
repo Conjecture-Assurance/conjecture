@@ -785,6 +785,10 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 from conjecture_behaviour_runner import console_auth as _ca
                 from conjecture_behaviour_runner import waiting as _wt
                 _ob = _cp.obligations(reg, a, c, _vr.requests(store, cid))
+                # Proposals waiting in Review that would change what this plan uses: shown beside the
+                # campaign, and while the plan is unconfirmed deciding them is its next action.
+                _bearing = _wt.bearing_on(_proposal_project(slug)[1] if slug else None,
+                                          set(_ob.get("included_keys") or []))
                 _json_response(self, 200, {"ok": True, "campaign": {**c, **_cp.plan_state(c, _cp.declaration(home)),
                                                                     "problems": _cp.check_definition(c),
                                                                     "reference_problems": _cp.reference_problems(c, reg, home)},
@@ -795,13 +799,13 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                            # What the campaign has asked others to verify, and what came back.
                                            "verification_requests": _vr.requests(store, cid),
                                            # Its stage, counts, next action and who owes it: decided here, once.
-                                           "state": _cs.state(store, cid, home, reg, None, assessment=a),
+                                           "state": _cs.state(store, cid, home, reg, None, assessment=a,
+                                                              review_bearing=_bearing),
                                            # Who holds each role a step can need, so "Required from" names people.
                                            "role_holders": {r: _ca.holders(r) for r in _ca.ROLES} if sign_in else {},
                                            "you": {"user": self.user, "roles": _ca.roles_of(self.user) if sign_in else list(_ca.ROLES)},
                                            # Proposals waiting in Review that would change what this plan uses.
-                                           "review_bearing": _wt.bearing_on(_proposal_project(slug)[1] if slug else None,
-                                                                            set(_ob.get("included_keys") or [])),
+                                           "review_bearing": _bearing,
                                            "verification_kinds": [{"key": k, "label": _vr.KIND_LABELS[k]} for k in _vr.KINDS],
                                            # Waivers, risk acceptances, release decisions: recorded beside the
                                            # result, never folded into it.

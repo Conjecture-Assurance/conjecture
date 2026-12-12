@@ -1368,7 +1368,7 @@ const AS_STAGE_COLOURS = { done: ['#047857', '#ecfdf5', '✓'], current: ['#fff'
   blocked: ['#a1a1aa', '#fafafa', '⏸'] };
 // Where each stage's work is done: Baseline in System & Baseline, the rest in the campaign's stage tabs.
 const AS_STAGE_VIEW = { baseline: 'baseline', plan: 'plan', evidence: 'evidence-artifacts', execute: 'evidence-records', assess: 'campaign-posture', decide: 'remediation' };
-const AS_OWNER = { assurance_owner: 'Assurance owner', verifier: 'Verifier', release_authority: 'Release authority' };
+const AS_OWNER = { assurance_owner: 'Assurance owner', verifier: 'Verifier', release_authority: 'Release authority', reviewer: 'Reviewer' };
 // Why evidence on record is not counted, by cause (assessment.EVIDENCE_CAUSES): what it means and what
 // would make it count. Grouped by cause; the obligations and the exact basis open beneath.
 const AS_EVIDENCE_CAUSE = {
@@ -1416,6 +1416,8 @@ function asCampaignNext(st, c, d) {
   if (!n) return asCampaignReviewBearing(d);
   const stage = (st.stages || []).find(x => x.status === 'current' || x.status === 'attention') || {};
   const confirm = !c.plan_confirmed && /confirm/i.test(n.action || '');
+  // Deciding proposals happens in Review; the reminder below would only repeat the action.
+  const review = n.owner === 'reviewer';
   return '<div data-testid="campaign-next" style="margin-top:.8rem;padding:.8rem 1rem;border:1px solid #e4e4e7;border-radius:.8rem">'
     + '<div style="font-size:16px;font-weight:600">' + escapeHtml(n.action) + '</div>'
     + '<div style="font-size:14px;margin-top:.2rem">' + escapeHtml(n.why) + '</div>'
@@ -1423,8 +1425,8 @@ function asCampaignNext(st, c, d) {
     + '<span class="muted" style="font-size:13px" data-testid="campaign-required-from">' + asRequiredFrom(n, d) + '</span>'
     + (confirm ? '<span style="display:inline-flex;gap:.4rem;align-items:center"><input id="asCpBy" data-testid="campaign-confirm-by" placeholder="Your name" style="padding:.35rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
         + '<button type="button" data-testid="campaign-confirm" onclick="asCampaignConfirm(\'' + c.id + '\')" style="padding:.4rem 1rem;border-radius:.6rem;border:1px solid #202124;background:#202124;color:#fff;font-size:13px">Confirm plan</button></span>'
-      : '<a href="#/' + (AS_STAGE_VIEW[stage.key] || 'campaigns') + '" data-testid="campaign-next-go" style="padding:.4rem 1rem;border-radius:.6rem;background:#202124;color:#fff;font-size:13px;text-decoration:none">Go to ' + escapeHtml(stage.label || 'the stage') + '</a>')
-    + '</div><span id="asCpMsg" data-testid="campaign-message" style="font-size:13px"></span>' + asCampaignReviewBearing(d) + '</div>';
+      : '<a href="#/' + (review ? 'proposals' : AS_STAGE_VIEW[stage.key] || 'campaigns') + '" data-testid="campaign-next-go" style="padding:.4rem 1rem;border-radius:.6rem;background:#202124;color:#fff;font-size:13px;text-decoration:none">Go to ' + escapeHtml(review ? 'Review' : stage.label || 'the stage') + '</a>')
+    + '</div><span id="asCpMsg" data-testid="campaign-message" style="font-size:13px"></span>' + (review ? '' : asCampaignReviewBearing(d)) + '</div>';
 }
 // The posture computed now, under the campaign's current plan: never a recorded execution.
 function asCampaignNowPosture(c, ob, ex) {
