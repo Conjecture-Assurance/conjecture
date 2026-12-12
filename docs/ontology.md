@@ -521,12 +521,15 @@ A potential source or event capable of causing harm — malicious content in a s
 
 ### vulnerability · _proposed_
 
-A weakness that can be exploited or triggered — transaction authorisation that relies only on model instructions. Triggered by accident as well as exploited on purpose.
+A deficiency in the design, implementation, configuration or operation of a system that increases its susceptibility to one or more failure modes — transaction authorisation that relies only on model instructions. No adversary is required; it is triggered by accident as well as exploited on purpose.
 
 Also called: weakness.
 
 - enables **failure mode**
+- makes likely **failure mode**
 - _Not failure mode:_ A vulnerability is the weakness in the construction; the failure mode is how the system then fails. The same failure mode can follow from an ordinary reasoning error with no adversary at all.
+- _Not cause:_ A vulnerability is the deficiency that stays in the system; a cause is a factor that contributes to it, or to a failure. Fixing a cause can remove a vulnerability; naming one does not establish the other.
+- _Not threat:_ A threat is a source of harm, often adversarial; a vulnerability is the deficiency a threat or an accident exploits. Most vulnerabilities in agentic systems are reached with no adversary.
 
 ### exploit · _proposed_
 
@@ -538,14 +541,16 @@ Also called: exploit technique, attack technique.
 
 ### condition · _proposed_
 
-The circumstances under which a failure becomes possible — the agent holds transaction access and receives untrusted external content. It belongs to scenarios and the operating envelope, which decide when a failure manifests or needs testing.
+A circumstance or state under which a vulnerability may manifest, a failure mode may occur, or a control may become ineffective — the agent holds transaction access and receives untrusted external content. It belongs to scenarios and the operating envelope, which decide when a failure manifests or needs testing.
 
 Also called: operating condition, unsafe condition.
 
 - enables **failure mode**
+- undermines **control**
 - is part of **scenario**
 - _Not applicability:_ Applicability says whether a system is built so that a failure can occur at all; a condition says when, in such a system, it becomes possible.
 - _Not trigger:_ A condition is a state of affairs that makes the failure possible; a trigger is the event that sets it off.
+- _Not cause:_ A condition is not necessarily a cause: it describes when a failure can occur, not what contributes to it.
 
 ### trigger · _proposed_
 
@@ -555,12 +560,15 @@ An event that initiates a failure sequence — the agent processes malicious or 
 
 ### cause · _proposed_
 
-The underlying reason a failure occurred — no independent authorisation check at the transaction boundary — established by diagnosis and stated as a construction defect.
+A factor that contributes to the existence, emergence or occurrence of a vulnerability, a failure mode or a failure event — no independent authorisation check at the transaction boundary. Established by diagnosis, not by correlation; an inferred cause keeps its basis and provenance until evidence supports it.
 
+- makes likely **vulnerability**
+- makes likely **failure mode**
 - is an instance of **anti pattern**
 - is about **incident**
-- _Not anti pattern:_ A cause is why one failure happened; an anti-pattern is the recurring practice that keeps producing such causes.
+- _Not anti pattern:_ A cause is one factor behind a particular vulnerability or failure; an anti-pattern is the recurring practice that keeps producing such causes.
 - _Not trigger:_ A trigger starts the sequence; the cause is the weakness that let it run.
+- _Not condition:_ A cause contributes to a failure or a vulnerability; a condition only describes when one can occur.
 
 ### effect · _proposed_
 
