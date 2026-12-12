@@ -617,6 +617,9 @@ def test_conjecture_agents_are_listed_and_discovery_runs_from_the_console(consol
     assert "cannot start" in page.locator("[data-testid=cj-assist]").inner_text()
     assert page.locator("[data-testid=discovery-mode-assisted]").is_disabled()
     assert "No code-sharing policy" in page.locator("[data-testid=discovery-assist-why]").inner_text()
+    # The panel names which code it reads and that it only reads.
+    reads = page.locator("[data-testid=discovery-reads]").inner_text()
+    assert "repository" in reads and "changes no file" in reads
     page.locator("[data-testid=discovery-start]").click()
     page.locator("[data-testid=discovery-last]").wait_for(timeout=20000)
     assert "Finished" in page.locator("[data-testid=discovery-last]").inner_text()

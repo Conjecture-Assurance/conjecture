@@ -928,6 +928,9 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     return
                 from conjecture_behaviour_runner.model_endpoints import resolve
                 _json_response(self, 200, {"available": True, "project": home.project, "modes": _da.MODES,
+                                           # Which code it reads, so the panel can say so plainly.
+                                           "repository_root": str(home.root),
+                                           "scope": {k: (home.scope or {}).get(k) or [] for k in ("include", "exclude")},
                                            "limits": _da.LIMIT_DEFAULTS, "ceilings": _da.LIMIT_CEILINGS,
                                            "stop_reasons": _da.STOP_REASONS, "endpoint": resolve("discovery"),
                                            "policy": _da.policy(home), "can_assist": _da.can_assist(home),

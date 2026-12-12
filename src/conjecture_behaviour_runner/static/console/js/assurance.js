@@ -5975,7 +5975,10 @@ async function asDiscoveryPanel(box, opts) {
       + '<button type="button" class="btn" data-testid="discovery-cancel" style="margin-top:.4rem">Cancel</button>';
   } else {
     h += '<div style="font-size:13px;font-weight:600">Run Conjecture\'s discovery agent</div>'
-      + '<div class="muted" style="font-size:12px;margin:.15rem 0 .4rem">It reads the code independently of the declaration and files what it finds into Review. Nothing it files counts until you accept it.</div>'
+      + '<div class="muted" style="font-size:12px;margin:.15rem 0 .4rem" data-testid="discovery-reads">It reads this project\u2019s own repository, <span class="mono">' + escapeHtml(a.repository_root || '') + '</span>'
+      + (((a.scope || {}).include || []).length ? ', only within the declared scope (' + a.scope.include.map(escapeHtml).join(', ') + ')' : '')
+      + ', to check what the declaration says against what the code shows. It only reads: it changes no file, and it never opens secrets (.env, keys, credentials, databases). '
+      + 'What it finds goes to Review, and nothing counts until you accept it.</div>'
       + '<label style="display:block;font-size:13px"><input type="radio" name="disc-mode" value="deterministic" checked data-testid="discovery-mode-deterministic"> <strong>Deterministic</strong> · finds the ways in and checks the declared surfaces. No model; nothing leaves this machine.</label>'
       + '<label style="display:block;font-size:13px;margin-top:.2rem' + (assist.ok ? '' : ';color:#a1a1aa') + '"><input type="radio" name="disc-mode" value="agent_assisted" data-testid="discovery-mode-assisted"' + (assist.ok ? '' : ' disabled') + '> <strong>Agent-assisted</strong> · a model judges each capability from excerpts; every citation is checked against what it was shown.'
       + (assist.ok ? '' : '<span data-testid="discovery-assist-why" style="display:block;font-size:12px;color:#92400e">' + escapeHtml(assist.reason || 'Not available.') + ' <a href="#/conjecture-agents">Settings → Conjecture agents ›</a></span>') + '</label>'
