@@ -77,15 +77,16 @@ def _add_to_item(f: Path, key: str, field_for, items: list[str]) -> tuple[Path, 
 
 def _merge_list_field(lines: list[str], rng: tuple[int, int], field: str, items: list[str],
                       field_indent: str) -> Optional[str]:
-    """Add ``items`` to ``field`` inside a block: merge a flow list, or insert the field at the end
-    of the block. A block-style list is left for a person (returns a reason)."""
+    """Add ``items`` to ``field`` inside a block: merge a flow list, append to a block list (one
+    ``- item`` per line, an anchor on it kept, so an alias of it reads the same list), or insert the
+    field at the end of the block. A list of anything but plain items is left for a person."""
     i, j = rng
     for k in range(i, j):
         m = re.match(r"^(\s*)" + re.escape(field) + r":\s*(.*)$", lines[k])
         if m and m.group(1) == field_indent:
             val = m.group(2).strip()
-            if not val:
-                return f"{field} is a block list here; edit it by hand"
+            if not val or re.fullmatch(r"&\S+", val):
+                return _append_block_items(lines, k, j, field, items, field_indent)
             if not (val.startswith("[") and val.endswith("]")):
                 return f"{field} is not a list here; edit it by hand"
             have = [x.strip() for x in val[1:-1].split(",") if x.strip()]
@@ -95,6 +96,37 @@ def _merge_list_field(lines: list[str], rng: tuple[int, int], field: str, items:
     while end > i + 1 and not lines[end - 1].strip():
         end -= 1
     lines.insert(end, f"{field_indent}{field}: {_flow(items)}")
+    return None
+
+
+def _append_block_items(lines: list[str], k: int, j: int, field: str, items: list[str],
+                        field_indent: str) -> Optional[str]:
+    """``field:`` at line ``k`` opens a block list: append the new items after its last one, at its
+    items' indent. Refused (a reason) when an item is not a plain scalar, or the list is empty."""
+    have, last, ind = [], None, None
+    n = k + 1
+    while n < j:
+        ln = lines[n]
+        if not ln.strip():
+            n += 1
+            continue
+        m = re.match(r"^(\s*)- (.*)$", ln)
+        lead = len(ln) - len(ln.lstrip())
+        if m and lead >= len(field_indent) and (ind is None or m.group(1) == ind):
+            v = m.group(2).strip()
+            if re.match(r"^[\[{]|^[^\s'\"]+:\s", v) or v.endswith(":"):
+                return f"{field} holds more than plain items here; edit it by hand"
+            ind, last = m.group(1), n
+            have.append(v.strip("'\""))
+            n += 1
+            continue
+        if lead > len(field_indent) and last is not None:
+            return f"{field} holds more than plain items here; edit it by hand"
+        break
+    if last is None:
+        return f"{field} is an empty block here; edit it by hand"
+    new = [x for x in items if x not in have]
+    lines[last + 1:last + 1] = [f"{ind}- {_yaml_scalar(x)}" for x in new]
     return None
 
 

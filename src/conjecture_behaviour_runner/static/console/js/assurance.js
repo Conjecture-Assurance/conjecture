@@ -1200,6 +1200,23 @@ async function asCampaignPicker() {
   const c = list.find(x => x.id === id);
   name.textContent = c ? c.name : 'none selected';
   name.style.fontWeight = c ? '600' : '400';
+  const strip = document.getElementById('asCampaignStrip');
+  if (!c || !strip) return;
+  const stage = strip.dataset.stage, cd = await asCampaignData(id).catch(() => null);
+  // Only the newest render lands: the person may have moved to another stage meanwhile.
+  if (!cd || document.getElementById('asCampaignStrip') !== strip) return;
+  const st = cd.state || {}, idn = st.identities || {}, meta = document.getElementById('asCampaignMeta');
+  if (meta) meta.textContent = [idn.baseline_version ? 'Baseline v' + idn.baseline_version : 'No baseline accepted', 'Plan v' + (cd.campaign || {}).plan_version].join(' \u00b7 ');
+  strip.innerHTML = (stage === 'assess' ? '' : asCampaignPostureTile(cd)) + asCampaignStages(st, stage);
+  // Setup comes first (declare, discover, accept the baseline) but nothing blocks a campaign; so
+  // the campaign says what it rests on while no observation of the code is accepted.
+  const pq = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
+  const dv = await fetch('/api/discovery' + pq).then(r => r.json()).catch(() => null);
+  if (!dv || dv.accepted || document.getElementById('asCampaignStrip') !== strip) return;
+  strip.insertAdjacentHTML('afterbegin', '<div data-testid="campaign-setup-unfinished" style="font-size:13px;margin:.4rem 0;padding:.45rem .7rem;border:1px solid #fcd34d;background:#fffbeb;border-radius:.6rem">'
+    + 'The system\u2019s setup is not finished: no observation of the code is accepted'
+    + (dv.pending ? ' (' + dv.pending + ' waiting in Review)' : '') + ', so this campaign is judged against the declaration alone. '
+    + '<a href="#/system-under-assurance" style="color:inherit">Finish setting up \u203a</a></div>');
 }
 // Shown where a page needs a campaign and none is selected.
 function asNeedsCampaign(box, what) {
@@ -1368,7 +1385,7 @@ const AS_STAGE_COLOURS = { done: ['#047857', '#ecfdf5', '✓'], current: ['#fff'
   blocked: ['#a1a1aa', '#fafafa', '⏸'] };
 // Where each stage's work is done: Baseline in System & Baseline, the rest in the campaign's stage tabs.
 const AS_STAGE_VIEW = { baseline: 'baseline', plan: 'plan', evidence: 'evidence-artifacts', execute: 'evidence-records', assess: 'campaign-posture', decide: 'remediation' };
-const AS_OWNER = { assurance_owner: 'Assurance owner', verifier: 'Verifier', release_authority: 'Release authority' };
+const AS_OWNER = { assurance_owner: 'Assurance owner', verifier: 'Verifier', release_authority: 'Release authority', reviewer: 'Reviewer' };
 // Why evidence on record is not counted, by cause (assessment.EVIDENCE_CAUSES): what it means and what
 // would make it count. Grouped by cause; the obligations and the exact basis open beneath.
 const AS_EVIDENCE_CAUSE = {
@@ -1387,12 +1404,31 @@ const AS_EVIDENCE_CAUSE = {
 // Stage states, drawn with clear states: done, current, needs attention, blocked (with what it waits for), later.
 const AS_STAGE_LOOK = { done: ['✓', '#047857', '#ecfdf5', 'Done'], current: ['◉', '#1d4ed8', '#eff6ff', 'Now'], attention: ['!', '#b45309', '#fffbeb', 'Needs attention'],
   blocked: ['○', '#a1a1aa', '#fafafa', 'Waiting'], upcoming: ['○', '#71717a', '#f4f4f5', 'Later'] };
-function asCampaignStages(st) {
+// The campaign's posture at a glance, one click from anywhere in the campaign: the latest
+// execution's established share and verification coverage as bars, its acceptance verdict, and
+// whether it still speaks for the campaign. Before an execution there is no posture, and it says so.
+function asCampaignPostureTile(d) {
+  const ex = (d || {}).executions || [], st = (d || {}).state || {}, drift = st.execution_drift || {};
+  const last = ex.slice().sort((a, b) => String(a.started_at || '').localeCompare(String(b.started_at || ''))).pop();
+  const box = inner => '<a href="#/campaign-posture" data-testid="campaign-posture-tile" style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:.6rem;padding:.55rem .8rem;border:1px solid #e4e4e7;border-radius:.7rem;text-decoration:none;color:#202124;background:#fff">'
+    + '<span style="font-size:13px;font-weight:600">Posture</span>' + inner + '<span class="muted" style="font-size:12px;margin-left:auto">Open ›</span></a>';
+  if (!last) return box('<span class="muted" style="font-size:13px">None yet: execute the confirmed plan to record one.</span>');
+  const p = last.posture || {};
+  const bar = (v, label, col) => '<span style="display:inline-flex;align-items:center;gap:.4rem;font-size:13px"><span style="display:inline-block;width:7rem;height:.5rem;border-radius:999px;background:#f4f4f5;overflow:hidden">'
+    + '<span style="display:block;height:100%;width:' + (v == null ? 0 : Math.max(0, Math.min(100, v))) + '%;background:' + col + '"></span></span><strong>' + (v == null ? '—' : Math.round(v) + '%') + '</strong> <span class="muted">' + label + '</span></span>';
+  const acc = p.acceptance === 'met' ? asChip('acceptance met', '#047857', '#ecfdf5') : p.acceptance === 'not_met' ? asChip('acceptance not met', '#b91c1c', '#fef2f2') : '';
+  const stale = drift.current === false ? '<span data-testid="campaign-posture-stale" style="font-size:12px;color:#b45309">out of date: execute again</span>' : '';
+  return box(bar(p.established_pct, 'established', '#2563eb') + bar(p.coverage_pct, 'coverage', '#16a34a') + acc + stale);
+}
+// The strip is the campaign's navigation: on a stage's pages it stays in place and the stage being
+// viewed (``selected``) is outlined, apart from each stage's own status colour.
+function asCampaignStages(st, selected) {
   if (!st || !(st.stages || []).length) return '';
-  return '<div data-testid="campaign-stages" style="display:grid;grid-template-columns:repeat(' + st.stages.length + ',minmax(0,1fr));gap:.4rem;margin-top:1rem">'
-    + st.stages.map(x => { const l = AS_STAGE_LOOK[x.status] || AS_STAGE_LOOK.upcoming, wait = x.waits_for ? (st.stages.find(y => y.key === x.waits_for) || {}).label || x.waits_for : '';
-      return '<a href="#/' + (AS_STAGE_VIEW[x.key] || 'campaigns') + '" data-testid="campaign-stage-' + x.key + '" data-status="' + x.status + '" data-tooltip="' + escapeHtml((wait ? 'Waits for ' + wait + '. ' : '') + (x.summary || '')) + '"'
-        + ' style="text-decoration:none;border-radius:.7rem;padding:.55rem .5rem;text-align:center;background:' + l[2] + ';color:' + l[1] + ';border:1px solid ' + (x.status === 'current' || x.status === 'attention' ? l[1] : 'transparent') + '">'
+  return '<div data-testid="campaign-stages" style="display:grid;grid-template-columns:repeat(' + st.stages.length + ',minmax(0,1fr));gap:.4rem;margin-top:' + (selected ? '.6rem' : '1rem') + '">'
+    + st.stages.map(x => { const l = AS_STAGE_LOOK[x.status] || AS_STAGE_LOOK.upcoming, wait = x.waits_for ? (st.stages.find(y => y.key === x.waits_for) || {}).label || x.waits_for : '', on = x.key === selected;
+      return '<a href="#/' + (AS_STAGE_VIEW[x.key] || 'campaigns') + '" data-testid="campaign-stage-' + x.key + '" data-status="' + x.status + '"' + (on ? ' data-selected="1" aria-current="page"' : '') + ' data-tooltip="' + escapeHtml((wait ? 'Waits for ' + wait + '. ' : '') + (x.summary || '')) + '"'
+        + ' style="text-decoration:none;border-radius:.7rem;padding:.55rem .5rem;text-align:center;background:' + l[2] + ';color:' + l[1] + ';border:1px solid ' + (x.status === 'current' || x.status === 'attention' ? l[1] : 'transparent')
+        + (on ? ';outline:2px solid #202124;outline-offset:2px' : '') + '">'
         + '<div style="font-size:16px;line-height:1">' + l[0] + '</div><div style="font-size:13px;font-weight:600;margin-top:.25rem;color:#202124">' + escapeHtml(x.label) + '</div>'
         + '<div style="font-size:12px;margin-top:.1rem">' + escapeHtml(wait ? 'Waits for ' + wait : l[3]) + '</div></a>'; }).join('') + '</div>';
 }
@@ -1416,6 +1452,8 @@ function asCampaignNext(st, c, d) {
   if (!n) return asCampaignReviewBearing(d);
   const stage = (st.stages || []).find(x => x.status === 'current' || x.status === 'attention') || {};
   const confirm = !c.plan_confirmed && /confirm/i.test(n.action || '');
+  // Deciding proposals happens in Review; the reminder below would only repeat the action.
+  const review = n.owner === 'reviewer';
   return '<div data-testid="campaign-next" style="margin-top:.8rem;padding:.8rem 1rem;border:1px solid #e4e4e7;border-radius:.8rem">'
     + '<div style="font-size:16px;font-weight:600">' + escapeHtml(n.action) + '</div>'
     + '<div style="font-size:14px;margin-top:.2rem">' + escapeHtml(n.why) + '</div>'
@@ -1423,8 +1461,10 @@ function asCampaignNext(st, c, d) {
     + '<span class="muted" style="font-size:13px" data-testid="campaign-required-from">' + asRequiredFrom(n, d) + '</span>'
     + (confirm ? '<span style="display:inline-flex;gap:.4rem;align-items:center"><input id="asCpBy" data-testid="campaign-confirm-by" placeholder="Your name" style="padding:.35rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
         + '<button type="button" data-testid="campaign-confirm" onclick="asCampaignConfirm(\'' + c.id + '\')" style="padding:.4rem 1rem;border-radius:.6rem;border:1px solid #202124;background:#202124;color:#fff;font-size:13px">Confirm plan</button></span>'
-      : '<a href="#/' + (AS_STAGE_VIEW[stage.key] || 'campaigns') + '" data-testid="campaign-next-go" style="padding:.4rem 1rem;border-radius:.6rem;background:#202124;color:#fff;font-size:13px;text-decoration:none">Go to ' + escapeHtml(stage.label || 'the stage') + '</a>')
-    + '</div><span id="asCpMsg" data-testid="campaign-message" style="font-size:13px"></span>' + asCampaignReviewBearing(d) + '</div>';
+      : (review && !c.plan_confirmed && !((st.identities || {}).baseline_pending) ? '<span style="display:inline-flex;gap:.4rem;align-items:center"><input id="asCpBy" data-testid="campaign-confirm-by" placeholder="Your name" style="padding:.35rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
+        + '<button type="button" class="secondary" data-testid="campaign-confirm-anyway" onclick="asCampaignConfirm(\'' + c.id + '\')" data-tooltip="The campaign then runs without the proposals still in Review.">Confirm plan without them</button></span>' : '')
+      + '<a href="#/' + (review ? 'proposals' : AS_STAGE_VIEW[stage.key] || 'campaigns') + '" data-testid="campaign-next-go" style="padding:.4rem 1rem;border-radius:.6rem;background:#202124;color:#fff;font-size:13px;text-decoration:none">Go to ' + escapeHtml(review ? 'Review' : stage.label || 'the stage') + '</a>')
+    + '</div><span id="asCpMsg" data-testid="campaign-message" style="font-size:13px"></span>' + (review ? '' : asCampaignReviewBearing(d)) + '</div>';
 }
 // The posture computed now, under the campaign's current plan: never a recorded execution.
 function asCampaignNowPosture(c, ob, ex) {
@@ -1490,7 +1530,7 @@ function asCampaignDetail(d) {
     + ((c.problems || []).length ? '<div style="font-size:13px;color:#92400e;margin-top:.4rem">' + c.problems.map(escapeHtml).join('; ') + '</div>' : '')
     + ((c.reference_problems || []).length ? '<div data-testid="campaign-reference-problems" style="font-size:13px;color:#b45309;margin-top:.4rem">Against the current declaration, ' + c.reference_problems.map(escapeHtml).join('; ') + '.</div>' : '')
     + '</div>';
-  h += asCampaignStages(st) + asCampaignNext(st, c, d);
+  h += asCampaignPostureTile(d) + asCampaignStages(st) + asCampaignNext(st, c, d);
   h += asCampaignNowPosture(c, ob, ex) + asEvidenceReadiness(ob);
   // The plan: a compact summary; each row opens its own page.
   const exc = (c.knowledge || {}).exclude || [], hasAcc = (c.acceptance || {}).established_min_pct != null;
@@ -1661,7 +1701,9 @@ async function asCampaignConfirm(id, sfx) {
   const by = (document.getElementById('asCpBy' + sfx) || {}).value || '';
   const r = await fetch('/api/campaigns/confirm-plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: asCpBody({ id, by }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
   if (!r.ok) { const m = document.getElementById('asCpMsg' + sfx); if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not confirmed.') + '</span>'; return; }
-  asCampaignsView();
+  // Redraw the page the button was on, and its stage strip: redrawing only the Campaigns list left
+  // the Plan page showing the button, and a second press was refused as already confirmed.
+  if (sfx === 'Plan') { asPlan(); asCampaignPicker(); } else asCampaignsView();
 }
 async function asCampaignExecute(id) {
   const m = document.getElementById('asCpMsg'); if (m) m.textContent = 'Executing…';
@@ -1997,11 +2039,13 @@ async function asPlan() {
   // What moves a draft plan forward, here where the plan is read: a plan is confirmed against the
   // accepted baseline, so without one (or with the declaration changed since) the way on is the baseline.
   const idn = (cd.state || {}).identities || {};
-  const confirmHtml = c.plan_confirmed ? ''
+  const nx = (cd.state || {}).next, nxStage = nx && ((cd.state.stages || []).find(x => x.status === 'current' || x.status === 'attention') || {}).key;
+  const confirmHtml = c.plan_confirmed ? (nx ? '<div data-testid="plan-next" style="font-size:12px;margin-top:.3rem">Next: ' + escapeHtml(nx.action)
+      + ' <a href="#/' + (AS_STAGE_VIEW[nxStage] || 'campaigns') + '" style="color:inherit">Go ›</a></div>' : '')
     : idn.baseline_version == null ? '<div data-testid="plan-confirm-needs-baseline" style="font-size:12px;margin-top:.3rem">A plan is confirmed against an accepted baseline, and none is accepted yet. <a href="#/baseline" style="color:inherit">Accept the baseline ›</a></div>'
     : idn.baseline_pending ? '<div data-testid="plan-confirm-needs-baseline" style="font-size:12px;margin-top:.3rem">The declaration changed since Baseline v' + idn.baseline_version + '. Accept the change as a new baseline version, or revert it, before confirming. <a href="#/baseline" style="color:inherit">Review the change ›</a></div>'
     : '<div style="display:flex;gap:.4rem;align-items:center;margin-top:.35rem"><input id="asCpByPlan" data-testid="plan-confirm-by" placeholder="Your name" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
-      + '<button type="button" class="secondary" data-testid="plan-confirm" onclick="asCampaignConfirm(\'' + c.id + '\', \'Plan\')">Confirm plan against Baseline v' + idn.baseline_version + '</button>'
+      + '<button type="button" data-testid="plan-confirm" style="padding:.35rem .9rem;border-radius:.6rem;border:1px solid #202124;background:#202124;color:#fff;font-size:12px" onclick="asCampaignConfirm(\'' + c.id + '\', \'Plan\')">Confirm plan against Baseline v' + idn.baseline_version + '</button>'
       + '<span id="asCpMsgPlan" style="font-size:12px"></span></div>';
   const parts = [
     ['System under assurance', '#/system-under-assurance', caps || (prof.types || []).length ? 'Declared: ' + (prof.types || []).length + ' system types, ' + caps + ' capabilities' : 'No system profile is declared', !!caps],
@@ -4300,6 +4344,7 @@ const AS_SECTIONS = [
     // The workspace's stage pipeline is the way through the stages, so they are not a second row of
     // tabs: each stage's pages sit under Campaigns and lead back to the workspace. A campaign's posture
     // is what Assess reads from a recorded execution, so it is the first page of Assess.
+    { label: 'Baseline', under: 'Campaigns', views: [['baseline', 'Baseline versions']] },
     { label: 'Plan', under: 'Campaigns', views: [['plan', 'Assurance plan'], ['risk-assessment', 'Checks and risks'], ['applicability', 'Applicability'], ['adopted-knowledge', 'Knowledge selection']] },
     { label: 'Evidence', under: 'Campaigns', views: [['evidence-artifacts', 'Artifacts'], ['run-records', 'Regression run records'], ['mechanisms', 'Run a mechanism'], ['test-assets', 'Test assets']] },
     { label: 'Execute', under: 'Campaigns', views: [['evidence-records', 'Execution records']] },
@@ -4346,7 +4391,11 @@ function asLocate(view) {
   const prev = AS_SECTIONS.find(s => s.key === window._asLastSection);
   if (view === 'mode') return prev ? { sec: prev, tab: prev.tabs.find(t => t.label === window._asLastTab) || prev.tabs[0] } : null;
   const inPrev = prev && prev.tabs.find(t => t.views.some(v => v[0] === view));
-  if (inPrev) return { sec: prev, tab: inPrev };
+  // A campaign's stage page that is also a page elsewhere (Baseline versions, Artifacts, …) stays in
+  // the campaign only while a campaign is selected: with none there is no strip to keep.
+  const stageWithout = inPrev && inPrev.under === 'Campaigns' && !window._asCampaign
+    && AS_SECTIONS.some(s => s !== prev && s.tabs.some(t => t.views.some(v => v[0] === view)));
+  if (inPrev && !stageWithout) return { sec: prev, tab: inPrev };
   for (const sec of AS_SECTIONS) for (const tab of sec.tabs) if (tab.views.some(v => v[0] === view)) return { sec, tab };
   return null;
 }
@@ -4368,7 +4417,16 @@ function asRenderSection(view) {
   const onView = AS_PROGRAM_VIEWS.includes(view) ? 'programs' : coll ? 'library?c=' + coll : view;
   // A collection's own pages say which collection they belong to and lead back to it.
   const back = sec.key === 'library' ? 'library?c=' + tab.label.toLowerCase() : lit.views[0][0];
-  if (tab.under) h += '<div data-testid="section-under" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem;align-items:center"><a href="#/' + back + '" class="muted" style="font-size:12px;text-decoration:none;margin-right:.3rem">' + (sec.key === 'library' ? '' : '‹ ') + escapeHtml(sec.key === 'library' ? tab.under + ' › ' + tab.label : 'Campaign workspace · ' + tab.label) + '</a>' + subs.map(v => pill(v[0], v[1], v[0] === onView, true)).join('') + '</div>';
+  // A campaign's stage page: its name and the stage strip stay at the top, the stage being viewed
+  // outlined, and the stage's own pages below. The strip replaces a link back to the workspace.
+  const stagePage = sec.key === 'campaigns' && tab.under === 'Campaigns';
+  if (stagePage) h += '<div data-testid="section-campaign" style="display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;margin-top:.6rem;font-size:13px">'
+    + '<span class="muted">Campaign</span><a href="#/campaigns" id="asCampaignName" data-testid="section-campaign-name" style="font-size:15px;font-weight:600;color:#202124;text-decoration:none"></a>'
+    + '<span id="asCampaignMeta" class="muted" style="font-size:12px"></span>'
+    + '<a href="#/campaigns" class="muted" style="font-size:12px;text-decoration:none;margin-left:auto">All campaigns ›</a></div>'
+    + '<div id="asCampaignStrip" data-testid="section-campaign-strip" data-stage="' + tab.label.toLowerCase() + '"></div>'
+    + (subs.length > 1 ? '<div data-testid="section-under" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.6rem">' + subs.map(v => pill(v[0], v[1], v[0] === onView, true)).join('') + '</div>' : '');
+  else if (tab.under) h += '<div data-testid="section-under" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem;align-items:center"><a href="#/' + back + '" class="muted" style="font-size:12px;text-decoration:none;margin-right:.3rem">' + (sec.key === 'library' ? '' : '‹ ') + escapeHtml(sec.key === 'library' ? tab.under + ' › ' + tab.label : 'Campaign workspace · ' + tab.label) + '</a>' + subs.map(v => pill(v[0], v[1], v[0] === onView, true)).join('') + '</div>';
   else if (subs.length) h += '<div style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem">' + subs.map(v => pill(v[0], v[1], v[0] === onView, true)).join('') + '</div>';
   // When a section or a tab names the one page it holds, the page's own title card would repeat
   // that name: it is hidden, and its lead stays one click away beside the tabs.
@@ -4381,10 +4439,7 @@ function asRenderSection(view) {
   if (lead) h += '<div data-testid="section-page-lead" class="muted" style="font-size:13px;line-height:1.5;margin-top:.55rem;max-width:62rem">' + escapeHtml(lead) + '</div>';
   // A campaign is chosen on its card in Campaigns; there is no selector here. A campaign's own stage
   // pages name the campaign they show, with the way back to the cards.
-  const pick = sec.key === 'campaigns' && tab.label !== 'Campaigns';
-  if (pick) h += '<div data-testid="section-campaign" style="display:flex;align-items:center;gap:.5rem;margin-top:.55rem;font-size:13px">'
-    + '<span class="muted">Campaign</span><strong id="asCampaignName" data-testid="section-campaign-name"></strong>'
-    + '<a href="#/campaigns" class="muted" style="font-size:12px;text-decoration:none">All campaigns ›</a></div>';
+  const pick = stagePage;
   bar.innerHTML = h + '</div>';
   if (pick) asCampaignPicker();
 }
@@ -5920,7 +5975,10 @@ async function asDiscoveryPanel(box, opts) {
       + '<button type="button" class="btn" data-testid="discovery-cancel" style="margin-top:.4rem">Cancel</button>';
   } else {
     h += '<div style="font-size:13px;font-weight:600">Run Conjecture\'s discovery agent</div>'
-      + '<div class="muted" style="font-size:12px;margin:.15rem 0 .4rem">It reads the code independently of the declaration and files what it finds into Review. Nothing it files counts until you accept it.</div>'
+      + '<div class="muted" style="font-size:12px;margin:.15rem 0 .4rem" data-testid="discovery-reads">It reads this project\u2019s own repository, <span class="mono">' + escapeHtml(a.repository_root || '') + '</span>'
+      + (((a.scope || {}).include || []).length ? ', only within the declared scope (' + a.scope.include.map(escapeHtml).join(', ') + ')' : '')
+      + ', to check what the declaration says against what the code shows. It only reads: it changes no file, and it never opens secrets (.env, keys, credentials, databases). '
+      + 'What it finds goes to Review, and nothing counts until you accept it.</div>'
       + '<label style="display:block;font-size:13px"><input type="radio" name="disc-mode" value="deterministic" checked data-testid="discovery-mode-deterministic"> <strong>Deterministic</strong> · finds the ways in and checks the declared surfaces. No model; nothing leaves this machine.</label>'
       + '<label style="display:block;font-size:13px;margin-top:.2rem' + (assist.ok ? '' : ';color:#a1a1aa') + '"><input type="radio" name="disc-mode" value="agent_assisted" data-testid="discovery-mode-assisted"' + (assist.ok ? '' : ' disabled') + '> <strong>Agent-assisted</strong> · a model judges each capability from excerpts; every citation is checked against what it was shown.'
       + (assist.ok ? '' : '<span data-testid="discovery-assist-why" style="display:block;font-size:12px;color:#92400e">' + escapeHtml(assist.reason || 'Not available.') + ' <a href="#/conjecture-agents">Settings → Conjecture agents ›</a></span>') + '</label>'

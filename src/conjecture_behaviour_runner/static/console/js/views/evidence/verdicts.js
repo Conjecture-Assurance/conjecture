@@ -37,6 +37,6 @@ export async function render() {
     <div class="c-divided">${items.length
       ? html`<table class="c-table"><thead><tr class="muted"><th>Subject</th><th>Disposition</th><th>Decided by</th><th>When</th></tr></thead>
           <tbody>${items.map(row)}</tbody></table>`
-      : html`<p class="muted c-empty">No verdict recorded yet. A verdict is recorded from a finding, a failure mode or a review in the inbox.</p>`}
+      : html`<p class="muted c-empty">No verdict recorded yet. Record one in the <a href="#/ladder">Assurance ladder</a> (its Verdict column, one row per failure mode), or accept a verdict proposal in <a href="#/proposals">Review</a>.</p>`}
     </div></div>`.value;
 }
