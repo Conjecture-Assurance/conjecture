@@ -553,6 +553,30 @@ def test_a_selected_campaign_has_its_own_posture_with_executions_before_and_afte
     assert not page.errors
 
 
+def test_confirming_on_the_plan_page_redraws_it_with_the_next_step_and_unfinished_setup_is_said(console, page):
+    """Pressing Confirm on the Plan page confirms once and the page shows it: the button gives way to
+    the next step. Before, only the Campaigns list was redrawn, so the button stayed and a second press
+    was refused as already confirmed. While no observation of the code is accepted, the campaign's
+    strip says it is judged against the declaration alone; nothing blocks."""
+    base, _ = console
+    _sign_in(page, base)
+    post = ("async ([u, b]) => (await fetch(u, {method: 'POST', headers: {'Content-Type': 'application/json'},"
+            " body: JSON.stringify(b)})).json()")
+    cid = page.evaluate(post, ["/api/campaigns/create", {"name": "Plan page"}])["campaign"]["id"]
+    page.evaluate(post, ["/api/campaigns/baseline/accept", {"by": "A. Owner"}])
+    page.evaluate(f"asSelectCampaign('{cid}'); location.hash = '#/plan'")
+    page.locator("[data-testid=plan-confirm]").wait_for()
+    page.locator("[data-testid=campaign-setup-unfinished]").wait_for()
+    assert "declaration alone" in page.locator("[data-testid=campaign-setup-unfinished]").inner_text()
+    # Who confirms is the signed-in person; the name box is filled from the session, not typed.
+    page.locator("[data-testid=plan-confirm]").click()
+    page.locator("[data-testid=plan-next]").wait_for()
+    assert page.locator("[data-testid=plan-confirm]").count() == 0
+    assert "Next:" in page.locator("[data-testid=plan-next]").inner_text()
+    page.locator("[data-testid=section-campaign-strip] [data-testid=campaign-stage-plan][data-status=done]").wait_for()
+    assert not page.errors
+
+
 def test_setting_up_a_system_is_one_ordered_path_and_an_unobserved_baseline_says_so(console, page):
     """System & Baseline leads with the set-up path: declare, discover, accept the baseline, run a
     campaign, each with its state and where to act. Nothing blocks a step taken early, but a baseline

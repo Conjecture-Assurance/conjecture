@@ -1208,6 +1208,15 @@ async function asCampaignPicker() {
   const st = cd.state || {}, idn = st.identities || {}, meta = document.getElementById('asCampaignMeta');
   if (meta) meta.textContent = [idn.baseline_version ? 'Baseline v' + idn.baseline_version : 'No baseline accepted', 'Plan v' + (cd.campaign || {}).plan_version].join(' \u00b7 ');
   strip.innerHTML = (stage === 'assess' ? '' : asCampaignPostureTile(cd)) + asCampaignStages(st, stage);
+  // Setup comes first (declare, discover, accept the baseline) but nothing blocks a campaign; so
+  // the campaign says what it rests on while no observation of the code is accepted.
+  const pq = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
+  const dv = await fetch('/api/discovery' + pq).then(r => r.json()).catch(() => null);
+  if (!dv || dv.accepted || document.getElementById('asCampaignStrip') !== strip) return;
+  strip.insertAdjacentHTML('afterbegin', '<div data-testid="campaign-setup-unfinished" style="font-size:13px;margin:.4rem 0;padding:.45rem .7rem;border:1px solid #fcd34d;background:#fffbeb;border-radius:.6rem">'
+    + 'The system\u2019s setup is not finished: no observation of the code is accepted'
+    + (dv.pending ? ' (' + dv.pending + ' waiting in Review)' : '') + ', so this campaign is judged against the declaration alone. '
+    + '<a href="#/system-under-assurance" style="color:inherit">Finish setting up \u203a</a></div>');
 }
 // Shown where a page needs a campaign and none is selected.
 function asNeedsCampaign(box, what) {
@@ -1692,7 +1701,9 @@ async function asCampaignConfirm(id, sfx) {
   const by = (document.getElementById('asCpBy' + sfx) || {}).value || '';
   const r = await fetch('/api/campaigns/confirm-plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: asCpBody({ id, by }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
   if (!r.ok) { const m = document.getElementById('asCpMsg' + sfx); if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not confirmed.') + '</span>'; return; }
-  asCampaignsView();
+  // Redraw the page the button was on, and its stage strip: redrawing only the Campaigns list left
+  // the Plan page showing the button, and a second press was refused as already confirmed.
+  if (sfx === 'Plan') { asPlan(); asCampaignPicker(); } else asCampaignsView();
 }
 async function asCampaignExecute(id) {
   const m = document.getElementById('asCpMsg'); if (m) m.textContent = 'Executing…';
@@ -2028,7 +2039,9 @@ async function asPlan() {
   // What moves a draft plan forward, here where the plan is read: a plan is confirmed against the
   // accepted baseline, so without one (or with the declaration changed since) the way on is the baseline.
   const idn = (cd.state || {}).identities || {};
-  const confirmHtml = c.plan_confirmed ? ''
+  const nx = (cd.state || {}).next, nxStage = nx && ((cd.state.stages || []).find(x => x.status === 'current' || x.status === 'attention') || {}).key;
+  const confirmHtml = c.plan_confirmed ? (nx ? '<div data-testid="plan-next" style="font-size:12px;margin-top:.3rem">Next: ' + escapeHtml(nx.action)
+      + ' <a href="#/' + (AS_STAGE_VIEW[nxStage] || 'campaigns') + '" style="color:inherit">Go ›</a></div>' : '')
     : idn.baseline_version == null ? '<div data-testid="plan-confirm-needs-baseline" style="font-size:12px;margin-top:.3rem">A plan is confirmed against an accepted baseline, and none is accepted yet. <a href="#/baseline" style="color:inherit">Accept the baseline ›</a></div>'
     : idn.baseline_pending ? '<div data-testid="plan-confirm-needs-baseline" style="font-size:12px;margin-top:.3rem">The declaration changed since Baseline v' + idn.baseline_version + '. Accept the change as a new baseline version, or revert it, before confirming. <a href="#/baseline" style="color:inherit">Review the change ›</a></div>'
     : '<div style="display:flex;gap:.4rem;align-items:center;margin-top:.35rem"><input id="asCpByPlan" data-testid="plan-confirm-by" placeholder="Your name" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
