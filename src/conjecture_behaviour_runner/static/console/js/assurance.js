@@ -1207,7 +1207,7 @@ async function asCampaignPicker() {
   if (!cd || document.getElementById('asCampaignStrip') !== strip) return;
   const st = cd.state || {}, idn = st.identities || {}, meta = document.getElementById('asCampaignMeta');
   if (meta) meta.textContent = [idn.baseline_version ? 'Baseline v' + idn.baseline_version : 'No baseline accepted', 'Plan v' + (cd.campaign || {}).plan_version].join(' \u00b7 ');
-  strip.innerHTML = (stage === 'assess' ? '' : asCampaignPostureTile(cd)) + asCampaignStages(st, stage);
+  strip.innerHTML = (stage === 'assess' ? '' : asCampaignPostureTile(cd)) + asCampaignStages(st, stage) + asCampaignStripNext(st, stage);
   // Setup comes first (declare, discover, accept the baseline) but nothing blocks a campaign; so
   // the campaign says what it rests on while no observation of the code is accepted.
   const pq = window._asProject ? '?project=' + encodeURIComponent(window._asProject) : '';
@@ -1217,6 +1217,22 @@ async function asCampaignPicker() {
     + 'The system\u2019s setup is not finished: no observation of the code is accepted'
     + (dv.pending ? ' (' + dv.pending + ' waiting in Review)' : '') + ', so this campaign is judged against the declaration alone. '
     + '<a href="#/system-under-assurance" style="color:inherit">Finish setting up \u203a</a></div>');
+}
+// The way on, on every stage page: the server's one next action and a link to the page where it is
+// taken. A stage that is finished never leaves the person without the next step.
+function asCampaignStripNext(st, viewing) {
+  const n = st && st.next;
+  if (!n) return (st.stages || []).length && st.stages.every(x => x.status === 'done')
+    ? '<div data-testid="campaign-strip-next" style="font-size:13px;margin-top:.5rem" class="muted">Every stage is done.</div>' : '';
+  const stage = (st.stages || []).find(x => x.status === 'current' || x.status === 'attention') || {};
+  const review = n.owner === 'reviewer', here = !review && stage.key === viewing;
+  const go = review ? ['proposals', 'Review'] : [AS_STAGE_VIEW[stage.key] || 'campaigns', stage.label || 'the stage'];
+  return '<div data-testid="campaign-strip-next" style="display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap;margin-top:.5rem;padding:.5rem .75rem;border:1px solid #e4e4e7;border-radius:.7rem;font-size:13px">'
+    + '<span><strong>' + (here ? 'This stage: ' : 'Next: ') + escapeHtml(n.action) + '</strong>'
+    + (n.why ? ' <span class="muted">' + escapeHtml(n.why) + '</span>' : '') + '</span>'
+    + (here ? '<span class="muted" style="margin-left:auto">on this page</span>'
+      : '<a href="#/' + go[0] + '" data-testid="campaign-strip-next-go" style="margin-left:auto;padding:.3rem .8rem;border-radius:.6rem;background:#202124;color:#fff;text-decoration:none;white-space:nowrap">Go to ' + escapeHtml(go[1]) + ' \u203a</a>')
+    + '</div>';
 }
 // Shown where a page needs a campaign and none is selected.
 function asNeedsCampaign(box, what) {
@@ -2039,9 +2055,7 @@ async function asPlan() {
   // What moves a draft plan forward, here where the plan is read: a plan is confirmed against the
   // accepted baseline, so without one (or with the declaration changed since) the way on is the baseline.
   const idn = (cd.state || {}).identities || {};
-  const nx = (cd.state || {}).next, nxStage = nx && ((cd.state.stages || []).find(x => x.status === 'current' || x.status === 'attention') || {}).key;
-  const confirmHtml = c.plan_confirmed ? (nx ? '<div data-testid="plan-next" style="font-size:12px;margin-top:.3rem">Next: ' + escapeHtml(nx.action)
-      + ' <a href="#/' + (AS_STAGE_VIEW[nxStage] || 'campaigns') + '" style="color:inherit">Go ›</a></div>' : '')
+  const confirmHtml = c.plan_confirmed ? '<div class="muted" style="font-size:12px;margin-top:.3rem">The next step is shown at the top of the page.</div>'
     : idn.baseline_version == null ? '<div data-testid="plan-confirm-needs-baseline" style="font-size:12px;margin-top:.3rem">A plan is confirmed against an accepted baseline, and none is accepted yet. <a href="#/baseline" style="color:inherit">Accept the baseline ›</a></div>'
     : idn.baseline_pending ? '<div data-testid="plan-confirm-needs-baseline" style="font-size:12px;margin-top:.3rem">The declaration changed since Baseline v' + idn.baseline_version + '. Accept the change as a new baseline version, or revert it, before confirming. <a href="#/baseline" style="color:inherit">Review the change ›</a></div>'
     : '<div style="display:flex;gap:.4rem;align-items:center;margin-top:.35rem"><input id="asCpByPlan" data-testid="plan-confirm-by" placeholder="Your name" style="padding:.25rem .5rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:12px">'
