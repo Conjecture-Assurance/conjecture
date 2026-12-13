@@ -49,6 +49,26 @@ def test_a_campaign_names_what_it_includes_and_the_checks_it_uses():
     assert ob["included_keys"] == ["a", "b"] and ob["checks_used"] == ["ck_a", "ck_b"]
 
 
+def test_a_named_scope_uses_the_same_obligations_for_the_plan_and_execution(tmp_path):
+    where, proj = _proj(tmp_path)
+    c = cp.create(where, {"name": "Focused change", "scope": {"obligations": ["a"]},
+                         "acceptance": {"established_min_pct": 100, "no_failing_checks": True}})["campaign"]
+    cp.accept_baseline(where, proj, "Owner", now=T0)
+    assert cp.confirm_plan(where, c["id"], "Owner", proj=proj, reg=REG)["ok"]
+    assessment = _assess({})(proj)
+    current = cp.obligations(REG, assessment, c)
+    assert current["included_keys"] == ["a"]
+    assert current["checks_used"] == ["ck_a"] and current["failing_checks"] == []
+    assert current["acceptance"] == {"established_pct": 100, "verdict": "met"}
+    assert cp.obligations(REG, assessment)["included_keys"] == ["a", "b"]
+    execution = cp.execute(where, c["id"], proj, REG, _assess({}), now=T0)["execution"]
+    assert execution["obligations"]["included_keys"] == ["a"]
+    assert execution["posture"]["acceptance"] == current["acceptance"]["verdict"]
+
+    unknown = cp.create(where, {"name": "Missing obligation", "scope": {"obligations": ["gone"]}})["campaign"]
+    assert "gone" in cp.confirm_plan(where, unknown["id"], "Owner", proj=proj, reg=REG)["error"]
+
+
 def test_two_campaigns_against_one_system_are_independent(tmp_path):
     f, _ = _proj(tmp_path)
     assert cp.create(f, {"name": "Release Assurance", "policy": {"rigor": "strict"}}, now=T0)["ok"]

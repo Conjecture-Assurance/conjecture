@@ -408,6 +408,65 @@ def _settled(page):
     page.wait_for_function("!document.querySelector('[data-page-reading], [data-testid=as-reading]')")
 
 
+def test_a_focused_campaign_starts_with_a_goal_and_shares_its_acceptance_result(console, page, monkeypatch):
+    from datetime import datetime, timezone
+
+    from conjecture_behaviour_runner import assessment
+
+    base, repo = console
+    project = repo / "conjecture.yaml"
+    project.write_text(project.read_text() + """
+checks:
+  - id: verify_owner
+    lens: safety
+    test: tests/test_owner.py
+    exercises: [owner_steal]
+""")
+    run = {"file": "test-run", "mode": "full", "commit": "abc123", "ran_at": datetime.now(timezone.utc).isoformat(),
+           "outcomes": {"tests.test_owner": {"failed": 1}}}
+    monkeypatch.setattr(assessment, "project_run", lambda proj, home: (run, []))
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/campaigns'")
+    page.get_by_test_id("campaign-new").click()
+    page.get_by_test_id("campaign-new-name").fill("Ownership verification")
+    page.get_by_test_id("campaign-new-purpose").fill("Verify that interrupted work keeps its owner.")
+    page.get_by_role("searchbox", name="Search obligations").fill("owner_steal")
+    page.locator('#campaign-new-scope input[value="owner_steal"]').check()
+    page.get_by_test_id("campaign-new-minimum").fill("0")
+    page.get_by_test_id("campaign-create").click()
+    page.get_by_test_id("campaign-goal").wait_for()
+    assert "interrupted work" in page.get_by_test_id("campaign-goal").inner_text()
+    details = page.get_by_test_id("campaign-details")
+    assert details.get_attribute("open") is None
+    assert "1 of 1 obligations" in page.get_by_test_id("campaign-assurance").inner_text()
+
+    accepted = page.evaluate("""async () => (await fetch('/api/campaigns/baseline/accept',
+        {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})).json()""")
+    assert accepted["ok"], accepted
+    page.evaluate("asCampaignsView()")
+    page.get_by_test_id("campaign-confirm").click()
+    page.get_by_test_id("campaign-next").get_by_role("button", name="Execute campaign").click()
+    workspace = page.locator("#view-campaigns").get_by_test_id("campaign-acceptance")
+    workspace.wait_for()
+    assert "Not met" in workspace.inner_text()
+    page.get_by_test_id("campaign-open-posture").click()
+    assess = page.get_by_test_id("campaign-posture-acceptance")
+    assess.wait_for()
+    assert assess.inner_text() == "not met"
+    comparison = page.get_by_test_id("campaign-vs-standing")
+    comparison.locator("summary").first.click()
+    assert "1 shared" in comparison.inner_text()
+    page.get_by_role("link", name="Back to campaign").click()
+    page.get_by_role("button", name="Edit plan").click()
+    assert page.locator('#cpe-scope input[value="owner_steal"]').is_checked()
+    page.get_by_test_id("cpe-min").fill("100")
+    page.get_by_test_id("cpe-save").click()
+    page.locator("#view-campaigns").get_by_test_id("campaign-result-drift").wait_for()
+    assert "Plan v1" in workspace.inner_text()
+    assert "100%" in page.locator(".campaign-target").inner_text()
+    assert not page.errors, page.errors
+
+
 def test_a_release_decision_is_recorded_in_the_campaign_shown_in_review_and_revoked(console, page):
     base, _ = console
     _sign_in(page, base)
@@ -420,6 +479,7 @@ def test_a_release_decision_is_recorded_in_the_campaign_shown_in_review_and_revo
     assert page.evaluate(post, ["/api/campaigns/confirm-plan", {"id": cid, "by": "A. Owner"}])["ok"]
     assert page.evaluate(post, ["/api/campaigns/execute", {"id": cid}])["ok"]
     page.evaluate(f"asSelectCampaign('{cid}'); location.hash = '#/campaigns'")
+    page.locator("[data-testid=campaign-details] > summary").click()
     gov = page.locator("[data-testid=campaign-governance]")
     gov.wait_for()
     _settled(page)
@@ -526,7 +586,10 @@ def test_a_selected_campaign_has_its_own_posture_with_executions_before_and_afte
     # The plan was confirmed over the API as the signed-in person; a typed name is not who decided.
     assert "Plan v1 confirmed by admin" in ident and "Baseline v1" in ident and after[:7] in ident
     assert page.locator("[data-testid=campaign-posture-acceptance]").inner_text() in ("met", "not met")
-    assert page.locator("[data-testid=campaign-vs-standing] tr:not(.muted)").count() == 4
+    comparison = page.locator("[data-testid=campaign-vs-standing]")
+    assert "Compare with project Posture" in comparison.locator("summary").first.inner_text()
+    comparison.locator("summary").first.click()
+    assert "campaign only" in comparison.inner_text()
     assert page.locator("[data-testid=campaign-posture-before]").count() == 1
     assert after[:7] in page.locator("[data-testid=campaign-posture-after]").inner_text()
     assert page.locator("[data-testid=cmp-code]").inner_text() == "a different commit"
@@ -536,14 +599,14 @@ def test_a_selected_campaign_has_its_own_posture_with_executions_before_and_afte
     assert page.locator("[data-testid=section-campaign-name]").inner_text() not in ("", "none selected")
     assert page.locator("[data-testid=campaign-picker]").count() == 0
     page.evaluate("location.hash = '#/campaigns'")
-    # The workspace shows the posture as a tile that opens it: the latest execution's bars.
+    # The workspace leads with the latest recorded assessment and links to the full result.
     tile = page.locator("#view-campaigns [data-testid=campaign-posture-tile]")
     page.wait_for_function("() => /established/.test((document.querySelector('#view-campaigns [data-testid=campaign-posture-tile]') || {}).textContent || '')", timeout=8000)
-    assert "established" in tile.inner_text() and "coverage" in tile.inner_text()
+    assert "established" in tile.inner_text() and "unproven" in tile.inner_text()
     page.locator("[data-testid=campaign-open-posture]").click()
-    page.locator("#asCampaignPosture [data-testid=posture-lenses]").wait_for()
-    page.evaluate("location.hash = '#/campaign-posture'")
-    # The same page as the standing posture, lens by lens: no standing card of its own.
+    page.locator("#asCampaignPosture [data-testid=posture-lenses]").wait_for(state="attached")
+    # The same lens-by-lens diagnostics stay available below the campaign's result.
+    page.get_by_test_id("campaign-diagnostics").locator("summary").first.click()
     assert page.locator("#asCampaignPosture [data-testid=posture-lenses]").count() == 1
     assert page.locator("#asCampaignPosture [data-testid^=lens-]").count() >= 5
     assert page.locator("#asCampaignPosture [data-testid=standing-posture]").count() == 0
