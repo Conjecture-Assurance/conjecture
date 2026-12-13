@@ -137,8 +137,9 @@ def test_the_inbox_shows_a_proposal_and_a_person_decides_it(console, page):
     inbox = page.locator("[data-testid=review-inbox]")
     inbox.wait_for()
     assert "1 waiting for a decision" in inbox.inner_text()
-    page.locator("[data-prop-decide=rejected]").first.click()
-    page.wait_for_load_state("networkidle")
+    with page.expect_response(lambda r: r.url.endswith("/api/proposals/decide")) as decided:
+        page.locator("[data-prop-decide=rejected]").first.click()
+    assert decided.value.ok, decided.value.text()
     page.locator("[data-testid=inbox-filter-decided]").click()
     page.wait_for_timeout(200)
     rec = agent_api.op_list_proposals(project=str(repo / "conjecture.yaml"))["items"][0]
@@ -319,9 +320,11 @@ def test_review_filters_by_class_and_a_baseline_proposal_is_decided_where_it_ari
     here.wait_for()
     assert "1 waiting for a decision" in here.inner_text()
     assert page.locator("[data-testid=review-inbox]").count() == 0  # rendered once on the page
-    page.locator("#asBaselineReview [data-prop-decide=rejected]").first.click()
-    page.wait_for_load_state("networkidle")
-    page.wait_for_timeout(300)
+    # Wait for the decision itself, not for an idle network: on a slow runner the decide took 0.9s
+    # and an idle-plus-300ms wait read the proposals before it had landed.
+    with page.expect_response(lambda r: r.url.endswith("/api/proposals/decide")) as decided:
+        page.locator("#asBaselineReview [data-prop-decide=rejected]").first.click()
+    assert decided.value.ok, decided.value.text()
     rows = {p["kind"]: p["status"] for p in agent_api.op_list_proposals(project=pf)["items"]}
     assert rows == {"failure_mode": "proposed", "project_file": "rejected"}
     assert not page.errors, page.errors
@@ -408,6 +411,96 @@ def _settled(page):
     page.wait_for_function("!document.querySelector('[data-page-reading], [data-testid=as-reading]')")
 
 
+def test_a_new_campaign_is_scoped_from_the_knowledge_base_by_pack_domain_and_lens(console, page):
+    """Walid 12-12: a campaign's profile is chosen from the whole knowledge base, by its lenses and
+    packs, not ticked entry by entry. A pack adds the knowledge it brings, a domain narrows it, a lens
+    chooses the checks; what is saved is what the server reads (packs, scope.domains, scope.lenses)."""
+    base, _ = console
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/campaigns'")
+    page.get_by_test_id("campaigns-none").wait_for()
+    page.get_by_test_id("campaign-new").click()
+    # Creating is a page of its own: the campaigns step aside and return on Cancel.
+    assert page.get_by_test_id("campaign-new-heading").inner_text() == "New campaign"
+    assert page.get_by_test_id("campaigns-none").is_hidden() and page.get_by_test_id("campaign-new").is_hidden()
+    page.locator("[data-campaign-cancel]").click()
+    assert page.get_by_test_id("campaigns-none").is_visible() and page.get_by_test_id("campaign-new-form").is_hidden()
+    page.get_by_test_id("campaign-new").click()
+    page.get_by_test_id("campaign-new-name").fill("Governance under load")
+    page.get_by_test_id("campaign-new-purpose").fill("Establish the governance obligations, with the performance pack.")
+    count = page.get_by_test_id("campaign-new-scope-count")
+    count.get_by_text("of 38 applicable obligations").wait_for()
+    # A campaign starts empty, and choices in one row add up (12-12).
+    assert count.inner_text().startswith("0 of 38")
+    kinds = page.locator('[data-facet="type"]')
+    first, second = kinds.nth(0), kinds.nth(1)
+    n1, n2 = (int(k.locator("small").inner_text()) for k in (first, second))
+    first.click()
+    assert count.inner_text().startswith(f"{n1} of 38")
+    second.click()
+    assert count.inner_text().startswith(f"{n1 + n2} of 38")
+    second.click()
+    first.click()
+    assert count.inner_text().startswith("0 of 38")
+    page.get_by_test_id("scope-pack-performance_engineering").click()
+    count.get_by_text("of 77 applicable obligations").wait_for()
+    page.get_by_test_id("scope-facet-domain-governance").click()
+    assert count.inner_text().startswith("12 of 77")
+    assert page.get_by_test_id("scope-item").count() == 12
+    # The other rows count what they would bring within the chosen domain: their kinds add up to it.
+    kinds = page.locator('[data-facet="type"] small').all_inner_texts()
+    assert sum(int(n) for n in kinds) == 12
+    page.get_by_test_id("scope-lens-security").click()
+    page.get_by_test_id("campaign-new-minimum").fill("0")
+    page.get_by_test_id("campaign-create").click()
+    page.get_by_test_id("campaign-goal").wait_for()
+    saved = page.evaluate("""async () => (await (await fetch('/api/campaigns')).json()).campaigns
+        .find(c => c.name === 'Governance under load')""")
+    assert saved["packs"] == ["performance_engineering"]
+    assert saved["scope"]["domains"] == ["governance"]
+    assert saved["scope"]["lenses"] == ["security"]
+    assert not page.errors
+
+
+def test_a_new_campaign_shows_where_its_scope_stands_today_before_its_target_is_set(console, page, monkeypatch):
+    """Walid 12-12: a campaign's target is set knowing what the evidence already establishes, or it
+    could be set below it. The picker reads each obligation's standing today, and a minimum below
+    today's established share is said beside the field."""
+    from datetime import datetime, timezone
+
+    from conjecture_behaviour_runner import assessment
+
+    base, repo = console
+    project = repo / "conjecture.yaml"
+    project.write_text(project.read_text() + """
+checks:
+  - id: verify_owner
+    lens: safety
+    test: tests/test_owner.py
+    exercises: [owner_steal]
+""")
+    run = {"file": "test-run", "mode": "full", "commit": "abc123", "ran_at": datetime.now(timezone.utc).isoformat(),
+           "outcomes": {"tests.test_owner": {"passed": 1}}}
+    monkeypatch.setattr(assessment, "project_run", lambda proj, home: (run, []))
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/campaigns'")
+    page.get_by_test_id("campaign-new").click()
+    page.get_by_test_id("campaign-new-scope-count").get_by_text("applicable obligations").wait_for()
+    page.get_by_test_id("campaign-new-scope-clear-shown").click()
+    page.get_by_role("searchbox", name="Search obligations").fill("owner_steal")
+    page.locator('#campaign-new-scope input[value="owner_steal"]').check()
+    assert page.get_by_test_id("scope-today-pct").inner_text() == "100%"
+    # The same reading by lens: the bound check is a safety check, and it passes.
+    safety = page.get_by_test_id("scope-lens-row-safety").inner_text()
+    assert safety.split("\t")[1:] == ["1 of 1", "1", "0"], safety
+    assert "established" in page.get_by_test_id("scope-item").first.inner_text()
+    note = page.get_by_test_id("campaign-new-minimum-note")
+    assert "already meets" in note.inner_text()
+    page.get_by_test_id("campaign-new-minimum").fill("50")
+    assert "Below today" in page.get_by_test_id("campaign-new-minimum-below").inner_text()
+    assert not page.errors
+
+
 def test_a_focused_campaign_starts_with_a_goal_and_shares_its_acceptance_result(console, page, monkeypatch):
     from datetime import datetime, timezone
 
@@ -430,9 +523,15 @@ checks:
     page.get_by_test_id("campaign-new").click()
     page.get_by_test_id("campaign-new-name").fill("Ownership verification")
     page.get_by_test_id("campaign-new-purpose").fill("Verify that interrupted work keeps its owner.")
+    # Everything that applies starts selected; clear it, then pick the one obligation (12-12).
+    page.get_by_test_id("campaign-new-scope-count").get_by_text("applicable obligations").wait_for()
+    page.get_by_test_id("campaign-new-scope-clear-shown").click()
     page.get_by_role("searchbox", name="Search obligations").fill("owner_steal")
     page.locator('#campaign-new-scope input[value="owner_steal"]').check()
+    # Its standing today is read before the target is set: the bound test fails (12-12).
+    assert "1 failing" in page.get_by_test_id("campaign-new-scope-today").inner_text()
     page.get_by_test_id("campaign-new-minimum").fill("0")
+    assert "fail today" in page.get_by_test_id("campaign-new-minimum-note").inner_text()
     page.get_by_test_id("campaign-create").click()
     page.get_by_test_id("campaign-goal").wait_for()
     assert "interrupted work" in page.get_by_test_id("campaign-goal").inner_text()

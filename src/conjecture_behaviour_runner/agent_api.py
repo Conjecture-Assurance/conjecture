@@ -1304,9 +1304,36 @@ def op_get_campaign(id: str, project: Optional[str] = None) -> dict[str, Any]:
     definition = {k: c.get(k) for k in ("id", "name", "status", "purpose", "objectives", "scope", "knowledge", "policy",
                                          "verification", "evidence_requirements", "acceptance", "schedule", "packs")
                   if c.get(k) is not None}
+    requests = vr.requests(where, id)
     return {"ok": True, "campaign": definition, "summary": _campaign_summary(c, where),
+            "gap": _campaign_gap(proj, c, registry(project), requests, home=project is None),
             "executions": [_execution_summary(e) for e in cp.executions(where, id)],
-            "verification_requests": vr.requests(where, id), "says": _CAMPAIGN_SAYS}
+            "verification_requests": requests, "says": _CAMPAIGN_SAYS}
+
+
+def _campaign_gap(proj: Any, c: dict[str, Any], reg: dict[str, Any], requests: list[dict[str, Any]], *,
+                  home: bool) -> dict[str, Any]:
+    """How far the evidence on record today is from the campaign's acceptance rule, read live (not
+    from its last execution): what is established against the minimum, which checks fail against
+    "no failing checks", and the obligations still to establish. An agent works the gap; it never
+    lowers the target."""
+    from conjecture_behaviour_runner import campaigns as cp
+    from conjecture_behaviour_runner.assessment import assess_project
+    ob = cp.obligations(reg, cp.campaign_assessment(proj, c, lambda p: assess_project(p, home=home)), c, requests)
+    acc, asr = c.get("acceptance") or {}, ob.get("assurance") or {}
+    n, est = ob.get("included") or 0, ob.get("established") or 0
+    minimum = acc.get("established_min_pct")
+    # The smallest count whose share reaches the minimum, less what is established already.
+    need = max(0, -(-int(minimum) * n // 100) - est) if minimum is not None else None
+    return {"target": {"established_min_pct": minimum, "no_failing_checks": bool(acc.get("no_failing_checks"))},
+            "today": {"established": est, "of": n, "established_pct": (ob.get("acceptance") or {}).get("established_pct"),
+                      "failing_checks": ob.get("failing_checks") or []},
+            "verdict": (ob.get("acceptance") or {}).get("verdict"),
+            "to_establish": need,
+            "failed_keys": asr.get("failed_keys") or [], "unproven_keys": asr.get("unproven_keys") or [],
+            "says": ("What the evidence on record establishes today against this campaign's acceptance rule. "
+                     "to_establish is how many more obligations must be established to reach the minimum; "
+                     "failed_keys and unproven_keys are where to work. Never propose lowering the target to close it.")}
 
 
 def op_status(project: Optional[str] = None) -> dict[str, Any]:
