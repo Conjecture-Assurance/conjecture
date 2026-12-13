@@ -1903,7 +1903,7 @@ function asCampaignScopeBuilderFields(id) {
 function asCampaignScopeBuilder(box) {
   const el = q => box.querySelector(q), count = el('[data-scope-count]'), list = el('[data-scope-options]');
   const search = el('[data-scope-search]'), retry = el('[data-scope-retry]');
-  const facets = { domain: new Set(), type: new Set(), source: new Set() }, lenses = new Set(), removed = new Set();
+  const facets = { domain: new Set(), type: new Set(), source: new Set() }, lenses = new Set(), removed = new Set(), added = new Set();
   let packs = null, standing = [], installed = [], items = null, reading = 0, shown = [];
   // Where the selection stands today, so the acceptance rule is set against it and a minimum below
   // what the evidence already establishes is said, never set unknowingly.
@@ -1935,7 +1935,12 @@ function asCampaignScopeBuilder(box) {
     + (tip ? ' data-tooltip="' + escapeHtml(tip) + '"' : '') + '>' + escapeHtml(label) + (n == null ? '' : ' <small>' + n + '</small>') + '</button>';
   // Facets narrow by AND across rows and OR within one; nothing chosen in a row keeps the whole row.
   const keep = (x, except) => Object.entries(facets).every(([f, on]) => f === except || !on.size || on.has(valueOf(x, f)));
-  const chosen = () => (items || []).filter(x => keep(x) && !removed.has(x.key));
+  // A campaign starts empty and the person brings knowledge in (12-12): a chip brings in what
+  // matches it (choices in one row add up; across rows they combine), a tick brings in one item, an
+  // untick leaves one out. Nothing chosen in a row leaves that row open.
+  const anyFacet = () => Object.values(facets).some(on => on.size);
+  const inCampaign = x => !removed.has(x.key) && (added.has(x.key) || (anyFacet() && keep(x)));
+  const chosen = () => (items || []).filter(inCampaign);
   const draw = () => {
     el('[data-scope-packs]').innerHTML = installed.map(p => chip('data-scope-pack="' + escapeHtml(p.name) + '" data-testid="scope-pack-' + escapeHtml(p.name) + '"',
       p.title, packs.includes(p.name), null, p.description + (standing.includes(p.name) ? ' (adopted by this project)' : ''))).join('')
@@ -1945,7 +1950,7 @@ function asCampaignScopeBuilder(box) {
       // A chip's number is what choosing it would bring, given the other rows' choices; every value
       // stays listed, so a chip at 0 says the other filters exclude it rather than disappearing.
       for (const x of items) if (!counts.has(valueOf(x, f))) counts.set(valueOf(x, f), 0);
-      for (const x of items) if (keep(x, f) && !removed.has(x.key)) counts.set(valueOf(x, f), counts.get(valueOf(x, f)) + 1);
+      for (const x of items) if (keep(x, f)) counts.set(valueOf(x, f), counts.get(valueOf(x, f)) + 1);
       el('[data-scope-facet="' + f + '"]').innerHTML = [...counts].sort((a, b) => b[1] - a[1])
         .map(([v, n]) => chip('data-facet="' + f + '" data-value="' + escapeHtml(v) + '" data-testid="scope-facet-' + f + '-' + escapeHtml(v) + '"',
           labelOf(f, v), facets[f].has(v), n)).join('');
@@ -1954,7 +1959,9 @@ function asCampaignScopeBuilder(box) {
     const pick = chosen(), q = search.value.trim().toLowerCase();
     const inFacets = items.filter(x => keep(x));
     count.innerHTML = '<strong>' + pick.length + '</strong> of ' + items.length + ' applicable obligations'
-      + (removed.size ? ' <span class="muted">· ' + [...removed].filter(k => inFacets.some(x => x.key === k)).length + ' left out by hand</span>' : '');
+      + (!pick.length ? ' <span class="muted">· choose a pack, domain, kind or source, or tick obligations below, to bring them in</span>' : '')
+      + (added.size ? ' <span class="muted">· ' + added.size + ' added by hand</span>' : '')
+      + (removed.size ? ' <span class="muted">· ' + removed.size + ' left out by hand</span>' : '');
     const by = s => pick.filter(x => x.standing === s).length;
     today = { n: pick.length, established: by('established'), failing: by('failing'), unproven: by('unproven'), none: by('no_check') };
     today.pct = today.n ? Math.round(100 * today.established / today.n) : 0;
@@ -1975,7 +1982,7 @@ function asCampaignScopeBuilder(box) {
       + '</tbody></table>') + (today.none ? '<p class="muted">' + today.none + ' selected obligation' + (today.none === 1 ? ' has' : 's have') + ' no check in any lens yet.</p>' : '');
     noteMinimum();
     shown = inFacets.filter(x => !q || (x.name + ' ' + x.key).toLowerCase().includes(q));
-    list.innerHTML = shown.map(x => '<label data-testid="scope-item"><input type="checkbox" value="' + escapeHtml(x.key) + '"' + (removed.has(x.key) ? '' : ' checked') + '>'
+    list.innerHTML = shown.map(x => '<label data-testid="scope-item"><input type="checkbox" value="' + escapeHtml(x.key) + '"' + (inCampaign(x) ? ' checked' : '') + '>'
       + '<span>' + escapeHtml(x.name) + ' <small class="scope-st ' + (STANDING[x.standing] || STANDING.no_check)[1] + '">' + (STANDING[x.standing] || STANDING.no_check)[0] + '</small> <small class="muted">' + escapeHtml([asHumanize(x.domain || ''), asHumanize(x.type || ''), sourceLabel(sourceOf(x))].filter(Boolean).join(' · ')) + '</small></span></label>').join('')
       || '<p class="muted">No obligation matches.</p>';
   };
@@ -1996,22 +2003,27 @@ function asCampaignScopeBuilder(box) {
     if (b.dataset.scopePack) { const n = b.dataset.scopePack; packs = packs.includes(n) ? packs.filter(x => x !== n) : [...packs, n]; read(); return; }
     if (b.dataset.facet) { const on = facets[b.dataset.facet]; on.has(b.dataset.value) ? on.delete(b.dataset.value) : on.add(b.dataset.value); draw(); return; }
     if (b.dataset.lens) { lenses.has(b.dataset.lens) ? lenses.delete(b.dataset.lens) : lenses.add(b.dataset.lens); draw(); return; }
-    if (b.hasAttribute('data-scope-all')) { for (const x of shown) removed.delete(x.key); draw(); return; }
-    if (b.hasAttribute('data-scope-none')) { for (const x of shown) removed.add(x.key); draw(); }
+    if (b.hasAttribute('data-scope-all')) { for (const x of shown) { removed.delete(x.key); if (!inCampaign(x)) added.add(x.key); } draw(); return; }
+    if (b.hasAttribute('data-scope-none')) { for (const x of shown) { added.delete(x.key); if (inCampaign(x)) removed.add(x.key); } draw(); }
   });
-  list.addEventListener('change', e => { const k = e.target.value; e.target.checked ? removed.delete(k) : removed.add(k); draw(); });
+  list.addEventListener('change', e => {
+    const x = items.find(i => i.key === e.target.value); if (!x) return;
+    added.delete(x.key); removed.delete(x.key);
+    if (e.target.checked !== inCampaign(x)) (e.target.checked ? added : removed).add(x.key);
+    draw();
+  });
   search.addEventListener('input', () => { if (items) draw(); });
   retry.addEventListener('click', read);
   read();
   return () => {
     if (!items) throw new Error('The knowledge for this campaign has not been read yet.');
     const pick = chosen();
-    if (!pick.length) throw new Error('Nothing is selected: widen the filters or tick an obligation.');
-    // Domains alone stay a rule, so knowledge added later in those domains joins the campaign; any
-    // other narrowing, or an obligation left out by hand, is saved as the list it produced.
-    const onlyDomains = !facets.type.size && !facets.source.size && ![...removed].some(k => items.some(x => x.key === k && keep(x)));
-    const scope = onlyDomains
-      ? (facets.domain.size ? { domains: [...facets.domain] } : { description: 'Every applicable obligation' })
+    if (!pick.length) throw new Error('Nothing is in this campaign yet: choose a pack, domain, kind or source, or tick obligations.');
+    // Everything, or domains alone with nothing changed by hand, stays a rule, so knowledge added
+    // later joins the campaign; any other choice is saved as the list of obligations it produced.
+    const byHand = added.size || removed.size;
+    const scope = pick.length === items.length && !removed.size ? { description: 'Every applicable obligation' }
+      : !byHand && facets.domain.size && !facets.type.size && !facets.source.size ? { domains: [...facets.domain] }
       : { obligations: pick.map(x => x.key) };
     if (lenses.size) scope.lenses = [...lenses];
     return { scope, packs: [...packs] };
