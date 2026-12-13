@@ -408,6 +408,71 @@ def _settled(page):
     page.wait_for_function("!document.querySelector('[data-page-reading], [data-testid=as-reading]')")
 
 
+def test_a_new_campaign_is_scoped_from_the_knowledge_base_by_pack_domain_and_lens(console, page):
+    """Walid 12-12: a campaign's profile is chosen from the whole knowledge base, by its lenses and
+    packs, not ticked entry by entry. A pack adds the knowledge it brings, a domain narrows it, a lens
+    chooses the checks; what is saved is what the server reads (packs, scope.domains, scope.lenses)."""
+    base, _ = console
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/campaigns'")
+    page.get_by_test_id("campaign-new").click()
+    page.get_by_test_id("campaign-new-name").fill("Governance under load")
+    page.get_by_test_id("campaign-new-purpose").fill("Establish the governance obligations, with the performance pack.")
+    count = page.get_by_test_id("campaign-new-scope-count")
+    count.get_by_text("of 38 applicable obligations").wait_for()
+    page.get_by_test_id("scope-pack-performance_engineering").click()
+    count.get_by_text("of 77 applicable obligations").wait_for()
+    page.get_by_test_id("scope-facet-domain-governance").click()
+    assert count.inner_text().startswith("12 of 77")
+    assert page.get_by_test_id("scope-item").count() == 12
+    page.get_by_test_id("scope-lens-security").click()
+    page.get_by_test_id("campaign-new-minimum").fill("0")
+    page.get_by_test_id("campaign-create").click()
+    page.get_by_test_id("campaign-goal").wait_for()
+    saved = page.evaluate("""async () => (await (await fetch('/api/campaigns')).json()).campaigns
+        .find(c => c.name === 'Governance under load')""")
+    assert saved["packs"] == ["performance_engineering"]
+    assert saved["scope"]["domains"] == ["governance"]
+    assert saved["scope"]["lenses"] == ["security"]
+    assert not page.errors
+
+
+def test_a_new_campaign_shows_where_its_scope_stands_today_before_its_target_is_set(console, page, monkeypatch):
+    """Walid 12-12: a campaign's target is set knowing what the evidence already establishes, or it
+    could be set below it. The picker reads each obligation's standing today, and a minimum below
+    today's established share is said beside the field."""
+    from datetime import datetime, timezone
+
+    from conjecture_behaviour_runner import assessment
+
+    base, repo = console
+    project = repo / "conjecture.yaml"
+    project.write_text(project.read_text() + """
+checks:
+  - id: verify_owner
+    lens: safety
+    test: tests/test_owner.py
+    exercises: [owner_steal]
+""")
+    run = {"file": "test-run", "mode": "full", "commit": "abc123", "ran_at": datetime.now(timezone.utc).isoformat(),
+           "outcomes": {"tests.test_owner": {"passed": 1}}}
+    monkeypatch.setattr(assessment, "project_run", lambda proj, home: (run, []))
+    _sign_in(page, base)
+    page.evaluate("location.hash = '#/campaigns'")
+    page.get_by_test_id("campaign-new").click()
+    page.get_by_test_id("campaign-new-scope-count").get_by_text("applicable obligations").wait_for()
+    page.get_by_test_id("campaign-new-scope-clear-shown").click()
+    page.get_by_role("searchbox", name="Search obligations").fill("owner_steal")
+    page.locator('#campaign-new-scope input[value="owner_steal"]').check()
+    assert page.get_by_test_id("scope-today-pct").inner_text() == "100%"
+    assert "established" in page.get_by_test_id("scope-item").first.inner_text()
+    note = page.get_by_test_id("campaign-new-minimum-note")
+    assert "already meets" in note.inner_text()
+    page.get_by_test_id("campaign-new-minimum").fill("50")
+    assert "Below today" in page.get_by_test_id("campaign-new-minimum-below").inner_text()
+    assert not page.errors
+
+
 def test_a_focused_campaign_starts_with_a_goal_and_shares_its_acceptance_result(console, page, monkeypatch):
     from datetime import datetime, timezone
 
@@ -430,9 +495,15 @@ checks:
     page.get_by_test_id("campaign-new").click()
     page.get_by_test_id("campaign-new-name").fill("Ownership verification")
     page.get_by_test_id("campaign-new-purpose").fill("Verify that interrupted work keeps its owner.")
+    # Everything that applies starts selected; clear it, then pick the one obligation (12-12).
+    page.get_by_test_id("campaign-new-scope-count").get_by_text("applicable obligations").wait_for()
+    page.get_by_test_id("campaign-new-scope-clear-shown").click()
     page.get_by_role("searchbox", name="Search obligations").fill("owner_steal")
     page.locator('#campaign-new-scope input[value="owner_steal"]').check()
+    # Its standing today is read before the target is set: the bound test fails (12-12).
+    assert "1 failing" in page.get_by_test_id("campaign-new-scope-today").inner_text()
     page.get_by_test_id("campaign-new-minimum").fill("0")
+    assert "fail today" in page.get_by_test_id("campaign-new-minimum-note").inner_text()
     page.get_by_test_id("campaign-create").click()
     page.get_by_test_id("campaign-goal").wait_for()
     assert "interrupted work" in page.get_by_test_id("campaign-goal").inner_text()

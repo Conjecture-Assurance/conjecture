@@ -774,6 +774,41 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     a = _cp.campaign_assessment(home, None, lambda p: assess_project(p, home=is_home))
                     _json_response(self, 200, {"ok": True, "obligations": _cp.obligations(reg, a)})
                     return
+                if cid == "scope-preview":
+                    # What a new campaign could verify before it exists: the applicable obligations the
+                    # chosen packs bring (the project's standing packs when none are named), each with
+                    # its domain, kind and source, so a person narrows the knowledge base instead of
+                    # ticking entries one by one. Read only; nothing is written.
+                    from conjecture_behaviour_runner.registry_api import packs as _installed_packs
+
+                    named = qs.get("packs")
+                    chosen = ([x for x in unquote(named[0]).split(",") if x] if named is not None
+                              else list(reg.get("standing_packs") or []))
+                    installed = [{"name": x.get("name"), "title": x.get("title") or x.get("name"),
+                                  "description": x.get("description") or ""}
+                                 for x in (_installed_packs().get("installed") or [])]
+                    unknown = sorted(set(chosen) - {x["name"] for x in installed})
+                    if unknown:
+                        _json_response(self, 400, {"ok": False, "error": "No pack is installed with the name "
+                                                   + ", ".join(unknown) + "."})
+                        return
+                    # Each obligation's standing today, under the project's own policy, so the person
+                    # sets the acceptance rule against what the evidence already establishes and never
+                    # below it unknowingly.
+                    a = _cp.campaign_assessment(home, None, lambda p: assess_project(p, home=is_home))
+                    ob = _cp.obligations(reg, a, {"packs": chosen})
+                    asr = ob.get("assurance") or {}
+                    failed, established = set(asr.get("failed_keys") or []), set(ob.get("established_keys") or [])
+                    covered = set(ob.get("covered_keys") or [])
+
+                    def standing_of(k: str) -> str:
+                        return ("failing" if k in failed else "established" if k in established
+                                else "unproven" if k in covered else "no_check")
+                    _json_response(self, 200, {"ok": True, "packs": chosen, "installed": installed,
+                                               "standing_packs": list(reg.get("standing_packs") or []),
+                                               "items": [{**x, "standing": standing_of(x["key"])}
+                                                         for x in ob.get("included_items") or []]})
+                    return
                 c = _cp.load(store, cid)
                 if c is None:
                     _json_response(self, 404, {"ok": False, "error": "No campaign has that id."})
