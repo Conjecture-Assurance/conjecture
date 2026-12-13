@@ -642,8 +642,11 @@ def test_confirming_on_the_plan_page_redraws_it_with_the_next_step_and_unfinishe
     assert "Next:" in nxt.inner_text()
     page.locator("[data-testid=campaign-strip-next-go]").click()
     page.wait_for_function("!location.hash.startsWith('#/plan')")
-    page.locator("[data-testid=section-campaign-strip] [data-testid=campaign-strip-next]").wait_for()
-    assert "This stage:" in page.locator("[data-testid=campaign-strip-next]").inner_text()
+    # The new page's strip, not the Plan page's: right after the hash changes the old strip can still
+    # be in the page, and it rightly says "Next:" (CI, 12-12, on a slower runner).
+    arrived = page.locator("[data-testid=section-campaign-strip]:not([data-stage=plan]) [data-testid=campaign-strip-next]")
+    arrived.wait_for()
+    assert "This stage:" in arrived.inner_text()
     assert not page.errors
 
 
