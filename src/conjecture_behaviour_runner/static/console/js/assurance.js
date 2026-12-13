@@ -1254,7 +1254,7 @@ function asCampaignStripNext(st, viewing) {
   const n = st && st.next;
   if (!n) return (st.stages || []).length && st.stages.every(x => x.status === 'done')
     ? '<div data-testid="campaign-strip-next" style="font-size:13px;margin-top:.5rem" class="muted">Every stage is done.</div>' : '';
-  const stage = (st.stages || []).find(x => x.key === st.stage) || {};
+  const stage = (st.stages || []).find(x => x.status === 'current' || x.status === 'attention') || {};
   const review = n.owner === 'reviewer', here = !review && stage.key === viewing;
   const go = review ? ['proposals', 'Review'] : [AS_STAGE_VIEW[stage.key] || 'campaigns', stage.label || 'the stage'];
   return '<div data-testid="campaign-strip-next" style="display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap;margin-top:.5rem;padding:.5rem .75rem;border:1px solid #e4e4e7;border-radius:.7rem;font-size:13px">'
