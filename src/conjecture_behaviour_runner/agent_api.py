@@ -55,7 +55,8 @@ PROPOSAL_KINDS = {
                       "(payload: entries[] of {id, primary_domain, related_domains, reason}). Organising knowledge, "
                       "not adopting it: file a project's classifications together in one change set",
     "campaign": "An assurance campaign to govern a change (payload: the definition — id, name, purpose, objectives[], "
-                "scope, knowledge, policy, verification, evidence_requirements[], acceptance). Applied, it is a draft: "
+                "scope, knowledge, policy, verification, evidence_requirements[], acceptance). For a focused plan, "
+                "scope.obligations can name applicable obligation ids from the adopted knowledge. Applied, it is a draft: "
                 "a person still confirms its plan and executes it",
     "campaign_retirement": "Retire a campaign that no longer governs anything (payload: campaign — its id; reason — "
                            "why, in words). Applied, the campaign is marked retired and keeps its definition, plans "

@@ -85,6 +85,8 @@ def execution_drift(latest: Optional[dict[str, Any]], st: dict[str, Any], ob: di
     if moved:
         changed.update(moved)
         reasons.append("the evidence now changes the outcome of " + ", ".join(sorted({k for v in moved.values() for k in v})))
+    if (latest.get("posture") or {}).get("acceptance") != ob["acceptance"]["verdict"]:
+        reasons.append("the acceptance result changed")
     return {"current": not reasons, "reasons": reasons, "changed": changed}
 
 
@@ -97,6 +99,7 @@ def _execution_current(latest: Optional[dict[str, Any]], st: dict[str, Any], ob:
 
 def state(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: Any, *,
           assessment: Optional[dict[str, Any]] = None,
+          obligations: Optional[dict[str, Any]] = None,
           review_bearing: Optional[list[dict[str, Any]]] = None) -> Optional[dict[str, Any]]:
     """The campaign's stage, its counts, the next action and who owes it. None for no such campaign.
     ``assessment``: the campaign's assessment when the caller has it already, so it is not run twice.
@@ -110,7 +113,8 @@ def state(where: cp.Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: 
     bs = cp.baseline_state(where, proj)
     reqs = vr.requests(where, cid)
     # The same evaluator as the standing posture; only the requirements differ (the confirmed plan).
-    ob = evl.evaluate(proj, reg, assess_fn, campaign=c, requests=reqs, assessment=assessment)["obligations"]
+    ob = obligations if obligations is not None else evl.evaluate(
+        proj, reg, assess_fn, campaign=c, requests=reqs, assessment=assessment)["obligations"]
     ex = cp.executions(where, cid)
     latest = ex[0] if ex else None
     ev, asr = ob["evidence"], ob["assurance"]

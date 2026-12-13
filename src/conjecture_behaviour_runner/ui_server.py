@@ -784,7 +784,7 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                 a = _cp.campaign_assessment(home, c, lambda p: assess_project(p, home=is_home))
                 from conjecture_behaviour_runner import console_auth as _ca
                 from conjecture_behaviour_runner import waiting as _wt
-                _ob = _cp.obligations(reg, a, c, _vr.requests(store, cid))
+                _ob = _cp.obligations(reg, a, c, _vr.requests(store, cid), scope_options=True)
                 # Proposals waiting in Review that would change what this plan uses: shown beside the
                 # campaign, and while the plan is unconfirmed deciding them is its next action.
                 _bearing = _wt.bearing_on(_proposal_project(slug)[1] if slug else None,
@@ -800,7 +800,7 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                            "verification_requests": _vr.requests(store, cid),
                                            # Its stage, counts, next action and who owes it: decided here, once.
                                            "state": _cs.state(store, cid, home, reg, None, assessment=a,
-                                                              review_bearing=_bearing),
+                                                              obligations=_ob, review_bearing=_bearing),
                                            # Who holds each role a step can need, so "Required from" names people.
                                            "role_holders": {r: _ca.holders(r) for r in _ca.ROLES} if sign_in else {},
                                            "you": {"user": self.user, "roles": _ca.roles_of(self.user) if sign_in else list(_ca.ROLES)},
@@ -836,8 +836,13 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     if c is None:
                         _json_response(self, 404, {"available": False, "error": "No campaign has that id."})
                         return
+                    included = None
+                    if (c.get("scope") or {}).get("obligations"):
+                        from conjecture_behaviour_runner.registry_api import registry as _registry
+                        included = set(_cp.obligations(_registry(slug or None), {}, c)["included_keys"])
                     _json_response(self, 200, {"available": True, "project": proj.project, "campaign": cid,
-                                               **_cp.campaign_posture_assessment(proj, c, lambda p: assess_project(p, home=is_home))})
+                                               **_cp.campaign_posture_assessment(proj, c, lambda p: assess_project(p, home=is_home),
+                                                                                included=included)})
                     return
                 _json_response(self, 200, {"available": True, "project": proj.project,
                                            **assess_project(proj, home=proj.file == home.file)})
@@ -1245,7 +1250,7 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                         "evidence_requirements", "acceptance", "schedule", "packs")
                             r = _cp.save(store, {**c, **{k: body[k] for k in editable if k in body}})
                     elif path == "/api/campaigns/confirm-plan":
-                        r = _cp.confirm_plan(store, cid, str(body.get("by") or ""), proj=home)
+                        r = _cp.confirm_plan(store, cid, str(body.get("by") or ""), proj=home, reg=_registry(slug or None))
                     elif path == "/api/campaigns/baseline/accept":
                         # A named person accepts the declaration as the next baseline version.
                         r = _cp.accept_baseline(store, home, str(body.get("by") or ""))

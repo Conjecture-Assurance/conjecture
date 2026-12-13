@@ -130,9 +130,19 @@ make a new baseline version.
 
 ## 5. A campaign is a workspace with six stages
 
-Header: campaign name · plan state · `Plan v3 · Baseline v7 · Execution #24`. The workspace's stage
-pipeline is the only navigation between stages: the stages are not repeated as a row of tabs, and
-each stage's pages lead back to the workspace.
+Creation asks for the assurance goal, the obligations in scope and the acceptance criteria. The
+goal describes the purpose. The plan records what the evaluator measures. A plan may name its
+obligations under `scope.obligations`, using ids from the knowledge it adopts. They still go through
+applicability and exclusions. A named scope uses the checks bound to its included obligations,
+subject to any further check or lens selection in the plan. With no named scope, the plan reads its
+existing domain, knowledge and check selection.
+
+The workspace leads with the goal, scope, acceptance criteria, latest recorded assessment and
+server-computed next action. A draft shows evidence readiness. If a recorded assessment needs to
+be refreshed, the workspace shows current evidence separately. **Campaign details** holds the
+stage pipeline, plan, evidence and governance controls, and execution history. Stage pages keep
+their navigation back to the workspace. Assess can compare the current results by obligation with
+project Posture and show differences in evidence policy.
 
 | Stage | The person's objective | What belongs here |
 |-------|------------------------|-------------------|

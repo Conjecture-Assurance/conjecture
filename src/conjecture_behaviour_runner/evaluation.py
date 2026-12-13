@@ -138,4 +138,5 @@ def standing(where: cp.Where, proj: Any, assess_fn: Any, registry_fn: Callable[[
                         "change": d["change"], "target_revision": target_revision(proj),
                         "policy": {k: pol.get(k) for k in cp.POLICY_FIELDS if pol.get(k) is not None}},
             "evidence": ob["evidence"], "assurance": ob["assurance"],
+            "included_items": [{"key": x["key"], "name": x["name"]} for x in ob["included_items"]],
             "checks": ob.get("checks"), "included": ob.get("included")}

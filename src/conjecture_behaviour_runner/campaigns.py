@@ -188,6 +188,13 @@ def check_definition(c: dict[str, Any]) -> list[str]:
         out.append("a campaign needs an id in lower_snake_case")
     if not str(c.get("name") or "").strip():
         out.append("a campaign needs a name")
+    scope = c.get("scope") or {}
+    if not isinstance(scope, dict):
+        out.append("scope must be a mapping")
+    elif "obligations" in scope:
+        ids = scope["obligations"]
+        if not (isinstance(ids, list) and ids and all(isinstance(x, str) and x.strip() for x in ids)):
+            out.append("scope obligations must be a nonempty list of obligation ids")
     if c.get("status", "draft") not in STATUSES:
         out.append(f"status must be one of {', '.join(STATUSES)}")
     pol = c.get("policy") or {}
@@ -292,6 +299,7 @@ def declaration(proj: Any) -> Optional[dict[str, Any]]:
     prof = doc.get("profile") if isinstance(doc.get("profile"), dict) else {}
     material["profile"] = None if doc.get("profile") is None else _h({k: prof.get(k) for k in _PROFILE_MATERIAL})
     return {"digest": _h(keys), "keys": keys, "checks": checks, "context": context,
+            "check_bindings": {x["id"]: x for x in getattr(proj, "checks", None) or []},
             "material": material, "check_lens": _check_lenses(rows),
             "project_file_digest": _digest(Path(f))}
 
@@ -512,11 +520,15 @@ def _uses(c: dict[str, Any], decl: dict[str, Any], scheme: str = "") -> dict[str
     for n in c.get("packs") or []:
         out[f"pack:{n}"] = pack_digest(str(n))
     lens = decl.get("check_lens") or {}
-    out.update({f"check:{r}": d for r, d in decl["checks"].items() if uses_check(c, {"id": r}, lens.get(r))})
+    bindings = decl.get("check_bindings") or {}
+    named = set((c.get("scope") or {}).get("obligations") or [])
+    out.update({f"check:{r}": d for r, d in decl["checks"].items()
+                if uses_check(c, bindings.get(r, {"id": r}), lens.get(r), included=named)})
     ver = (c.get("verification") or {}).get("checks", "all")
     if ver != "all":
         # a check the plan names that the declaration no longer has is a change too
-        out.update({f"check:{x}": decl["checks"].get(str(x), "") for x in ver or [] if uses_check(c, {"id": str(x)}, lens.get(str(x)))})
+        out.update({f"check:{x}": decl["checks"].get(str(x), "") for x in ver or []
+                    if uses_check(c, bindings.get(str(x), {"id": str(x)}), lens.get(str(x)), included=named)})
     return out
 
 
@@ -566,6 +578,11 @@ def reference_problems(c: dict[str, Any], reg: dict[str, Any], proj: Any = None)
         if bad := [str(x) for x in c["packs"] if str(x) not in installed]:
             out.append(f"it adopts the pack{'s' if len(bad) > 1 else ''} {', '.join(bad)}, which {'are' if len(bad) > 1 else 'is'} not installed")
     sc = c.get("scope") or {}
+    if scoped := sc.get("obligations"):
+        held, _ = _campaign_entries(reg, c)
+        available = {m["key"] for m in held}
+        if bad := [x for x in scoped if x not in available]:
+            out.append(f"its scope names obligations the knowledge it adopts does not hold: {', '.join(bad)}")
     if bad := [str(d) for d in sc.get("domains") or [] if str(d) not in domains]:
         out.append(f"its scope names the domain{'s' if len(bad) > 1 else ''} {', '.join(bad)}, which no adopted entry has")
     if bad := [str(x) for x in sc.get("lenses") or [] if str(x) not in LENSES]:
@@ -712,7 +729,7 @@ def create(where: Where, raw: dict[str, Any], *, now: Optional[datetime] = None,
     return save(where, c)
 
 
-def confirm_plan(where: Where, cid: str, by: str, *, proj: Any = None,
+def confirm_plan(where: Where, cid: str, by: str, *, proj: Any = None, reg: Optional[dict[str, Any]] = None,
                  now: Optional[datetime] = None) -> dict[str, Any]:
     """A named person confirms the campaign's current plan. It becomes a numbered version, kept with
     its content, so every execution can name the plan it ran. With the project, the version records
@@ -729,6 +746,8 @@ def confirm_plan(where: Where, cid: str, by: str, *, proj: Any = None,
     if st["plan_confirmed"]:
         return {"ok": False, "error": f"Plan version {st['plan_version']} is already confirmed."}
     probs = check_definition(c)
+    if reg is not None and not probs:
+        probs = reference_problems(c, reg, proj)
     if probs:
         return {"ok": False, "error": "The plan cannot be confirmed: " + "; ".join(probs) + "."}
     # Stage dependency: a plan is confirmed against an accepted baseline, and against the declaration
@@ -821,20 +840,7 @@ def _returned_evidence(requests: list[dict[str, Any]], bound: dict[str, set[str]
     return out
 
 
-def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optional[dict[str, Any]] = None,
-                requests: Optional[list[dict[str, Any]]] = None) -> dict[str, Any]:
-    """The campaign's obligations and how far its evidence establishes them. Applicable knowledge
-    entries, less what the project leaves out and what the campaign leaves out (each with its reason),
-    within the campaign's scope; covered when a check the campaign uses binds it. Without a campaign,
-    the project's own plan.
-
-    Two measures (§6). Evidence: required (the included obligations), present (some evidence on
-    record bears on it: a bound check's run, or a result returned to a verification request),
-    eligible (present and admissible: it passed every evidence test), outstanding (required, not
-    eligible); each present-but-ineligible item says why it does not count. Assurance: failed when
-    standing eligible evidence fails it, established when standing eligible evidence passes it and
-    none fails it, unproven otherwise; established + failed + unproven = required. What stands is
-    decided by ``_supersede``: the newest eligible result per line."""
+def _campaign_entries(reg: dict[str, Any], campaign: Optional[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
     entries = [*(reg.get("failure_modes") or []), *(reg.get("knowledge") or [])]
     via: dict[str, list[str]] = {}
     packs = (campaign or {}).get("packs")
@@ -849,14 +855,37 @@ def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optio
                  for m in chosen["entries"] if m["key"] not in held]
         entries = [m for m in [*entries, *extra]
                    if (m.get("provenance") or "local") in ("foundation", "local") or m["key"] in via]
+    return entries, via
+
+
+def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optional[dict[str, Any]] = None,
+                requests: Optional[list[dict[str, Any]]] = None, *,
+                scope_options: bool = False) -> dict[str, Any]:
+    """The campaign's obligations and how far its evidence establishes them. Applicable knowledge
+    entries, less what the project leaves out and what the campaign leaves out (each with its reason),
+    within the campaign's scope; covered when a check the campaign uses binds it. Without a campaign,
+    the project's own plan.
+
+    Two measures (§6). Evidence: required (the included obligations), present (some evidence on
+    record bears on it: a bound check's run, or a result returned to a verification request),
+    eligible (present and admissible: it passed every evidence test), outstanding (required, not
+    eligible); each present-but-ineligible item says why it does not count. Assurance: failed when
+    standing eligible evidence fails it, established when standing eligible evidence passes it and
+    none fails it, unproven otherwise; established + failed + unproven = required. What stands is
+    decided by ``_supersede``: the newest eligible result per line."""
+    entries, via = _campaign_entries(reg, campaign)
+    packs = (campaign or {}).get("packs")
     state = lambda m: m.get("applicability_state") or "undetermined"  # noqa: E731
     applicable = [m for m in entries if state(m) in ("applicable", "conditionally_applicable")]
     project_out = {x.get("key") for x in reg.get("exclusions") or []}
     camp_out = {str(x.get("id")): str(x.get("reason") or "") for x in ((campaign or {}).get("knowledge") or {}).get("exclude") or []}
-    domains = set(((campaign or {}).get("scope") or {}).get("domains") or [])
-    in_scope = [m for m in applicable if not domains or m.get("domain") in domains]
+    scope = (campaign or {}).get("scope") or {}
+    domains, named = set(scope.get("domains") or []), set(scope.get("obligations") or [])
+    in_scope = [m for m in applicable if (not domains or m.get("domain") in domains)
+                and (not named or m["key"] in named)]
     included = [m for m in in_scope if m["key"] not in project_out and m["key"] not in camp_out]
-    checks = [c for c in assessment.get("checks") or [] if uses_check(campaign, c)]
+    inc = {m["key"] for m in included}
+    checks = [c for c in assessment.get("checks") or [] if uses_check(campaign, c, included=inc)]
     bound: set[str] = set()
     items: list[dict[str, Any]] = []
     binds: dict[str, set[str]] = {}
@@ -870,7 +899,6 @@ def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optio
             items += [{"key": k, "source": f"check:{c.get('id')}", "line": f"check:{c.get('id')}", "at": c.get("observed_at"),
                        "eligible": ok, "outcome": st if ok else None,
                        "reason": None if ok else str(c.get("basis") or st), "cause": None if ok else c.get("cause") or ""} for k in keys]
-    inc = {m["key"] for m in included}
     items = [x for x in [*items, *_returned_evidence(requests or [], binds)] if x["key"] in inc]
     present = {x["key"] for x in items}
     items, superseded = _supersede(items)
@@ -878,8 +906,13 @@ def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optio
     failed = {x["key"] for x in items if x["eligible"] and x["outcome"] == "failing"}
     passing = {x["key"] for x in items if x["eligible"] and x["outcome"] == "passing"} - failed
     states = Counter(str(c.get("state")) for c in checks)
+    failing_checks = sorted(c["id"] for c in checks if c.get("state") == "failing")
+    established_pct = _pct(len(passing), len(inc))
     return {"applicable": len(applicable), "undetermined": sum(1 for m in entries if state(m) == "undetermined"),
             "not_applicable": sum(1 for m in entries if state(m) == "not_applicable"),
+            **({"scope_options": [{"key": m["key"], "name": m.get("name") or m["key"]} for m in applicable
+                                  if (not domains or m.get("domain") in domains)
+                                  and m["key"] not in project_out and m["key"] not in camp_out]} if scope_options else {}),
             "in_scope": len(in_scope), "included": len(inc),
             "left_out_by_project": sorted(project_out & {m["key"] for m in in_scope}),
             "left_out_by_campaign": [{"id": k, "reason": v} for k, v in sorted(camp_out.items())],
@@ -912,12 +945,22 @@ def obligations(reg: dict[str, Any], assessment: dict[str, Any], campaign: Optio
             "checks": sum(1 for c in checks if not c.get("own_verification")),
             "own_verification": sum(1 for c in checks if c.get("own_verification")),
             "check_states": dict(states),
-            "failing_checks": sorted(c["id"] for c in checks if c.get("state") == "failing"),
+            "failing_checks": failing_checks,
+            "acceptance": {"established_pct": established_pct,
+                           "verdict": acceptance_verdict((campaign or {}).get("acceptance") or {}, established_pct, failing_checks)},
             "stale_checks": sorted(c["id"] for c in checks if c.get("state") == "stale")}
 
 
 def _pct(n: int, d: int) -> Optional[int]:
     return round(100 * n / d) if d else None
+
+
+def acceptance_verdict(criteria: dict[str, Any], established_pct: Optional[int], failing_checks: list[str]) -> Optional[str]:
+    """The acceptance rule for both a live assessment and a recorded execution."""
+    if not criteria:
+        return None
+    met = established_pct is not None and established_pct >= criteria.get("established_min_pct", 0)
+    return "met" if met and not (criteria.get("no_failing_checks") and failing_checks) else "not_met"
 
 
 # ── executions ────────────────────────────────────────────────────────────────────────────────
@@ -953,29 +996,39 @@ def own_verification_checks(proj: Any) -> list[dict[str, Any]]:
     return out
 
 
-def uses_check(campaign: Optional[dict[str, Any]], check: dict[str, Any], lens: Optional[str] = None) -> bool:
+def uses_check(campaign: Optional[dict[str, Any]], check: dict[str, Any], lens: Optional[str] = None, *,
+               included: Optional[set[str]] = None) -> bool:
     """Whether the campaign's plan uses a check: one it names (or all), in a lens its scope keeps.
     An entry's own verification test is always the campaign's. ``lens``: the check's lens when the
     check does not carry it yet (a declared check before it is assessed). The one owner of this
-    rule: the obligations and the campaign's posture both read it."""
+    rule: the obligations and the campaign's posture both read it. A plan with named obligations
+    uses the checks that bind those obligations. If applicability is known, use the included set."""
+    scope = (campaign or {}).get("scope") or {}
+    named = scope.get("obligations") or []
+    if named and _bound_keys(check).isdisjoint(named if included is None else included):
+        return False
     if check.get("own_verification"):
         return True
     ver = ((campaign or {}).get("verification") or {}).get("checks", "all")
-    lenses = set(((campaign or {}).get("scope") or {}).get("lenses") or [])
+    lenses = set(scope.get("lenses") or [])
     return (ver == "all" or check.get("id") in (ver or [])) and (not lenses or (lens or check.get("lens")) in lenses)
 
 
-def campaign_posture_assessment(proj: Any, campaign: dict[str, Any], assess_fn: Any) -> dict[str, Any]:
+def campaign_posture_assessment(proj: Any, campaign: dict[str, Any], assess_fn: Any, *,
+                                included: Optional[set[str]] = None) -> dict[str, Any]:
     """The assessment a campaign's posture reads: under the campaign's policy (``campaign_assessment``)
     and over the checks its plan uses only, so every lens counts what this campaign verifies with.
     A recommended check the campaign does not use stays in a lens's total, uncovered: a gap in this
     campaign's verification, never hidden."""
     from .assessment import load_check_catalog
     cat = load_check_catalog()["checks"]
+    if included is None:
+        included = set((campaign.get("scope") or {}).get("obligations") or [])
 
     def scoped(p: Any) -> dict[str, Any]:
         q = copy.copy(p)
-        q.checks = [c for c in p.checks if uses_check(campaign, c, (cat.get(c.get("uses")) or {}).get("lens") or c.get("lens"))]
+        q.checks = [c for c in p.checks
+                    if uses_check(campaign, c, (cat.get(c.get("uses")) or {}).get("lens") or c.get("lens"), included=included)]
         return assess_fn(q)
     return campaign_assessment(proj, campaign, scoped)
 
@@ -1014,13 +1067,6 @@ def execute(where: Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: A
     a = campaign_assessment(proj, c, assess_fn)
     from . import verification_requests as vr
     ob = obligations(reg, a, c, vr.requests(where, cid))
-    acc = c.get("acceptance") or {}
-    est_pct = _pct(ob["established"], ob["included"])
-    verdict = None
-    if acc:
-        ok = (est_pct is not None and est_pct >= acc.get("established_min_pct", 0)) and \
-             (not acc.get("no_failing_checks") or not ob["failing_checks"])
-        verdict = "met" if ok else "not_met"
     root = getattr(proj, "root", None) or (Path(where).parent if not isinstance(where, str) else Path.cwd())
     rec = {"format": EXECUTION_FORMAT, "campaign": cid, "campaign_name": c.get("name"),
            "id": f"{started.strftime('%Y%m%dT%H%M%SZ')}",
@@ -1049,8 +1095,8 @@ def execute(where: Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: A
                         "run": a.get("run"),
                         "scan": (a.get("scan") or {}).get("latest") if isinstance(a.get("scan"), dict) else None},
            "obligations": ob,
-           "posture": {"established_pct": est_pct, "coverage_pct": _pct(ob["covered"], ob["included"]),
-                       "acceptance": verdict}}
+           "posture": {"established_pct": ob["acceptance"]["established_pct"], "coverage_pct": _pct(ob["covered"], ob["included"]),
+                       "acceptance": ob["acceptance"]["verdict"]}}
     from sqlalchemy import select
 
     from .store.db import operational

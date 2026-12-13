@@ -292,36 +292,63 @@ function asStandingCard(st) {
     + '<strong>No check is bound yet, so nothing can be established.</strong> Unproven means no evidence, not failure. Bind the recommended checks to the project’s own tests, scans or reviews: <a href="#/risk-assessment" style="color:inherit">Risk-informed assessment</a> lists them, or ask your coding agent to propose the bindings (the <span class="mono">conjecture-adopt</span> skill).</div>';
   return h + '<div class="muted" style="font-size:12px;margin-top:.5rem">Each campaign evaluates its own scope and rules with the same evaluator, in its workspace. <a href="#/campaigns" style="color:inherit">Campaigns</a></div></div>';
 }
-// A campaign's posture card: what it is evaluated through (the plan a person confirmed, its baseline,
-// the target commit, its policy), the same three counts as the standing card, the acceptance it
-// states, and the standing posture beside it.
+function asCampaignStandingComparison(cd, standing) {
+  if (!standing || !standing.ok) return '<p class="muted">Project Posture is unavailable.</p>';
+  const campaign = cd.obligations, base = standing.context || {};
+  const states = ob => {
+    const failed = new Set(ob.assurance.failed_keys || []), unproven = new Set(ob.assurance.unproven_keys || []);
+    return new Map((ob.included_items || []).map(x => [x.key, { name: x.name,
+      result: failed.has(x.key) ? 'Failed' : unproven.has(x.key) ? 'Unproven' : 'Established' }]));
+  };
+  const before = states(standing), after = states(campaign);
+  const shared = [...after.keys()].filter(key => before.has(key));
+  const added = [...after.keys()].filter(key => !before.has(key));
+  const outside = [...before.keys()].filter(key => !after.has(key));
+  const changed = shared.filter(key => before.get(key).result !== after.get(key).result);
+  const same = shared.filter(key => before.get(key).result === after.get(key).result);
+  const policy = cd.policy || {}, baselinePolicy = base.policy || {};
+  const rules = [
+    ['max_evidence_age_days', 'Maximum evidence age', value => value == null ? 'As each check states' : value + ' days'],
+    ['accept_inferred', 'Inferred passes', value => value === true ? 'Accepted' : 'Explicit pass required'],
+    ['independent_evidence', 'Independent evidence', value => value === true ? 'Required' : 'Optional'],
+    ['live_model_evaluation', 'Live model evaluation', value => value === true ? 'Required' : 'Optional'],
+  ];
+  const differences = rules.filter(r => r[2](policy[r[0]]) !== r[2](baselinePolicy[r[0]]));
+  const table = (label, rows) => '<table><caption>' + label + '</caption><thead><tr><th scope="col">Requirement</th><th scope="col">Campaign</th><th scope="col">Project Posture</th></tr></thead>'
+    + '<tbody>' + rows.map(row => '<tr><th scope="row">' + escapeHtml(row[0]) + '</th><td>' + escapeHtml(row[1]) + '</td><td>' + escapeHtml(row[2]) + '</td></tr>').join('') + '</tbody></table>';
+  const rows = keys => keys.map(key => {
+    const c = after.get(key), b = before.get(key);
+    return [(c || b).name, c ? c.result : 'Outside scope', b ? b.result : 'Outside scope'];
+  });
+  return '<details class="campaign-panel campaign-comparison" data-testid="campaign-vs-standing"><summary>Compare with project Posture</summary>'
+    + '<p class="muted">' + shared.length + ' shared · ' + added.length + ' campaign only · ' + outside.length + ' project only'
+    + ' · ' + changed.length + ' shared with a different result. <a href="#/posture">Open project Posture ›</a></p>'
+    + (base.reason ? '<p class="muted">' + escapeHtml(base.reason) + '</p>' : '')
+    + (base.target_revision && cd.target_revision && base.target_revision !== cd.target_revision
+      ? '<p class="campaign-notice">The two evaluations name different software revisions.</p>' : '')
+    + (differences.length ? table('Evidence policy differences', differences.map(([key, label, value]) => [label, value(policy[key]), value(baselinePolicy[key])])) : '')
+    + (changed.length || added.length ? table('Campaign-specific or changed results', rows([...changed, ...added])) : '')
+    + (same.length || outside.length ? '<details class="campaign-panel"><summary>Other obligations</summary>'
+      + table('Other obligations', rows([...same, ...outside])) + '</details>' : '') + '</details>';
+}
 function asCampaignPostureCard(cd, st) {
-  const c = cd.campaign, ob = cd.obligations || {}, a = ob.assurance || {}, e = ob.evidence || {}, acc = c.acceptance || {};
+  const c = cd.campaign, ob = cd.obligations || {}, a = ob.assurance || {}, e = ob.evidence || {};
   const short = r => r ? '<span class="mono">' + escapeHtml(r.slice(0, 7)) + '</span>' : 'no commit';
   const v = (c.plan_versions || []).slice(-1)[0], failing = (ob.failing_checks || []).length;
-  const est = ob.included ? Math.round(100 * (a.established || 0) / ob.included) : null;
-  const fig = (l, val, col, t) => '<div data-testid="campaign-posture-' + t + '"><div class="muted" style="font-size:12px">' + l + '</div><div style="font-size:26px;font-weight:700;color:' + col + '">' + val + '</div></div>';
-  const met = acc.established_min_pct == null ? null : est != null && est >= acc.established_min_pct && !(acc.no_failing_checks && failing);
-  let h = '<div class="card" data-testid="campaign-posture"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap">'
-    + '<div><strong style="font-size:16px">' + escapeHtml(c.name) + '</strong><div class="muted" data-testid="campaign-posture-identity" style="font-size:12px;margin-top:.15rem">'
-    + 'Plan v' + c.plan_version + (c.plan_confirmed ? ' confirmed by ' + escapeHtml(c.plan_confirmed.by) : ' not confirmed') + ' · '
-    + (v && v.baseline ? 'Baseline v' + v.baseline.version : 'no baseline recorded') + ' · target commit ' + short(cd.target_revision) + ' · ' + escapeHtml(AS_RIGOR[(c.policy || {}).rigor] || 'no') + ' policy</div></div>'
+  const verdict = (ob.acceptance || {}).verdict;
+  return '<div class="card" data-testid="campaign-posture"><div class="campaign-toolbar"><strong>Current evidence</strong>'
     + (c.plan_confirmed ? asChip('plan confirmed', '#047857', '#ecfdf5') : asChip('plan not confirmed', '#b45309', '#fffbeb')) + '</div>'
-    + '<div style="display:grid;grid-template-columns:repeat(3,minmax(8rem,1fr));gap:.5rem;margin-top:.6rem">'
-    + fig('Established', a.established || 0, '#047857', 'established') + fig('Failed', a.failed || 0, a.failed ? '#b91c1c' : 'inherit', 'failed') + fig('Unproven', a.unproven || 0, 'inherit', 'unproven') + '</div>'
-    + '<div class="muted" style="font-size:12px;margin-top:.2rem">' + (e.eligible || 0) + ' of ' + (e.required || 0) + ' obligations with eligible evidence · ' + (e.outstanding || 0) + ' outstanding · ' + failing + ' failing check' + (failing === 1 ? '' : 's') + '</div>'
-    + '<div style="font-size:13px;margin-top:.4rem">' + (met == null ? '<span class="muted">No acceptance criteria stated.</span>'
-      : 'Acceptance: at least ' + acc.established_min_pct + '% established' + (acc.no_failing_checks ? ' and no failing check' : '') + '; now ' + (est == null ? '—' : est + '%') + ': <strong data-testid="campaign-posture-acceptance">' + (met ? 'met' : 'not met') + '</strong>.') + '</div>';
-  if (!c.plan_confirmed) h += '<div style="margin-top:.5rem;font-size:13px">Its plan is not confirmed: this is what the plan would show now, and an execution needs a confirmed plan. <a href="#/campaigns" style="color:inherit">Confirm it in Campaigns</a></div>';
-  if (st && st.ok) {
-    const sa = st.assurance || {}, se = st.evidence || {};
-    const rows = [['Obligations required', e.required, se.required], ['Established', a.established, sa.established], ['Failed', a.failed, sa.failed], ['Unproven', a.unproven, sa.unproven]];
-    h += '<div data-testid="campaign-vs-standing" style="border-top:1px solid #f4f4f5;margin-top:.6rem;padding-top:.5rem"><div style="font-size:13px;font-weight:600">Beside the standing posture</div>'
-      + '<div class="muted" style="font-size:12px">The standing posture is the whole accepted baseline under the project\u2019s policy; this campaign reads its own plan.' + (rows.every(r => (r[1] || 0) === (r[2] || 0)) ? ' Here the two agree.' : '') + '</div>'
-      + '<table style="width:100%;font-size:13px;border-collapse:collapse;margin-top:.3rem"><tr class="muted"><th></th><th align="right">This campaign</th><th align="right"><a href="#/posture" style="color:inherit">Standing posture</a></th></tr>'
-      + rows.map(r => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.2rem 0">' + r[0] + '</td><td align="right">' + (r[1] || 0) + '</td><td align="right">' + (r[2] || 0) + '</td></tr>').join('') + '</table></div>';
-  }
-  return h + '</div>';
+    + '<p class="muted" data-testid="campaign-posture-identity">Plan v' + escapeHtml(c.plan_version)
+    + (c.plan_confirmed ? ' confirmed by ' + escapeHtml(c.plan_confirmed.by) : ' not confirmed') + ' · '
+    + (v && v.baseline ? 'Baseline v' + escapeHtml(v.baseline.version) : 'no baseline recorded')
+    + ' · Software revision ' + short(cd.target_revision) + '</p>'
+    + '<div class="campaign-result-counts"><span><strong>' + a.established + '</strong> established</span><span><strong>'
+    + a.failed + '</strong> failed</span><span><strong>' + a.unproven + '</strong> unproven</span></div>'
+    + '<p class="muted">' + e.eligible + ' of ' + e.required + ' obligations have eligible evidence · ' + e.outstanding + ' outstanding · '
+    + failing + ' failing check' + (failing === 1 ? '' : 's') + '</p>'
+    + '<p class="muted">' + escapeHtml(asCampaignCriteria(c) || 'No acceptance criteria stated')
+    + (verdict == null ? '' : ' · Acceptance <strong data-testid="campaign-posture-acceptance">' + asCampaignVerdict(verdict).toLowerCase() + '</strong>') + '</p>'
+    + asCampaignStandingComparison(cd, st) + '</div>';
 }
 // The campaign's executions: the latest against the one before, each naming the commit it ran on,
 // and what changed between them.
@@ -424,7 +451,11 @@ async function asPostureRender(cd) {
     + '<div style="font-size:24px;font-weight:700;line-height:1.3">' + value + '</div><div class="muted" style="font-size:12px">' + sub + '</div>' + (extra || '') + '</div>';
   const crit = su.open_critical_count, open = su.backlog_open;
   if (cd) limits.push('Read through ' + camp.name + ': ' + ((cd.obligations || {}).included || 0) + ' of ' + ((cd.obligations || {}).in_scope || 0) + ' obligations in its scope are included.');
-  let h = (cd ? asCampaignPostureCard(cd, st) : asStandingCard(st) + '<div id="asReadiness"></div>') + '<div class="card" data-testid="posture-summary"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:.5rem;flex-wrap:wrap">'
+  let h = (cd ? '<div class="card"><div class="campaign-toolbar"><strong>' + escapeHtml(camp.name)
+    + '</strong><a href="#/campaigns">Back to campaign ›</a></div>' + asCampaignResult(cd, true) + '</div>'
+    + asCampaignPostureCard(cd, st) + asCampaignExecutionsCard(cd)
+    + '<details class="card campaign-panel" data-testid="campaign-diagnostics"><summary>Discovery and coverage details</summary>'
+    : asStandingCard(st) + '<div id="asReadiness"></div>') + '<div class="card" data-testid="posture-summary"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:.5rem;flex-wrap:wrap">'
     + '<div><strong style="font-size:16px">Discovery and coverage</strong><div class="muted" style="font-size:12px;margin-top:.15rem">' + (project ? escapeHtml(project) + ' · ' : '') + 'computed snapshot · ' + escapeHtml(when) + '</div></div>'
     + '<div class="row" style="gap:.5rem;align-items:center">' + (measured < lenses.length ? asChip('Incomplete assessment', '#b45309', '#fffbeb') : asChip('Every lens measured', '#047857', '#ecfdf5'))
     + (snap && !cd ? '<button type="button" class="secondary" id="asPostureRebuild">Rebuild snapshot</button>' : '') + '</div></div>'
@@ -465,7 +496,7 @@ async function asPostureRender(cd) {
     + lenses.map(r => lensRow(r, 'lens-')).join('') + '</div>';
   if (!snap) {
     h += '<div class="card" data-testid="posture-axes">' + asCardHead('Other axes', '', '') + axes.map(r => lensRow(r, 'axis-')).join('') + '</div>';
-    box.innerHTML = h + (cd ? asCampaignExecutionsCard(cd) : ''); asPostureWire(snap); return;
+    box.innerHTML = h + (cd ? '</details>' : ''); asPostureWire(snap); return;
   }
 
   // 3 · The landscape: lenses × domains. Functional is measured by verified cells, the check-based
@@ -586,13 +617,12 @@ async function asPostureRender(cd) {
     ['findings', 'Open critical · open review findings', (crit ?? '—') + ' · ' + (open ?? '—'), 'Findings and verdicts not yet closed', 'findings', '#/backlog'],
     ['priority', 'Lowest verification coverage', pri.length + ' modes', 'Lowest share of the surfaces they apply to with proof, from the coverage above', 'coverage', '#/residual-risk'],
   ];
-  if (cd) h += asCampaignExecutionsCard(cd);
   h += '<details class="card" data-testid="posture-trace"><summary style="cursor:pointer" data-testid="posture-trace-open"><strong>How each figure is computed</strong> <span class="muted" style="font-size:12px">each figure from the inputs it names</span></summary>'
     + '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-top:.4rem"><tr class="muted"><th align="left">Figure</th><th align="left">Value</th><th align="left">Computed from</th><th align="left">Input</th></tr>'
     + trace.map(t => '<tr data-testid="trace-' + t[0] + '" style="border-top:1px solid #f4f4f5;vertical-align:top"><td>' + (t[5] ? '<a href="' + t[5] + '" style="color:inherit">' + escapeHtml(t[1]) + '</a>' : escapeHtml(t[1])) + '</td><td><strong>' + escapeHtml(String(t[2])) + '</strong></td><td class="muted">' + escapeHtml(t[3]) + '</td><td>' + escapeHtml(t[4]) + '</td></tr>').join('')
     + '</table></details><p class="muted" data-testid="posture-derived" style="font-size:12px;margin:.4rem 0 0">Derived from the registry, the assurance snapshot ('
     + escapeHtml(when) + '), run records and scans. Nothing on this page is authored.</p>';
-  box.innerHTML = h;
+  box.innerHTML = h + (cd ? '</details>' : '');
   // The axes carry their figure under the row text.
   axes.forEach(r => { const el = box.querySelector('[data-testid="axis-' + r[0] + '"] > div:last-child > div:nth-child(2)'); const f = axisFig(r); if (el && f) el.insertAdjacentHTML('afterend', f); });
   asLandscapePick('functional', 'cognition');
@@ -1252,6 +1282,80 @@ function asCampaignStatus(c) {
   if ((c.plan_baseline_changed || []).length) return asChip('confirmed against an earlier baseline', '#b45309', '#fffbeb');
   return asChip('draft', '#52525b', '#f4f4f5');
 }
+function asCampaignScopeLabel(c) {
+  const scope = c.scope || {}, named = (scope.obligations || []).length;
+  if (named) return named + ' selected obligation' + (named === 1 ? '' : 's');
+  if ((scope.domains || []).length) return scope.domains.map(asHumanize).join(', ');
+  return scope.description || 'Every applicable obligation';
+}
+function asCampaignCriteria(c) {
+  const acc = c.acceptance || {};
+  return [acc.established_min_pct == null ? '' : 'At least ' + acc.established_min_pct + '% established',
+    acc.no_failing_checks ? 'No failing checks' : ''].filter(Boolean).join(' · ');
+}
+function asCampaignScopeFields(id, c) {
+  const selected = !c || (c.scope && c.scope.obligations);
+  return '<fieldset class="campaign-scope" id="' + id + '"><legend>What should this campaign verify?</legend>'
+    + '<label><select aria-label="Scope" data-campaign-scope data-testid="' + id + '-mode">'
+    + '<option value="selected"' + (selected ? ' selected' : '') + '>Selected obligations</option>'
+    + '<option value="all"' + (selected ? '' : ' selected') + '>' + ((c && c.scope && (c.scope.domains || []).length) ? 'All applicable in the plan’s domains' : 'All applicable project obligations') + '</option></select></label>'
+    + '<div data-scope-picker hidden><input type="search" data-scope-search aria-label="Search obligations" placeholder="Search by name or ID">'
+    + '<div class="muted" data-scope-count aria-live="polite"></div><button type="button" class="secondary" data-scope-retry hidden>Retry</button>'
+    + '<div class="campaign-scope-options" data-scope-options></div></div></fieldset>';
+}
+function asCampaignScopeWire(box, c, items) {
+  const mode = box.querySelector('[data-campaign-scope]'), picker = box.querySelector('[data-scope-picker]');
+  const search = picker.querySelector('[data-scope-search]'), list = picker.querySelector('[data-scope-options]');
+  const count = picker.querySelector('[data-scope-count]'), retry = picker.querySelector('[data-scope-retry]');
+  const selected = new Set(((c || {}).scope || {}).obligations || []);
+  let options = null, loading = false;
+  const draw = () => {
+    const q = search.value.trim().toLowerCase();
+    const shown = options.filter(x => selected.has(x.key) || (x.name + ' ' + x.key).toLowerCase().includes(q));
+    count.textContent = selected.size + ' selected';
+    list.innerHTML = shown.map(x => '<label><input type="checkbox" value="' + escapeHtml(x.key) + '"'
+      + (selected.has(x.key) ? ' checked' : '') + '><span>' + escapeHtml(x.name) + ' <small class="muted">' + escapeHtml(x.key) + '</small></span></label>').join('')
+      || '<p class="muted">No matching obligations.</p>';
+  };
+  const open = async () => {
+    picker.hidden = mode.value !== 'selected';
+    if (picker.hidden || options || loading) return;
+    loading = true;
+    retry.hidden = true;
+    count.textContent = 'Reading applicable obligations…';
+    const found = items ?? (await asCampaignData('project')).obligations?.included_items;
+    loading = false;
+    if (!box.isConnected) return;
+    if (!found) {
+      count.textContent = 'Obligations are unavailable.';
+      retry.hidden = false;
+      return;
+    }
+    const byId = new Map(found.map(x => [x.key, x]));
+    for (const key of selected) if (!byId.has(key)) byId.set(key, { key, name: key });
+    options = [...byId.values()].sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
+    draw();
+  };
+  search.addEventListener('input', () => { if (options) draw(); });
+  list.addEventListener('change', e => {
+    if (e.target.checked) selected.add(e.target.value);
+    else selected.delete(e.target.value);
+    count.textContent = selected.size + ' selected';
+  });
+  mode.addEventListener('change', open);
+  retry.addEventListener('click', open);
+  open();
+  return () => {
+    const scope = { ...((c || {}).scope || {}) };
+    if (mode.value === 'selected') {
+      if (!selected.size) throw new Error('Choose at least one obligation or select the whole project.');
+      scope.obligations = [...selected];
+    } else {
+      delete scope.obligations;
+    }
+    return scope;
+  };
+}
 function asSparkHistory(ex) {
   const pts = ex.slice().reverse().filter(e => (e.posture || {}).established_pct != null);
   if (pts.length < 2) return '<div class="muted" style="font-size:12px">' + (pts.length ? 'One execution: the history starts with the next.' : 'No execution yet.') + '</div>';
@@ -1273,9 +1377,14 @@ function asCampaignEditForm(c) {
   // A yes-or-no the campaign may leave unstated: unstated inherits the project's policy, so it is a
   // third answer, never shown or saved as no.
   const tri = (id, t, v) => lab(t, sel(id, [['', 'Not stated'], ['yes', 'Yes'], ['no', 'No']], v === true ? 'yes' : v === false ? 'no' : ''));
-  return '<details data-testid="campaign-edit" style="margin-top:.8rem;border:1px solid #e4e4e7;border-radius:.6rem;padding:.55rem .75rem"><summary style="cursor:pointer;font-size:14px;font-weight:600">Edit campaign <span class="muted" style="font-size:13px;font-weight:400">purpose, policy, acceptance, what it leaves out</span></summary>'
+  return '<details data-testid="campaign-edit" class="campaign-panel"><summary>Edit plan</summary>'
     + '<div style="display:grid;gap:.6rem;margin-top:.5rem">'
-    + lab('Purpose', '<textarea id="cpe-purpose" data-testid="cpe-purpose" rows="2" style="' + fld + ';resize:vertical">' + escapeHtml(c.purpose || '') + '</textarea>')
+    + lab('Assurance goal', '<textarea id="cpe-purpose" data-testid="cpe-purpose" rows="2" style="' + fld + ';resize:vertical">' + escapeHtml(c.purpose || '') + '</textarea>')
+    + asCampaignScopeFields('cpe-scope', c)
+    + '<div class="campaign-form-grid">'
+    + lab('Minimum % established', '<input id="cpe-min" data-testid="cpe-min" type="number" min="0" max="100" value="' + (acc.established_min_pct ?? '') + '" style="' + fld + '">')
+    + tri('cpe-nofail', 'Require zero failing checks', acc.no_failing_checks) + '</div>'
+    + '<details class="campaign-panel"><summary>Advanced plan settings</summary>'
     + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.6rem">'
     + lab('Status', sel('cpe-status', [['draft', 'Draft'], ['active', 'Active'], ['retired', 'Retired']], c.status || 'draft'))
     + lab('Assurance policy', sel('cpe-rigor', Object.entries(AS_RIGOR), pol.rigor || 'standard'))
@@ -1285,14 +1394,11 @@ function asCampaignEditForm(c) {
     + tri('cpe-independent', 'Evidence must be independent', pol.independent_evidence)
     + tri('cpe-live', 'Live model evaluation required', pol.live_model_evaluation) + '</div>'
     + '<div style="margin-top:.4rem">' + lab('Evidence at most this many days old (blank: as each check states)', '<input id="cpe-age" data-testid="cpe-age" type="number" min="1" value="' + (pol.max_evidence_age_days || '') + '" style="' + fld + ';max-width:8rem">') + '</div></div>'
-    + '<div><div class="muted" style="font-size:12px;margin-bottom:.25rem">Acceptance</div><div style="display:flex;flex-wrap:wrap;gap:.6rem 1.2rem;align-items:flex-end">'
-    + lab('Share of included obligations established, at least (%)', '<input id="cpe-min" data-testid="cpe-min" type="number" min="0" max="100" value="' + (acc.established_min_pct ?? '') + '" style="' + fld + ';max-width:8rem">')
-    + tri('cpe-nofail', 'No failing check', acc.no_failing_checks) + '</div></div>'
     + '<div><div class="muted" style="font-size:12px;margin-bottom:.25rem">Packs this campaign adopts <span style="font-size:11px">\u00b7 one decision takes on everything a pack points at; the foundation and your own knowledge are always in</span></div><div id="cpe-packs" data-testid="cpe-packs" class="muted" style="font-size:12px">Reading the installed packs\u2026</div></div>'
     + '<div><div class="muted" style="font-size:12px;margin-bottom:.25rem">Knowledge this campaign leaves out, each with its reason</div><div id="cpe-exc" data-testid="cpe-exc"></div>'
     + '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.3rem"><input id="cpe-exc-id" data-testid="cpe-exc-id" placeholder="Entry id" style="' + fld + ';flex:0 1 12rem"><input id="cpe-exc-reason" data-testid="cpe-exc-reason" placeholder="Why it is left out" style="' + fld + ';flex:1 1 16rem">'
-    + '<button type="button" class="secondary" data-testid="cpe-exc-add" onclick="asCampaignExcAdd()">Leave out</button></div></div>'
-    + '<div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap"><button type="button" data-testid="cpe-save" onclick="asCampaignSave(\'' + c.id + '\')" style="padding:.4rem 1rem;border-radius:999px;border:1px solid #202124;background:#202124;color:#fff;font-size:13px">Save</button>'
+    + '<button type="button" class="secondary" data-testid="cpe-exc-add" onclick="asCampaignExcAdd()">Leave out</button></div></div></details>'
+    + '<div class="row"><button type="button" data-testid="cpe-save">Save plan</button>'
     + '<span class="muted" style="font-size:12px">A change to the plan makes a new version, which a person confirms before it executes.</span><span id="cpe-msg" data-testid="cpe-msg" style="font-size:12px"></span></div>'
     + '</div></details>';
 }
@@ -1308,6 +1414,7 @@ async function asCampaignPacksDraw(c) {
   const box = document.getElementById('cpe-packs');
   if (!box) return;
   const [pk, reg] = await Promise.all([fetch('/api/packs').then(r => r.json()).catch(() => ({})), asRegistry().catch(() => ({}))]);
+  if (!box.isConnected) return;
   const chosen = new Set(Array.isArray(c.packs) ? c.packs : (reg.standing_packs || []));
   const aligned = p => { const a = p.aligned_to || {}; const k = Object.keys(a)[0]; return k ? ({ concern: 'Concern', profile: 'System profile', release: 'Release type' }[k] || asHumanize(k)) + ': ' + a[k] : 'Not aligned yet'; };
   box.className = ''; box.dataset.loaded = '1';
@@ -1323,7 +1430,7 @@ function asCampaignExcAdd() {
   document.getElementById('cpe-exc-id').value = ''; document.getElementById('cpe-exc-reason').value = ''; asCampaignExcDraw();
 }
 function asCampaignExcRemove(i) { (window._asCpExc || []).splice(i, 1); asCampaignExcDraw(); }
-async function asCampaignSave(id) {
+async function asCampaignSave(id, getScope) {
   const v = k => document.getElementById(k), m = v('cpe-msg');
   const num = k => { const t = (v(k).value || '').trim(); return t === '' ? null : Number(t); };
   const age = num('cpe-age'), min = num('cpe-min');
@@ -1336,7 +1443,9 @@ async function asCampaignSave(id) {
   const acceptance = { ...(c.acceptance || {}) };
   setTri(acceptance, 'no_failing_checks', 'cpe-nofail');
   if (min == null) delete acceptance.established_min_pct; else acceptance.established_min_pct = min;
-  const body = { id, purpose: v('cpe-purpose').value.trim(), status: v('cpe-status').value, policy, acceptance,
+  let scope;
+  try { scope = getScope(); } catch (e) { m.textContent = e.message; return; }
+  const body = { id, scope, purpose: v('cpe-purpose').value.trim(), status: v('cpe-status').value, policy, acceptance,
     schedule: { ...(c.schedule || {}), trigger: v('cpe-trigger').value }, knowledge: { ...(c.knowledge || {}), exclude: window._asCpExc || [] } };
   const pb = v('cpe-packs');
   if (pb && pb.dataset.loaded) body.packs = [...pb.querySelectorAll('input[data-pack]:checked')].map(x => x.dataset.pack);
@@ -1440,7 +1549,7 @@ function asCampaignPostureTile(d) {
 // viewed (``selected``) is outlined, apart from each stage's own status colour.
 function asCampaignStages(st, selected) {
   if (!st || !(st.stages || []).length) return '';
-  return '<div data-testid="campaign-stages" style="display:grid;grid-template-columns:repeat(' + st.stages.length + ',minmax(0,1fr));gap:.4rem;margin-top:' + (selected ? '.6rem' : '1rem') + '">'
+  return '<div data-testid="campaign-stages" class="campaign-stages">'
     + st.stages.map(x => { const l = AS_STAGE_LOOK[x.status] || AS_STAGE_LOOK.upcoming, wait = x.waits_for ? (st.stages.find(y => y.key === x.waits_for) || {}).label || x.waits_for : '', on = x.key === selected;
       return '<a href="#/' + (AS_STAGE_VIEW[x.key] || 'campaigns') + '" data-testid="campaign-stage-' + x.key + '" data-status="' + x.status + '"' + (on ? ' data-selected="1" aria-current="page"' : '') + ' data-tooltip="' + escapeHtml((wait ? 'Waits for ' + wait + '. ' : '') + (x.summary || '')) + '"'
         + ' style="text-decoration:none;border-radius:.7rem;padding:.55rem .5rem;text-align:center;background:' + l[2] + ';color:' + l[1] + ';border:1px solid ' + (x.status === 'current' || x.status === 'attention' ? l[1] : 'transparent')
@@ -1464,50 +1573,84 @@ function asCampaignReviewBearing(d) {
     + ' in Review</a> would change what this plan uses. Decide ' + (b.length === 1 ? 'it' : 'them') + ' before the next execution, or the campaign runs without ' + (b.length === 1 ? 'it' : 'them') + '.</div>';
 }
 function asCampaignNext(st, c, d) {
-  const n = st && st.next;
+  const n = st.next;
   if (!n) return asCampaignReviewBearing(d);
-  const stage = (st.stages || []).find(x => x.status === 'current' || x.status === 'attention') || {};
-  const confirm = !c.plan_confirmed && /confirm/i.test(n.action || '');
-  // Deciding proposals happens in Review; the reminder below would only repeat the action.
-  const review = n.owner === 'reviewer';
-  return '<div data-testid="campaign-next" style="margin-top:.8rem;padding:.8rem 1rem;border:1px solid #e4e4e7;border-radius:.8rem">'
-    + '<div style="font-size:16px;font-weight:600">' + escapeHtml(n.action) + '</div>'
-    + '<div style="font-size:14px;margin-top:.2rem">' + escapeHtml(n.why) + '</div>'
-    + '<div class="row" style="justify-content:space-between;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.6rem">'
-    + '<span class="muted" style="font-size:13px" data-testid="campaign-required-from">' + asRequiredFrom(n, d) + '</span>'
-    + (confirm ? '<span style="display:inline-flex;gap:.4rem;align-items:center"><input id="asCpBy" data-testid="campaign-confirm-by" placeholder="Your name" style="padding:.35rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
-        + '<button type="button" data-testid="campaign-confirm" onclick="asCampaignConfirm(\'' + c.id + '\')" style="padding:.4rem 1rem;border-radius:.6rem;border:1px solid #202124;background:#202124;color:#fff;font-size:13px">Confirm plan</button></span>'
-      : (review && !c.plan_confirmed && !((st.identities || {}).baseline_pending) ? '<span style="display:inline-flex;gap:.4rem;align-items:center"><input id="asCpBy" data-testid="campaign-confirm-by" placeholder="Your name" style="padding:.35rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
-        + '<button type="button" class="secondary" data-testid="campaign-confirm-anyway" onclick="asCampaignConfirm(\'' + c.id + '\')" data-tooltip="The campaign then runs without the proposals still in Review.">Confirm plan without them</button></span>' : '')
-      + '<a href="#/' + (review ? 'proposals' : AS_STAGE_VIEW[stage.key] || 'campaigns') + '" data-testid="campaign-next-go" style="padding:.4rem 1rem;border-radius:.6rem;background:#202124;color:#fff;font-size:13px;text-decoration:none">Go to ' + escapeHtml(review ? 'Review' : stage.label || 'the stage') + '</a>')
-    + '</div><span id="asCpMsg" data-testid="campaign-message" style="font-size:13px"></span>' + (review ? '' : asCampaignReviewBearing(d)) + '</div>';
+  const stage = (st.stages || []).find(x => x.key === st.stage) || {};
+  const review = n.owner === 'reviewer', waiting = (st.counts || {}).reference_problems;
+  const confirm = st.stage === 'plan' && !review && !waiting && !c.plan_confirmed;
+  const canConfirmAnyway = review && !c.plan_confirmed && !(st.identities || {}).baseline_pending;
+  const confirmForm = '<input id="asCpBy" data-testid="campaign-confirm-by" aria-label="Who confirms the plan" placeholder="Your name">'
+    + '<button type="button" data-campaign-confirm data-testid="' + (confirm ? 'campaign-confirm' : 'campaign-confirm-anyway') + '"'
+    + (confirm ? '' : ' class="secondary"') + '>' + (confirm ? 'Confirm plan' : 'Confirm plan without the proposals') + '</button>';
+  const destinations = { evidence: ['verification-request-form', 'Request verification'], decide: ['governance-form', 'Record decision'] };
+  const destination = (st.stage !== 'evidence' || n.owner === 'assurance_owner') && destinations[st.stage];
+  const action = confirm ? confirmForm : st.stage === 'execute' ? '<button type="button" data-campaign-execute>Execute campaign</button>'
+    : destination ? '<button type="button" data-campaign-panel="' + destination[0] + '">' + destination[1] + '</button>'
+    : '<a class="campaign-primary-link" href="#/' + (review ? 'proposals' : AS_STAGE_VIEW[stage.key] || 'campaigns') + '" data-testid="campaign-next-go">Go to '
+      + escapeHtml(review ? 'Review' : stage.label || 'the stage') + '</a>';
+  return '<section class="campaign-next" data-testid="campaign-next"><h3>Next action</h3><strong>' + escapeHtml(n.action) + '</strong>'
+    + '<p class="muted">' + escapeHtml(n.why) + '</p>'
+    + '<div class="campaign-toolbar"><span class="muted" data-testid="campaign-required-from">' + asRequiredFrom(n, d) + '</span>'
+    + '<div class="row">' + action + (canConfirmAnyway ? confirmForm : '') + '</div></div>'
+    + '<span id="asCpMsg" role="status" data-testid="campaign-message"></span>'
+    + (review ? '' : asCampaignReviewBearing(d)) + '</section>';
 }
-// The posture computed now, under the campaign's current plan: never a recorded execution.
-function asCampaignNowPosture(c, ob, ex) {
-  // A campaign's posture is the result of executing its plan: before an execution is recorded there
-  // is none to show, only how ready the evidence is (below).
-  if (!(ex || []).length) return '<div data-testid="campaign-assurance" style="margin-top:1.4rem"><div style="font-size:17px;font-weight:600">Assurance posture</div>'
-    + '<div data-testid="campaign-posture-gated" style="font-size:14px;margin-top:.3rem">None yet. A campaign\u2019s posture is read from an execution of its confirmed plan, and is judged in Assess. '
-    + (c.plan_confirmed ? 'The plan is confirmed; execute it to record one.' : 'Confirm the plan, then execute it.') + '</div></div>';
-  const last = ex.slice().sort((a, b) => String(a.started_at || '').localeCompare(String(b.started_at || ''))).pop() || {};
-  const as = ob.assurance || {}, req = (ob.evidence || {}).required || 0, n = v => v || 0, w = v => req ? (100 * n(v) / req) + '%' : '0';
-  const pct = req ? Math.round(1000 * n(as.established) / req) / 10 : null;
-  const fig = (v, l, col, t) => '<div data-testid="campaign-assurance-' + t + '"><div style="font-size:22px;font-weight:700' + (col ? ';color:' + col : '') + '">' + (v == null ? '—' : v) + '</div><div class="muted" style="font-size:13px">' + l + '</div></div>';
-  return '<div data-testid="campaign-assurance" style="margin-top:1.4rem"><div style="font-size:17px;font-weight:600">Current assurance posture</div>'
-    + '<div class="muted" data-testid="campaign-now-basis" style="font-size:13px">Under plan v' + c.plan_version + (c.plan_confirmed ? '' : ' (not confirmed)') + ', with the evidence on record now; last executed ' + escapeHtml(asWhen(last.started_at)) + ' · <a href="#/campaign-posture" data-testid="campaign-open-posture" style="color:inherit">Full posture in Assess ›</a></div>'
-    + '<div style="margin-top:.5rem"><span data-testid="campaign-now-pct" style="font-size:30px;font-weight:700">' + (pct == null ? '—' : pct + '%') + '</span> <span class="muted" style="font-size:14px">of obligations established</span></div>'
-    + '<div data-testid="campaign-now-bar" style="display:flex;height:10px;border-radius:5px;overflow:hidden;background:#d4d4d8;margin-top:.4rem">'
-    + '<div style="width:' + w(as.established) + ';background:#16a34a"></div><div style="width:' + w(as.failed) + ';background:#dc2626"></div></div>'
-    + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:.6rem">' + fig(as.established, 'Established', '#047857', 'established') + fig(as.failed, 'Failed', as.failed ? '#b91c1c' : '', 'failed') + fig(as.unproven, 'Unproven', '', 'unproven') + '</div>'
-    + asCampaignAcceptance(c, pct) + '</div>';
+function asCampaignVerdict(verdict) {
+  if (verdict === 'met') return 'Met';
+  if (verdict === 'not_met') return 'Not met';
+  return 'No acceptance criteria recorded';
 }
-// Acceptance is a separate responsibility from establishing obligations: say plainly when none is stated.
-function asCampaignAcceptance(c, pct) {
-  const acc = c.acceptance || {}, rel = ((c.schedule || {}).trigger === 'before_release');
-  if (acc.established_min_pct == null) return '<div data-testid="campaign-acceptance-missing" style="margin-top:.7rem;padding:.6rem .8rem;border-radius:.6rem;background:#fffbeb;color:#92400e;font-size:13px">'
-    + '<strong>No acceptance criteria.</strong> Obligations can be established, but nothing states when ' + (rel ? 'a release is acceptable' : 'the result is acceptable') + '. Set them under Edit campaign.</div>';
-  const met = pct != null && pct >= acc.established_min_pct;
-  return '<div data-testid="campaign-acceptance" class="muted" style="margin-top:.6rem;font-size:13px">Acceptance: at least ' + acc.established_min_pct + '% established' + (acc.no_failing_checks ? ' and no failing check' : '') + ' · now <strong style="color:' + (met ? '#047857' : '#b45309') + '">' + (met ? 'met' : 'not met') + '</strong></div>';
+function asCampaignResult(d, inAssess = false) {
+  const c = d.campaign, st = d.state || {}, last = (d.executions || [])[0];
+  const ob = d.obligations || {}, e = ob.evidence || {}, drift = st.execution_drift || {};
+  const currentAcceptance = (ob.acceptance || {}).verdict, criteria = asCampaignCriteria(c);
+  const latest = (last || {}).posture || {}, record = (last || {}).obligations || {}, a = record.assurance || {};
+  const outOfDate = last && !drift.current && (drift.reasons || []).length;
+  const fig = (n, l) => '<span><strong>' + (n ?? '—') + '</strong> ' + l + '</span>';
+  const results = !last ? '<p data-testid="campaign-posture-gated">No assessment recorded yet.</p>'
+    : '<div class="campaign-result-counts" data-testid="campaign-posture-tile">'
+      + fig(a.established ?? record.established, 'established') + fig(a.failed, 'failed') + fig(a.unproven, 'unproven') + '</div>';
+  return '<section class="campaign-result" data-testid="campaign-assurance"><div class="campaign-toolbar"><h3>Latest assessment</h3>'
+    + (last && !inAssess ? '<a href="#/campaign-posture" data-testid="campaign-open-posture">View results ›</a>' : '') + '</div>'
+    + results + (last ? '<p class="muted" data-testid="campaign-acceptance">Acceptance <strong>' + asCampaignVerdict(latest.acceptance) + '</strong> · '
+      + escapeHtml(asWhen(last.started_at)) + ' · Plan v' + escapeHtml(last.plan_version) + '</p>' : '')
+    + (outOfDate ? '<p class="campaign-notice" data-testid="campaign-result-drift">Reassessment needed. ' + escapeHtml(drift.reasons.join('. ')) + '.</p>' : '')
+    + (!last || outOfDate ? '<div class="campaign-evidence-preview"><strong>Evidence available now</strong>'
+      + '<p class="muted">' + (e.eligible || 0) + ' of ' + (e.required || 0) + ' obligations have eligible evidence · '
+      + (e.outstanding || 0) + ' outstanding'
+      + (outOfDate ? ' · Acceptance preview: <strong>' + asCampaignVerdict(currentAcceptance) + '</strong>' : '') + '</p></div>' : '')
+    + (!criteria && !last ? '<p class="muted" data-testid="campaign-acceptance-missing">Set acceptance criteria in Edit plan.</p>' : '')
+    + '</section>';
+}
+function asCampaignWire(det, d) {
+  const edit = det.querySelector('[data-testid="campaign-edit"]'), c = d.campaign;
+  let readScope;
+  const prepareEdit = () => {
+    if (!edit.open || readScope) return;
+    readScope = asCampaignScopeWire(edit.querySelector('.campaign-scope'), c, d.obligations.scope_options);
+    asCampaignPacksDraw(c);
+  };
+  edit.addEventListener('toggle', prepareEdit);
+  prepareEdit();
+  det.addEventListener('click', e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    if (button.matches('[data-campaign-confirm]')) asCampaignConfirm(c.id);
+    if (button.matches('[data-campaign-execute]')) asCampaignExecute(c.id);
+    if (button.matches('[data-testid="cpe-save"]')) { prepareEdit(); asCampaignSave(c.id, readScope); }
+    const id = button.dataset.campaignPanel;
+    if (!id) return;
+    const panel = det.querySelector('[data-testid="' + id + '"]');
+    if (!panel) return;
+    panel.closest('[data-testid="campaign-details"]').open = true;
+    panel.open = true;
+    if (id === 'governance-form') {
+      const kind = panel.querySelector('[data-testid="governance-kind"]');
+      kind.value = 'release_decision';
+      asGovernanceKind();
+    }
+    panel.querySelector('summary').focus();
+  });
 }
 // Do we have the evidence we need? The counts, then what is present but not counted, grouped by cause.
 function asEvidenceReadiness(ob) {
@@ -1537,37 +1680,44 @@ function asCampaignDetail(d) {
   const meta = [AS_RIGOR[pol.rigor] ? AS_RIGOR[pol.rigor] + ' policy' : 'Policy not set', AS_TRIGGER[(c.schedule || {}).trigger] || 'On demand',
     id.baseline_version ? 'Baseline v' + id.baseline_version : 'No baseline accepted', 'Plan v' + c.plan_version];
   // Header: what we are assuring, its status, the versions it reads.
-  let h = '<div data-testid="campaign-header"><div class="row" style="justify-content:space-between;gap:.6rem;align-items:flex-start;flex-wrap:wrap"><div>'
-    + '<div data-testid="campaign-name" style="font-size:26px;font-weight:700;line-height:1.2">' + escapeHtml(c.name) + '</div>'
-    + (c.purpose ? '<div style="font-size:14px;margin-top:.3rem">' + escapeHtml(c.purpose) + '</div>' : '')
+  let h = '<div data-testid="campaign-header" class="campaign-intro"><div class="row" style="justify-content:space-between;gap:.6rem;align-items:flex-start;flex-wrap:wrap"><div>'
+    + '<h2 data-testid="campaign-name">' + escapeHtml(c.name) + '</h2>'
+    + (c.purpose ? '<p class="campaign-goal" data-testid="campaign-goal">' + escapeHtml(c.purpose) + '</p>' : '')
     + '<div class="muted" data-testid="campaign-identities" style="font-size:13px;margin-top:.35rem">' + meta.map(escapeHtml).join(' · ') + '</div></div>'
     + '<div data-testid="campaign-status">' + asCampaignStatus(c) + '</div></div>'
     + ((c.objectives || []).length ? '<ul style="font-size:13px;margin:.4rem 0 0;padding-left:1.1rem">' + c.objectives.map(o => '<li>' + escapeHtml(o) + '</li>').join('') + '</ul>' : '')
     + ((c.problems || []).length ? '<div style="font-size:13px;color:#92400e;margin-top:.4rem">' + c.problems.map(escapeHtml).join('; ') + '</div>' : '')
     + ((c.reference_problems || []).length ? '<div data-testid="campaign-reference-problems" style="font-size:13px;color:#b45309;margin-top:.4rem">Against the current declaration, ' + c.reference_problems.map(escapeHtml).join('; ') + '.</div>' : '')
     + '</div>';
-  h += asCampaignPostureTile(d) + asCampaignStages(st) + asCampaignNext(st, c, d);
-  h += asCampaignNowPosture(c, ob, ex) + asEvidenceReadiness(ob);
+  const named = (c.scope || {}).obligations || [];
+  const names = new Map((ob.included_items || []).map(x => [x.key, x.name]));
+  const scope = !named.length ? asCampaignScopeLabel(c) : named.slice(0, 3).map(key => names.get(key) || key).join(', ')
+    + (named.length > 3 ? ' and ' + (named.length - 3) + ' more' : '');
+  h += '<div class="campaign-target"><div><h3>Scope</h3><p>' + escapeHtml(scope)
+    + '</p></div><div><h3>Acceptance criteria</h3><p>' + escapeHtml(asCampaignCriteria(c) || 'Not set') + '</p></div>'
+    + '<button class="secondary" type="button" data-campaign-panel="campaign-edit">Edit plan</button></div>';
+  h += '<div class="campaign-overview">' + asCampaignResult(d) + asCampaignNext(st, c, d) + '</div>';
+  h += '<details class="campaign-panel campaign-details" data-testid="campaign-details"><summary>Campaign details</summary>'
+    + asCampaignStages(st) + asCampaignEditForm(c) + asEvidenceReadiness(ob);
   // The plan: a compact summary; each row opens its own page.
-  const exc = (c.knowledge || {}).exclude || [], hasAcc = (c.acceptance || {}).established_min_pct != null;
+  const exc = (c.knowledge || {}).exclude || [], criteria = asCampaignCriteria(c);
   h += sec('Assurance plan', 'campaign-plan')
     + go('Knowledge selection', '#/adopted-knowledge', exc.length ? exc.length + ' left out by this campaign' : 'Project selection')
     + go('Applicability', '#/applicability', ob.applicable + ' applicable' + (ob.undetermined ? ' · ' + ob.undetermined + ' undetermined' : ''))
     + go('Obligations', '#/plan', ob.included + ' included of ' + ob.in_scope + ' in scope')
     + go('Verification bindings', '#/risk-assessment', ob.covered + ' obligations bound · ' + ob.checks + ' checks')
     + go('Evidence criteria', '#/evidence-quality', req.length ? req.length + ' requirement' + (req.length === 1 ? '' : 's') : 'As each check states')
-    + go('Acceptance criteria', '#/plan', hasAcc ? 'At least ' + c.acceptance.established_min_pct + '% established' : 'Not defined', !hasAcc)
+    + go('Acceptance criteria', '#/plan', escapeHtml(criteria || 'Not defined'), !criteria)
     + '<div data-testid="campaign-plan-version" class="muted" style="padding:.6rem 0;border-top:1px solid #f4f4f5;font-size:13px">Plan v' + c.plan_version
     + (c.plan_confirmed ? ' confirmed by ' + escapeHtml(c.plan_confirmed.by) + ', ' + escapeHtml(asWhen(c.plan_confirmed.at))
       : ' not confirmed' + (c.plan_changed_since_confirmed ? ': it changed after the last confirmed version' : (c.plan_baseline_changed || []).length ? ': what it uses changed since (' + escapeHtml(c.plan_baseline_changed.join(', ')) + ')' : ''))
     + '</div></div>';
-  h += asCampaignEditForm(c);
   h += asVerificationRequests(c, d);
   h += asGovernance(c, d);
   // History: recorded executions, each under the plan it ran. A change is shown only between
   // executions of the same plan version; across plans the figures are not comparable.
-  h += sec('Execution history', 'campaign-executions', '<div class="row" style="justify-content:flex-end;margin-top:-1.6rem"><button type="button" data-testid="campaign-execute" onclick="asCampaignExecute(\'' + c.id + '\')" ' + (c.plan_confirmed ? '' : 'disabled data-tooltip="Confirm the plan first: an execution always names the plan a person confirmed."') + ' style="padding:.35rem .9rem;border-radius:.6rem;border:1px solid #202124;background:' + (c.plan_confirmed ? '#202124;color:#fff' : '#f4f4f5;color:#a1a1aa') + ';font-size:13px">Execute campaign</button></div>'
-    + '<div class="muted" style="font-size:13px;margin:.3rem 0 .4rem">Results as recorded at each execution, under the plan it ran. The current posture above is computed now and may differ.</div>');
+  h += sec('Execution history', 'campaign-executions', '<div class="row campaign-history-action"><button type="button" data-campaign-execute data-testid="campaign-execute"'
+    + (c.plan_confirmed ? '' : ' disabled data-tooltip="Confirm the plan first."') + '>Execute campaign</button></div>');
   if (!ex.length) h += '<div class="muted" style="font-size:13px" data-testid="campaign-no-executions">No execution recorded yet.</div>';
   else {
     const a = ex[0], b = ex[1], cmp = a.compared;
@@ -1591,7 +1741,7 @@ function asCampaignDetail(d) {
       + ex.map(e => '<tr style="border-top:1px solid #f4f4f5"><td style="padding:.3rem 0">' + escapeHtml(asWhen(e.started_at)) + '</td><td>v' + e.plan_version + '</td><td class="mono">' + escapeHtml(((e.system || {}).commit || '—').slice(0, 9)) + '</td><td align="right">'
         + ((e.posture || {}).established_pct != null ? e.posture.established_pct + '%' : '—') + '</td><td align="right">' + escapeHtml(((e.posture || {}).acceptance || 'not stated').replace('_', ' ')) + '</td></tr>').join('') + '</table>';
   }
-  return h + '</div>';
+  return h + '</div></details>';
 }
 
 // Verification requests: what the campaign asked others to verify, and what came back (§7).
@@ -1727,53 +1877,98 @@ async function asCampaignExecute(id) {
   if (!r.ok) { if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not executed.') + '</span>'; return; }
   asCampaignsView();
 }
-async function asCampaignNew() {
-  const name = (document.getElementById('asCpNewName') || {}).value || '';
-  const rigor = (document.getElementById('asCpNewRigor') || {}).value || 'standard', trigger = (document.getElementById('asCpNewTrigger') || {}).value || 'manual';
-  const r = await fetch('/api/campaigns/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: asCpBody({ name, policy: { rigor }, schedule: { trigger } }) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
-  const m = document.getElementById('asCpNewMsg');
-  if (!r.ok) { if (m) m.innerHTML = '<span style="color:#92400e">' + escapeHtml(r.error || 'Not created.') + '</span>'; return; }
-  asSelectCampaign(r.campaign.id); window._asCpNew = false; asCampaignsView();
+function asCampaignNewForm() {
+  const options = values => Object.entries(values).map(([id, label]) => '<option value="' + id + '">' + escapeHtml(label) + '</option>').join('');
+  return '<form class="campaign-form" data-testid="campaign-new-form" hidden>'
+    + '<div class="campaign-form-grid"><label>Campaign name<input name="name" data-testid="campaign-new-name" required></label>'
+    + '<label>Assurance goal<input name="purpose" data-testid="campaign-new-purpose" placeholder="What should the evidence establish?" required></label></div>'
+    + asCampaignScopeFields('campaign-new-scope')
+    + '<div class="campaign-form-grid"><label>Minimum % established<input name="minimum" data-testid="campaign-new-minimum" type="number" min="0" max="100" value="100" required></label>'
+    + '<label class="campaign-choice"><input type="checkbox" name="no_failing_checks" checked>Require zero failing checks</label></div>'
+    + '<details class="campaign-panel"><summary>Advanced settings</summary><div class="campaign-form-grid">'
+    + '<label>Assurance policy<select name="rigor"><option value="">Project policy</option>' + options(AS_RIGOR) + '</select></label>'
+    + '<label>Execution schedule<select name="trigger">' + options(AS_TRIGGER) + '</select></label>'
+    + '<label>Maximum evidence age (days)<input name="age" type="number" min="1" placeholder="Use each check’s limit"></label></div></details>'
+    + '<div class="row"><button type="submit" data-testid="campaign-create">Create draft</button><button type="button" class="secondary" data-campaign-cancel>Cancel</button>'
+    + '<span class="muted" role="status" data-campaign-create-message></span></div></form>';
 }
+async function asCampaignNew(form, getScope) {
+  const m = form.querySelector('[data-campaign-create-message]'), submit = form.querySelector('[type="submit"]');
+  const fields = form.elements;
+  let scope;
+  try { scope = getScope(); } catch (e) { m.textContent = e.message; return; }
+  const purpose = fields.purpose.value.trim();
+  if (!purpose) { m.textContent = 'Enter an assurance goal.'; fields.purpose.focus(); return; }
+  const body = { name: fields.name.value.trim(), purpose, scope, schedule: { trigger: fields.trigger.value },
+    acceptance: { established_min_pct: fields.minimum.valueAsNumber, no_failing_checks: fields.no_failing_checks.checked } };
+  if (fields.rigor.value || fields.age.value) {
+    body.policy = { rigor: fields.rigor.value || 'standard' };
+    if (fields.age.value) body.policy.max_evidence_age_days = fields.age.valueAsNumber;
+  }
+  submit.disabled = true;
+  m.textContent = 'Creating draft…';
+  const r = await fetch('/api/campaigns/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: asCpBody(body) }).then(x => x.json()).catch(() => ({ ok: false, error: 'The console did not answer.' }));
+  if (!form.isConnected) return;
+  submit.disabled = false;
+  if (!r.ok) { m.textContent = r.error || 'The draft could not be created.'; return; }
+  asSelectCampaign(r.campaign.id, asCampaignsView);
+}
+function asCampaignListRow(c) {
+  const last = c.latest_execution, ob = (last || {}).obligations || {}, p = (last || {}).posture || {};
+  const goal = c.purpose || (c.objectives || [])[0] || asCampaignScopeLabel(c);
+  const latest = !last ? 'Awaiting assessment'
+    : (ob.included == null ? (p.established_pct == null ? 'Result recorded' : p.established_pct + '% established')
+      : (ob.established ?? (ob.assurance || {}).established ?? 0) + ' of ' + ob.included + ' established');
+  return '<button type="button" class="campaign-list-row" data-testid="campaign-row" data-campaign-id="' + escapeHtml(c.id) + '">'
+    + '<span><strong>' + escapeHtml(c.name) + '</strong><span class="muted">' + escapeHtml(goal) + '</span></span>'
+    + '<span><strong>' + escapeHtml(latest) + '</strong><span class="muted">' + (last ? escapeHtml(asWhen(last.started_at)) : '') + '</span></span>'
+    + '<span>' + asCampaignStatus(c) + '</span></button>';
+}
+let asCampaignsRender = 0;
 async function asCampaignsView() {
-  const box = document.getElementById('asCampaignsView');
-  // A campaign still on screen from the last visit is read again: say so at once, dimmed and inert,
-  // before the list is fetched. Shown as current, a person could start acting on what is about to
-  // be redrawn (a revoke form opened on it vanished mid-entry).
-  const prev = document.getElementById('campaignsDetail');
-  if (prev && prev.children.length) asReading(prev, 'Reading the campaign\u2026');
+  const box = document.getElementById('asCampaignsView'), render = ++asCampaignsRender;
+  const prev = box.querySelector('#campaignsDetail');
+  const detailsOpen = new Set(prev ? [...prev.querySelectorAll('details[open][data-testid]')].map(x => x.dataset.testid) : []);
+  if (prev && prev.children.length) asReading(prev, 'Reading the campaign…');
   const d = await asCampaigns(), rows = d.campaigns || [];
+  if (render !== asCampaignsRender) return;
   if (!d.available) return asNoData(box, d.error || 'No conjecture.yaml found.');
-  window._asReg = window._asReg || await asRegistry().catch(() => ({}));
   const sel = asSelectedCampaign(rows);
-  const opt = (o, l) => Object.entries(o).map(([k, v]) => '<option value="' + k + '">' + escapeHtml(v) + '</option>').join('');
-  let h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:' + (sel ? '13px;font-weight:500" class="muted">' + escapeHtml(asProjectLabel(window._asReg) || 'This system') + ' / Campaigns' : '18px;font-weight:700">Assurance campaigns') + '</div>' + (sel ? '' : '<div class="muted" style="font-size:13px">Define, execute and compare assurance undertakings against ' + escapeHtml(asProjectLabel(window._asReg) || 'this system') + '.</div>') + '</div>'
-    + '<button type="button" class="secondary" data-testid="campaign-new" onclick="window._asCpNew=!window._asCpNew;asCampaignsView()">+ New campaign</button></div>'
-    + (window._asCpNew ? '<div data-testid="campaign-new-form" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem"><input id="asCpNewName" data-testid="campaign-new-name" placeholder="Campaign name" style="flex:1;min-width:12rem;padding:.35rem .6rem;border:1px solid #e4e4e7;border-radius:.5rem;font-size:13px">'
-      + '<select id="asCpNewRigor" style="font-size:13px">' + opt(AS_RIGOR) + '</select><select id="asCpNewTrigger" style="font-size:13px">' + opt(AS_TRIGGER) + '</select>'
-      + '<button type="button" data-testid="campaign-create" onclick="asCampaignNew()" style="padding:.35rem .9rem;border-radius:999px;border:1px solid #202124;background:#202124;color:#fff;font-size:13px">Create draft</button><span id="asCpNewMsg" style="font-size:12px"></span></div>' : '')
-    // A selected campaign opens as its workspace, the full width; with none selected, the list.
-    + (rows.length ? (sel ? '<div style="margin-top:.6rem"><a href="#/campaigns" data-testid="campaign-all" onclick="asSelectCampaign(\'\', asCampaignsView);return false" class="muted" style="font-size:12px;text-decoration:none">‹ All campaigns</a>'
-        + '<div id="campaignsDetail" data-testid="campaigns-detail" style="margin-top:.4rem"></div></div>'
-      : '<div id="campaignsList" data-testid="campaigns-list" style="margin-top:.6rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(18rem,1fr));gap:.5rem"></div>') : '<p class="muted" data-testid="campaigns-none" style="font-size:13px;margin:.6rem 0 0">No campaign is defined yet. A campaign is one assurance undertaking against this system: create one, set its plan, confirm it, then execute it.</p>')
-    + '</div>';
-  box.innerHTML = h;
-  if (!rows.length) return;
-  const lst = document.getElementById('campaignsList');
-  if (lst) lst.innerHTML = rows.map(x => asRow(x.id === sel, 'check', x.name, '<span class="muted" style="display:block;font-size:12px">' + escapeHtml(asCampaignSub(x)) + '</span><span style="display:block;margin-top:.15rem">' + asCampaignStatus(x) + '</span>', null, 'campaign-row', x.id)).join('');
-  document.querySelectorAll('#campaignsList .asMdRow').forEach(b => { b.onclick = () => asSelectCampaign(b.getAttribute('data-k'), asCampaignsView); });
-  const det = document.getElementById('campaignsDetail');
-  // No campaign selected is a real state (Posture then reads the project's own plan): the list asks
-  // for one rather than drawing the project's plan as if it were a campaign.
-  if (!sel || !det) { if (lst) lst.insertAdjacentHTML('beforebegin', '<div class="muted" data-testid="campaign-none-selected" style="font-size:12px;margin-top:.5rem">Open a campaign to work through its stages.</div>'); return; }
-  asReading(det, 'Reading the campaign\u2026');
+  box.innerHTML = '<div class="card campaign-workspace"><div class="campaign-toolbar">'
+    + (sel ? '<a href="#/campaigns" data-testid="campaign-all">‹ All campaigns</a>' : '<h2>Assurance campaigns</h2>')
+    + '<button type="button" class="secondary" data-testid="campaign-new" aria-expanded="false">+ New campaign</button></div>'
+    + asCampaignNewForm()
+    + (sel ? '<div id="campaignsDetail" data-testid="campaigns-detail"></div>'
+      : rows.length ? '<div class="campaign-list" data-testid="campaigns-list">' + rows.map(asCampaignListRow).join('') + '</div>'
+      : '<p class="muted" data-testid="campaigns-none">Create a campaign to verify a specific goal.</p>') + '</div>';
+  const form = box.querySelector('[data-testid="campaign-new-form"]'), create = box.querySelector('[data-testid="campaign-new"]');
+  let getScope;
+  create.onclick = () => {
+    form.hidden = !form.hidden;
+    create.setAttribute('aria-expanded', String(!form.hidden));
+    if (!form.hidden) {
+      getScope ||= asCampaignScopeWire(form.querySelector('.campaign-scope'));
+      form.elements.name.focus();
+    }
+  };
+  form.querySelector('[data-campaign-cancel]').onclick = () => { create.click(); create.focus(); };
+  form.onsubmit = e => { e.preventDefault(); asCampaignNew(form, getScope); };
+  for (const row of box.querySelectorAll('[data-campaign-id]')) row.onclick = () => asSelectCampaign(row.dataset.campaignId, asCampaignsView);
+  const det = box.querySelector('#campaignsDetail');
+  if (!det) return;
+  box.querySelector('[data-testid="campaign-all"]').onclick = e => { e.preventDefault(); asSelectCampaign('', asCampaignsView); };
+  asReading(det, 'Reading the campaign…');
   const cd = await asCampaignData(sel);
+  if (render !== asCampaignsRender) return;
   window._asCpDetail = cd.ok ? cd : null;
-  // A campaign that cannot be read or drawn says so; the reading line never stays up on its own.
-  try { det.innerHTML = cd.ok ? asCampaignDetail(cd) : '<div class="muted">' + escapeHtml(cd.error || 'The campaign could not be read.') + '</div>'; }
-  catch (e) { det.innerHTML = '<div class="muted">The campaign could not be shown: ' + escapeHtml(String(e)) + '</div>'; }
+  if (!cd.ok) return asNoData(det, cd.error || 'The campaign could not be read.');
+  det.innerHTML = asCampaignDetail(cd);
+  if (prev && prev.dataset.campaign === sel) {
+    for (const el of det.querySelectorAll('details[data-testid]')) el.open = detailsOpen.has(el.dataset.testid);
+  }
+  det.dataset.campaign = sel;
   asCampaignExcDraw();
-  if (cd.ok) asCampaignPacksDraw(cd.campaign);
+  asCampaignWire(det, cd);
 }
 // What each determination of a system type is called, and its colour (green: shown by evidence;
 // blue: declared; amber: in tension; grey: ruled out or unknown).
@@ -2051,7 +2246,6 @@ async function asPlan() {
   if ('live_model_evaluation' in po) said.push('live-model evaluation ' + (po.live_model_evaluation ? 'required' : 'not required'));
   if (po.max_evidence_age_days) said.push('evidence at most ' + po.max_evidence_age_days + ' days old unless a check says otherwise');
   const missing = ['independent_evidence', 'live_model_evaluation', 'max_evidence_age_days'].filter(k => !(k in po));
-  const acc = c.acceptance || {};
   // What moves a draft plan forward, here where the plan is read: a plan is confirmed against the
   // accepted baseline, so without one (or with the declaration changed since) the way on is the baseline.
   const idn = (cd.state || {}).identities || {};
@@ -2063,13 +2257,13 @@ async function asPlan() {
       + '<span id="asCpMsgPlan" style="font-size:12px"></span></div>';
   const parts = [
     ['System under assurance', '#/system-under-assurance', caps || (prof.types || []).length ? 'Declared: ' + (prof.types || []).length + ' system types, ' + caps + ' capabilities' : 'No system profile is declared', !!caps],
-    ['Scope', '#/campaigns', ((c.scope || {}).description || 'Every applicable obligation') + ' · ' + ob.in_scope + ' obligations in scope', true],
+    ['Scope', '#/campaigns', asCampaignScopeLabel(c) + ' · ' + ob.in_scope + ' obligations in scope', true],
     ['Packs adopted', '#/packs', ob.packs ? (ob.packs.length ? 'Foundation, the project\u2019s own knowledge and ' + ob.packs.map(asHumanize).join(', ') : 'Foundation and the project\u2019s own knowledge; no pack') + (leftOut ? '; ' + leftOut + ' entries left out, each with its reason' : '')
       : 'Foundation' + (adopted ? ' and the ' + adopted + ' packs the project adopts' : ', no pack adopted') + ' (this campaign names no packs of its own)' + (leftOut ? '; ' + leftOut + ' entries left out, each with its reason' : ''), true],
     ['Applicability', '#/applicability', ob.applicable + ' applicable · ' + ob.undetermined + ' undetermined · ' + ob.not_applicable + ' not applicable', true],
     ['Assurance policy', '#/campaigns', (AS_RIGOR[pol.rigor] ? AS_RIGOR[pol.rigor] + ': ' : '') + said.join('; ') + (missing.length ? '. Not stated by this campaign or the project: ' + missing.map(k => asHumanize(k).toLowerCase()).join(', ') : ''), !missing.length],
     ['Verification bindings', '#/risk-assessment', ob.checks + ' of ' + checks.length + ' declared checks used · ' + ob.covered + ' obligations bound', !!ob.checks],
-    ['Acceptance criteria', '#/campaigns', acc.established_min_pct != null ? 'At least ' + acc.established_min_pct + '% established' + (acc.no_failing_checks ? ', no failing check' : '') : 'None stated', acc.established_min_pct != null],
+    ['Acceptance criteria', '#/campaigns', asCampaignCriteria(c) || 'None stated', !!asCampaignCriteria(c)],
     ['Confirmed plan version', '#/campaigns', c.plan_confirmed ? 'Version ' + c.plan_version + ', confirmed by ' + c.plan_confirmed.by + ' on ' + asWhen(c.plan_confirmed.at) : 'Version ' + c.plan_version + ' is not confirmed' + (c.plan_changed_since_confirmed ? ': the plan changed after the last confirmed version' : ''), !!c.plan_confirmed, confirmHtml],
   ];
   h += '<div class="card" data-testid="plan-parts">' + asCardHead('What the plan sets out', parts.filter(x => x[3]).length + ' of ' + parts.length + ' recorded', '')
@@ -4353,7 +4547,7 @@ const AS_SECTIONS = [
     { label: 'Verification regime', views: [['regime', 'Your regime'], ['mechanisms', 'Mechanisms'], ['programs', 'Assurance programs'], ['test-assets', 'Test assets'], ['journey-setup', 'Journeys']] },
     { label: 'Baseline', views: [['baseline', 'Baseline versions']] },
     { label: 'Project file', views: [['project-file', 'Project file'], ['project-schema', 'Project file schema']] }] },
-  { key: 'campaigns', label: 'Campaigns', icon: '▧', group: 'Assurance', lead: 'Assurance undertakings against the system. Each is a workspace: confirm its baseline and plan, obtain the evidence, execute, assess the results and decide. The stage tabs read the campaign selected here.', tabs: [
+  { key: 'campaigns', label: 'Campaigns', icon: '▧', group: 'Assurance', lead: 'Verify a specific goal against the evidence on record.', tabs: [
     { label: 'Campaigns', views: [['campaigns', 'Campaigns']] },
     // The workspace's stage pipeline is the way through the stages, so they are not a second row of
     // tabs: each stage's pages sit under Campaigns and lead back to the workspace. A campaign's posture
@@ -4362,7 +4556,7 @@ const AS_SECTIONS = [
     { label: 'Plan', under: 'Campaigns', views: [['plan', 'Assurance plan'], ['risk-assessment', 'Checks and risks'], ['applicability', 'Applicability'], ['adopted-knowledge', 'Knowledge selection']] },
     { label: 'Evidence', under: 'Campaigns', views: [['evidence-artifacts', 'Artifacts'], ['run-records', 'Regression run records'], ['mechanisms', 'Run a mechanism'], ['test-assets', 'Test assets']] },
     { label: 'Execute', under: 'Campaigns', views: [['evidence-records', 'Execution records']] },
-    { label: 'Assess', under: 'Campaigns', views: [['campaign-posture', 'Posture'], ['findings-stages', 'Findings'], ['investigations', 'Investigations'], ['verdicts', 'Verdicts'], ['evidence-quality', 'Evidence quality'], ['program-purity', 'Seal integrity'], ['assurance-gaps', 'Assurance gaps'], ['coverage-measures', 'Coverage measures'], ['verification-coverage', 'Verification coverage'], ['surface-coverage', 'Product surface coverage']] },
+    { label: 'Assess', under: 'Campaigns', views: [['campaign-posture', 'Results'], ['findings-stages', 'Findings'], ['investigations', 'Investigations'], ['verdicts', 'Verdicts'], ['evidence-quality', 'Evidence quality'], ['program-purity', 'Seal integrity'], ['assurance-gaps', 'Assurance gaps'], ['coverage-measures', 'Coverage measures'], ['verification-coverage', 'Verification coverage'], ['surface-coverage', 'Product surface coverage']] },
     { label: 'Decide', under: 'Campaigns', views: [['remediation', 'Remediation'], ['residual-risk', 'Residual exposure'], ['release-readiness', 'Release readiness']] }] },
   { key: 'review', label: 'Review', icon: '⌕', group: 'Assurance', lead: 'The decisions waiting on a person: proposals from agents and people, and verdicts. Each keeps its own record; each is also reviewable where it arises.', tabs: [
     { label: 'Review inbox', views: [['proposals', 'Review inbox']] },
@@ -4437,7 +4631,7 @@ function asRenderSection(view) {
   if (stagePage) h += '<div data-testid="section-campaign" style="display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;margin-top:.6rem;font-size:13px">'
     + '<span class="muted">Campaign</span><a href="#/campaigns" id="asCampaignName" data-testid="section-campaign-name" style="font-size:15px;font-weight:600;color:#202124;text-decoration:none"></a>'
     + '<span id="asCampaignMeta" class="muted" style="font-size:12px"></span>'
-    + '<a href="#/campaigns" class="muted" style="font-size:12px;text-decoration:none;margin-left:auto">All campaigns ›</a></div>'
+    + '<a href="#/campaigns" class="muted" style="font-size:12px;text-decoration:none;margin-left:auto">Campaign workspace ›</a></div>'
     + '<div id="asCampaignStrip" data-testid="section-campaign-strip" data-stage="' + tab.label.toLowerCase() + '"></div>'
     + (subs.length > 1 ? '<div data-testid="section-under" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.6rem">' + subs.map(v => pill(v[0], v[1], v[0] === onView, true)).join('') + '</div>' : '');
   else if (tab.under) h += '<div data-testid="section-under" style="display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.45rem;align-items:center"><a href="#/' + back + '" class="muted" style="font-size:12px;text-decoration:none;margin-right:.3rem">' + (sec.key === 'library' ? '' : '‹ ') + escapeHtml(sec.key === 'library' ? tab.under + ' › ' + tab.label : 'Campaign workspace · ' + tab.label) + '</a>' + subs.map(v => pill(v[0], v[1], v[0] === onView, true)).join('') + '</div>';
