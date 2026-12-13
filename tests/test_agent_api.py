@@ -601,3 +601,19 @@ def test_an_agent_proposes_retiring_a_campaign_and_a_person_decides(tmp_path):
     again = agent_api.call("propose", {"kind": "campaign_retirement", "project": p,
                                        "payload": {"campaign": "release_assurance", "reason": "again"}})
     assert again["ok"] is False and "retired already" in again["error"]
+
+
+def test_an_agent_reads_how_far_today_is_from_a_campaigns_target(tmp_path):
+    """Walid 12-12: the host's agents see the gap between today's evidence and a campaign's target,
+    read live, so they work the gap instead of setting or lowering targets blind."""
+    from conjecture_behaviour_runner import campaigns as cp
+    p = _project(tmp_path)
+    assert cp.create(Path(p), {"name": "Release Assurance", "acceptance": {"established_min_pct": 50,
+                                                                           "no_failing_checks": True}})["ok"]
+    gap = agent_api.call("get_campaign", {"id": "release_assurance", "project": p})["gap"]
+    n = gap["today"]["of"]
+    assert gap["target"] == {"established_min_pct": 50, "no_failing_checks": True}
+    assert gap["today"]["established"] == 0 and n > 0
+    assert gap["to_establish"] == -(-50 * n // 100)
+    assert gap["verdict"] == "not_met" and len(gap["unproven_keys"]) == n
+    assert "Never propose lowering the target" in gap["says"]

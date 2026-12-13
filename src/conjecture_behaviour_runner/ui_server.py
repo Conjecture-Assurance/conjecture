@@ -804,9 +804,19 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     def standing_of(k: str) -> str:
                         return ("failing" if k in failed else "established" if k in established
                                 else "unproven" if k in covered else "no_check")
+                    # The checks that bind each obligation, with their lens and state, so the form
+                    # shows the selection's posture lens by lens.
+                    rows = [c for c in a.get("checks") or [] if not c.get("own_verification")]
+                    lens_of = _cp._check_lenses(rows)
+                    checks_of: dict[str, list[dict[str, Any]]] = {}
+                    for c in rows:
+                        for k in _cp._bound_keys(c):
+                            checks_of.setdefault(k, []).append({"id": c.get("id"), "state": c.get("state"),
+                                                                "lens": lens_of.get(str(c.get("id")))})
                     _json_response(self, 200, {"ok": True, "packs": chosen, "installed": installed,
                                                "standing_packs": list(reg.get("standing_packs") or []),
-                                               "items": [{**x, "standing": standing_of(x["key"])}
+                                               "items": [{**x, "standing": standing_of(x["key"]),
+                                                          "checks": checks_of.get(x["key"], [])}
                                                          for x in ob.get("included_items") or []]})
                     return
                 c = _cp.load(store, cid)

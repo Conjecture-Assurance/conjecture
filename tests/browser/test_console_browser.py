@@ -415,6 +415,13 @@ def test_a_new_campaign_is_scoped_from_the_knowledge_base_by_pack_domain_and_len
     base, _ = console
     _sign_in(page, base)
     page.evaluate("location.hash = '#/campaigns'")
+    page.get_by_test_id("campaigns-none").wait_for()
+    page.get_by_test_id("campaign-new").click()
+    # Creating is a page of its own: the campaigns step aside and return on Cancel.
+    assert page.get_by_test_id("campaign-new-heading").inner_text() == "New campaign"
+    assert page.get_by_test_id("campaigns-none").is_hidden() and page.get_by_test_id("campaign-new").is_hidden()
+    page.locator("[data-campaign-cancel]").click()
+    assert page.get_by_test_id("campaigns-none").is_visible() and page.get_by_test_id("campaign-new-form").is_hidden()
     page.get_by_test_id("campaign-new").click()
     page.get_by_test_id("campaign-new-name").fill("Governance under load")
     page.get_by_test_id("campaign-new-purpose").fill("Establish the governance obligations, with the performance pack.")
@@ -425,6 +432,9 @@ def test_a_new_campaign_is_scoped_from_the_knowledge_base_by_pack_domain_and_len
     page.get_by_test_id("scope-facet-domain-governance").click()
     assert count.inner_text().startswith("12 of 77")
     assert page.get_by_test_id("scope-item").count() == 12
+    # The other rows count what they would bring within the chosen domain: their kinds add up to it.
+    kinds = page.locator('[data-facet="type"] small').all_inner_texts()
+    assert sum(int(n) for n in kinds) == 12
     page.get_by_test_id("scope-lens-security").click()
     page.get_by_test_id("campaign-new-minimum").fill("0")
     page.get_by_test_id("campaign-create").click()
@@ -465,6 +475,9 @@ checks:
     page.get_by_role("searchbox", name="Search obligations").fill("owner_steal")
     page.locator('#campaign-new-scope input[value="owner_steal"]').check()
     assert page.get_by_test_id("scope-today-pct").inner_text() == "100%"
+    # The same reading by lens: the bound check is a safety check, and it passes.
+    safety = page.get_by_test_id("scope-lens-row-safety").inner_text()
+    assert safety.split("\t")[1:] == ["1 of 1", "1", "0"], safety
     assert "established" in page.get_by_test_id("scope-item").first.inner_text()
     note = page.get_by_test_id("campaign-new-minimum-note")
     assert "already meets" in note.inner_text()

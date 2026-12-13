@@ -1884,19 +1884,20 @@ async function asCampaignExecute(id) {
 const AS_LENS_LABEL = { security: 'Security', safety: 'Safety', reliability: 'Reliability', performance_efficiency: 'Performance' };
 function asCampaignScopeBuilderFields(id) {
   return '<fieldset class="campaign-scope campaign-scope-builder" id="' + id + '" data-testid="' + id + '"><legend>What should this campaign verify?</legend>'
-    + '<p class="muted" data-scope-lead>Start from the knowledge that applies to this system, then narrow it.</p>'
+    + '<p class="muted" data-scope-lead>Start from the knowledge that applies to this system. Add packs to widen it; filter to narrow it.</p>'
+    + '<div class="scope-tally"><div class="scope-count" data-scope-count aria-live="polite" data-testid="' + id + '-count"></div>'
+    + '<div class="scope-today" data-scope-today data-testid="' + id + '-today"></div></div>'
     + '<div class="scope-row"><span class="scope-row-label">Packs</span><span data-scope-packs class="scope-chips"></span></div>'
     + '<div class="scope-row"><span class="scope-row-label">Domain</span><span data-scope-facet="domain" class="scope-chips"></span></div>'
     + '<div class="scope-row"><span class="scope-row-label">Kind</span><span data-scope-facet="type" class="scope-chips"></span></div>'
     + '<div class="scope-row"><span class="scope-row-label">Source</span><span data-scope-facet="source" class="scope-chips"></span></div>'
     + '<div class="scope-row"><span class="scope-row-label">Checks</span><span data-scope-lenses class="scope-chips"></span>'
     + '<span class="muted scope-row-note">Lenses choose which checks the campaign runs; none chosen runs them all.</span></div>'
-    + '<div class="scope-count" data-scope-count aria-live="polite" data-testid="' + id + '-count"></div>'
-    + '<div class="scope-today" data-scope-today data-testid="' + id + '-today"></div>'
     + '<div class="scope-row"><input type="search" data-scope-search aria-label="Search obligations" placeholder="Search by name or ID">'
     + '<button type="button" class="secondary" data-scope-all data-testid="' + id + '-select-shown">Select all shown</button>'
     + '<button type="button" class="secondary" data-scope-none data-testid="' + id + '-clear-shown">Clear shown</button></div>'
     + '<div class="campaign-scope-options" data-scope-options></div>'
+    + '<div class="scope-lenses-today" data-scope-lens-today data-testid="' + id + '-lens-today"></div>'
     + '<button type="button" class="secondary" data-scope-retry hidden>Retry</button></fieldset>';
 }
 function asCampaignScopeBuilder(box) {
@@ -1933,7 +1934,7 @@ function asCampaignScopeBuilder(box) {
   const chip = (attrs, label, on, n, tip) => '<button type="button" class="scope-chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" ' + attrs
     + (tip ? ' data-tooltip="' + escapeHtml(tip) + '"' : '') + '>' + escapeHtml(label) + (n == null ? '' : ' <small>' + n + '</small>') + '</button>';
   // Facets narrow by AND across rows and OR within one; nothing chosen in a row keeps the whole row.
-  const keep = x => Object.entries(facets).every(([f, on]) => !on.size || on.has(valueOf(x, f)));
+  const keep = (x, except) => Object.entries(facets).every(([f, on]) => f === except || !on.size || on.has(valueOf(x, f)));
   const chosen = () => (items || []).filter(x => keep(x) && !removed.has(x.key));
   const draw = () => {
     el('[data-scope-packs]').innerHTML = installed.map(p => chip('data-scope-pack="' + escapeHtml(p.name) + '" data-testid="scope-pack-' + escapeHtml(p.name) + '"',
@@ -1941,14 +1942,17 @@ function asCampaignScopeBuilder(box) {
       || '<span class="muted">No packs are installed.</span>';
     for (const f of Object.keys(facets)) {
       const counts = new Map();
-      for (const x of items) counts.set(valueOf(x, f), (counts.get(valueOf(x, f)) || 0) + 1);
+      // A chip's number is what choosing it would bring, given the other rows' choices; every value
+      // stays listed, so a chip at 0 says the other filters exclude it rather than disappearing.
+      for (const x of items) if (!counts.has(valueOf(x, f))) counts.set(valueOf(x, f), 0);
+      for (const x of items) if (keep(x, f) && !removed.has(x.key)) counts.set(valueOf(x, f), counts.get(valueOf(x, f)) + 1);
       el('[data-scope-facet="' + f + '"]').innerHTML = [...counts].sort((a, b) => b[1] - a[1])
         .map(([v, n]) => chip('data-facet="' + f + '" data-value="' + escapeHtml(v) + '" data-testid="scope-facet-' + f + '-' + escapeHtml(v) + '"',
           labelOf(f, v), facets[f].has(v), n)).join('');
     }
     el('[data-scope-lenses]').innerHTML = Object.entries(AS_LENS_LABEL).map(([v, l]) => chip('data-lens="' + v + '" data-testid="scope-lens-' + v + '"', l, lenses.has(v))).join('');
     const pick = chosen(), q = search.value.trim().toLowerCase();
-    const inFacets = items.filter(keep);
+    const inFacets = items.filter(x => keep(x));
     count.innerHTML = '<strong>' + pick.length + '</strong> of ' + items.length + ' applicable obligations'
       + (removed.size ? ' <span class="muted">· ' + [...removed].filter(k => inFacets.some(x => x.key === k)).length + ' left out by hand</span>' : '');
     const by = s => pick.filter(x => x.standing === s).length;
@@ -1958,6 +1962,17 @@ function asCampaignScopeBuilder(box) {
       + [[today.established, 'established'], [today.failing, 'failing'], [today.unproven, 'unproven'], [today.none, 'with no check yet']]
         .filter(([n]) => n).map(([n, l]) => n + ' ' + l).join(' · ')
       + (lenses.size ? ' <span class="muted">(read with every check; the chosen lenses may run fewer)</span>' : '');
+    // The same reading lens by lens: how many selected obligations a check of each lens binds, and
+    // how those checks stand. A chosen lens is marked; with none chosen the campaign runs them all.
+    const lensRows = [...Object.keys(AS_LENS_LABEL), null].map(lens => {
+      const has = st => pick.filter(x => (x.checks || []).some(c => (c.lens || null) === lens && (!st || c.state === st))).length;
+      return { lens, covered: has(), passing: has('passing'), failing: has('failing') };
+    }).filter(r => r.lens || r.covered);
+    el('[data-scope-lens-today]').innerHTML = !today.n ? '' : (!lensRows.some(r => r.covered) ? '' : '<p class="scope-lens-lead">Today, by lens</p><table class="scope-lens-table" data-testid="scope-lens-breakdown"><thead><tr><th>Lens</th>'
+      + '<th>Bound by a check</th><th>Passing</th><th>Failing</th></tr></thead><tbody>'
+      + lensRows.map(r => '<tr data-testid="scope-lens-row-' + (r.lens || 'none') + '"' + (r.lens && lenses.has(r.lens) ? ' class="on"' : '') + '><td>'
+        + escapeHtml(r.lens ? AS_LENS_LABEL[r.lens] : 'No lens') + '</td><td>' + r.covered + ' of ' + today.n + '</td><td>' + r.passing + '</td><td>' + r.failing + '</td></tr>').join('')
+      + '</tbody></table>') + (today.none ? '<p class="muted">' + today.none + ' selected obligation' + (today.none === 1 ? ' has' : 's have') + ' no check in any lens yet.</p>' : '');
     noteMinimum();
     shown = inFacets.filter(x => !q || (x.name + ' ' + x.key).toLowerCase().includes(q));
     list.innerHTML = shown.map(x => '<label data-testid="scope-item"><input type="checkbox" value="' + escapeHtml(x.key) + '"' + (removed.has(x.key) ? '' : ' checked') + '>'
@@ -2068,9 +2083,21 @@ async function asCampaignsView() {
       : '<p class="muted" data-testid="campaigns-none">Create a campaign to verify a specific goal.</p>') + '</div>';
   const form = box.querySelector('[data-testid="campaign-new-form"]'), create = box.querySelector('[data-testid="campaign-new"]');
   let getScope;
+  // Creating a campaign is a page of its own: the existing campaigns (or the one open) step aside so
+  // the form is all there is to read, and come back on Cancel (12-12).
+  const aside = [...box.querySelectorAll('[data-testid="campaigns-list"], [data-testid="campaigns-none"], #campaignsDetail')];
+  const heading = box.querySelector('.campaign-toolbar > h2, [data-testid="campaign-all"]'), headingHtml = heading.outerHTML;
   create.onclick = () => {
     form.hidden = !form.hidden;
     create.setAttribute('aria-expanded', String(!form.hidden));
+    create.hidden = !form.hidden;
+    for (const x of aside) x.hidden = !form.hidden;
+    box.querySelector('.campaign-toolbar').firstElementChild.outerHTML = form.hidden ? headingHtml
+      : '<h2 data-testid="campaign-new-heading">New campaign</h2>';
+    if (form.hidden) {
+      const back = box.querySelector('[data-testid="campaign-all"]');
+      if (back) back.onclick = e => { e.preventDefault(); asSelectCampaign('', asCampaignsView); };
+    }
     if (!form.hidden) {
       getScope ||= asCampaignScopeBuilder(form.querySelector('.campaign-scope'));
       form.elements.name.focus();
