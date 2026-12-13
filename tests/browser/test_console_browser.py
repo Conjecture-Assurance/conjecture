@@ -137,8 +137,9 @@ def test_the_inbox_shows_a_proposal_and_a_person_decides_it(console, page):
     inbox = page.locator("[data-testid=review-inbox]")
     inbox.wait_for()
     assert "1 waiting for a decision" in inbox.inner_text()
-    page.locator("[data-prop-decide=rejected]").first.click()
-    page.wait_for_load_state("networkidle")
+    with page.expect_response(lambda r: r.url.endswith("/api/proposals/decide")) as decided:
+        page.locator("[data-prop-decide=rejected]").first.click()
+    assert decided.value.ok, decided.value.text()
     page.locator("[data-testid=inbox-filter-decided]").click()
     page.wait_for_timeout(200)
     rec = agent_api.op_list_proposals(project=str(repo / "conjecture.yaml"))["items"][0]
@@ -319,9 +320,11 @@ def test_review_filters_by_class_and_a_baseline_proposal_is_decided_where_it_ari
     here.wait_for()
     assert "1 waiting for a decision" in here.inner_text()
     assert page.locator("[data-testid=review-inbox]").count() == 0  # rendered once on the page
-    page.locator("#asBaselineReview [data-prop-decide=rejected]").first.click()
-    page.wait_for_load_state("networkidle")
-    page.wait_for_timeout(300)
+    # Wait for the decision itself, not for an idle network: on a slow runner the decide took 0.9s
+    # and an idle-plus-300ms wait read the proposals before it had landed.
+    with page.expect_response(lambda r: r.url.endswith("/api/proposals/decide")) as decided:
+        page.locator("#asBaselineReview [data-prop-decide=rejected]").first.click()
+    assert decided.value.ok, decided.value.text()
     rows = {p["kind"]: p["status"] for p in agent_api.op_list_proposals(project=pf)["items"]}
     assert rows == {"failure_mode": "proposed", "project_file": "rejected"}
     assert not page.errors, page.errors
