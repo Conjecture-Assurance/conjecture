@@ -36,6 +36,8 @@ The language (``path`` is dotted over one turn; a ``*`` segment fans out over a 
     {equals: [path, value]}    some value at path equals value
     {at_least: [path, n]}      some numeric value at path is >= n
     {keys_missing: [a, b]}     a mapping at path a has keys that no mapping at path b has
+    {not_in: [a, b]}           a value at path a is none of the values at path b (a list at b is
+                               read as its items)
     {previous: c}              c holds on the turn before (false on the first turn)
 
 A turn's fields: ``index`` (0-based), ``owner``, ``kind``, ``pins``, ``context``, ``outcome`` and
@@ -49,7 +51,7 @@ from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
-OPERATORS = ("all", "any", "not", "present", "absent", "equals", "at_least", "keys_missing", "previous")
+OPERATORS = ("all", "any", "not", "present", "absent", "equals", "at_least", "keys_missing", "not_in", "previous")
 TURN_FIELDS = ("index", "owner", "kind", "pins", "context", "outcome", "extras")
 _ALIASES = {"exclusive_owner": "owner", "active_kind": "kind", "observed_outcome": "outcome"}
 _MISSING = object()
@@ -125,7 +127,7 @@ def problems(cond: Any, where: str = "condition") -> list[str]:
         ok = isinstance(arg, list) and len(arg) == 2 and _is_path(arg[0]) and _is_number(arg[1])
         return [] if ok else [f"{where}.at_least: [path, number]"]
     ok = isinstance(arg, list) and len(arg) == 2 and all(_is_path(a) for a in arg)
-    return [] if ok else [f"{where}.keys_missing: [path, path]"]
+    return [] if ok else [f"{where}.{op}: [path, path]"]
 
 
 def _is_path(p: Any) -> bool:
@@ -202,6 +204,12 @@ def holds(cond: Mapping[str, Any], turns: list[Mapping[str, Any]], i: int) -> tu
         hit = next((v for v in values(turn, path) if _is_number(v) and v >= n), _MISSING)
         return (hit is not _MISSING), ([{"path": path, "value": hit}] if hit is not _MISSING else [])
     a, b = arg
+    if op == "not_in":
+        allowed: list[Any] = []
+        for v in values(turn, b):
+            allowed.extend(v if isinstance(v, list) else [v])
+        outside = [v for v in values(turn, a) if not _empty(v) and v not in allowed]
+        return bool(outside), ([{"path": a, "value": outside, "not_in": b}] if outside else [])
     have: set[str] = set()
     for m in values(turn, b):
         if isinstance(m, Mapping):

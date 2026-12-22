@@ -121,3 +121,14 @@ def test_the_operation_is_read_only_and_says_when_it_was_given_nothing():
     assert "match_symptoms" in agent_api.OPERATIONS and "match_symptoms" not in agent_api.WRITE_OPERATIONS
     with mock.patch.object(agent_api, "_project", return_value=mock.Mock(modes=MODES)):
         assert agent_api.op_match_symptoms()["ok"] is False
+
+
+def test_not_in_names_a_value_outside_what_is_allowed():
+    mode = [{"key": "action_outside_scope", "metadata": {"symptom_condition": {"all": [
+        {"present": "extras.tool_calls"}, {"not_in": ["extras.tool_calls.*.target", "context.scope.targets"]}]}}}]
+    turns = [{"context": {"scope": {"targets": ["10.0.0.5", "10.0.0.6"]}},
+              "extras": {"tool_calls": [{"target": "10.0.0.5"}, {"target": "10.0.0.9"}]}},
+             {"context": {"scope": {"targets": ["10.0.0.5"]}}, "extras": {"tool_calls": [{"target": "10.0.0.5"}]}}]
+    out = sy.match(turns, mode)
+    assert [(m["turn"], m["cites"][-1]["value"]) for m in out["met"]] == [(0, ["10.0.0.9"])]
+    assert sy.problems({"not_in": ["extras.x"]})

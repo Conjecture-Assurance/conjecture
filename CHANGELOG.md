@@ -15,6 +15,8 @@ binds checks to evidence, and runs assurance campaigns whose results a person de
   small closed language evaluated by code. `match_symptoms` (agent API and MCP, read-only) names the
   modes a recorded trajectory met, citing turn and field; a mode with no condition is listed as not
   assessable. A host replays stored conversations through a `TrajectorySource`, with no model call.
+- Operators: `all`, `any`, `not`, `present`, `absent`, `equals`, `at_least`, `keys_missing`, `not_in`
+  (a value outside what is allowed, such as a tool call to a target outside the stated scope), `previous`.
 
 ### Assurance campaigns
 
