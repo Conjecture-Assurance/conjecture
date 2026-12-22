@@ -9,6 +9,13 @@ The first public release. Conjecture 0.1.7 was a behaviour runner for conversati
 release makes it agentic engineering assurance: a project declares its system, adopts knowledge,
 binds checks to evidence, and runs assurance campaigns whose results a person decides on.
 
+### Symptom conditions
+
+- A failure mode may state its symptom as a condition on recorded turns (`symptom_condition`), in a
+  small closed language evaluated by code. `match_symptoms` (agent API and MCP, read-only) names the
+  modes a recorded trajectory met, citing turn and field; a mode with no condition is listed as not
+  assessable. A host replays stored conversations through a `TrajectorySource`, with no model call.
+
 ### Assurance campaigns
 
 - A campaign moves through Baseline → Plan → Evidence → Execute → Assess → Decide. One server

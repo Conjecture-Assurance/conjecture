@@ -793,6 +793,25 @@ concepts:
     symbol: Trajectory
     definition: The ordered turns of one path with what was observed after each. Authored, it is what a scenario intends; observed, it is what one run did, and the record evidence is made from.
     relations: [{type: has, to: turn}]
+  - key: symptom_condition
+    band: verification
+    status: built
+    where: symptoms.py
+    symbol: match
+    definition: What a failure mode looks like in recorded turns, stated on the mode as a condition over the observations of a trajectory, in a small closed language, so code can name the modes a recorded run or conversation met and cite the turn and the fields that show it. It reads fields the host projected, never the wording of a reply, and a mode without one is reported as not assessable rather than clean.
+    relations: [{type: about, to: failure_mode}, {type: reads, to: observation}, {type: reads, to: trajectory}]
+    boundaries:
+      - {term: invariant_check, says: "An invariant check asserts what must hold after a scripted turn, with expected values the script gives. A symptom condition recognises a failure mode in any recorded trajectory, scripted or not, with no expected values."}
+  - key: trajectory_source
+    band: verification
+    status: built
+    where: symptoms.py
+    symbol: TrajectorySource
+    also_called: [replay source]
+    definition: A host's reader of its stored conversations, which returns the recorded turns of one conversation as observations built from what the host already stored (its decision record, tool calls, ledger), with no model call and no call to the running system. Replaying through it lets symptom conditions be evaluated on conversations nobody scripted.
+    relations: [{type: produces, to: trajectory}]
+    boundaries:
+      - {term: driver, says: "A driver plays turns against the running system; a trajectory source only reads what the system already recorded."}
   - key: invariant_check
     band: verification
     status: built

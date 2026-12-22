@@ -1233,6 +1233,29 @@ def op_get_journey_run(name: str) -> dict[str, Any]:
     return r if r else {"ok": False, "error": f"no run {name!r}"}
 
 
+def op_match_symptoms(trajectory: Optional[list[Any]] = None, path: str = "",
+                      project: Optional[str] = None) -> dict[str, Any]:
+    """Name the failure modes a recorded trajectory met, by code: every mode whose registry entry
+    states a symptom_condition is evaluated on every turn, and each match cites the turn and the
+    fields that show it. Give the turns (each with owner, kind, pins, context, outcome and the
+    extras the host projects: decided act and slots, tool calls, what the model was shown) or the
+    path of a file holding them. No model call. Modes with no symptom condition are listed as not
+    assessable, so a clean result claims only what was checked."""
+    from conjecture_behaviour_runner import symptoms
+    try:
+        turns = symptoms.load_trajectory(Path(path)) if path else list(trajectory or [])
+    except (OSError, ValueError, TypeError) as e:
+        return {"ok": False, "error": f"cannot read the trajectory: {e}"}
+    if not turns:
+        return {"ok": False, "error": "no turns: give trajectory or path"}
+    p = _project(project)
+    try:
+        out = symptoms.match(turns, p.modes)
+    except TypeError as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": not out["problems"], **out}
+
+
 _CAMPAIGN_SAYS = ("A campaign governs a change: its plan names what must be established, its executions record what "
                   "was, and a person decides. You read campaigns, return the evidence their verification requests ask "
                   "for, and may propose a campaign (propose, kind campaign). Creating one, confirming its plan, "
@@ -1428,6 +1451,11 @@ OPERATIONS: dict[str, dict[str, Any]] = {
                                    "content": {"type": "string", "description": "The journey's YAML"}, "rationale": _S,
                                    "author": {"type": "string", "description": "Who proposes (agent and model name)"}, **_PROJ}},
     "get_journey_run": {"fn": op_get_journey_run, "params": {"name": _S}, "required": ["name"]},
+    "match_symptoms": {"fn": op_match_symptoms, "required": [],
+                       "params": {"trajectory": {"type": "array", "items": {"type": "object"},
+                                                 "description": "The recorded turns, in order"},
+                                  "path": {"type": "string", "description": "Or a file holding them (JSON or JSON lines)"},
+                                  **_PROJ}},
     "list_proposals": {"fn": op_list_proposals, "params": {"status": _S, **_PROJ}, "required": []},
     "coverage": {"fn": op_coverage, "params": {"rung": _S, **_PROJ}, "required": []},
     "list_verdicts": {"fn": op_list_verdicts, "params": {"subject_type": _S, "subject_key": _S, **_PROJ},
