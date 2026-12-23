@@ -501,6 +501,7 @@ concepts:
   - key: effect
     band: knowledge
     status: proposed
+    also_called: [failure effect]
     definition: The immediate consequence of a failure — an unauthorised purchase order is created.
     relations: [{type: results_in, to: impact}]
     boundaries:
@@ -874,6 +875,7 @@ concepts:
     status: built
     where: evidence.py
     symbol: Source
+    also_called: [assurance evidence]
     definition: Information supporting or refuting an assurance claim — a test report, an eval result, a scan, read from what a provider recorded — bound to the checks it is about and to the commit it was produced at.
     relations: [{type: about, to: check}, {type: classified_by, to: evidence_status}, {type: classified_by, to: evidence_environment}]
     boundaries:

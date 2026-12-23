@@ -602,6 +602,8 @@ A factor that contributes to the existence, emergence or occurrence of a vulnera
 
 The immediate consequence of a failure — an unauthorised purchase order is created.
 
+Also called: failure effect.
+
 - results in **impact**
 - _Not impact:_ An effect is what the failure did in the system; an impact is what that meant for people or the business.
 
@@ -1109,6 +1111,8 @@ The findings of a scanner the project ran itself — Semgrep, Bandit, CodeQL, gi
 ### evidence · _built_
 
 Information supporting or refuting an assurance claim — a test report, an eval result, a scan, read from what a provider recorded — bound to the checks it is about and to the commit it was produced at.
+
+Also called: assurance evidence.
 
 - is about **check**
 - is classified by **evidence status**

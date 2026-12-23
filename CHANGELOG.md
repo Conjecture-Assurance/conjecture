@@ -18,6 +18,12 @@ binds checks to evidence, and runs assurance campaigns whose results a person de
 - Operators: `all`, `any`, `not`, `present`, `absent`, `equals`, `at_least`, `keys_missing`, `not_in`
   (a value outside what is allowed, such as a tool call to a target outside the stated scope), `previous`.
 
+### Qualified labels for shared words
+
+- `effect` is also called *failure effect*, and `evidence` *assurance evidence*. Where an adopting
+  product uses the same word for something else, it maps the two by qualified identifier on its own
+  side; Conjecture's vocabulary names no host and imports nothing.
+
 ### Assurance campaigns
 
 - A campaign moves through Baseline → Plan → Evidence → Execute → Assess → Decide. One server
