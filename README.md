@@ -677,10 +677,10 @@ conjecture agent                             # the same operations as a JSON CLI
 conjecture agent define --term ratchet
 ```
 
-There are 44 operations (`conjecture agent` lists them). Most read: the project and `status`,
+There are 45 operations (`conjecture agent` lists them). Most read: the project and `status`,
 `survey`, failure modes, rules, packs, risk registries, the ontology (`define`), the method and its
 skills, the stack inventory, journeys, campaigns (`list_campaigns`, `get_campaign`: status, plan, baseline, executions and open verification requests), `test_regime` (the system's own tests and what each is
-mapped to), `risk_test_plan`, coverage, verdicts and `alignment` (how the project's rules
+mapped to), `risk_test_plan`, coverage, verdicts, `match_symptoms` (the failure modes a recorded trajectory met, named by code from each mode's symptom condition, citing turn and field) and `alignment` (how the project's rules
 correspond to the foundation obligations that apply, in both directions). 12 write, and
 none of them decides anything: `propose`, `propose_journey`, `submit_claims`, `open_change_set` and
 `add_to_change_set` file proposals; `assess_alignment` records one consolidated alignment assessment

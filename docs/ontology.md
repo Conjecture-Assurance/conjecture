@@ -602,6 +602,8 @@ A factor that contributes to the existence, emergence or occurrence of a vulnera
 
 The immediate consequence of a failure — an unauthorised purchase order is created.
 
+Also called: failure effect.
+
 - results in **impact**
 - _Not impact:_ An effect is what the failure did in the system; an impact is what that meant for people or the business.
 
@@ -998,6 +1000,24 @@ The ordered turns of one path with what was observed after each. Authored, it is
 
 - has **turn**
 
+### symptom condition · _built_
+
+What a failure mode looks like in recorded turns, stated on the mode as a condition over the observations of a trajectory, in a small closed language, so code can name the modes a recorded run or conversation met and cite the turn and the fields that show it. It reads fields the host projected, never the wording of a reply, and a mode without one is reported as not assessable rather than clean.
+
+- is about **failure mode**
+- reads **observation**
+- reads **trajectory**
+- _Not invariant check:_ An invariant check asserts what must hold after a scripted turn, with expected values the script gives. A symptom condition recognises a failure mode in any recorded trajectory, scripted or not, with no expected values.
+
+### trajectory source · _built_
+
+A host's reader of its stored conversations, which returns the recorded turns of one conversation as observations built from what the host already stored (its decision record, tool calls, ledger), with no model call and no call to the running system. Replaying through it lets symptom conditions be evaluated on conversations nobody scripted.
+
+Also called: replay source.
+
+- produces **trajectory**
+- _Not driver:_ A driver plays turns against the running system; a trajectory source only reads what the system already recorded.
+
 ### invariant check · _built_
 
 A condition the runner asserts after a turn or over a script's whole trajectory — the owner of the turn did not change, the pin survived — checked by code against the observations, never by judging prose. It operationalises knowledge (an invariant, a law, the law a failure mode breaks); it does not define its meaning.
@@ -1091,6 +1111,8 @@ The findings of a scanner the project ran itself — Semgrep, Bandit, CodeQL, gi
 ### evidence · _built_
 
 Information supporting or refuting an assurance claim — a test report, an eval result, a scan, read from what a provider recorded — bound to the checks it is about and to the commit it was produced at.
+
+Also called: assurance evidence.
 
 - is about **check**
 - is classified by **evidence status**
