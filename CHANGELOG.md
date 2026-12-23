@@ -5,6 +5,8 @@ what a project file, the database or an agent operation looks like, and the note
 
 ## Unreleased
 
+## 0.1.8 — 2026-12-23
+
 The first public release. Conjecture 0.1.7 was a behaviour runner for conversational systems; this
 release makes it agentic engineering assurance: a project declares its system, adopts knowledge,
 binds checks to evidence, and runs assurance campaigns whose results a person decides on.
