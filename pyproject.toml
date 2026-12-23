@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "conjecture-assurance"
-version = "0.1.8"
+version = "0.1.9"
 description = "Conjecture — Agentic Engineering Assurance: an open-source engineering assurance platform for AI agents and agentic systems"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -65,7 +65,7 @@ include = ["conjecture_behaviour_runner*"]
 # Public package only — no application layout under src/.
 
 [tool.setuptools.package-data]
-conjecture_behaviour_runner = ["py.typed", "static/*", "static/console/*", "static/console/js/*", "static/console/js/*/*", "static/console/js/*/*/*", "prompts/*", "store/migrations/*", "store/migrations/versions/*", "packs/*/*", "skills/*/*", "knowledge/*", "risks/*/*", "checks/*", "stack/*"]
+conjecture_behaviour_runner = ["py.typed", "static/*", "static/console/*", "static/console/js/*", "static/console/js/*/*", "static/console/js/*/*/*", "prompts/*", "store/migrations/*", "store/migrations/versions/*", "packs/*/*", "skills/*/*", "knowledge/*", "knowledge/library/*", "risks/*/*", "checks/*", "stack/*"]
 "conjecture_behaviour_runner.experimental" = ["schema.json"]
 "conjecture_behaviour_runner.candidate_author" = ["templates/*", "prompts/*"]
 

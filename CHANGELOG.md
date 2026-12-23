@@ -5,6 +5,12 @@ what a project file, the database or an agent operation looks like, and the note
 
 ## Unreleased
 
+## 0.1.9 — 2026-12-23
+
+- The release ships its knowledge library. 0.1.8's package-data glob `knowledge/*` did not
+  reach `knowledge/library/`, so an installed 0.1.8 loaded no library failure modes and every
+  pack naming one reported it undefined. Use 0.1.9; 0.1.8 is otherwise identical.
+
 ## 0.1.8 — 2026-12-23
 
 The first public release. Conjecture 0.1.7 was a behaviour runner for conversational systems; this
