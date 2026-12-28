@@ -765,7 +765,9 @@ def test_setting_up_a_system_is_one_ordered_path_and_an_unobserved_baseline_says
     page.evaluate("location.hash = '#/baseline'")
     page.locator("[data-testid=baseline-unobserved]").wait_for()
     page.locator("[data-testid=baseline-accept]").click()
-    page.wait_for_load_state("networkidle")
+    # The page shows the accepted version only once the save has answered. "Network idle" was already
+    # true before the click, so waiting for it could leave the page before the baseline was saved.
+    page.locator("[data-testid=baseline-versions]", has_text="Baseline established").wait_for()
     page.evaluate("location.hash = '#/system-under-assurance'")
     page.locator("[data-testid=setup-baseline][data-state=done]").wait_for()
     assert "declaration alone" in page.locator("[data-testid=setup-warn]").inner_text()
