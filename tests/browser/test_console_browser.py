@@ -765,7 +765,9 @@ def test_setting_up_a_system_is_one_ordered_path_and_an_unobserved_baseline_says
     page.evaluate("location.hash = '#/baseline'")
     page.locator("[data-testid=baseline-unobserved]").wait_for()
     page.locator("[data-testid=baseline-accept]").click()
-    page.wait_for_load_state("networkidle")
+    # The page shows the accepted version only once the save has answered. "Network idle" was already
+    # true before the click, so waiting for it could leave the page before the baseline was saved.
+    page.locator("[data-testid=baseline-versions]", has_text="Baseline established").wait_for()
     page.evaluate("location.hash = '#/system-under-assurance'")
     page.locator("[data-testid=setup-baseline][data-state=done]").wait_for()
     assert "declaration alone" in page.locator("[data-testid=setup-warn]").inner_text()
@@ -928,4 +930,43 @@ def test_a_pack_is_adopted_and_dropped_from_the_packs_page(console, page):
     page.wait_for_function("() => (document.querySelector('[data-testid=pack-adopt-performance_engineering]') || {}).innerText === 'Adopt this pack'")
     after = pf.read_text()
     assert after.startswith(before) and "performance_engineering" not in after  # an empty packs: header may stay
+    assert not page.errors
+
+
+def test_a_person_runs_a_check_from_the_console(console, page):
+    """Test & Eval: say how to start an engine, accept the command, press Run, read the result."""
+    import subprocess
+
+    from conjecture_behaviour_runner import testeval as te
+    base, repo = console
+    if not shutil.which("node"):
+        pytest.skip("needs Node 20 or later")
+    for f in repo.iterdir():
+        shutil.rmtree(f) if f.is_dir() else f.unlink()
+    shutil.copytree(EXAMPLE.parent / "javascript", repo, dirs_exist_ok=True)
+    for a in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x"]):
+        subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True)
+    _sign_in(page, base)
+    page.goto(base + "/#/risk-assessment")
+    page.click("[data-testid=ra-lens-safety]")
+    card, run = page.get_by_test_id("test-eval"), page.get_by_test_id("te-run-approval_enforced")
+    sync_api.expect(card).to_contain_text("conjecture test-eval")
+    card.get_by_role("button", name="Accept this command").click()
+    sync_api.expect(card).to_contain_text("accepted by admin")
+    assert run.count() == 0, "no button that cannot work"
+    eng = te.Engine(repo / "conjecture.yaml", say=lambda m: None)
+    assert eng.open()
+    t = threading.Thread(target=eng.serve, daemon=True)
+    t.start()
+    try:
+        run.click(timeout=15000)
+        check = page.get_by_test_id("ra-check-approval_enforced")
+        sync_api.expect(check).to_contain_text("Passed · 1 test", timeout=20000)
+        sync_api.expect(check).to_contain_text("established", timeout=10000)
+        if out := os.environ.get("CONJECTURE_UI_SHOT"):
+            page.screenshot(path=out, full_page=True)
+    finally:
+        eng.closing = True
+        t.join(20)
+        eng.close()
     assert not page.errors

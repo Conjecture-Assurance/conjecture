@@ -1093,6 +1093,8 @@ def execute(where: Where, cid: str, proj: Any, reg: dict[str, Any], assess_fn: A
                                    for x in a.get("checks") or []],
                         # The regression run the test evidence was read from, with the commit it ran on.
                         "run": a.get("run"),
+                        # The checks judged on a run of their own tests instead, each with its commit.
+                        "check_runs": a.get("check_runs") or {},
                         "scan": (a.get("scan") or {}).get("latest") if isinstance(a.get("scan"), dict) else None},
            "obligations": ob,
            "posture": {"established_pct": ob["acceptance"]["established_pct"], "coverage_pct": _pct(ob["covered"], ob["included"]),
