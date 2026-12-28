@@ -1,6 +1,7 @@
 # Test & Eval: connecting a project's tests and evals
 
-**Status: proposed 2026-12-27, for discussion. Nothing here is built.** It answers step 5 of
+**Status: slice 1 is built (2026-12-27); how to use it is in [test-and-eval.md](../test-and-eval.md). Slices 2 to 5 are
+proposed.** It answers step 5 of
 [existing-regimes-targets-and-campaigns.md](existing-regimes-targets-and-campaigns.md) §1a, "let me
 run those suites and bring the results back". It builds on the verification request
 ([console-assurance-lifecycle.md](../console-assurance-lifecycle.md) §7).
