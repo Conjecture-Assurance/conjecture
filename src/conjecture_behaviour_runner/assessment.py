@@ -250,7 +250,7 @@ def parse_checks(raw: Any, risk_ids: set[str], problems: list[str]) -> list[dict
         risks = list(dict.fromkeys([str(x) for x in e.get("contributes_to") or []] + own))
         out.append({"id": cid, "uses": uses if entry else "", "name": str(c.get("name") or e.get("name") or cid), "lens": lens,
                     "kind": kinds[0] if len(kinds) == 1 else "", "test": [str(t) for t in tests],
-                    "scan": str(c.get("scan") or ""), "review": str(c.get("review") or ""),
+                    "test_eval": str(c.get("test_eval") or ""), "scan": str(c.get("scan") or ""), "review": str(c.get("review") or ""),
                     "risks": [r for r in risks if not risk_ids or r in risk_ids],
                     "exercises": [str(x) for x in e.get("exercises") or []] + [str(x) for x in c.get("exercises") or []],
                     "detects": [str(x) for x in e.get("detects") or []],
@@ -393,7 +393,7 @@ def _age_days(at: str, now: Optional[float] = None) -> Optional[float]:
 EVIDENCE_TESTS = {
     "provenance": "Where the evidence came from is recorded: the run and its commit, or who filed the scan",
     "freshness": "It is no older than the check allows",
-    "scope": "It covers what the check is about: the full suite, or the scanned part of the system is stated",
+    "scope": "It covers what the check is about: the full suite, a run of the check's own tests, or the scanned part of the system is stated",
     "completeness": "The run or scan finished, and the bound tests or tool were part of it",
     "sufficiency": "It meets the check's pass rule; a pass inferred from a failure list counts only if the project accepts inferred evidence",
 }
@@ -478,6 +478,46 @@ def _modules_by_tail(mods: dict[str, Any]) -> dict[str, list[str]]:
     return _TAILS["index"]
 
 
+def _test_scope(check: dict[str, Any], run: dict[str, Any]) -> dict[str, Any]:
+    """A full run covers every check. A run of part of the suite covers only the check it was asked for."""
+    about = run.get("test_eval") or {}
+    if about.get("check") == check.get("id") and about.get("check"):
+        return _ev(True, "a run of this check's own tests" + (f", asked for as {about['request']}" if about.get("request") else ""))
+    return _ev(run.get("mode") == "full", f"a {run.get('mode') or 'unknown'} run")
+
+
+def status_from_runs(check: dict[str, Any], run: Optional[dict[str, Any]], failed: list[str], own: list[dict[str, Any]],
+                     scan_rows: list[dict[str, Any]], now: Optional[float] = None, accept_inferred: bool = False) -> dict[str, Any]:
+    """``check_status``, with the runs of the check's own tests (``own``: run_records.check_runs) beside the
+    latest full run. The newest result that decides it stands, with one exception: a pass does not
+    replace a failure at the same commit. The code did not change, so the two together say the result
+    is not dependable, and a failure cannot be repeated away."""
+    full = check_status(check, run, failed, scan_rows, now, accept_inferred)
+    mine = [r for r in own if set(check.get("test") or []) <= set((r.get("test_eval") or {}).get("tests") or [])]
+    if check["kind"] != "test" or not mine:
+        return full
+    from .evidence import _same_commit, _when
+    rows = [(r, {**check_status(check, r, r["failed"] + r["errored"], [], now, accept_inferred), "run": r.get("file")}) for r in mine]
+    if run:
+        rows.append((run, full))
+
+    def said(st: dict[str, Any]) -> str:
+        return st.get("last") or st["state"]
+
+    def when(row: tuple) -> float:
+        t = _when(row[0].get("ran_at"))
+        return t.timestamp() if t else 0.0
+    rows.sort(key=when, reverse=True)
+    top = next((x for x in rows if said(x[1]) in ("passing", "failing")), rows[0])
+    if said(top[1]) == "passing":
+        bad = next((x for x in rows if x is not top and said(x[1]) == "failing" and x[0].get("worktree_dirty") is not True
+                    and _same_commit(x[0].get("commit"), top[0].get("commit"))), None)
+        if bad:
+            return {**bad[1], "basis": f"{bad[1]['basis']}; it passed when run again at the same commit ({top[0].get('file')}), "
+                                       "so the result is not dependable"}
+    return top[1]
+
+
 def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: list[str],
                  scan_rows: list[dict[str, Any]], now: Optional[float] = None,
                  accept_inferred: bool = False) -> dict[str, Any]:
@@ -497,7 +537,7 @@ def check_status(check: dict[str, Any], run: Optional[dict[str, Any]], failed: l
         age = _age_days(run.get("ran_at") or "", now)
         ev = {"provenance": _ev(bool(run.get("commit")), f"{run.get('file') or 'run'} at commit {run.get('commit') or 'not recorded'}"),
               "freshness": _ev(None if age is None else (not limit or age <= float(limit)), "age not recorded" if age is None else f"{int(age)} days old; allowed {limit}"),
-              "scope": _ev(run.get("mode") == "full", f"a {run.get('mode') or 'unknown'} run"),
+              "scope": _test_scope(check, run),
               "completeness": _ev(run.get("complete") is not False, "the run finished" if run.get("complete") is not False else "the run did not finish")}
         mods = run.get("outcomes")
         if isinstance(mods, dict) and not bad:
@@ -602,7 +642,8 @@ def check_applicability(requires: list[str], proj: Any) -> dict[str, Any]:
 
 
 def assess(proj: Any, run: Optional[dict[str, Any]] = None, failed: Optional[list[str]] = None,
-           host_scans: Optional[Path] = None, now: Optional[float] = None) -> dict[str, Any]:
+           host_scans: Optional[Path] = None, now: Optional[float] = None,
+           check_runs: Optional[dict[str, list[dict[str, Any]]]] = None) -> dict[str, Any]:
     """The project's checks with their state and the judgement of their evidence; every catalog entry
     with its applicability and whether a binding covers it; per lens, coverage (applicable entries
     with a binding) apart from what is established (their evidence passes); and every adopted risk
@@ -610,7 +651,7 @@ def assess(proj: Any, run: Optional[dict[str, Any]] = None, failed: Optional[lis
     regs, risks, _ = project_risks(getattr(proj, "risk_registries", []) or [], getattr(proj, "root", None))
     rows = scans(getattr(proj, "root", None) if getattr(proj, "file", None) else None, host_scans)
     accept_inferred = bool(((getattr(proj, "assessment", None) or {}).get("accept_inferred")))
-    checks = [{**c, **check_status(c, run, failed or [], rows, now, accept_inferred)} for c in getattr(proj, "checks", []) or []]
+    checks = [{**c, **status_from_runs(c, run, failed or [], (check_runs or {}).get(c["id"], []), rows, now, accept_inferred)} for c in getattr(proj, "checks", []) or []]
     latest = rows[0] if rows else None
     open_by_risk: dict[str, int] = {}
     for f in (latest["findings"] if latest else []):
@@ -667,10 +708,17 @@ def assess_project(proj: Any, *, home: bool) -> dict[str, Any]:
     if home:
         from .host_adapter import host_report
         host_scans = host_report("security_scans")
-    out = assess(proj, run, failed, host_scans)
+    own: dict[str, list[dict[str, Any]]] = {}
+    if getattr(proj, "test_eval", None):
+        from .run_records import check_runs
+        own = check_runs(proj.project)
+    out = assess(proj, run, failed, host_scans, check_runs=own)
     # Which run the test evidence came from: its commit can differ from the checkout's, and an
     # execution must name the code its evidence was produced on, not only the code it was read beside.
     out["run"] = {k: (run or {}).get(k) for k in ("commit", "ran_at", "mode", "source", "file")} if run else None
+    # The checks judged on a run of their own tests instead, each with that run and its commit.
+    commits = {r["file"]: r.get("commit") for rs in own.values() for r in rs}
+    out["check_runs"] = {c["id"]: {"run": c["run"], "commit": commits.get(c["run"])} for c in out["checks"] if c.get("run")}
     return out
 
 

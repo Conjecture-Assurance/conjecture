@@ -988,6 +988,33 @@ Also called: adapter, host adapter.
 - produces **observation**
 - _Not evidence provider:_ A driver is how the runner reaches the system; a provider is the tool whose output becomes evidence. The runner is a provider; its drivers are not.
 
+### runner · _built_
+
+Conjecture's own engine for behavioural verification. It plays a script turn by turn through a driver and checks each turn's invariants on what it observes. Code, not a model.
+
+- is a kind of **evidence provider**
+- reads **script**
+- produces **evidence**
+- _Not test and eval engine:_ The runner plays Conjecture's scripts; the Test & Eval engine starts the project's own tests and never drives the system itself.
+
+### test and eval engine · _built_
+
+The process a person starts in a project's folder that runs the project's own tests when a person asks from the console, only by the entries a person accepted and within their limits, and returns the recorded result under the request. Code, not a model; tests today, evals and scans are proposed.
+
+Also called: Test & Eval.
+
+- reads **test start**
+- produces **run record**
+
+### test start · _built_
+
+A project's statement of how one kind of its tests is started — a command as a list of arguments, what it returns and its limit. It can run only as a person accepted it; a changed one waits again.
+
+Also called: test_eval entry.
+
+- names **declared check**
+- _Not declared check:_ A declared check says which test proves something; a test start says how such a test is run.
+
 ### observation · _built_
 
 What a driver reads back after a turn — who owns the turn, the active kind of work, the pins, the outcome and any extras the project projects. Invariants are checked against it.

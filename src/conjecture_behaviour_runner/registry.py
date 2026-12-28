@@ -167,6 +167,7 @@ PROJECT_FILE_KEYS: dict[str, dict[str, str]] = {
     "registries": {"holds": "The project's own failure-mode registers.", "shape": "[{path: assurance/failure-modes.yaml}]"},
     "risk_registries": {"holds": "Risk registries adopted (list_risk_registries), or a folder holding risks.yaml.", "shape": "[agentic_ai]"},
     "checks": {"holds": "Catalog checks bound to the project's tests, scans or reviews, and checks of its own (risk_test_plan lists the catalog checks that apply).", "shape": "[{uses: secret_scan, scan: gitleaks}, {uses: stale_write_refused, test: tests/test_store.py}]"},
+    "test_eval": {"holds": "How the project's own tests are started, so a person can run a check from the console: a command as a list of arguments ({tests} and {out} are filled in), what it returns, and its limit in seconds. A person accepts each entry before it can run.", "shape": "[{id: unit, kind: test, start: {command: [.venv/bin/python, -m, pytest, '{tests}', '--junitxml={out}']}, returns: junit, limits: {seconds: 600}}]"},
     "profile": {"holds": "access (white_box | grey_box | black_box), architecture, capabilities (taxonomy keys from list_system_types, true or false; leave out what is not known), boundaries.", "shape": "{access: white_box, capabilities: {persistent_task_state: true, operates_across_tenants: false}}"},
     "scope": {"holds": "The paths included and excluded, and the product surfaces, each with the capabilities exercised there.", "shape": "{exclude: [vendor], surfaces: [{name: API, paths: [app/api], capabilities: {invokes_structured_tools: true}}]}"},
     "engineering_context": {"holds": "The documents stating how the team builds, by path and kind; cited, never copied. authority: binding adopts a document's obligations as part of the baseline (a constitution is binding unless it says context); every other document is context unless it says binding.", "shape": "[{path: AGENTS.md, kind: agent_instructions}, {path: assurance/constitution.yaml, kind: constitution}, {path: docs/principles.md, kind: guidance, authority: binding}]"},
@@ -267,6 +268,8 @@ class Project:
     # The risk registries the project adopts (names), and the checks it declares against them.
     risk_registries: list[str] = field(default_factory=list)
     checks: list[dict[str, Any]] = field(default_factory=list)
+    # How the project's own tests are started (testeval.py).
+    test_eval: list[dict[str, Any]] = field(default_factory=list)
     # How the project's evidence is judged: accept_inferred lets a pass inferred from a run that lists
     # only failures count. Off unless the project says so.
     assessment: dict[str, Any] = field(default_factory=dict)
@@ -1590,6 +1593,8 @@ def _load_project(path: Optional[Path] = None, text: Optional[str] = None) -> Pr
     _, risks, risk_problems = project_risks(proj.risk_registries, root)
     proj.problems += risk_problems
     proj.checks = parse_checks(cfg.get("checks"), {r["id"] for r in risks}, proj.problems)
+    from .testeval import parse_entries
+    proj.test_eval = parse_entries(cfg.get("test_eval"), proj.checks, proj.problems)
     proj.assessment = _assessment_policy(cfg.get("assessment"), proj.problems)
     # The policy's maximum evidence age is the limit for every check that states none of its own.
     age = proj.assessment.get("max_evidence_age_days")

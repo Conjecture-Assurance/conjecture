@@ -659,6 +659,11 @@ def _cmd_evidence(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_test_eval(args: argparse.Namespace) -> int:
+    from .testeval import main as run
+    return run(args.action, args.project)
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="conjecture",
@@ -1037,6 +1042,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_ev.add_argument("--commit", default="", help="The commit, when it is not the repository's HEAD")
     p_ev.add_argument("--correlation", default="", help="The verification request this run answers (its id, vr-...)")
     p_ev.set_defaults(func=_cmd_evidence)
+    p_te = sub.add_parser("test-eval", help="Be this project's Test & Eval engine: run the checks asked for in the console, with the "
+                                            "commands conjecture.yaml declares and a person accepted, until Ctrl-C")
+    p_te.add_argument("action", nargs="?", default="", choices=["", "check"],
+                      help="check: try one test per entry and say whether its report comes back; nothing is recorded")
+    p_te.add_argument("--project", default=None, help="Path to conjecture.yaml (default: search upward)")
+    p_te.set_defaults(func=_cmd_test_eval)
     p_so = sub.add_parser("store", help="The operational database: status | migrate (import the files kept before it) "
                                         "| export <dir> | import <dir>, for one project")
     p_so.add_argument("store_cmd", choices=["status", "migrate", "export", "import"])

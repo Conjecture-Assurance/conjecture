@@ -59,12 +59,15 @@ def _project_id(s, project: str) -> int:
 
 
 def record(project: str, junit: Path, *, mode: str, root: Optional[Path] = None,
-           commit: Optional[str] = None, correlation: Optional[str] = None) -> tuple[str, dict[str, Any]]:
+           commit: Optional[str] = None, correlation: Optional[str] = None, dirty: Optional[bool] = None,
+           test_eval: Optional[dict[str, Any]] = None, judge: Any = None) -> tuple[str, dict[str, Any]]:
     """Record one test run from its JUnit file: the run in the installation's database, the JUnit
     file in its artifact store. The commit is the one stated, or the repository's HEAD at ``root``;
     a run made on a tree with uncommitted changes says so. With ``correlation``, the run is the
     evidence returned to that verification request, which must be the project's own and still
-    open. Returns the run's name and its record."""
+    open. The Test & Eval engine also states what it found of the tree (``dirty``) and what it ran and
+    for which check (``test_eval``), and gives the outcome per check (``judge``). Returns the run's name
+    and its record."""
     from sqlalchemy import select
 
     from . import artifacts
@@ -75,20 +78,25 @@ def record(project: str, junit: Path, *, mode: str, root: Optional[Path] = None,
     if not _SLUG.match(project or ""):
         raise ValueError(f"{project!r} is not a project name")
     home = load_project()
-    if home.file is not None and home.project == project:
+    # The engine runs one check's tests for a request; the home project's full runs stay its host's.
+    if test_eval is None and home.file is not None and home.project == project:
         raise ValueError(f"{project} is this console's own project, whose test evidence is its host's run catalog. "
                          "Record from the console's folder, or set CONJECTURE_PROJECT to its project file")
     if correlation:
         from . import verification_requests as vr
         err = vr.check_return(correlation, project)
+        if not err and test_eval is None and (vr.get(correlation) or {}).get("assignee") == "engine":
+            err = f"Request {correlation} is the Test & Eval engine's to answer."
         if err:
             raise ValueError(err)
     root = Path(root or Path.cwd())
     sha = commit or _git(root, "rev-parse", "HEAD")
-    status = None if commit else _git(root, "status", "--porcelain", "--", ".")
+    status = None if commit or test_eval else _git(root, "status", "--porcelain", "--", ".")
     src = read_junit(Path(junit), commit=sha, commit_label="explicit" if commit else "asserted")
-    rec = run_record_from_junit(src, mode=mode, dirty=None if status is None else bool(status))
+    rec = run_record_from_junit(src, mode=mode, dirty=dirty if status is None else bool(status))
     rec["project"] = project
+    if test_eval:
+        rec["test_eval"] = test_eval
     if correlation:
         rec["correlation_id"] = correlation
     art = artifacts.put(Path(junit), "junit")
@@ -106,15 +114,31 @@ def record(project: str, junit: Path, *, mode: str, root: Optional[Path] = None,
                       artifact_path=art["path"], artifact_sha256=art["sha256"]))
     if correlation:
         from . import verification_requests as vr
-        vr.return_evidence(correlation, project=project, commit=rec.get("commit"),
+        results = []
+        if test_eval and judge:
+            outcome, detail = judge({**rec, "file": name})
+            results = [{"check": test_eval["check"], "outcome": outcome, "detail": detail}]
+        vr.return_evidence(correlation, project=project, commit=rec.get("commit"), results=results,
                            provenance={"source": "test_run", "run": name, "mode": rec["mode"],
-                                       "recorded_by": "conjecture evidence record", "junit_sha256": art["sha256"],
+                                       "recorded_by": "conjecture test-eval" if test_eval else "conjecture evidence record",
+                                       "worktree_dirty": rec.get("worktree_dirty"), "junit_sha256": art["sha256"],
                                        "tests_run": rec.get("tests_run"), "failures": rec.get("failures"),
                                        "errors": rec.get("errors")})
     return name, rec
 
 
-def runs(project: str) -> list[dict[str, Any]]:
+def check_runs(project: str) -> dict[str, list[dict[str, Any]]]:
+    """Per check, the runs of its own tests the Test & Eval engine made on committed code. A run on
+    uncommitted changes is on record and is not among them: it is no evidence about any commit."""
+    out: dict[str, list[dict[str, Any]]] = {}
+    for r in runs(project, mode="scoped"):
+        about = r.get("test_eval")
+        if isinstance(about, dict) and r.get("worktree_dirty") is False and r.get("commit"):
+            out.setdefault(str(about.get("check")), []).append(r)
+    return out
+
+
+def runs(project: str, mode: Optional[str] = None) -> list[dict[str, Any]]:
     """The project's recorded runs, newest first. ``file`` is the run's name (kept for readers that
     knew runs as files); ``junit`` references the JUnit it was read from, when it was kept."""
     from sqlalchemy import select
@@ -127,6 +151,8 @@ def runs(project: str) -> list[dict[str, Any]]:
     with operational() as s:
         q = (select(TestRun).join(Project, Project.id == TestRun.project_id)
              .where(Project.slug == project))
+        if mode:
+            q = q.where(TestRun.mode == mode)
         out = [{**r.record, "file": r.name,
                 "junit": {"path": r.artifact_path, "sha256": r.artifact_sha256} if r.artifact_path else None}
                for r in s.scalars(q).all()]
@@ -135,7 +161,7 @@ def runs(project: str) -> list[dict[str, Any]]:
 
 def latest_full(project: str) -> Optional[dict[str, Any]]:
     """The newest run that covered the whole suite, or None."""
-    return next((r for r in runs(project) if r.get("mode") == "full"), None)
+    return next(iter(runs(project, mode="full")), None)
 
 
 # ── importing the runs recorded as files before the database ─────────────────────────────────────
