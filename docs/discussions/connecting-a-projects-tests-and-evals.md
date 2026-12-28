@@ -204,14 +204,15 @@ A person deals with an agent, not with an engine. They say "test the approval fl
 What decides whether a job belongs to the agent or to code: does it need judgement, or must it come out the same
 every time?
 
-| Job | Needs | Who does it |
-|---|---|---|
-| Decide what to test, and see what has no test | Judgement | Test & Eval agent |
-| Ask for a run | Judgement, inside fixed limits | Test & Eval agent asks; the engine checks it is allowed |
-| Run the test and record what happened | The same steps every time | Engine (code) |
-| Decide pass or fail against the stated checks | The same answer every time | Code |
-| Explain a failure and suggest what to do next | Judgement | Test & Eval agent |
-| Accept a declaration, a test or a result | Accountability | A person |
+| Job | Judgement or deterministic | Why | Who does it |
+|---|---|---|---|
+| Decide what to test, and see what has no test | Judgement | Depends on the question asked and on what could go wrong | Test & Eval agent |
+| Choose which run to ask for | Judgement | Several tests may bear on one question | Test & Eval agent |
+| Check the run is allowed | Deterministic | It is on the accepted list and within its limits, or it is not | Engine (code) |
+| Run the test and record what happened | Deterministic | The same steps every time, so a changed result means the system changed | Engine (code) |
+| Decide pass or fail against the stated checks | Deterministic | The same result must always get the same answer | Code |
+| Explain a failure and suggest what to do next | Judgement | The cause has to be worked out from the evidence | Test & Eval agent |
+| Accept a declaration, a test or a result | Judgement, with accountability | Someone must answer for the decision | A person |
 
 New conversation scenarios are still written by the scenario inventor and the author-journey skill.
 
