@@ -7,7 +7,7 @@ import { when } from '../../lib/format.js';
 import { html } from '../../lib/html.js';
 
 /**
- * @typedef {{ state: string, request: string, requested: {by: string, at: string}, outcome?: string, why?: string,
+ * @typedef {{ state: string, request: string, requested: {by: string, at: string, agent?: boolean}, outcome?: string, why?: string,
  *   basis?: string, dirty?: boolean, commit?: string, record?: string, tests_run?: number, failures?: number,
  *   ended_at?: string, seconds: number, stop?: object }} Run
  * @typedef {{ entry: string | null, can_run: boolean, why: string, run: Run | null }} Check
@@ -26,6 +26,9 @@ const project = () => /** @type {any} */ (window)._asProject || '';
 /** @param {Check} c */
 const live = c => !!c.run && (c.run.state === 'queued' || c.run.state === 'running');
 
+/** Whose run it is, said when an agent asked for it. @param {Run} r */
+const asker = r => (r.requested.agent ? html` · asked for by the agent ${r.requested.by}` : '');
+
 /** @param {Run} r */
 function result(r) {
   if (r.state !== 'finished') return html`${r.state === 'stopped' ? 'Stopped' : 'Could not run'}, so this check is as it was. ${r.why || ''}`;
@@ -40,11 +43,11 @@ function line(id, c, v) {
   const wrong = said[id] ? html`<span data-testid="te-said" style="color:#92400e">${said[id]}</span>` : '';
   if (live(c) && r) {
     const waits = !v.engine.connected ? 'The engine is not running. Start it again to go on.' : r.stop ? 'Stopping…' : v.states[r.state] + '…';
-    return html`<span data-testid="te-state">${waits}</span> ${r.stop ? '' : html`<button type="button" class="secondary" data-te-stop="${r.request}" data-te-for="${id}">Stop</button>`} ${wrong}`;
+    return html`<span data-testid="te-state">${waits}</span><span class="muted">${asker(r)}</span> ${r.stop ? '' : html`<button type="button" class="secondary" data-te-stop="${r.request}" data-te-for="${id}">Stop</button>`} ${wrong}`;
   }
   const last = r ? html`<span data-testid="te-last" class="muted"><strong>Last run</strong> ${when(r.ended_at)} · ${result(r)}${
     r.state === 'finished' && r.dirty ? html` · <strong data-testid="te-working-copy">your working copy</strong>, with uncommitted changes, so it does not count as evidence` : ''}${
-    r.state === 'finished' && !r.dirty && r.commit ? html` · commit <span class="mono">${r.commit.slice(0, 8)}</span>` : ''}</span>` : '';
+    r.state === 'finished' && !r.dirty && r.commit ? html` · commit <span class="mono">${r.commit.slice(0, 8)}</span>` : ''}${asker(r)}</span>` : '';
   // A button only where pressing it works; the card above says what is missing.
   return html`${c.can_run ? html`<button type="button" class="secondary" data-te-run="${id}" data-testid="te-run-${id}">Run</button> ` : ''}${last} ${wrong}`;
 }

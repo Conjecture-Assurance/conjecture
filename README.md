@@ -677,16 +677,17 @@ conjecture agent                             # the same operations as a JSON CLI
 conjecture agent define --term ratchet
 ```
 
-There are 45 operations (`conjecture agent` lists them). Most read: the project and `status`,
+There are 49 operations (`conjecture agent` lists them). Most read: the project and `status`,
 `survey`, failure modes, rules, packs, risk registries, the ontology (`define`), the method and its
-skills, the stack inventory, journeys, campaigns (`list_campaigns`, `get_campaign`: status, plan, baseline, executions and open verification requests), `test_regime` (the system's own tests and what each is
+skills, the stack inventory, journeys, `runnable_checks` and `get_test_run` (what the Test & Eval engine can run, and what a run showed), campaigns (`list_campaigns`, `get_campaign`: status, plan, baseline, executions and open verification requests), `test_regime` (the system's own tests and what each is
 mapped to), `risk_test_plan`, coverage, verdicts, `match_symptoms` (the failure modes a recorded trajectory met, named by code from each mode's symptom condition, citing turn and field) and `alignment` (how the project's rules
-correspond to the foundation obligations that apply, in both directions). 12 write, and
+correspond to the foundation obligations that apply, in both directions). 14 write, and
 none of them decides anything: `propose`, `propose_journey`, `submit_claims`, `open_change_set` and
 `add_to_change_set` file proposals; `assess_alignment` records one consolidated alignment assessment
 and files only its conflicts and judgment calls, as one change set; `withdraw_proposal` takes back an agent's own waiting proposal and
 `reconcile_proposals` marks superseded the ones the project's sources already establish; `observe_capability`, `observe_surface` and `note_gap` file
-discovery observations, which are proposals too; `file_scan_results` keeps a scan log under
+discovery observations, which are proposals too; `request_test_run` asks the Test & Eval engine to run a check by a command a person accepted, and
+`stop_test_run` stops a run an agent asked for; `file_scan_results` keeps a scan log under
 `.conjecture/scans/`. Proposals are kept in the installation's database (proposals written as files
 under `.conjecture/proposals/` before it are imported on first use). None of them records a verdict
 or edits the project.
@@ -731,7 +732,7 @@ works, an agent proposes it as a skill and a person decides.
 | baseline | which failure modes apply, and how far each is carried | `conjecture-adopt`, `conjecture-check-before-change` |
 | diagnose | find what actually failed, at the earliest wrong layer, and name its class | none yet |
 | seal | make the class unable to return: rule, check, links | `conjecture-check-before-change` |
-| evidence | run the checks within a declared budget, keep the record | `conjecture-assess-risks` |
+| evidence | run the checks within a declared budget, keep the record | `conjecture-assess-risks`, `conjecture-test-and-eval` |
 | adjudicate | decide what each finding is, on its evidence | none yet |
 | recommend | state residual risk and release readiness | none yet |
 

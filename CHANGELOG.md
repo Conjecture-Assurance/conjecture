@@ -31,6 +31,9 @@ binds checks to evidence, and runs assurance campaigns whose results a person de
   in the project's folder, runs it and returns the JUnit report ([docs/test-and-eval.md](docs/test-and-eval.md)).
 - A run of a check's own tests on committed code is evidence for that check only. A pass does not
   replace a failure at the same commit.
+- The project's coding agent can ask for the same runs and explain them: `runnable_checks`,
+  `request_test_run`, `get_test_run` and `stop_test_run`, and the skill `conjecture-test-and-eval`.
+  It has no operation to accept a command or change a limit.
 
 ### Assurance campaigns
 

@@ -999,7 +999,7 @@ Conjecture's own engine for behavioural verification. It plays a script turn by 
 
 ### test and eval engine · _built_
 
-The process a person starts in a project's folder that runs the project's own tests when a person asks from the console, only by the entries a person accepted and within their limits, and returns the recorded result under the request. Code, not a model; tests today, evals and scans are proposed.
+The process a person starts in a project's folder that runs the project's own tests when a person asks from the console or the project's coding agent asks through its operations, only by the entries a person accepted and within their limits, and returns the recorded result under the request. Code, not a model; tests today, evals and scans are proposed.
 
 Also called: Test & Eval.
 

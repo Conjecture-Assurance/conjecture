@@ -795,7 +795,7 @@ concepts:
     where: testeval.py
     symbol: Engine
     also_called: [Test & Eval]
-    definition: The process a person starts in a project's folder that runs the project's own tests when a person asks from the console, only by the entries a person accepted and within their limits, and returns the recorded result under the request. Code, not a model; tests today, evals and scans are proposed.
+    definition: The process a person starts in a project's folder that runs the project's own tests when a person asks from the console or the project's coding agent asks through its operations, only by the entries a person accepted and within their limits, and returns the recorded result under the request. Code, not a model; tests today, evals and scans are proposed.
     boundary: Not a scheduler and not a judge; it decides neither what to test nor what a result establishes.
     relations: [{type: reads, to: test_start}, {type: produces, to: run_record}]
   - key: test_start

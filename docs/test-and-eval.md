@@ -44,6 +44,20 @@ The engine and the console must share one installation (`CONJECTURE_HOME`, see [
 
 **4. Press Run** on a check. No button is shown when it could not work; the page says what is missing.
 
+## Ask your coding agent instead
+
+With Conjecture's tools and skills installed (`conjecture skill install`,
+`claude mcp add conjecture -- conjecture mcp`), ask: *test the approval flow and tell me what is wrong*.
+The agent chooses the checks, asks the same engine to run them, and explains the recorded results.
+
+| The agent can | Only a person can |
+|---|---|
+| See what can be run, and ask for a run | Accept a command, or change its limit |
+| Read a result, with each failing test's message | Start the engine |
+| Stop a run an agent asked for | Stop a run a person asked for |
+
+The console shows which runs an agent asked for. They count exactly as a person's do.
+
 ## What a result means
 
 | Result | Effect on the check |
@@ -62,7 +76,7 @@ Untracked files count as uncommitted changes, so put generated files in `.gitign
 
 - The command is a list of arguments and never goes through a shell.
 - What the command prints stays in the engine's window. Only the report is kept, and a report can hold
-  failure messages, so keep secrets out of those.
+  failure messages, so keep secrets out of those. A coding agent that reads a run reads them too.
 - Python tests run together. For any other language each test file is run on its own, because many
   reports do not say which file a test is in. The command must run only the files it is given.
 - One engine per project, on Linux or macOS.
