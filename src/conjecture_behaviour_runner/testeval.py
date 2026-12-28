@@ -1,4 +1,4 @@
-"""Test & Eval: starting a project's own tests when a person asks, and returning what they record.
+"""Test & Eval: starting a project's own tests when a person or their coding agent asks, and returning what they record.
 
 The project says how its tests are started, in ``conjecture.yaml``:
 
@@ -13,6 +13,10 @@ A person accepts that entry in the console, then presses Run on a check. The con
 itself: it files a verification request (verification_requests.py) assigned to ``engine``, and the
 engine, ``conjecture test-eval``, started by a person in the project's folder and environment, takes
 it, runs the accepted command within its limit, and returns the JUnit report under the request's id.
+
+The project's coding agent can ask for the same runs (agent_api.py: ``runnable_checks``,
+``request_test_run``, ``get_test_run``, ``stop_test_run``). It is recorded as an agent, can stop only
+what an agent asked for, and has no way to accept an entry or change its limit.
 
 What the engine holds to:
 
@@ -50,6 +54,7 @@ KINDS, RETURNS = ("test",), ("junit",)
 MAX_SECONDS = 6 * 3600
 STALE_S = 20.0               # an engine that has not been heard from for this long is not connected
 _BEAT_S, _POLL_S, _GRACE_S = 2.0, 1.0, 5.0
+_SHOWN, _MESSAGE = 20, 1500   # how many tests that did not pass a run report shows, and how much of each message
 _ID = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
 _FILL = re.compile(r"\{[a-z_]+\}")
 # A request's run, step by step. The last three are final.
@@ -201,8 +206,9 @@ def _live(r: dict[str, Any]) -> bool:
     return r["run"]["state"] in ("queued", "running")
 
 
-def request(where: Any, proj: Any, check_id: str, by: str) -> dict[str, Any]:
-    """A person asks for one check's tests to be run. Refused, with the reason, when it could not be."""
+def request(where: Any, proj: Any, check_id: str, by: str, *, agent: bool = False) -> dict[str, Any]:
+    """Ask for one check's tests to be run: a person, or the project's coding agent (``agent``).
+    Refused, with the reason, when it could not be."""
     from sqlalchemy import select
 
     from . import campaigns as cp
@@ -223,7 +229,7 @@ def request(where: Any, proj: Any, check_id: str, by: str) -> dict[str, Any]:
     at, rid = _now(), "vr-" + secrets.token_hex(6)
     rec = {"format": vr.FORMAT, "id": rid, "campaign": None, "obligations": [], "checks": [check_id], "kind": "test",
            "unbound_obligations": [], "scope": {"commit": cp._git_commit(Path(proj.root))}, "assignee": ENGINE,
-           "due": None, "note": "", "requested": {"by": by[:120], "at": at.isoformat()}, "status": "open", "returned": [],
+           "due": None, "note": "", "requested": {"by": by[:120], "at": at.isoformat(), **({"agent": True} if agent else {})}, "status": "open", "returned": [],
            "run": {"state": "queued", "entry": e["id"], "digest": e["digest"], "tests": list(c["test"]), "seconds": e["seconds"]}}
     with operational() as s:
         pid = cp._pid(s, where, create=True)
@@ -239,12 +245,15 @@ def request(where: Any, proj: Any, check_id: str, by: str) -> dict[str, Any]:
     return {"ok": True, "request": rec}
 
 
-def stop(where: Any, rid: str, by: str) -> dict[str, Any]:
-    """A person stops a run. One that has not started is stopped here; the engine stops one that has."""
+def stop(where: Any, rid: str, by: str, *, agent: bool = False) -> dict[str, Any]:
+    """Stop a run. One that has not started is stopped here; the engine stops one that has. A person
+    may stop any run; an agent, only one an agent asked for."""
     from . import verification_requests as vr
     r = vr.get(rid)
     if r is None or r.get("assignee") != ENGINE or not vr._belongs(r, where, None):
         return {"ok": False, "error": "No run of this project has that id."}
+    if agent and not r["requested"].get("agent"):
+        return {"ok": False, "error": f"{r['requested']['by']} asked for this run, so a person stops it."}
 
     def apply(rec: dict[str, Any]) -> Optional[str]:
         if not _live(rec):
@@ -254,6 +263,42 @@ def stop(where: Any, rid: str, by: str) -> dict[str, Any]:
             _end(rec, "stopped", "Stopped before it started.")
         return None
     return vr._update(rid, apply)
+
+
+def run_report(where: Any, project: str, rid: str) -> Optional[dict[str, Any]]:
+    """One run as recorded: where it stands, what it established of its check, and each test that did
+    not pass, with what its report says about it. None when the project has no such run."""
+    from . import artifacts, run_records
+    r = next((x for x in _requests(where) if x["id"] == rid), None)
+    if r is None:
+        return None
+    run = r["run"]
+    out = {"id": rid, "check": r["checks"][0], "requested": r["requested"], **run, "says": RUN_STATES[run["state"]],
+           "over": not _live(r), "counts_as_evidence": run["state"] == "finished" and run.get("dirty") is False and bool(run.get("commit"))}
+    if run.get("record"):
+        rec = next((x for x in run_records.runs(project, mode="scoped") if x["file"] == run["record"]), None)
+        try:
+            out["not_passed"], out["not_shown"] = _not_passed(artifacts.read(rec["junit"])) if rec and rec["junit"] else ([], 0)
+        except (OSError, ValueError, ET.ParseError):
+            out["not_passed_unreadable"] = "The run's own report can no longer be read."
+    return out
+
+
+def _not_passed(raw: bytes) -> tuple[list[dict[str, str]], int]:
+    """The cases of a kept report that failed, errored or were skipped, failures first, each with its
+    message, cut to a size an agent can read; and how many are left out."""
+    found = []
+    for case in ET.fromstring(raw).iter("testcase"):
+        for tag in ("failure", "error", "rerunFailure", "rerunError", "flakyFailure", "flakyError", "skipped"):
+            if (e := case.find(tag)) is not None:
+                text = "\n".join(x for x in ((e.get("message") or "").strip(), (e.text or "").strip()) if x)
+                # The end of a traceback says what went wrong, so the end is what is kept.
+                found.append({"test": ".".join(x for x in (case.get("classname"), case.get("name")) if x), "file": case.get("file") or "",
+                              "outcome": "skipped" if tag == "skipped" else "errored" if tag == "error" else "failed",
+                              "message": text if len(text) <= _MESSAGE else "…" + text[-_MESSAGE:]})
+                break
+    found.sort(key=lambda x: x["outcome"] == "skipped")
+    return found[:_SHOWN], max(0, len(found) - _SHOWN)
 
 
 def _end(rec: dict[str, Any], state: str, why: str = "") -> None:
@@ -485,7 +530,7 @@ class Engine:
             return None
         if not vr._update(r["id"], claim)["ok"]:
             return True
-        self.say(f"{r['checks'][0]}: running ({r['id']}, asked for by {r['requested']['by']})")
+        self.say(f"{r['checks'][0]}: running ({r['id']}, asked for by {r['requested']['by']}{' (agent)' if r['requested'].get('agent') else ''})")
         try:
             result = self._execute(r)
             state, why = "finished", ""
@@ -602,7 +647,7 @@ def main(action: str = "", project_file: Optional[str] = None) -> int:
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, close)
     try:
-        eng.say(f"Test & Eval engine for {eng.project}, in {eng.root}. Runs asked for in the console start here. Ctrl-C ends it.")
+        eng.say(f"Test & Eval engine for {eng.project}, in {eng.root}. Runs asked for by a person in the console, or by the project's coding agent, start here. Ctrl-C ends it.")
         ok = accepted(eng.file)
         for e in proj.test_eval:
             state = "accepted" if (e["id"], e["digest"]) in ok else "waits for a person to accept it in the console"
@@ -615,5 +660,5 @@ def main(action: str = "", project_file: Optional[str] = None) -> int:
     return 0
 
 
-__all__ = ["Engine", "accept", "accepted", "engine_state", "entry_for", "main", "parse_entries", "request", "run_tests",
+__all__ = ["Engine", "accept", "accepted", "engine_state", "entry_for", "main", "parse_entries", "request", "run_report", "run_tests",
            "stop", "try_entries", "view"]

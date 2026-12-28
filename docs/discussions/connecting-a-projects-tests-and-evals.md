@@ -200,8 +200,8 @@ what is wrong". It follows the Test & Eval skill and asks the engine to run.
 | Part | What it is | In Test & Eval |
 |---|---|---|
 | **Agent** | A reasoner: a model in a reasoning pattern (a loop, ReAct, a graph) that calls tools. It may use skills | The project's own coding agent |
-| **Skill** | A procedure in its own `SKILL.md`: the steps an agent follows | `conjecture-test-and-eval`, to be written |
-| **Engine** | Code | Runs the tests, to be built |
+| **Skill** | A procedure in its own `SKILL.md`: the steps an agent follows | `conjecture-test-and-eval`, built |
+| **Engine** | Code | Runs the tests, built |
 | **LLM call** | One prompt, one reply | None needed |
 
 ```
@@ -260,7 +260,7 @@ waits for the person.
 | Test & Eval engine | New module; what it may run is the project's `test_eval` block |
 | Discovery, findings author, scenario inventor | `conjecture_agents.py`, which calls them agents. By the definition above none is: discovery is code that makes several LLM calls, and the other two make one each. The name is worth correcting separately |
 | Skills | `skills/<name>/SKILL.md`, and the project's own skills folder |
-| MCP tools | `OPERATIONS` in `agent_api.py`; asking for a run becomes one operation there |
+| MCP tools | `OPERATIONS` in `agent_api.py`; `runnable_checks`, `request_test_run`, `get_test_run`, `stop_test_run` |
 
 **Order.** The engine comes first (slice 1), because the agent has nothing to ask until it exists. The skill follows,
 and also explains runs of the project's own tests; the findings author keeps explaining candidate runs.

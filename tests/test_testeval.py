@@ -345,6 +345,90 @@ def test_a_javascript_project_connects_without_code(tmp_path):
         e.close()
 
 
+# ── through the agent's door ─────────────────────────────────────────────────────────────
+
+def _agent(repo, op, **args):
+    from conjecture_behaviour_runner import agent_api
+    return agent_api.call(op, {**args, "project": str(repo / "conjecture.yaml")}, door="mcp")
+
+
+def test_an_agent_asks_for_a_run_and_reads_what_failed(repo, engine):
+    _accept(repo)
+    (repo / "mode.txt").write_text("fail")
+    _commit(repo)
+    seen = _agent(repo, "runnable_checks")
+    assert seen["ok"] and seen["engine"]["connected"]
+    assert [(c["id"], c["can_run"], c["test"]) for c in seen["checks"]] == [("ck", True, ["tests/test_a.py"])]
+    asked = _agent(repo, "request_test_run", check="ck", author="person:claude")
+    assert asked["ok"], asked
+    waiting = _agent(repo, "get_test_run", id=asked["id"])
+    assert (waiting["state"], waiting["over"], waiting["counts_as_evidence"]) == ("queued", False, False)
+    assert waiting["requested"]["agent"] and waiting["requested"]["by"] == "claude", "an agent is on record as one"
+    assert engine.run_next()
+    r = _agent(repo, "get_test_run", id=asked["id"])
+    assert (r["state"], r["outcome"], r["over"], r["counts_as_evidence"]) == ("finished", "failed", True, True)
+    assert [(x["test"], x["outcome"], x["message"]) for x in r["not_passed"]] == [("tests.test_a.test_x", "failed", "no")]
+    assert _agent(repo, "runnable_checks")["checks"][0]["run"]["outcome"] == "failed"
+
+
+def test_an_agents_run_on_uncommitted_code_does_not_count(repo, engine):
+    _accept(repo)
+    (repo / "app.py").write_text("changed = 2")
+    rid = _agent(repo, "request_test_run", check="ck", author="claude")["id"]
+    engine.run_next()
+    r = _agent(repo, "get_test_run", id=rid)
+    assert r["outcome"] == "passed" and r["counts_as_evidence"] is False and r["not_passed"] == []
+
+
+def test_an_agent_cannot_have_an_unaccepted_command_run(repo, engine):
+    r = _agent(repo, "request_test_run", check="ck", author="claude")
+    assert not r["ok"] and "not been accepted" in r["error"]
+    assert not engine.run_next()
+    # Nothing it can send stands in for the acceptance, or changes the command or its limit.
+    r = _agent(repo, "request_test_run", check="ck", author="claude", digest=_proj(repo).test_eval[0]["digest"], seconds=9999, command=["x"])
+    assert not r["ok"] and not te.accepted(repo / "conjecture.yaml")
+    assert not _agent(repo, "request_test_run", check="ck", author="")["ok"], "an unnamed agent is refused"
+
+
+def test_an_agent_stops_its_own_run_and_not_a_persons(repo, engine):
+    _accept(repo)
+    theirs = _ask(repo)
+    r = _agent(repo, "stop_test_run", id=theirs, author="claude")
+    assert not r["ok"] and "A. Owner" in r["error"] and vr.get(theirs)["run"]["state"] == "queued"
+    assert engine.run_next()
+    mine = _agent(repo, "request_test_run", check="ck", author="claude")["id"]
+    assert _agent(repo, "stop_test_run", id=mine, author="claude")["ok"]
+    assert _agent(repo, "get_test_run", id=mine)["state"] == "stopped" and not engine.run_next()
+
+
+def test_a_run_is_read_only_from_its_own_project(repo, engine, tmp_path):
+    _accept(repo)
+    rid = _agent(repo, "request_test_run", check="ck", author="claude")["id"]
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "conjecture.yaml").write_text("project: other\n")
+    for op, more in (("get_test_run", {}), ("stop_test_run", {"author": "claude"})):
+        assert not _agent(other, op, id=rid, **more)["ok"], op
+
+
+def test_a_long_report_reaches_an_agent_cut_to_size_failures_first():
+    cases = "".join(f"<testcase classname='t' name='s{i}'><skipped message='later'/></testcase>" for i in range(te._SHOWN))
+    long = "x" * 5000 + " AssertionError: the end"
+    shown, left = te._not_passed(f"<testsuite><testcase name='ok'/>{cases}<testcase classname='t' name='bad'><failure>{long}</failure></testcase></testsuite>".encode())
+    assert (shown[0]["test"], shown[0]["outcome"]) == ("t.bad", "failed") and shown[0]["message"].endswith("the end")
+    assert len(shown[0]["message"]) == te._MESSAGE + 1 and (len(shown), left) == (te._SHOWN, 1)
+
+
+def test_the_skill_names_only_operations_that_exist():
+    import re
+
+    from conjecture_behaviour_runner import agent_api, skills
+    s = skills.get_skill("conjecture-test-and-eval")
+    assert s and s["problems"] == []
+    named = set(re.findall(r"`([a-z]+(?:_[a-z]+)+)`", s["body"])) - {"test_eval", "project_file", "not_passed", "could_not_run", "counts_as_evidence"}
+    assert named >= {"runnable_checks", "request_test_run", "get_test_run", "stop_test_run"} and named <= set(agent_api.OPERATIONS), named
+
+
 # ── through the console ──────────────────────────────────────────────────────────────────
 
 def test_the_console_accepts_and_asks_for_a_signed_in_person_with_the_role(repo, engine, monkeypatch):
