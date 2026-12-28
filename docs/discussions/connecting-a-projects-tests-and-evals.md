@@ -1,4 +1,4 @@
-# Connecting a project's tests and evals
+# Test & Eval: connecting a project's tests and evals
 
 **Status: proposed 2026-12-27, for discussion. Nothing here is built.** It answers step 5 of
 [existing-regimes-targets-and-campaigns.md](existing-regimes-targets-and-campaigns.md) §1a, "let me
@@ -47,10 +47,10 @@ the same in all three cases. Conjecture never imports the project's code to do t
 
 ## 4. The declaration
 
-A new block in `conjecture.yaml`. The names are for discussion.
+A new block in `conjecture.yaml`. The field names are for discussion.
 
 ```yaml
-runners:
+test_eval:
   - id: unit
     kind: test
     start: {command: [.venv/bin/python, -m, pytest, "{tests}", "--junitxml={out}"]}
@@ -78,8 +78,8 @@ runners:
 
 - `{tests}`, `{suite}` and `{out}` are the only things Conjecture fills in. A value for `{tests}`
   must already be named in the project file; it is never free text.
-- A check needs no change. It names its test, and the runner is found by kind. It names one
-  (`runner: unit`) only when two could apply.
+- A check needs no change. It names its test, and the entry is found by kind. It names one
+  (`test_eval: unit`) only when two could apply.
 - `limits` is required, with `usd` for anything that calls a paid model.
 - `host.driver`, `host.extensions` and `journeys.driver` keep working. They remain the deeper
   integration, for a project that wants Conjecture to drive conversations through its code.
@@ -89,16 +89,17 @@ runners:
 | | Command | CI | Agent |
 |---|---|---|---|
 | **Best for** | Fast checks on this machine | The full suite, on a clean machine | Work needing judgement: a pen test, a missing test |
-| **Who starts it** | The project's runner process (§6) | The same process, by triggering the workflow | The same process, by starting the agent's own command; or the agent finds the request when next used |
-| **Who returns it** | The runner process | The runner process fetches the job's result file | The agent, through the operations it has today |
+| **Who starts it** | The project's Test & Eval engine (§6) | The same engine, by triggering the workflow | The same engine, by starting the agent's own command; or the agent finds the request when next used |
+| **Who returns it** | The engine | The engine fetches the job's result file | The agent, through the operations it has today |
 | **Code tested** | The working tree | A pushed commit | Whichever the request names |
 
+The agent in this table is the project's coding agent doing the work itself, not the Test & Eval agent (§13).
 An agent's own statement that something passed is never evidence. It returns the same result file a
 command would.
 
-## 6. The runner process
+## 6. The Test & Eval engine
 
-`conjecture runner`, shipped with Conjecture and the same for every project. A person starts it in the
+`conjecture test-eval`, shipped with Conjecture and the same for every project. A person starts it in the
 project's folder, in the project's own environment. It:
 
 1. reads the project file and takes the open requests for that project;
@@ -106,16 +107,17 @@ project's folder, in the project's own environment. It:
 3. reports queued, running, finished or could not run, and can be stopped;
 4. returns the result file under the request's id.
 
-The console stays unable to run programs. If no runner is connected, the page says so and shows the
+The console stays unable to run programs. If no engine is connected, the page says so and shows the
 command to start one. It does not offer a button that cannot work.
 
 **Safety.** The project file now names commands, so changing it can change what runs on a machine:
 
 - Commands are lists of arguments and never go through a shell.
-- The runner runs only declarations a person has accepted. A changed or new one is shown and must be
+- The engine runs only declarations a person has accepted. A changed or new one is shown and must be
   accepted first, as a baseline change is today.
-- An agent may propose a runner. It may not accept one.
-- The runner takes requests only from a signed-in person's action on the local console.
+- An agent may propose a declaration. It may not accept one.
+- The engine takes requests from a signed-in person on the local console, or from the Test & Eval agent working on
+  that person's question (§13). It refuses anything outside the accepted declarations and their limits, whoever asks.
 - Credentials stay in the project's environment. They are never in the file, a request or a result.
 
 ## 7. What comes back
@@ -131,7 +133,7 @@ whole run: suite, model, prompt version, commit, tokens and cost. Prompts and an
 the project chooses to include them. An existing eval framework needs a short converter, not a
 rewrite.
 
-Every result records the commit, whether there were uncommitted changes, the request and the runner.
+Every result records the commit, whether there were uncommitted changes, the request and the declaration it ran.
 **A partial run updates only the checks it ran**, and never stands for the whole suite.
 
 "Could not run" is not a failure and not a pass. It leaves the check as it was and says why.
@@ -148,13 +150,13 @@ Navigation was settled with care: today it leads with Posture, and this page wou
 
 ## 9. Connecting a new project
 
-A new skill, `conjecture-connect-tests`, does for runners what `conjecture-adopt` does for the project
+A new skill, `conjecture-connect-tests`, does for tests and evals what `conjecture-adopt` does for the project
 file:
 
 1. The coding agent reads the repository's test configuration, scripts and CI workflows.
-2. It proposes `runners`, and which existing tests bear on which failure modes.
+2. It proposes the `test_eval` block, and which existing tests bear on which failure modes.
 3. A person reviews and accepts.
-4. `conjecture runner check` runs one small test per runner and confirms the result comes back.
+4. `conjecture test-eval check` runs one small test per entry and confirms the result comes back.
 
 The target: an ordinary pytest or Jest project connects **without writing any code**.
 
@@ -162,11 +164,11 @@ The target: an ordinary pytest or Jest project connects **without writing any co
 
 | Slice | Delivers | Done when |
 |---|---|---|
-| **1. The round trip** | `runners` with `command` and JUnit; requests without a campaign; the runner process; one Run button per check | One check re-runs from the console on two unrelated projects, with no code specific to either |
+| **1. The round trip** | `test_eval` with `command` and JUnit; requests without a campaign; the engine; one Run button per check | One check re-runs from the console on two unrelated projects, with no code specific to either |
 | **2. The page** | Tests & evals, with groups, failure modes by standing, age and commit | A person answers "what is failing, and how old is this?" from one page |
 | **3. CI and scans** | `ci` start and fetch; SARIF returned under a request | The nightly result arrives without anyone fetching it |
 | **4. Evals** | The eval format, cost limits, one converter | An eval suite runs from the page and stops at its limit |
-| **5. Agents** | Starting an agent for a request; the connect skill | A new project connects through its agent |
+| **5. Agents** | The connect skill; the Test & Eval agent; starting a coding agent for a request | A new project connects through its agent, and a person asks "test the approval flow and tell me what is wrong" and gets an answer resting on recorded runs |
 
 Slice 1 is tested on Conjecture itself, on its first adopting product, and on a small JavaScript
 example, so that nothing about one project leaks into the contract.
@@ -186,25 +188,67 @@ example, so that nothing about one project leaks into the contract.
 | 3 | Must a run belong to a campaign? | **No.** Re-running a check is everyday work. A campaign can still ask for one |
 | 4 | Does a run on uncommitted code count towards posture? | **No.** Show it as "your working copy", beside the posture |
 | 5 | Our own eval format, or adopt a framework's? | **Our own, very small**, with converters, so no project must adopt a framework |
-| 6 | What do we call it? "Runner" already names the part that plays conversation scripts | **Decided 2026-12-27: Test & Eval**, kept distinct from the Runner. The names above that still say "runner" (`runners`, `conjecture runner`) change before anything is built, and the ontology defines both terms |
-| 7 | Is there a Test & Eval agent? | **Open.** Recommended: yes, as an agent that proposes and explains (§13), never the part that starts the tests |
+| 6 | What do we call it? "Runner" already names the part that plays conversation scripts | **Decided 2026-12-27: Test & Eval**, kept distinct from the Runner. The ontology defines both terms before anything is built |
+| 7 | Is there a Test & Eval agent? | **Decided 2026-12-27: yes, one**, in front of both engines (§13). It decides and explains; code runs |
 
-## 13. Test & Eval beside what Conjecture already has
+## 13. The agent decides and explains, the engine runs, a person accepts
 
-| Part | What it is | Registered in |
+A person deals with an agent, not with an engine. They say "test the approval flow and tell me what is wrong".
+
+```
+ Person ──► Test & Eval agent ──► engine ──► recorded results
+   ▲              │                                │
+   └── accepts    └──── reads and explains ◄───────┘
+```
+
+What decides whether a job belongs to the agent or to code: does it need judgement, or must it come out the same
+every time?
+
+| Job | Needs | Who does it |
 |---|---|---|
-| The Runner | Code. Plays Conjecture's own conversation scripts against a system | `harness.py`, `script.py` |
-| Test & Eval | Code. Starts the project's own tests, scans and evals on request and returns their results | Proposed: a block in the project's `conjecture.yaml` |
-| Conjecture's agents | Bounded jobs that may use a model: discovery, findings author, scenario inventor | `conjecture_agents.py` |
-| Skills | Procedures the project's own coding agent follows | `skills/<name>/SKILL.md`, and the project's own skills folder |
-| MCP tools | The operations an agent may call; each operation is one tool | `OPERATIONS` in `agent_api.py` |
+| Decide what to test, and see what has no test | Judgement | Test & Eval agent |
+| Ask for a run | Judgement, inside fixed limits | Test & Eval agent asks; the engine checks it is allowed |
+| Run the test and record what happened | The same steps every time | Engine (code) |
+| Decide pass or fail against the stated checks | The same answer every time | Code |
+| Explain a failure and suggest what to do next | Judgement | Test & Eval agent |
+| Accept a declaration, a test or a result | Accountability | A person |
 
-A Test & Eval agent, if accepted, is one more entry in `conjecture_agents.py`:
+New conversation scenarios are still written by the scenario inventor and the author-journey skill.
 
-- **Does:** finds a project's tests, scans and evals and proposes the declaration; says which failure modes
-  have no test; explains what a run established.
-- **May not:** start a test, accept a declaration, or record a verdict.
+There are two engines, and the agent uses both: the **Runner**, which plays Conjecture's own conversation scripts,
+and **Test & Eval** (§6), which starts the project's own tests, scans and evals. The person need not know which ran.
 
-Starting a test stays code, because a model must not decide which commands run on a person's machine. The
-`conjecture-connect-tests` skill (§9) does the first job through the project's coding agent, so it comes
-first; the agent is worth adding only if projects need it without a coding agent.
+**Why the engines stay code**
+
+- **A result must mean something.** When a test passed yesterday and fails today, the system changed, not the way
+  it was run.
+- **Evidence must not rest on what it judges.** Conjecture assures systems that use models. A model that ran the
+  tests and reported on them would itself need assuring.
+- **Cost and safety.** A run of ordinary tests costs no model calls, and a model never chooses commands for a
+  person's machine.
+
+**What the agent may do**
+
+| May | May not |
+|---|---|
+| Propose the declaration, and name failure modes with no test | Accept a declaration or a test |
+| Ask for a run of an accepted entry, within its limits | Start a command itself, run an entry nobody accepted, or raise a limit |
+| Follow a run, stop it, ask for it again | Change a result, or call a failure a pass |
+| Explain what a run established, citing the recorded result | Record a verdict |
+
+The engine enforces the second column in code; it does not rest on the agent's instructions. A re-run never replaces
+an earlier result: both are kept, so a failure cannot be repeated away. A run that costs money shows its limit and
+waits for the person.
+
+**Where each part is registered**
+
+| Part | Registered in |
+|---|---|
+| Runner | `harness.py`, `script.py` |
+| Test & Eval engine | New module; what it may run is the project's `test_eval` block |
+| Conjecture's agents: discovery, findings author, scenario inventor, and the Test & Eval agent when built | `conjecture_agents.py` |
+| Skills | `skills/<name>/SKILL.md`, and the project's own skills folder |
+| MCP tools | `OPERATIONS` in `agent_api.py`; asking for a run becomes one operation there |
+
+**Order.** The engine comes first (slice 1), because the agent has nothing to ask until it exists. The findings author
+already explains a run; slice 5 decides whether that work moves into this agent, so that two agents do not do one job.
