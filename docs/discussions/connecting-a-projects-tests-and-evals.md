@@ -93,7 +93,7 @@ test_eval:
 | **Who returns it** | The engine | The engine fetches the job's result file | The agent, through the operations it has today |
 | **Code tested** | The working tree | A pushed commit | Whichever the request names |
 
-The agent in this table is the project's coding agent doing the work itself, not the Test & Eval agent (§13).
+The agent in this table does the work itself. In §13 the same coding agent chooses and explains, and the engine runs.
 An agent's own statement that something passed is never evidence. It returns the same result file a
 command would.
 
@@ -116,8 +116,8 @@ command to start one. It does not offer a button that cannot work.
 - The engine runs only declarations a person has accepted. A changed or new one is shown and must be
   accepted first, as a baseline change is today.
 - An agent may propose a declaration. It may not accept one.
-- The engine takes requests from a signed-in person on the local console, or from the Test & Eval agent working on
-  that person's question (§13). It refuses anything outside the accepted declarations and their limits, whoever asks.
+- The engine takes requests from a signed-in person on the local console, or from the project's coding agent working
+  on that person's question (§13). It refuses anything outside the accepted declarations and their limits, whoever asks.
 - Credentials stay in the project's environment. They are never in the file, a request or a result.
 
 ## 7. What comes back
@@ -168,7 +168,7 @@ The target: an ordinary pytest or Jest project connects **without writing any co
 | **2. The page** | Tests & evals, with groups, failure modes by standing, age and commit | A person answers "what is failing, and how old is this?" from one page |
 | **3. CI and scans** | `ci` start and fetch; SARIF returned under a request | The nightly result arrives without anyone fetching it |
 | **4. Evals** | The eval format, cost limits, one converter | An eval suite runs from the page and stops at its limit |
-| **5. Agents** | The connect skill; the Test & Eval agent; starting a coding agent for a request | A new project connects through its agent, and a person asks "test the approval flow and tell me what is wrong" and gets an answer resting on recorded runs |
+| **5. The skills** | The connect skill (§9); the Test & Eval skill (§13); starting a coding agent for a request | A new project connects through its agent, and a person asks "test the approval flow and tell me what is wrong" and gets an answer resting on recorded runs |
 
 Slice 1 is tested on Conjecture itself, on its first adopting product, and on a small JavaScript
 example, so that nothing about one project leaks into the contract.
@@ -189,16 +189,24 @@ example, so that nothing about one project leaks into the contract.
 | 4 | Does a run on uncommitted code count towards posture? | **No.** Show it as "your working copy", beside the posture |
 | 5 | Our own eval format, or adopt a framework's? | **Our own, very small**, with converters, so no project must adopt a framework |
 | 6 | What do we call it? "Runner" already names the part that plays conversation scripts | **Decided 2026-12-27: Test & Eval**, kept distinct from the Runner. The ontology defines both terms before anything is built |
-| 7 | Is there a Test & Eval agent? | **Decided 2026-12-27: yes, one**, in front of both engines (§13). It decides and explains; code runs |
+| 7 | Does Conjecture build its own Test & Eval agent? | **Decided 2026-12-27: no, not now.** The project's coding agent already reasons and calls tools; it needs the engine and a skill (§13). Our own agent only if people need this without a coding agent, for example from the console |
 
-## 13. The agent decides and explains, the engine runs, a person accepts
+## 13. The coding agent decides and explains, the engine runs, a person accepts
 
-A person deals with an agent, not with an engine. They say "test the approval flow and tell me what is wrong".
+A person deals with an agent, not with an engine. They ask their coding agent to "test the approval flow and tell me
+what is wrong". It follows the Test & Eval skill and asks the engine to run.
+
+| Part | What it is | In Test & Eval |
+|---|---|---|
+| **Agent** | A reasoner: a model in a reasoning pattern (a loop, ReAct, a graph) that calls tools. It may use skills | The project's own coding agent |
+| **Skill** | A procedure in its own `SKILL.md`: the steps an agent follows | `conjecture-test-and-eval`, to be written |
+| **Engine** | Code | Runs the tests, to be built |
+| **LLM call** | One prompt, one reply | None needed |
 
 ```
- Person ──► Test & Eval agent ──► engine ──► recorded results
-   ▲              │                                │
-   └── accepts    └──── reads and explains ◄───────┘
+ Person ──► coding agent + skill ──► engine ──► recorded results
+   ▲              │                                   │
+   └── accepts    └───── reads and explains ◄─────────┘
 ```
 
 What decides whether a job belongs to the agent or to code: does it need judgement, or must it come out the same
@@ -206,15 +214,15 @@ every time?
 
 | Job | Judgement or deterministic | Why | Who does it |
 |---|---|---|---|
-| Decide what to test, and see what has no test | Judgement | Depends on the question asked and on what could go wrong | Test & Eval agent |
-| Choose which run to ask for | Judgement | Several tests may bear on one question | Test & Eval agent |
+| Decide what to test, and see what has no test | Judgement | Depends on the question asked and on what could go wrong | Coding agent, following the skill |
+| Choose which run to ask for | Judgement | Several tests may bear on one question | Coding agent, following the skill |
 | Check the run is allowed | Deterministic | It is on the accepted list and within its limits, or it is not | Engine (code) |
 | Run the test and record what happened | Deterministic | The same steps every time, so a changed result means the system changed | Engine (code) |
 | Decide pass or fail against the stated checks | Deterministic | The same result must always get the same answer | Code |
-| Explain a failure and suggest what to do next | Judgement | The cause has to be worked out from the evidence | Test & Eval agent |
+| Explain a failure and suggest what to do next | Judgement | The cause has to be worked out from the evidence | Coding agent, following the skill |
 | Accept a declaration, a test or a result | Judgement, with accountability | Someone must answer for the decision | A person |
 
-New conversation scenarios are still written by the scenario inventor and the author-journey skill.
+New conversation scenarios are still written through the scenario inventor and the author-journey skill.
 
 There are two engines, and the agent uses both: the **Runner**, which plays Conjecture's own conversation scripts,
 and **Test & Eval** (§6), which starts the project's own tests, scans and evals. The person need not know which ran.
@@ -233,11 +241,13 @@ and **Test & Eval** (§6), which starts the project's own tests, scans and evals
 | May | May not |
 |---|---|
 | Propose the declaration, and name failure modes with no test | Accept a declaration or a test |
-| Ask for a run of an accepted entry, within its limits | Start a command itself, run an entry nobody accepted, or raise a limit |
+| Ask for a run of an accepted entry, within its limits | Have the engine run an entry nobody accepted, or raise a limit |
 | Follow a run, stop it, ask for it again | Change a result, or call a failure a pass |
 | Explain what a run established, citing the recorded result | Record a verdict |
 
-The engine enforces the second column in code; it does not rest on the agent's instructions. A re-run never replaces
+The engine enforces this for every run it makes; that does not rest on the agent's instructions. A coding agent can
+also run commands in its own shell, which Conjecture does not control. Such a run is not evidence: only a result the
+engine recorded, or one returned under a request (§5), counts. A re-run never replaces
 an earlier result: both are kept, so a failure cannot be repeated away. A run that costs money shows its limit and
 waits for the person.
 
@@ -247,9 +257,9 @@ waits for the person.
 |---|---|
 | Runner | `harness.py`, `script.py` |
 | Test & Eval engine | New module; what it may run is the project's `test_eval` block |
-| Conjecture's agents: discovery, findings author, scenario inventor, and the Test & Eval agent when built | `conjecture_agents.py` |
+| Discovery, findings author, scenario inventor | `conjecture_agents.py`, which calls them agents. By the definition above none is: discovery is code that makes several LLM calls, and the other two make one each. The name is worth correcting separately |
 | Skills | `skills/<name>/SKILL.md`, and the project's own skills folder |
 | MCP tools | `OPERATIONS` in `agent_api.py`; asking for a run becomes one operation there |
 
-**Order.** The engine comes first (slice 1), because the agent has nothing to ask until it exists. The findings author
-already explains a run; slice 5 decides whether that work moves into this agent, so that two agents do not do one job.
+**Order.** The engine comes first (slice 1), because the agent has nothing to ask until it exists. The skill follows,
+and also explains runs of the project's own tests; the findings author keeps explaining candidate runs.
