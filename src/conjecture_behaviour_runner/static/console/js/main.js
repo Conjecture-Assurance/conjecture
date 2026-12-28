@@ -2,6 +2,7 @@
 // last one has, the classic scripts route to them through one bridge: window.ConsoleViews, which
 // boot.js declares with the names of the views that live here.
 import { render as regime } from './views/mechanisms/regime.js';
+import { start as testEval } from './views/mechanisms/test_eval.js';
 import { render as verdicts } from './views/evidence/verdicts.js';
 
 /** @type {Record<string, () => Promise<void>>} */
@@ -10,3 +11,4 @@ const views = { verdicts, regime };
 const bridge = /** @type {any} */ (window).ConsoleViews;
 Object.assign(bridge.render, views);
 bridge.loaded();
+testEval();

@@ -780,6 +780,34 @@ concepts:
     relations: [{type: produces, to: observation}]
     boundaries:
       - {term: evidence_provider, says: "A driver is how the runner reaches the system; a provider is the tool whose output becomes evidence. The runner is a provider; its drivers are not."}
+  - key: runner
+    band: verification
+    status: built
+    where: harness.py
+    symbol: run_script
+    definition: Conjecture's own engine for behavioural verification. It plays a script turn by turn through a driver and checks each turn's invariants on what it observes. Code, not a model.
+    relations: [{type: is_a, to: evidence_provider}, {type: reads, to: script}, {type: produces, to: evidence}]
+    boundaries:
+      - {term: test_and_eval_engine, says: "The runner plays Conjecture's scripts; the Test & Eval engine starts the project's own tests and never drives the system itself."}
+  - key: test_and_eval_engine
+    band: verification
+    status: built
+    where: testeval.py
+    symbol: Engine
+    also_called: [Test & Eval]
+    definition: The process a person starts in a project's folder that runs the project's own tests when a person asks from the console, only by the entries a person accepted and within their limits, and returns the recorded result under the request. Code, not a model; tests today, evals and scans are proposed.
+    boundary: Not a scheduler and not a judge; it decides neither what to test nor what a result establishes.
+    relations: [{type: reads, to: test_start}, {type: produces, to: run_record}]
+  - key: test_start
+    band: verification
+    status: built
+    where: testeval.py
+    symbol: parse_entries
+    also_called: [test_eval entry]
+    definition: A project's statement of how one kind of its tests is started — a command as a list of arguments, what it returns and its limit. It can run only as a person accepted it; a changed one waits again.
+    relations: [{type: names, to: declared_check}]
+    boundaries:
+      - {term: declared_check, says: "A declared check says which test proves something; a test start says how such a test is run."}
   - key: observation
     band: verification
     status: built

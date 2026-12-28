@@ -11,7 +11,9 @@ an engineering or QA team, a third-party penetration tester — as a request
     scope         the commit, baseline version and plan version it applies to
     assignee      who does it: ``agent`` (the project's coding agent, which lists its open requests
                   through the agent operation ``verification_requests`` and records the run under the
-                  request's id), a person who signs in here (it is in their "waiting for you"), or
+                  request's id), ``engine`` (the project's Test & Eval engine, for a check a person
+                  asked to run; such a request belongs to no campaign, see testeval.py), a person who
+                  signs in here (it is in their "waiting for you"), or
                   blank (whoever holds the verifier role)
     due           optional
     id            the correlation id, returned with the evidence
@@ -187,11 +189,15 @@ def _belongs(r: dict[str, Any], where: Optional[cp.Where], project: Optional[str
 
 
 def _update(rid: str, fn: Any) -> dict[str, Any]:
-    from sqlalchemy import select
+    from sqlalchemy import select, update
 
     from .store.db import operational
     from .store.models import VerificationRequest
     with operational() as s, s.begin():
+        # Take the row before reading it: the record is written back whole, so two writers (the
+        # engine reporting a run, a person stopping it) must each start from the other's result.
+        s.execute(update(VerificationRequest).where(VerificationRequest.request_id == rid)
+                  .values(updated_at=VerificationRequest.updated_at))
         row = s.scalar(select(VerificationRequest).where(VerificationRequest.request_id == rid))
         if row is None:
             return {"ok": False, "error": "No verification request has that id."}

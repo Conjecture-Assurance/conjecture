@@ -148,7 +148,10 @@ def read_junit(path: Path, *, commit: Optional[str] = None, commit_label: str = 
 
 def _module_of(ob: dict[str, Any]) -> str:
     """The test module an observation belongs to: its class path without the test classes in it
-    (``tests.test_x.TestY`` → ``tests.test_x``)."""
+    (``tests.test_x.TestY`` → ``tests.test_x``). A test that is not Python has no module name: when
+    the report names its file, that is what a check binds."""
+    if (f := ob.get("file") or "") and not f.endswith(".py"):
+        return f
     parts = [x for x in (ob.get("classname") or ob.get("id") or "").split(".") if x]
     while len(parts) > 1 and parts[-1][:1].isupper():
         parts.pop()

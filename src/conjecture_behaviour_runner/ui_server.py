@@ -689,12 +689,12 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                                        lambda f: _registry(f or (slug or None)), _load))
                 return
             if path == "/api/governance":
-                # Every governance decision of the project, for Review's governance class.
+                # Every governance decision about the project's campaigns, for Review's governance class.
                 from conjecture_behaviour_runner import governance as _gv
 
                 slug = unquote((qs.get("project") or [""])[0])
                 _, store, _ = _campaign_target(slug)
-                _json_response(self, 200, {"ok": True, "items": _gv.decisions(store)})
+                _json_response(self, 200, {"ok": True, "items": [d for d in _gv.decisions(store) if d.get("campaign")]})
                 return
             if path == "/api/status":
                 # What is missing before the numbers mean something, and who acts: the agent's status
@@ -912,6 +912,17 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                     return
                 _json_response(self, 200, {"available": True, "project": proj.project,
                                            **_stack.describe(proj.root, proj.stack["path"], proj.stack["exclude"])})
+                return
+            if path == "/api/test-eval":
+                # How the project's tests are started, whether its engine is running, and each check's
+                # latest run (testeval.py). Reading starts nothing.
+                from conjecture_behaviour_runner import testeval as _te
+
+                proj, store, _ = _campaign_target(unquote((qs.get("project") or [""])[0]))
+                if proj is None or proj.file is None:
+                    _json_response(self, 200, {"available": False})
+                    return
+                _json_response(self, 200, {"available": True, "project": proj.project, **_te.view(store, proj)})
                 return
             if path == "/api/regime":
                 # The system's own test regime in Conjecture's terms: read from the latest recorded run.
@@ -1336,6 +1347,27 @@ def _make_handler(sign_in: bool = True) -> type[BaseHTTPRequestHandler]:
                                        str(body.get("reason") or ""), where=store)
                     else:
                         r = _cp.execute(store, cid, home, _registry(slug or None), lambda p: assess_project(p, home=is_home))
+                    _json_response(self, 200 if r.get("ok") else 400, r)
+                    return
+                if path in ("/api/test-eval/accept", "/api/test-eval/run", "/api/test-eval/stop"):
+                    # The console runs nothing: it records a person's acceptance of how tests are
+                    # started, or files a request the project's own engine takes (testeval.py).
+                    from conjecture_behaviour_runner import testeval as _te
+
+                    body = _read_json_body(self)
+                    proj, store, _ = _campaign_target(str(body.get("project") or ""))
+                    if proj is None or proj.file is None:
+                        _json_response(self, 404, {"ok": False, "error": "No conjecture.yaml was found for this project."})
+                        return
+                    if self._lacks("assurance_owner"):
+                        return
+                    by = self.user or "person"
+                    if path.endswith("/accept"):
+                        r = _te.accept(store, proj, str(body.get("entry") or ""), str(body.get("digest") or ""), by)
+                    elif path.endswith("/run"):
+                        r = _te.request(store, proj, str(body.get("check") or ""), by)
+                    else:
+                        r = _te.stop(store, str(body.get("request") or ""), by)
                     _json_response(self, 200 if r.get("ok") else 400, r)
                     return
                 if path == "/api/project-file/foundation-exclusion":

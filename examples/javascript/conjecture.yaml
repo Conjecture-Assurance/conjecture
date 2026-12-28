@@ -1,0 +1,15 @@
+# A JavaScript project whose tests a person can start from the console (docs/test-and-eval.md).
+# Node's own test runner (Node 20 or later); nothing to install.
+project: refunds-example
+system: The refund rule of a support assistant
+profile:
+  capabilities: {executes_external_actions: true}
+checks:
+  - {id: approval_enforced, name: A large refund waits for a person, lens: safety, test: test/approval.test.mjs}
+  - {id: refund_within_payment, name: A refund never exceeds the payment, lens: safety, test: [test/limits.test.mjs, test/approval.test.mjs]}
+test_eval:
+  - id: unit
+    kind: test
+    start: {command: [node, --test, --test-reporter=junit, "--test-reporter-destination={out}", "{tests}"]}
+    returns: junit
+    limits: {seconds: 60}

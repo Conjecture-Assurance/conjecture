@@ -20,7 +20,8 @@ is done when a release decision stands for the current execution.
 A decision is ``active`` until a person revokes it, saying why, or until its expiry date passes. A
 release decision names the execution it rests on and keeps, as it was then, what was established,
 failed and unproven, so a later reader sees what was decided with what open. Decisions are kept in
-the installation's database (``governance_decisions``).
+the installation's database (``governance_decisions``). A person's acceptance of how the project's tests
+are started (testeval.py) is kept there too: a decision about the project, belonging to no campaign.
 """
 from __future__ import annotations
 
