@@ -22,6 +22,7 @@ includes:
   - hollow_open
   - hollow_advance
   - continues_act_not_delivered
+  - decided_slot_not_delivered
   - success_payload_rewrite
   - packaging_steal
   - lost_activity_recall
@@ -67,6 +68,7 @@ includes:
   - catalog_role_named_detail_hang_or_steal
   - catalog_add_task_unsealed
   - cognition_override
+  - valid_proposal_shape_not_drawn
   discipline:
   - cognitive_responsibility
   - progressive_authority_hardening
