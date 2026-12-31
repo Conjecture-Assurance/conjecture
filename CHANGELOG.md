@@ -5,6 +5,19 @@ what a project file, the database or an agent operation looks like, and the note
 
 ## Unreleased
 
+## 0.1.10 — 2026-12-31
+
+Test & Eval: a person, or the project's coding agent, starts a check's own tests.
+
+- A person runs a check's own tests from the console. The project says how they are started
+  (`test_eval` in `conjecture.yaml`), a person accepts the command, and `conjecture test-eval`, started
+  in the project's folder, runs it and returns the JUnit report ([docs/test-and-eval.md](docs/test-and-eval.md)).
+- A run of a check's own tests on committed code is evidence for that check only. A pass does not
+  replace a failure at the same commit.
+- The project's coding agent can ask for the same runs and explain them: `runnable_checks`,
+  `request_test_run`, `get_test_run` and `stop_test_run`, and the skill `conjecture-test-and-eval`.
+  It has no operation to accept a command or change a limit.
+
 ## 0.1.9 — 2026-12-23
 
 - The release ships its knowledge library. 0.1.8's package-data glob `knowledge/*` did not
@@ -31,17 +44,6 @@ binds checks to evidence, and runs assurance campaigns whose results a person de
 - `effect` is also called *failure effect*, and `evidence` *assurance evidence*. Where an adopting
   product uses the same word for something else, it maps the two by qualified identifier on its own
   side; Conjecture's vocabulary names no host and imports nothing.
-
-### Test & Eval
-
-- A person runs a check's own tests from the console. The project says how they are started
-  (`test_eval` in `conjecture.yaml`), a person accepts the command, and `conjecture test-eval`, started
-  in the project's folder, runs it and returns the JUnit report ([docs/test-and-eval.md](docs/test-and-eval.md)).
-- A run of a check's own tests on committed code is evidence for that check only. A pass does not
-  replace a failure at the same commit.
-- The project's coding agent can ask for the same runs and explain them: `runnable_checks`,
-  `request_test_run`, `get_test_run` and `stop_test_run`, and the skill `conjecture-test-and-eval`.
-  It has no operation to accept a command or change a limit.
 
 ### Assurance campaigns
 
