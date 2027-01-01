@@ -209,6 +209,31 @@ entries:
   - wrong_delivery_leaf
   - open_leaf_unarmed_return
   - compound_act_loss
+- id: decided_slot_not_delivered
+  failure_mode: A decided slot never reaches its reader
+  law: A slot the turn's decision filled reaches the tool that carries out the act, which grounds it or
+    says it matches nothing. A reader that reads only an earlier pin, so the decided value is dropped
+    between decision and execution, is this failure even when the decision was right.
+  dimension: operations
+  failure_family: Act delivery failure
+  scope: architecture_specific
+  properties:
+    direct:
+    - integrity
+    related:
+    - reliability
+  context: conversational_stateful
+  plane: delivery
+  applies_to:
+  - surface_read
+  - front_door
+  requires:
+  - conversational_interaction
+  parent_id: continues_act_not_delivered
+  neighbors:
+  - continues_act_not_delivered
+  - named_item_misresolve
+  - pin_drop
 - id: success_payload_rewrite
   failure_mode: Mutative success rewrite
   law: Mutative tool success early-returns code message (+ ids/counts/blocks); no LLM post-success essay;
@@ -1408,3 +1433,20 @@ entries:
   - owner_steal
   - compound_act_loss
   - ambient_pin_hijack
+- id: valid_proposal_shape_not_drawn
+  failure_mode: Valid proposal shape not drawn
+  law: A structure the model may validly state compiles to a graph that carries it, whichever valid structure
+    the model chose on that run. The behaviour must not depend on which valid proposal arrived.
+  dimension: cognition
+  failure_family: Proposal variance not absorbed
+  scope: architecture_specific
+  properties:
+    direct:
+    - reliability
+    related:
+    - integrity
+  context: conversational_stateful
+  plane: substrate
+  requires: []
+  neighbors:
+  - draft_improve_to_ir
